@@ -111,7 +111,10 @@ A mouse, or a tablet keyboard cover's touchpad, points where it is and clicks
 there, whatever Touch Mode is set, as in the app; the trackpad cursor hides
 while it's used. Zoomed in, the picture stays still under the pointer and
 scrolls only when you push the pointer against an edge, faster the closer to
-the edge.
+the edge, and on past the bottom one over the **Special Keys** bar until you
+press a key or leave the window. A pen points where it touches and moves the
+pointer as it hovers, but leaves the trackpad cursor shown and doesn't scroll
+at the edges, as a stylus in the app.
 
 ## Chat
 

@@ -55,11 +55,16 @@ Zoomed in, the picture stays still while the mouse moves over it, so zooming
 in makes the mouse more precise. To see more of the desktop, push the pointer
 against an edge of the screen: the picture scrolls that way, faster the
 closer to the edge. With one monitor of several shown, zoomed in past it, it
-scrolls as far as that monitor's edges. Where the desktop doesn't reach the window's edge (the tab
-strip and sidebar on a tablet, a desktop app in a window), pushing on past it
-keeps scrolling at full speed until the pointer comes back over the desktop,
-you click something out there, or it leaves the window. The same goes for the
+scrolls as far as that monitor's edges. Past the desktop's edge (the
+**Special Keys** bar below it, and in the app the tab strip and sidebar on a
+tablet or a desktop app in a window), pushing on keeps scrolling at full speed
+until the pointer comes back over the desktop, you click something out there
+(a key on the bar still goes), or it leaves the window. The same goes for the
 web console and the browser viewer.
+
+A pen or stylus points directly where it touches, whatever **Touch Mode** is
+set, and moves the pointer as it hovers, but it isn't the mouse: the trackpad
+cursor stays, and it doesn't scroll at the edges.
 
 **Remote Keyboard Layout** should match the layout the remote machine uses
 (US, German, French and eight more), so symbols land where the keycaps say.

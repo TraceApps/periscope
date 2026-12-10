@@ -192,6 +192,18 @@ class DesktopView {
     );
   }
 
+  /// Whether a pointer of [kind] is the mouse: it hides the trackpad cursor
+  /// and, zoomed in, pushes against the edges. A stylus isn't: it points
+  /// directly where it is, touching or hovering. (A touchpad Android calls
+  /// a finger reaches here as a mouse: MainActivity.) The web console's and
+  /// the viewer's pointsAsMouse, held to the same cases.
+  static bool pointsAsMouse(PointerDeviceKind kind) => switch (kind) {
+    PointerDeviceKind.touch ||
+    PointerDeviceKind.stylus ||
+    PointerDeviceKind.invertedStylus => false,
+    _ => true,
+  };
+
   /// A mouse at [pointer] for [dt] seconds: zoomed in, the desktop stays
   /// still while the pointer moves over it, one to one (which is what
   /// zooming in is for), and scrolls only while the pointer pushes against

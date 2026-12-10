@@ -1,10 +1,13 @@
 // A mouse on a desktop, the same on the web desktop page, in the browser
-// viewer and in the app (desktop_view.dart, MainActivity.kt):
+// viewer and in the app (desktop_view.dart, remote_session_screen.dart,
+// MainActivity.kt):
 //
 // A mouse points wherever it is, whatever Touch Mode is set, and so does a
 // touchpad that the browser reports as touch while it hovers (a tablet's
 // keyboard cover, Chrome on Android: its moves come as touch with no button
-// down, its clicks as a mouse).
+// down, its clicks as a mouse). A pen points directly where it is, touching
+// or hovering, whatever Touch Mode is set, as the app's stylus, but isn't
+// the mouse: it leaves the trackpad cursor shown and pushes no edge.
 //
 // Zoomed in, the picture stays still while the pointer moves over it, one
 // to one, which is what zooming in is for; it scrolls only when the pointer
@@ -40,12 +43,14 @@ function edgePush(x, y, width, height, dt) {
   return { x: depth(x, width) * step, y: depth(y, height) * step };
 }
 
-/** Whether a pointer event moves the computer's pointer as a mouse's
- *  does: a mouse or pen, or a "touch" with no button and no finger down
- *  ([fingerDown] says whether this pointer has one), which is a touchpad
- *  hovering. */
+/** Whether a pointer event is the mouse's: a mouse, or a "touch" with no
+ *  button and no finger down ([fingerDown] says whether this pointer has
+ *  one), which is a touchpad hovering. The mouse hides the trackpad cursor
+ *  and pushes against the edges. A pen isn't the mouse: it points directly
+ *  where it is, touching or hovering, as the app's stylus. */
 function pointsAsMouse(e, fingerDown) {
-  return e.pointerType !== 'touch' || (!e.buttons && !fingerDown);
+  if (e.pointerType === 'touch') return !e.buttons && !fingerDown;
+  return e.pointerType !== 'pen';
 }
 // </pointer-edge>
 

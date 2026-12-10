@@ -100,6 +100,27 @@ void main() {
         Offset((p[0] as num).toDouble(), (p[1] as num).toDouble());
     Size size(List<dynamic> p) =>
         Size((p[0] as num).toDouble(), (p[1] as num).toDouble());
+    for (final c in (cases['pointers'] as List).cast<Map<String, dynamic>>()) {
+      test('pointer: ${c['name']}', () {
+        final kind = switch (c['type']) {
+          'mouse' => PointerDeviceKind.mouse,
+          'pen' => PointerDeviceKind.stylus,
+          _ => throw ArgumentError(c['type']),
+        };
+        expect(DesktopView.pointsAsMouse(kind), c['mouse']);
+      });
+    }
+    test('an eraser end is a pen too, and a finger is never the mouse', () {
+      expect(DesktopView.pointsAsMouse(PointerDeviceKind.invertedStylus), isFalse);
+      expect(DesktopView.pointsAsMouse(PointerDeviceKind.touch), isFalse);
+      expect(DesktopView.pointsAsMouse(PointerDeviceKind.trackpad), isTrue);
+    });
+    test("the session screen's stylus hover points without being the mouse", () {
+      final src = File(
+        'lib/features/session/remote_session_screen.dart',
+      ).readAsStringSync();
+      expect(src, contains('pen: !DesktopView.pointsAsMouse(e.kind),'));
+    });
     for (final c in (cases['push'] as List).cast<Map<String, dynamic>>()) {
       test('edge push: ${c['name']}', () {
         final p = DesktopView.edgePush(

@@ -28,7 +28,7 @@ void main() {
   test('the viewer: the same', () {
     expect(viewer, contains("pointerStyle(viewOnly ? 'default' : value)"));
     expect(viewer, contains('if (!captured() && !viewOnly) return;'));
-    expect(viewer, contains('if (pointerShown && !captured() && !viewOnly)'));
+    expect(viewer, contains('if (asMouse && pointerShown && !captured() && !viewOnly)'));
     final sendMove = viewer.substring(viewer.indexOf('const sendMove = '));
     expect(sendMove.substring(0, sendMove.indexOf('};')), contains('if (viewOnly) return;'));
     // A captured mouse is let go, both ways View Only comes on.

@@ -41,8 +41,14 @@ for (const [side, k] of both) {
     assert.equal(k.pointsAsMouse({ pointerType: 'touch', buttons: 1 }, false), false);
     assert.equal(k.pointsAsMouse({ pointerType: 'mouse', buttons: 0 }, false), true);
     assert.equal(k.pointsAsMouse({ pointerType: 'mouse', buttons: 1 }, false), true);
-    assert.equal(k.pointsAsMouse({ pointerType: 'pen', buttons: 0 }, false), true);
+    assert.equal(k.pointsAsMouse({ pointerType: 'pen', buttons: 0 }, false), false);
   });
+
+  for (const c of cases.pointers) {
+    test(`pointer: ${c.name} (${side})`, () => {
+      assert.equal(k.pointsAsMouse({ pointerType: c.type, buttons: c.buttons }, false), c.mouse);
+    });
+  }
 }
 
 for (const c of cases.scroll) {
@@ -82,12 +88,30 @@ test('the web desktop page and the viewer use them', () => {
 
 test('the toolbar over the top edge keeps the edge going, on the web desktop page and in the viewer', () => {
   // The edge state is only let go when the pointer leaves for something
-  // that isn't the toolbar or its tab.
+  // that isn't the toolbar, its tab or the Special Keys bar.
   assert.match(screen, /onpointerleave=\{\(e\) => \{ if \(!barUnder\(e\.relatedTarget\)\) edgeAt = null; \}\}/);
-  assert.match(screen, /const barUnder = \(el\) => !!el\?\.closest\?\.\('\.viewer \.bar, \.viewer \.tab'\);/);
+  assert.match(screen, /const barUnder = \(el\) => !!el\?\.closest\?\.\('\.viewer \.bar, \.viewer \.tab, \.viewer \.keybar'\);/);
   assert.match(screen, /node\.addEventListener\('pointermove', barEdgeMove\);/);
   assert.match(screen, /onpointermove=\{barEdgeMove\}/);
-  assert.match(viewerSource, /const barUnder = el => !!el\?\.closest\?\.\('#bar, #tab'\);/);
+  assert.match(viewerSource, /const barUnder = el => !!el\?\.closest\?\.\('#bar, #tab, #keybar'\);/);
   assert.match(viewerSource, /video\.addEventListener\('pointerleave', e => \{ if \(!barUnder\(e\.relatedTarget\)\) edgeAt = null; \}\);/);
   assert.match(viewerSource, /for \(const el of \[tab, bar\]\) \{\n  el\.addEventListener\('pointermove', e => \{ if \(pointsAsMouse\(e, false\) && !captured\(\)\) edgeFollow\(e\); \}\);/);
+});
+
+test('the Special Keys bar below the desktop keeps the bottom edge going until a press there, on the web desktop page and in the viewer, as the app', () => {
+  // Over the key bar: on, once the mouse has been over the desktop.
+  assert.match(screen, /function keysEdgeMove\(e\) \{ if \(edgeArmed\) barEdgeMove\(e\); \}/);
+  assert.match(screen, /onpointermove=\{keysEdgeMove\} onpointerleave=\{barEdgeLeave\}>/);
+  assert.match(viewerSource, /keyRow\.addEventListener\('pointermove', e => \{ if \(edgeArmed && pointsAsMouse\(e, false\) && !captured\(\)\) edgeFollow\(e\); \}\);/);
+  // A press there (a key) stops it, and it waits for the desktop again.
+  assert.match(screen, /onpointerdown=\{\(e\) => \{ e\.preventDefault\(\); edgeArmed = false; edgeAt = null; \}\}/);
+  assert.match(viewerSource, /keyRow\.addEventListener\('pointerdown', \(\) => \{ edgeArmed = false; edgeAt = null; \}\);/);
+  assert.match(screen, /edgeArmed = true;\n\s+edgeFollow\(e\);/);
+  assert.match(viewerSource, /edgeArmed = true;\n\s+edgeFollow\(e\);/);
+});
+
+test("a pen points but isn't the mouse, on the web desktop page and in the viewer: it neither hides the trackpad cursor nor pushes an edge", () => {
+  assert.match(screen, /if \(pointsAsMouse\(e, false\)\) \{\n\s+mouseNow = true;/);
+  assert.match(viewerSource, /if \(asMouse && pointerShown && !captured\(\) && !viewOnly\) \{ pointerShown = false;/);
+  assert.match(viewerSource, /if \(asMouse\) \{\n\s+edgeArmed = true;/);
 });

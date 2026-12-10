@@ -1748,12 +1748,14 @@ function edgePush(x, y, width, height, dt) {
   return { x: depth(x, width) * step, y: depth(y, height) * step };
 }
 
-/** Whether a pointer event moves the computer's pointer as a mouse's
- *  does: a mouse or pen, or a "touch" with no button and no finger down
- *  ([fingerDown] says whether this pointer has one), which is a touchpad
- *  hovering. */
+/** Whether a pointer event is the mouse's: a mouse, or a "touch" with no
+ *  button and no finger down ([fingerDown] says whether this pointer has
+ *  one), which is a touchpad hovering. The mouse hides the trackpad cursor
+ *  and pushes against the edges. A pen isn't the mouse: it points directly
+ *  where it is, touching or hovering, as the app's stylus. */
 function pointsAsMouse(e, fingerDown) {
-  return e.pointerType !== 'touch' || (!e.buttons && !fingerDown);
+  if (e.pointerType === 'touch') return !e.buttons && !fingerDown;
+  return e.pointerType !== 'pen';
 }
 // </pointer-edge>
 // Where the mouse is while it may be pushing against an edge, and what to
@@ -1789,13 +1791,21 @@ function edgeStep() {
 }
 // Pushing against the top edge reaches the toolbar (and opens it): the
 // edge keeps going over it and its tab, as the app's and the web console's.
+// So does the Special Keys bar below the picture, past its bottom edge,
+// until a press there (the key still goes) or the mouse leaves the window;
+// after a press it waits for the mouse back over the picture.
 // Anywhere else (a panel, a menu, out of the window) it stops.
-const barUnder = el => !!el?.closest?.('#bar, #tab');
+const barUnder = el => !!el?.closest?.('#bar, #tab, #keybar');
+const keyRow = document.getElementById('keybar');
+let edgeArmed = false;
 video.addEventListener('pointerleave', e => { if (!barUnder(e.relatedTarget)) edgeAt = null; });
 for (const el of [tab, bar]) {
   el.addEventListener('pointermove', e => { if (pointsAsMouse(e, false) && !captured()) edgeFollow(e); });
   el.addEventListener('pointerleave', e => { if (e.relatedTarget !== video && !barUnder(e.relatedTarget)) edgeAt = null; });
 }
+keyRow.addEventListener('pointermove', e => { if (edgeArmed && pointsAsMouse(e, false) && !captured()) edgeFollow(e); });
+keyRow.addEventListener('pointerdown', () => { edgeArmed = false; edgeAt = null; });
+keyRow.addEventListener('pointerleave', e => { if (e.relatedTarget !== video && !barUnder(e.relatedTarget)) edgeAt = null; });
 
 // The drawn pointer, for trackpad mode: the computer's own image when it
 // has sent one, an arrow until then.
@@ -2402,11 +2412,17 @@ function wireInput(send, backlog, files) {
     // mode's drawn pointer goes, to come back where the mouse left the
     // computer's pointer when a finger moves it again (captured, the drawn
     // one is the computer's, and stays).
-    if (pointerShown && !captured() && !viewOnly) { pointerShown = false; drawPointer(); }
+    // A pen points where it is too, but isn't the mouse: the drawn pointer
+    // stays (following it), and it pushes no edge.
+    const asMouse = pointsAsMouse(e, false);
+    if (asMouse && pointerShown && !captured() && !viewOnly) { pointerShown = false; drawPointer(); }
     if (!captured()) {
       const r = !viewOnly && pictureRect();
       if (r) cursor = { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.w)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.h)) };
-      edgeFollow(e);
+      if (asMouse) {
+        edgeArmed = true;
+        edgeFollow(e);
+      } else if (pointerShown) drawPointer();
     }
     if (captured()) {
       // As the mouse moved, unscaled, as games want it; and a button

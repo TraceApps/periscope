@@ -1,5 +1,5 @@
 {
-  "_doc": "A zoomed desktop under a mouse, one set of cases for every side: test/desktop_view_test.dart (the app), web/tests/pointer-edge.test.mjs (the web console and the browser viewer's copy). push: how far the picture moves in dt seconds with the pointer at, in an area (8% of the shorter side, at least 24 px, is the margin; 20 margins a second at the very edge; a frame counts at most 50 ms; the toolbar over the top edge doesn't stop it: the pointer over the toolbar or its tab still pushes, and so does a mouse gone on past the desktop's edge, over a tab strip, a sidebar or the rest of the page, until it presses there or leaves the window). scroll: a DesktopView of remote in area at zoom, centered on center, after one edge scroll from the pointer at: its origin, whether it moved, and the remote pixel under the pointer.",
+  "_doc": "A zoomed desktop under a mouse, one set of cases for every side: test/desktop_view_test.dart (the app), web/tests/pointer-edge.test.mjs (the web console and the browser viewer's copy). push: how far the picture moves in dt seconds with the pointer at, in an area (8% of the shorter side, at least 24 px, is the margin; 20 margins a second at the very edge; a frame counts at most 50 ms; the toolbar over the top edge doesn't stop it: the pointer over the toolbar or its tab still pushes, and so does a mouse gone on past the desktop's edge, over a tab strip, a sidebar or the rest of the page, the Special Keys bar below it too, until it presses there or leaves the window). pointers: whether a pointer is the mouse (hides the trackpad cursor, pushes the edges); a pen (the app's stylus) points directly where it is, touching or hovering, but isn't. scroll: a DesktopView of remote in area at zoom, centered on center, after one edge scroll from the pointer at: its origin, whether it moved, and the remote pixel under the pointer.",
   "push": [
     { "name": "away from the edges, the picture stays still", "area": [1280, 800], "at": [640, 400], "dt": 0.016, "push": [0, 0] },
     { "name": "at the left edge, full speed right", "area": [1280, 800], "at": [0, 400], "dt": 0.016, "push": [20.48, 0] },
@@ -12,6 +12,12 @@
     { "name": "out over a tab strip and a sidebar, past the top left corner, full speed both ways", "area": [1280, 800], "at": [-300, -80], "dt": 0.016, "push": [20.48, 20.48] },
     { "name": "a stall never makes it jump", "area": [1280, 800], "at": [0, 400], "dt": 1, "push": [64, 0] },
     { "name": "a small window's margin is at least 24 px", "area": [200, 150], "at": [100, 0], "dt": 0.05, "push": [0, 24] }
+  ],
+  "pointers": [
+    { "name": "a mouse is the mouse", "type": "mouse", "buttons": 0, "mouse": true },
+    { "name": "a mouse with a button held is the mouse", "type": "mouse", "buttons": 1, "mouse": true },
+    { "name": "a pen hovering isn't the mouse", "type": "pen", "buttons": 0, "mouse": false },
+    { "name": "a pen touching isn't the mouse", "type": "pen", "buttons": 1, "mouse": false }
   ],
   "scroll": [
     { "name": "inside, nothing moves", "remote": [1920, 1080], "area": [1280, 720], "zoom": 4, "center": [960, 540], "at": [640, 360], "dt": 0.016, "moved": false, "origin": [-1920, -1080], "under": [960, 540] },

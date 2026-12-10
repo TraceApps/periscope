@@ -2733,14 +2733,25 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (_cursorShown) setState(() => _cursorShown = false);
   }
 
-  void _mouseMove(Offset local) {
+  /// A stylus hovering ([pen]) points directly, as its touch does: the
+  /// computer's pointer goes under it, but it isn't the mouse (the trackpad
+  /// cursor stays, following it) and pushes no edge, as the web console's
+  /// and the viewer's (pointsAsMouse).
+  void _mouseMove(Offset local, {bool pen = false}) {
     // Only watching, the drawn pointer is the computer's, where it has it.
     if (!_viewOnly) _mouseAt.value = local;
     // Reaching for the top edge is how the toolbar is asked for.
     if (local.dy < 36) _pokeChrome();
-    _mousePoints(local);
-    _edgeArmed = true;
-    _edgeFollow(local);
+    if (pen) {
+      if (!_viewOnly) {
+        _cursor = _viewport.toRemote(local);
+        if (_cursorShown) setState(() {});
+      }
+    } else {
+      _mousePoints(local);
+      _edgeArmed = true;
+      _edgeFollow(local);
+    }
     final input = _input;
     if (input == null) return;
     input.moveTo(_viewport.toRemote(local));
@@ -5867,7 +5878,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 }
               },
               onPointerHover: (e) {
-                if (!_mouseCaptured) _mouseMove(e.localPosition);
+                if (!_mouseCaptured) {
+                  _mouseMove(
+                    e.localPosition,
+                    pen: !DesktopView.pointsAsMouse(e.kind),
+                  );
+                }
               },
               onPointerSignal: (e) {
                 if (e is PointerScrollEvent && !_mouseCaptured) _onScroll(e);
