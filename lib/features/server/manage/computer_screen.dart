@@ -34,6 +34,7 @@ import 'manage_common.dart';
 import 'computer_bulk.dart';
 import 'share_folder.dart';
 import '../../../core/widgets/ps_select.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -899,26 +900,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ),
                   _ => l.deviceDiagBody,
                 },
-                below: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'off',
-                      label: Text(l.deviceDiagOff),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'hour',
-                      label: Text(l.deviceDiagOn),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'keep',
-                      label: Text(l.deviceDiagKeep),
-                    ),
+                below: PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('off', l.deviceDiagOff),
+                    PillOption<String>('hour', l.deviceDiagOn),
+                    PillOption<String>('keep', l.deviceDiagKeep),
                   ],
-                  selected: <String>{diagnostics},
-                  onSelectionChanged: _busy
+                  value: diagnostics,
+                  onChanged: _busy
                       ? null
-                      : (v) => unawaited(_diagnostics(v.first)),
+                      : (v) => unawaited(_diagnostics(v)),
                 ),
               ),
               // Logs, with Get Logs, as the web's page has it.
@@ -1679,7 +1670,8 @@ class _ShareLinksState extends State<_ShareLinks> {
               if (x['ask'] == false) l.shareLinkNoAsk,
               l.shareLinkMadeBy('${x['by']}'),
             ].join(', '),
-            trailing: TextButton(
+            // A change of state, so a button (outlined), not a link.
+            trailing: OutlinedButton(
               onPressed: () => unawaited(_off('${x['token']}')),
               child: Text(l.shareLinkOff),
             ),

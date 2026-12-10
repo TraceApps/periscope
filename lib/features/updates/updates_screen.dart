@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/settings/settings_store.dart';
-import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/adaptive.dart';
@@ -58,7 +57,7 @@ class UpdatesPanel extends StatelessWidget {
                 title: l.updateCurrentVersion,
                 trailing: Text(
                   updates.displayVersion ?? '…',
-                  style: monoStyle(context, size: 13),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ),

@@ -84,10 +84,7 @@ Future<bool> showTrustDialog(
                       borderRadius: BorderRadius.circular(Tk.radius),
                       border: Border.all(color: c.border),
                     ),
-                    child: SelectableText(
-                      value,
-                      style: monoStyle(ctx, size: 12.5),
-                    ),
+                    child: SelectableText(value, style: monoStyle(ctx)),
                   ),
                   const SizedBox(height: Tk.s3),
                 ],

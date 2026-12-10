@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 /// Add Computer: an install link to run on it, and a wait for it to join.
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
@@ -328,19 +329,13 @@ class _AddComputerState extends State<_AddComputer> {
                   decoration: InputDecoration(labelText: l.addComputerGroup),
                 ),
                 const SizedBox(height: Tk.s2),
-                SegmentedButton<String>(
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'unattended',
-                      label: Text(l.deviceAccessNow),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'ask',
-                      label: Text(l.deviceAccessAsk),
-                    ),
+                PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('unattended', l.deviceAccessNow),
+                    PillOption<String>('ask', l.deviceAccessAsk),
                   ],
-                  selected: <String>{_access},
-                  onSelectionChanged: (v) => setState(() => _access = v.first),
+                  value: _access,
+                  onChanged: (v) => setState(() => _access = v),
                 ),
               ] else ...<Widget>[
                 InstallCommandPicker(url: url!),

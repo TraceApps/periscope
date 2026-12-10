@@ -7,6 +7,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 /// A computer's platform, for its install command.
 enum InstallPlatform { windows, linux }
@@ -83,37 +84,28 @@ class _InstallCommandPickerState extends State<InstallCommandPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SegmentedButton<InstallPlatform>(
-          segments: <ButtonSegment<InstallPlatform>>[
-            ButtonSegment<InstallPlatform>(
-              value: InstallPlatform.windows,
-              label: Text(l.installWindows),
+        PillChoice<InstallPlatform>(
+          options: <PillOption<InstallPlatform>>[
+            PillOption<InstallPlatform>(
+              InstallPlatform.windows,
+              l.installWindows,
             ),
-            ButtonSegment<InstallPlatform>(
-              value: InstallPlatform.linux,
-              label: Text(l.installLinux),
-            ),
+            PillOption<InstallPlatform>(InstallPlatform.linux, l.installLinux),
           ],
-          selected: <InstallPlatform>{_platform},
-          onSelectionChanged: (v) => setState(() {
-            _platform = v.first;
+          value: _platform,
+          onChanged: (v) => setState(() {
+            _platform = v;
             _who = defaultFor(_platform);
           }),
         ),
         const SizedBox(height: Tk.s2),
-        SegmentedButton<InstallFor>(
-          segments: <ButtonSegment<InstallFor>>[
-            ButtonSegment<InstallFor>(
-              value: InstallFor.computer,
-              label: Text(l.installComputer),
-            ),
-            ButtonSegment<InstallFor>(
-              value: InstallFor.me,
-              label: Text(l.installMe),
-            ),
+        PillChoice<InstallFor>(
+          options: <PillOption<InstallFor>>[
+            PillOption<InstallFor>(InstallFor.computer, l.installComputer),
+            PillOption<InstallFor>(InstallFor.me, l.installMe),
           ],
-          selected: <InstallFor>{_who},
-          onSelectionChanged: (v) => setState(() => _who = v.first),
+          value: _who,
+          onChanged: (v) => setState(() => _who = v),
         ),
         const SizedBox(height: Tk.s2),
         Text(

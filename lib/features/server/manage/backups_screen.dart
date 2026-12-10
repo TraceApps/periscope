@@ -18,6 +18,7 @@ import '../periscope_server.dart';
 import 'manage_common.dart';
 import '../strength_meter.dart';
 import '../../backup/recovery_key.dart';
+import '../../../core/widgets/pill_choice.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 
@@ -463,20 +464,17 @@ class _BackupsScreenState extends State<BackupsScreen>
           SettingsRow(
             icon: PsIcons.calendarDots,
             title: l.bkSchedule,
-            below: SegmentedButton<String>(
-              segments: <ButtonSegment<String>>[
-                ButtonSegment<String>(value: 'off', label: Text(l.bkOff)),
-                ButtonSegment<String>(value: 'daily', label: Text(l.bkDaily)),
-                ButtonSegment<String>(value: 'weekly', label: Text(l.bkWeekly)),
-                ButtonSegment<String>(
-                  value: 'monthly',
-                  label: Text(l.bkMonthly),
-                ),
+            below: PillChoice<String>(
+              options: <PillOption<String>>[
+                PillOption<String>('off', l.bkOff),
+                PillOption<String>('daily', l.bkDaily),
+                PillOption<String>('weekly', l.bkWeekly),
+                PillOption<String>('monthly', l.bkMonthly),
               ],
-              selected: <String>{schedule},
-              onSelectionChanged: locked
+              value: schedule,
+              onChanged: locked
                   ? null
-                  : (v) => unawaited(_save(schedule: v.first)),
+                  : (v) => unawaited(_save(schedule: v)),
             ),
           ),
           if (schedule != 'off') ...<Widget>[

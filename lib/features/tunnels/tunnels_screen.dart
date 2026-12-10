@@ -12,6 +12,7 @@ import '../../core/theme/tokens.dart';
 import '../files/downloads.dart';
 import '../hosts/model/host.dart';
 import 'port_forward.dart';
+import '../../core/widgets/pill_choice.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -202,7 +203,7 @@ class _ForwardCardState extends State<_ForwardCard> {
               ),
               child: Text(
                 f.kind.label,
-                style: monoStyle(context, size: 12, color: c.accent),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.accent),
               ),
             ),
             const SizedBox(width: Tk.s3),
@@ -381,17 +382,13 @@ class _ForwardDialogState extends State<_ForwardDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SegmentedButton<ForwardKind>(
-                  segments: <ButtonSegment<ForwardKind>>[
+                PillChoice<ForwardKind>(
+                  options: <PillOption<ForwardKind>>[
                     for (final k in ForwardKind.values)
-                      ButtonSegment<ForwardKind>(
-                        value: k,
-                        label: Text(k.label),
-                      ),
+                      PillOption<ForwardKind>(k, k.label),
                   ],
-                  selected: <ForwardKind>{_kind},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() => _kind = s.first),
+                  value: _kind,
+                  onChanged: (s) => setState(() => _kind = s),
                 ),
                 const SizedBox(height: Tk.s2),
                 Text(help, style: t.bodySmall),

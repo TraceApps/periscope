@@ -254,7 +254,7 @@ class _KeyCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     sshKey.type,
-                    style: monoStyle(context, size: 12, color: c.textSecondary),
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: Tk.s1),
                   SelectableText(
@@ -381,7 +381,7 @@ class _KeyCard extends StatelessWidget {
                 title: Text(h.label),
                 subtitle: Text(
                   '${h.username ?? '?'}@${h.endpoint}',
-                  style: monoStyle(ctx, size: 12.5),
+                  style: monoStyle(ctx),
                 ),
                 onTap: () => Navigator.of(ctx).pop(h),
               ),

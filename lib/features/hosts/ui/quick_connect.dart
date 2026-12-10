@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../sessions/session_manager.dart';
 import '../../vault/vault.dart';
 import '../model/host.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 /// What someone typed to reach a machine: `198.51.100.159`, `desk.local:3390`,
 /// `pi@10.0.0.5`, `rdp://[fe80::1]:3389` and the like.
@@ -332,19 +333,18 @@ class _QuickConnectState extends State<_QuickConnect> {
                     _target == null ? l.quickAddressInvalid : null,
               ),
               const SizedBox(height: Tk.s3),
-              SegmentedButton<Protocol>(
-                segments: <ButtonSegment<Protocol>>[
+              PillChoice<Protocol>(
+                options: <PillOption<Protocol>>[
                   for (final p in <Protocol>[
                     Protocol.rdp,
                     Protocol.vnc,
                     Protocol.ssh,
                   ])
-                    ButtonSegment<Protocol>(value: p, label: Text(p.label)),
+                    PillOption<Protocol>(p, p.label),
                 ],
-                selected: <Protocol>{_protocol},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => setState(() {
-                  _protocol = s.first;
+                value: _protocol,
+                onChanged: (s) => setState(() {
+                  _protocol = s;
                   _protocolChosen = true;
                 }),
               ),
