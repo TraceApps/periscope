@@ -831,10 +831,15 @@ class ChatPreview extends StatelessWidget {
       container: true,
       liveRegion: true,
       label: l.chatPreview(from),
-      child: Material(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const <BoxShadow>[
+            BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8)),
+          ],
+        ),
+        child: Material(
         color: c.surface,
-        elevation: 8,
-        shadowColor: Colors.black54,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: c.borderStrong),
@@ -879,6 +884,7 @@ class ChatPreview extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
