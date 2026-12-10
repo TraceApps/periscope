@@ -158,7 +158,9 @@ class PageHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
                   Expanded(
-                    flex: 2,
+                    // A phone: the title takes what the icons leave, so
+                    // "Computers" isn't broken over two lines.
+                    flex: compact ? 1 : 2,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -181,7 +183,9 @@ class PageHeader extends StatelessWidget {
                     // Level with the title's line on a phone, where they're
                     // icons; with the intro's on a wide page, as the web's.
                     Flexible(
-                      flex: 3,
+                      flex: compact ? 0 : 3,
+                      // Wide: the room they have, so they sit at its end.
+                      fit: compact ? FlexFit.loose : FlexFit.tight,
                       child: Padding(
                         padding: EdgeInsets.only(
                           bottom: compact && line != null ? 22 : 0,
