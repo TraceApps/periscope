@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **"Continue here?" in an app session can be dismissed:** the notice offering a computer handed over through Periscope Help stays up to an hour, and now has an X, as the browser viewer's card does.
 - **A tablet keyboard cover's touchpad clicks where its pointer is,** in the app: a touchpad (such as Samsung's Book Cover Keyboard) or mouse that Android reports as a finger used to click where the trackpad cursor was, so a click only worked after dragging a finger to the spot first, and its right button did nothing. It now points, clicks (left, right and middle) and scrolls as a mouse. In the browser viewer and the web desktop page, the computer's pointer now follows such a touchpad between clicks, where Chrome on Android says it's touch.
 
 ### Changed

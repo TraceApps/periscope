@@ -144,6 +144,29 @@ void main() {
       expect(find.text('Sent.'), findsNothing);
     });
 
+    testWidgets('one that stays a long while has Dismiss, as the viewer\'s handoff card', (t) async {
+      final notices = SessionNotices();
+      var connected = 0;
+      await t.pumpWidget(_app(SessionNoticeView(notices: notices)));
+      notices.showSnackBar(SnackBar(
+        content: const Text('Continue here?'),
+        duration: const Duration(hours: 1),
+        showCloseIcon: true,
+        action: SnackBarAction(label: 'Connect', onPressed: () => connected++),
+      ));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Dismiss'));
+      await t.pumpAndSettle();
+      expect(find.text('Continue here?'), findsNothing);
+      expect(connected, 0);
+      // A short one without it has no X.
+      notices.showSnackBar(const SnackBar(content: Text('Saved.')));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Dismiss'), findsNothing);
+      await t.pump(const Duration(seconds: 4));
+      await t.pumpAndSettle();
+    });
+
     testWidgets('said after the session closed, it goes to the app\'s messages', (t) async {
       late ScaffoldMessengerState messenger;
       await t.pumpWidget(_app(Builder(builder: (context) {
