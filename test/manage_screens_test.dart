@@ -2047,7 +2047,11 @@ void main() {
     await tester.tap(find.text('Deploy'));
     await settle(tester);
     expect(find.text('Linux x86_64'), findsWidgets);
-    expect(find.text('No build on this server'), findsOneWidget);
+    // A missing build says where to put it, as the web's.
+    expect(
+      find.textContaining('No build on this server. Put ', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Office rollout'), findsOneWidget);
     expect(find.textContaining('3 of 10 computers added'), findsOneWidget);
     // As the web's Deploy: the day a build was made, Update All and New
@@ -2061,12 +2065,14 @@ void main() {
     expect(find.textContaining('http://srv/join/k1'), findsOneWidget);
     // As the web console's: each computer behind has its own Update, and a
     // turned-off key stays out of the way until asked for.
-    expect(find.widgetWithText(TextButton, 'Update'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Update'), findsOneWidget);
+    // Turn Off at the top right of each key, outlined.
+    expect(find.widgetWithText(OutlinedButton, 'Turn Off'), findsWidgets);
     expect(find.text('Old rollout'), findsNothing);
     await tester.tap(find.text('Show 1 Turned Off'));
     await settle(tester);
     expect(find.text('Old rollout'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Update'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Update'));
     await settle(tester);
     expect(fake.changes.last, (
       'POST',

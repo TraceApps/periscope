@@ -32,3 +32,9 @@ test('an Activity row\'s extras: Undone, From, then the time', () => {
   assert.deepEqual(activityExtras({ undone: true, ip: '192.0.2.4' }, '1:32 AM'), ['Undone', 'from 192.0.2.4', '1:32 AM']);
   assert.deepEqual(activityExtras({}, '1:32 AM'), ['1:32 AM']);
 });
+
+test("a deploy key's group allows what the server does (1 to 40 characters, devices.rs)", async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/pages/Deploy.svelte', import.meta.url), 'utf8');
+  assert.match(src, /id="key-group"[^>]*maxlength="40"/);
+});
