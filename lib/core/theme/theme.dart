@@ -359,9 +359,10 @@ ThemeData buildTheme(
       elevation: 0,
       titleTextStyle: r(TypeRoles.title, ps.textPrimary),
       contentTextStyle: r(TypeRoles.body, ps.textSecondary),
+      // The stronger edge, as the web console's dialogs and menus.
       shape: RoundedRectangleBorder(
         borderRadius: radiusLg,
-        side: BorderSide(color: ps.border),
+        side: BorderSide(color: ps.borderStrong),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -388,7 +389,7 @@ ThemeData buildTheme(
       menuPadding: const EdgeInsets.symmetric(vertical: Tk.s1),
       shape: RoundedRectangleBorder(
         borderRadius: card,
-        side: BorderSide(color: ps.border),
+        side: BorderSide(color: ps.borderStrong),
       ),
     ),
     menuTheme: MenuThemeData(
@@ -400,7 +401,7 @@ ThemeData buildTheme(
         shape: WidgetStatePropertyAll<OutlinedBorder>(
           RoundedRectangleBorder(
             borderRadius: card,
-            side: BorderSide(color: ps.border),
+            side: BorderSide(color: ps.borderStrong),
           ),
         ),
       ),
