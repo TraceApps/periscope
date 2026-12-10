@@ -204,7 +204,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          TextField(
+          LabeledField(label: label, child: TextField(
             controller: _text,
             autofocus: true,
             obscureText: password && !_reveal,
@@ -215,7 +215,6 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              labelText: label,
               helperText: pair ? l.agentAuthPairEnter : null,
               helperMaxLines: 3,
               errorText: wrong && !_sent ? error : null,
@@ -232,7 +231,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
                     )
                   : null,
             ),
-          ),
+          )),
           if (password)
             CheckboxListTile(
               value: _remember,

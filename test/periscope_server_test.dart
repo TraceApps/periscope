@@ -26,6 +26,7 @@ import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'field_finder.dart';
 
 /// A Periscope Server with one account and two computers, one on.
 class _Server {
@@ -763,22 +764,23 @@ void main() {
     }
     final asked = fake.requests.map((r) => r.url.toString()).toList();
     expect(asked, contains('http://srv:8090/api/setup'));
+    await tester.ensureVisible(find.text('Set Up This New Server'));
     await tester.tap(find.text('Set Up This New Server'));
     await tester.pumpAndSettle();
     // The code came with the link: said, as the web's setup page, with
     // Change to see or type it.
     expect(find.text('The setup code came with the link.'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Setup Code'), findsNothing);
+    expect(fieldNamed('Setup Code'), findsNothing);
     expect(
       tester
-          .widget<TextField>(find.widgetWithText(TextField, 'Your Name'))
+          .widget<TextField>(fieldNamed('Your Name'))
           .autofocus,
       isTrue,
     );
     await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
     final code = tester.widget<TextField>(
-      find.widgetWithText(TextField, 'Setup Code'),
+      fieldNamed('Setup Code'),
     );
     expect(code.controller!.text, 'K7Q2M-X9PDA-3RT8C');
     // Where it is, as the web's page says it.
@@ -846,6 +848,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await until(find.text('Set Up This New Server'));
     await tester.ensureVisible(find.text('Set Up This New Server'));
+    await tester.ensureVisible(find.text('Set Up This New Server'));
     await tester.tap(find.text('Set Up This New Server'));
     await tester.pumpAndSettle();
     // Plain http to an address on the internet: said, as the web's page
@@ -861,7 +864,7 @@ void main() {
     // No code: asked for before any file.
     await tester.tap(find.text('Change'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Setup Code'), '');
+    await tester.enterText(fieldNamed('Setup Code'), '');
     await tester.ensureVisible(find.text('Restore from a Backup Instead'));
     await tester.tap(find.text('Restore from a Backup Instead'));
     await tester.pumpAndSettle();
@@ -870,7 +873,7 @@ void main() {
 
     // A locked backup: its passphrase asked for, and again when wrong.
     await tester.enterText(
-      find.widgetWithText(TextField, 'Setup Code'),
+      fieldNamed('Setup Code'),
       'k7q2m-x9pda-3rt8c',
     );
     await tester.ensureVisible(find.text('Restore from a Backup Instead'));
@@ -883,7 +886,7 @@ void main() {
       null,
       'age-encryption.org/v1',
     ));
-    final unlock = find.widgetWithText(TextField, 'Passphrase');
+    final unlock = fieldNamed('Passphrase');
     await tester.enterText(unlock, 'wrong');
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Restore'));

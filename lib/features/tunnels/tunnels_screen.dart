@@ -393,17 +393,16 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                 const SizedBox(height: Tk.s2),
                 Text(help, style: t.bodySmall),
                 const SizedBox(height: Tk.s3),
-                TextFormField(
+                LabeledField(label: _kind == ForwardKind.remote
+                        ? context.l10n.tunnelsPortServer
+                        : context.l10n.tunnelsPortDevice, child: TextFormField(
                   controller: _listen,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: _kind == ForwardKind.remote
-                        ? context.l10n.tunnelsPortServer
-                        : context.l10n.tunnelsPortDevice,
                   ),
                   validator: _portValidator,
                   onChanged: (_) => setState(() => _duplicate = false),
-                ),
+                )),
                 // Listening here below 1024: said before it fails with
                 // "Permission denied".
                 if (_kind != ForwardKind.remote &&
@@ -414,23 +413,21 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                   ),
                 if (_kind != ForwardKind.dynamic) ...<Widget>[
                   const SizedBox(height: Tk.s3),
-                  TextFormField(
+                  LabeledField(label: context.l10n.tunnelsTargetHost, child: TextFormField(
                     controller: _host,
                     autocorrect: false,
                     decoration: InputDecoration(
-                      labelText: context.l10n.tunnelsTargetHost,
                     ),
                     validator: (v) => tunnelTargetProblem(v ?? '', context.l10n),
-                  ),
+                  )),
                   const SizedBox(height: Tk.s3),
-                  TextFormField(
+                  LabeledField(label: context.l10n.tunnelsTargetPort, child: TextFormField(
                     controller: _port,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: context.l10n.tunnelsTargetPort,
                     ),
                     validator: _portValidator,
-                  ),
+                  )),
                 ],
                 if (_duplicate)
                   Padding(

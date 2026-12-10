@@ -141,12 +141,12 @@ Future<String?> _askLabel(
 
         return AlertDialog(
           title: DialogTitle(title),
-          content: TextField(
+          content: LabeledField(label: context.l10n.keysName, child: TextField(
             controller: controller,
             autofocus: true,
-            decoration: InputDecoration(labelText: context.l10n.keysName),
+            decoration: InputDecoration(),
             onSubmitted: (_) => submit(),
-          ),
+          )),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -452,13 +452,13 @@ class _ImportDialogState extends State<_ImportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              TextField(
+              LabeledField(label: context.l10n.keysName, child: TextField(
                 controller: _label,
-                decoration: InputDecoration(labelText: context.l10n.keysName),
+                decoration: InputDecoration(),
                 onChanged: (_) => setState(() {}),
-              ),
+              )),
               const SizedBox(height: Tk.s3),
-              TextField(
+              LabeledField(label: context.l10n.keysPrivateKey, child: TextField(
                 controller: _pem,
                 minLines: 6,
                 maxLines: 10,
@@ -466,12 +466,11 @@ class _ImportDialogState extends State<_ImportDialog> {
                 enableSuggestions: false,
                 style: monoStyle(context, size: 12),
                 decoration: InputDecoration(
-                  labelText: context.l10n.keysPrivateKey,
                   hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
                   alignLabelWithHint: true,
                 ),
                 onChanged: (_) => setState(() {}),
-              ),
+              )),
               const SizedBox(height: Tk.s2),
               TextButton.icon(
                 onPressed: _pick,

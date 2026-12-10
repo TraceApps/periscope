@@ -932,18 +932,24 @@ class _EmailDialogState extends State<_EmailDialog> {
                 Text(l.adminEmailLocked),
                 const SizedBox(height: Tk.s3),
               ],
-              TextField(
-                controller: _host,
-                enabled: !_locked,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminEmailHost),
+              LabeledField(
+                label: l.adminEmailHost,
+                child: TextField(
+                  controller: _host,
+                  enabled: !_locked,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: InputDecoration(),
+                ),
               ),
-              TextField(
-                controller: _port,
-                enabled: !_locked,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l.adminEmailPort),
+              LabeledField(
+                label: l.adminEmailPort,
+                child: TextField(
+                  controller: _port,
+                  enabled: !_locked,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(),
+                ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -956,11 +962,14 @@ class _EmailDialogState extends State<_EmailDialog> {
                       },
                 title: Text(l.adminEmailSecure),
               ),
-              TextField(
-                controller: _user,
-                enabled: !_locked,
-                autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminEmailUser),
+              LabeledField(
+                label: l.adminEmailUser,
+                child: TextField(
+                  controller: _user,
+                  enabled: !_locked,
+                  autocorrect: false,
+                  decoration: InputDecoration(),
+                ),
               ),
               const SizedBox(height: Tk.s2),
               if (_changingPass) ...<Widget>[
@@ -984,13 +993,13 @@ class _EmailDialogState extends State<_EmailDialog> {
                       ),
                   ],
                 ),
-              TextField(
-                controller: _from,
-                enabled: !_locked,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: l.adminEmailFrom,
-                  hintText: l.adminEmailFromHint,
+              LabeledField(
+                label: l.adminEmailFrom,
+                child: TextField(
+                  controller: _from,
+                  enabled: !_locked,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(hintText: l.adminEmailFromHint),
                 ),
               ),
               if (!_locked) ...<Widget>[
@@ -998,13 +1007,14 @@ class _EmailDialogState extends State<_EmailDialog> {
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: TextField(
-                        controller: _to,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(
-                          labelText: l.adminEmailTestTo,
+                      child: LabeledField(
+                        label: l.adminEmailTestTo,
+                        child: TextField(
+                          controller: _to,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        onChanged: (_) => setState(() {}),
                       ),
                     ),
                     const SizedBox(width: Tk.s2),
@@ -1209,76 +1219,90 @@ class _ProviderDialogState extends State<_ProviderDialog> {
             children: <Widget>[
               Text(l.adminSsoRegisterFirst),
               const SizedBox(height: Tk.s3),
-              TextField(
-                controller: _redirect,
-                readOnly: true,
-                // The whole address shows, to check it against the
-                // provider's (wrapped on a phone, never cut off).
-                minLines: 1,
-                maxLines: null,
-                style: monoStyle(context, size: 12),
-                decoration: InputDecoration(
-                  labelText: l.adminSsoRedirect,
-                  suffixIcon: IconButton(
-                    tooltip: l.manageCopy,
-                    icon: const Icon(PsIcons.copy, size: 20),
-                    onPressed: () =>
-                        unawaited(copyText(context, widget.redirect)),
+              LabeledField(
+                label: l.adminSsoRedirect,
+                child: TextField(
+                  controller: _redirect,
+                  readOnly: true,
+                  // The whole address shows, to check it against the
+                  // provider's (wrapped on a phone, never cut off).
+                  minLines: 1,
+                  maxLines: null,
+                  style: monoStyle(context, size: 12),
+                  decoration: InputDecoration(
+                    suffixIcon: IconButton(
+                      tooltip: l.manageCopy,
+                      icon: const Icon(PsIcons.copy, size: 20),
+                      onPressed: () =>
+                          unawaited(copyText(context, widget.redirect)),
+                    ),
                   ),
                 ),
               ),
               if (_adding) ...<Widget>[
                 const SizedBox(height: Tk.s3),
-                DropdownButtonFormField<String>(
-                  initialValue: _preset,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  decoration: InputDecoration(labelText: l.adminSsoPreset),
-                  items: <DropdownMenuItem<String>>[
-                    for (final (name, _) in ssoPresets)
-                      DropdownMenuItem<String>(
-                        value: name,
-                        child: Text(
-                          name == ssoPresetOther ? l.adminSsoPresetOther : name,
+                LabeledField(
+                  label: l.adminSsoPreset,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _preset,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    decoration: InputDecoration(),
+                    items: <DropdownMenuItem<String>>[
+                      for (final (name, _) in ssoPresets)
+                        DropdownMenuItem<String>(
+                          value: name,
+                          child: Text(
+                            name == ssoPresetOther
+                                ? l.adminSsoPresetOther
+                                : name,
+                          ),
                         ),
-                      ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (v) => setState(() {
-                          _preset = v ?? _preset;
-                          _name.text = ssoNameAfterPick(_name.text, _preset);
-                        }),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() {
+                            _preset = v ?? _preset;
+                            _name.text = ssoNameAfterPick(_name.text, _preset);
+                          }),
+                  ),
                 ),
               ],
               const SizedBox(height: Tk.s3),
-              TextField(
-                controller: _name,
-                maxLength: 40,
-                decoration: InputDecoration(
-                  labelText: l.adminSsoName,
-                  hintText: 'Authentik',
-                  helperText: l.adminSsoNameHint(
-                    _name.text.trim().isEmpty ? '…' : _name.text,
+              LabeledField(
+                label: l.adminSsoName,
+                child: TextField(
+                  controller: _name,
+                  maxLength: 40,
+                  decoration: InputDecoration(
+                    hintText: 'Authentik',
+                    helperText: l.adminSsoNameHint(
+                      _name.text.trim().isEmpty ? '…' : _name.text,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: Tk.s3),
-              TextField(
-                controller: _issuer,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l.adminSsoIssuer,
-                  hintText: ssoPresetExample(_preset),
-                  helperText: l.adminSsoIssuerHint,
-                  helperMaxLines: 4,
+              LabeledField(
+                label: l.adminSsoIssuer,
+                child: TextField(
+                  controller: _issuer,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    hintText: ssoPresetExample(_preset),
+                    helperText: l.adminSsoIssuerHint,
+                    helperMaxLines: 4,
+                  ),
                 ),
               ),
               const SizedBox(height: Tk.s3),
-              TextField(
-                controller: _clientId,
-                autocorrect: false,
-                decoration: InputDecoration(labelText: l.adminSsoClientId),
+              LabeledField(
+                label: l.adminSsoClientId,
+                child: TextField(
+                  controller: _clientId,
+                  autocorrect: false,
+                  decoration: InputDecoration(),
+                ),
               ),
               const SizedBox(height: Tk.s3),
               PasswordField(
@@ -1308,29 +1332,34 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const SizedBox(height: Tk.s2),
-                  TextField(
-                    controller: _scopes,
-                    autocorrect: false,
-                    decoration: InputDecoration(labelText: l.adminSsoScopes),
-                  ),
-                  const SizedBox(height: Tk.s3),
-                  TextField(
-                    controller: _claim,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: l.adminSsoAdminClaim,
-                      hintText: 'groups',
+                  LabeledField(
+                    label: l.adminSsoScopes,
+                    child: TextField(
+                      controller: _scopes,
+                      autocorrect: false,
+                      decoration: InputDecoration(),
                     ),
                   ),
                   const SizedBox(height: Tk.s3),
-                  TextField(
-                    controller: _value,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: l.adminSsoAdminValue,
-                      hintText: 'periscope-admins',
-                      helperText: l.adminSsoAdminHint,
-                      helperMaxLines: 3,
+                  LabeledField(
+                    label: l.adminSsoAdminClaim,
+                    child: TextField(
+                      controller: _claim,
+                      autocorrect: false,
+                      decoration: InputDecoration(hintText: 'groups'),
+                    ),
+                  ),
+                  const SizedBox(height: Tk.s3),
+                  LabeledField(
+                    label: l.adminSsoAdminValue,
+                    child: TextField(
+                      controller: _value,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        hintText: 'periscope-admins',
+                        helperText: l.adminSsoAdminHint,
+                        helperMaxLines: 3,
+                      ),
                     ),
                   ),
                   _switch(

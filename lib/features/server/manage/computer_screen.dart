@@ -1739,17 +1739,17 @@ class _LinkDialogState extends State<_LinkDialog> {
           children: <Widget>[
             Text(l.shareLinkDialogBody),
             const SizedBox(height: Tk.s4),
-            PsSelect<int>(
+            LabeledField(label: l.shareLinkWorksFor, child: PsSelect<int>(
               value: _minutes,
-              decoration: InputDecoration(labelText: l.shareLinkWorksFor),
+              decoration: InputDecoration(),
               options: <(int, String)>[
                 for (final e in options.entries) (e.key, e.value),
               ],
               onChanged: (v) => setState(() => _minutes = v),
-            ),
+            )),
             const SizedBox(height: Tk.s3),
             // As the web console's: how many times it may open, or any.
-            TextField(
+            LabeledField(label: l.shareLinkOpens, child: TextField(
               controller: _uses,
               keyboardType: TextInputType.number,
               inputFormatters: <TextInputFormatter>[
@@ -1757,10 +1757,9 @@ class _LinkDialogState extends State<_LinkDialog> {
                 LengthLimitingTextInputFormatter(4),
               ],
               decoration: InputDecoration(
-                labelText: l.shareLinkOpens,
                 hintText: l.shareLinkAnyNumber,
               ),
-            ),
+            )),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.shareLinkAsk),

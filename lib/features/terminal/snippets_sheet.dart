@@ -277,14 +277,14 @@ class _SnippetEditorState extends State<_SnippetEditor> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
+              LabeledField(label: l.snippetsName, child: TextField(
                 controller: _name,
                 autofocus: widget.existing == null,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: l.snippetsName),
-              ),
+                decoration: InputDecoration(),
+              )),
               const SizedBox(height: Tk.s3),
-              TextField(
+              LabeledField(label: l.snippetsCommand, child: TextField(
                 controller: _command,
                 autocorrect: false,
                 enableSuggestions: false,
@@ -292,10 +292,9 @@ class _SnippetEditorState extends State<_SnippetEditor> {
                 maxLines: 6,
                 style: monoStyle(context, size: 14),
                 decoration: InputDecoration(
-                  labelText: l.snippetsCommand,
                   hintText: l.snippetsCommandHint,
                 ),
-              ),
+              )),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.snippetsRun),

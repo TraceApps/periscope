@@ -397,7 +397,10 @@ class DialogTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = PsColors.of(context);
+    // Without the app's theme (a test, an early prompt): Material's.
+    final muted =
+        Theme.of(context).extension<PsColors>()?.textSecondary ??
+        Theme.of(context).colorScheme.onSurfaceVariant;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -414,7 +417,7 @@ class DialogTitle extends StatelessWidget {
             // Material's own word, so a dialog shown where the app's
             // strings aren't (a test, an early prompt) still has it.
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            icon: Icon(PsIcons.x, color: c.textSecondary),
+            icon: Icon(PsIcons.x, color: muted),
             visualDensity: VisualDensity.compact,
             onPressed: onClose ?? () => Navigator.of(context).maybePop(),
           ),
@@ -443,10 +446,12 @@ class LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = PsColors.of(context);
+    final color =
+        Theme.of(context).extension<PsColors>()?.textPrimary ??
+        Theme.of(context).colorScheme.onSurface;
     final text = Text(
       label,
-      style: TypeRoles.meta.style(c.textPrimary, weight: FontWeight.w600),
+      style: TypeRoles.meta.style(color, weight: FontWeight.w600),
     );
     return MergeSemantics(
       child: Column(

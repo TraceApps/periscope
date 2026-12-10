@@ -256,23 +256,23 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     return <Widget>[
       Text(l.getHelpIntro, style: t.bodyLarge?.copyWith(color: c.textSecondary)),
       const SizedBox(height: Tk.s5),
-      TextField(
+      LabeledField(label: l.helpCodeField, child: TextField(
         controller: _code,
         keyboardType: TextInputType.number,
         autofocus: true,
         inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')), LengthLimitingTextInputFormatter(11)],
         style: monoStyle(context, size: 22).copyWith(letterSpacing: 3),
-        decoration: InputDecoration(labelText: l.helpCodeField, hintText: '000 000 000'),
+        decoration: InputDecoration(hintText: '000 000 000'),
         textInputAction: TextInputAction.next,
-      ),
+      )),
       const SizedBox(height: Tk.s3),
-      TextField(
+      LabeledField(label: l.getHelpServer, child: TextField(
         controller: _server,
         keyboardType: TextInputType.url,
         autocorrect: false,
-        decoration: InputDecoration(labelText: l.getHelpServer, hintText: l.getHelpServerHint),
+        decoration: InputDecoration(hintText: l.getHelpServerHint),
         onSubmitted: (_) => go(),
-      ),
+      )),
       _error(context),
       const SizedBox(height: Tk.s4),
       Align(

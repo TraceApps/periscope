@@ -3444,15 +3444,15 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: DialogTitle(widget.title),
-      content: TextField(
+      content: LabeledField(label: l.hostsGroupName, child: TextField(
         controller: _name,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         // As a computer's group (the web console's field too).
         maxLength: 40,
-        decoration: InputDecoration(labelText: l.hostsGroupName),
+        decoration: InputDecoration(),
         onSubmitted: (v) => Navigator.of(context).pop(v),
-      ),
+      )),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

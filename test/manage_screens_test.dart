@@ -42,6 +42,7 @@ import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'field_finder.dart';
 
 /// A server as the real one answers (shapes from its API), recording what
 /// was changed.
@@ -2149,20 +2150,20 @@ void main() {
     expect(find.text('Download Backup'), findsOneWidget);
     final download = find.widgetWithText(FilledButton, 'Download');
     // Too short for a file holding every password hash, even typed twice.
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase (Optional)'), 'tröt horse');
+    await tester.enterText(fieldNamed('Passphrase (Optional)'), 'tröt horse');
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse');
+    await tester.enterText(fieldNamed('Passphrase Again'), 'tröt horse');
     await settle(tester);
     expect(find.textContaining('At least 12 characters'), findsOneWidget);
     expect(tester.widget<FilledButton>(download).onPressed, isNull);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase (Optional)'), 'tröt horse battery');
+    await tester.enterText(fieldNamed('Passphrase (Optional)'), 'tröt horse battery');
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'trot horse battery');
+    await tester.enterText(fieldNamed('Passphrase Again'), 'trot horse battery');
     await settle(tester);
     // Not until both match.
     expect(find.text("The passphrases don't match."), findsOneWidget);
     expect(tester.widget<FilledButton>(download).onPressed, isNull);
-    await tester.enterText(find.widgetWithText(TextField, 'Passphrase Again'), 'tröt horse battery');
+    await tester.enterText(fieldNamed('Passphrase Again'), 'tröt horse battery');
     await settle(tester);
     await tester.tap(download);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
@@ -2464,7 +2465,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    final redirect = find.widgetWithText(TextField, 'Redirect Address');
+    final redirect = fieldNamed('Redirect Address');
     expect(
       tester.widget<TextField>(redirect).controller!.text,
       'http://srv/auth/oidc/callback',
@@ -2472,7 +2473,7 @@ void main() {
     expect(tester.widget<TextField>(redirect).readOnly, isTrue);
     expect(find.byTooltip('Copy'), findsOneWidget);
     // Authentik to start with, named after it.
-    final name = find.widgetWithText(TextField, 'Name (on the Button)');
+    final name = fieldNamed('Name (on the Button)');
     expect(tester.widget<TextField>(name).controller!.text, 'Authentik');
     expect(find.text('People see "Sign in with Authentik".'), findsOneWidget);
     // Link by Verified Email says what it means now (its meaning changed).
@@ -2485,7 +2486,7 @@ void main() {
       findsOneWidget,
     );
     // Scopes, the admin claim and On are under More, as on the web.
-    expect(find.widgetWithText(TextField, 'Scopes'), findsNothing);
+    expect(fieldNamed('Scopes'), findsNothing);
     // Another provider: its name and example address.
     final preset = find.byType(DropdownButtonFormField<String>);
     expect(
@@ -2497,24 +2498,24 @@ void main() {
     await tester.tap(find.text('Google').last);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(name).controller!.text, 'Google');
-    final issuer = find.widgetWithText(TextField, 'Issuer Address');
+    final issuer = fieldNamed('Issuer Address');
     expect(
       tester.widget<TextField>(issuer).decoration!.hintText,
       'https://accounts.google.com',
     );
     await tester.enterText(issuer, 'https://accounts.google.com');
     await tester.enterText(
-      find.widgetWithText(TextField, 'Client ID'),
+      fieldNamed('Client ID'),
       'periscope-app',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Client Secret'),
+      fieldNamed('Client Secret'),
       's3cret',
     );
     await tester.ensureVisible(find.text('More'));
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Scopes'), findsOneWidget);
+    expect(fieldNamed('Scopes'), findsOneWidget);
     expect(
       find.text('Off hides its button, and keeps everything else.'),
       findsOneWidget,
@@ -2544,7 +2545,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('noreply@example.com'));
     await tester.pumpAndSettle();
-    final hostField = find.widgetWithText(TextField, 'SMTP Server');
+    final hostField = fieldNamed('SMTP Server');
     expect(find.text('Password: ••••••••'), findsOneWidget);
     await tester.enterText(hostField, 'mail.elsewhere.example');
     await tester.pump();
@@ -2555,7 +2556,7 @@ void main() {
     await tester.pump();
     expect(find.text('Password: ••••••••'), findsOneWidget);
     // Another port, or TLS turned on or off: asked again too.
-    final portField = find.widgetWithText(TextField, 'Port');
+    final portField = fieldNamed('Port');
     await tester.enterText(portField, '25');
     await tester.pump();
     expect(find.text('Password: ••••••••'), findsNothing);
@@ -2570,7 +2571,7 @@ void main() {
     expect(find.text('Password: ••••••••'), findsOneWidget);
     await tester.enterText(hostField, 'mail.elsewhere.example');
     await tester.pump();
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'typed-again');
+    await tester.enterText(fieldNamed('Password'), 'typed-again');
     await tester.tap(find.text('Save'));
     await settle(tester);
     final put = fake.changes.lastWhere((c) => c.$2 == '/api/email');

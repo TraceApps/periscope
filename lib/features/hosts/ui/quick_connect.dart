@@ -13,6 +13,7 @@ import '../../vault/vault.dart';
 import '../model/host.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// What someone typed to reach a machine: `198.51.100.159`, `desk.local:3390`,
 /// `pi@10.0.0.5`, `rdp://[fe80::1]:3389` and the like.
@@ -313,20 +314,19 @@ class _QuickConnectState extends State<_QuickConnect> {
               const SizedBox(height: Tk.s2),
               Text(l.quickIntro, style: t.bodyMedium),
               const SizedBox(height: Tk.s4),
-              TextFormField(
+              LabeledField(label: l.editorAddress, child: TextFormField(
                 controller: _address,
                 autofocus: widget.initial.isEmpty,
                 autocorrect: false,
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: l.editorAddress,
                   hintText: l.quickAddressHint,
                   prefixIcon: const Icon(PsIcons.mapPin, size: 20),
                 ),
                 validator: (v) =>
                     _target == null ? l.quickAddressInvalid : null,
-              ),
+              )),
               const SizedBox(height: Tk.s3),
               PillChoice<Protocol>(
                 options: <PillOption<Protocol>>[
@@ -345,7 +345,7 @@ class _QuickConnectState extends State<_QuickConnect> {
               ),
               const SizedBox(height: Tk.s3),
               if (needsUser) ...<Widget>[
-                TextFormField(
+                LabeledField(label: l.editorUsername, child: TextFormField(
                   controller: _username,
                   autocorrect: false,
                   autofocus: widget.initial.isNotEmpty,
@@ -356,7 +356,6 @@ class _QuickConnectState extends State<_QuickConnect> {
                     if (_protocol == Protocol.ssh) _connect();
                   },
                   decoration: InputDecoration(
-                    labelText: l.editorUsername,
                     prefixIcon: const Icon(
                       PsIcons.userRectangle,
                       size: 20,
@@ -366,7 +365,7 @@ class _QuickConnectState extends State<_QuickConnect> {
                       (v ?? '').trim().isEmpty && _target?.username == null
                       ? l.quickNeedsUser
                       : null,
-                ),
+                )),
                 const SizedBox(height: Tk.s3),
               ],
               if (_protocol != Protocol.ssh) ...<Widget>[
@@ -384,14 +383,13 @@ class _QuickConnectState extends State<_QuickConnect> {
                 onChanged: (v) => setState(() => _save = v),
               ),
               if (_save) ...<Widget>[
-                TextFormField(
+                LabeledField(label: l.editorName, child: TextFormField(
                   controller: _label,
                   decoration: InputDecoration(
-                    labelText: l.editorName,
                     hintText: _target?.address,
                     prefixIcon: const Icon(PsIcons.identificationBadge, size: 20),
                   ),
-                ),
+                )),
                 const SizedBox(height: Tk.s3),
               ],
               const SizedBox(height: Tk.s3),

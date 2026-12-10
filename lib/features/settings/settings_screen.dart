@@ -2200,17 +2200,19 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
               children: <Widget>[
                 Expanded(
                   flex: 5,
-                  child: TextField(
-                    controller: _hex,
-                    maxLength: 7,
-                    autocorrect: false,
-                    style: monoStyle(context, size: 14),
-                    decoration: InputDecoration(
-                      labelText: l.settingsHex,
-                      counterText: '',
-                      hintText: '#RRGGBB',
+                  child: LabeledField(
+                    label: l.settingsHex,
+                    child: TextField(
+                      controller: _hex,
+                      maxLength: 7,
+                      autocorrect: false,
+                      style: monoStyle(context, size: 14),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: '#RRGGBB',
+                      ),
+                      onChanged: _typedHex,
                     ),
-                    onChanged: _typedHex,
                   ),
                 ),
                 const SizedBox(width: Tk.s3),
@@ -2222,16 +2224,16 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
                   if (i > 0) const SizedBox(width: Tk.s2),
                   Expanded(
                     flex: 3,
-                    child: TextField(
-                      controller: _rgb[i],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      maxLength: 3,
-                      decoration: InputDecoration(
-                        labelText: i == 0 ? '${l.settingsRgb} $name' : name,
-                        counterText: '',
+                    child: LabeledField(
+                      label: i == 0 ? '${l.settingsRgb} $name' : name,
+                      child: TextField(
+                        controller: _rgb[i],
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        maxLength: 3,
+                        decoration: InputDecoration(counterText: ''),
+                        onChanged: (v) => _typedChannel(i, v),
                       ),
-                      onChanged: (v) => _typedChannel(i, v),
                     ),
                   ),
                 ],

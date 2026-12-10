@@ -367,16 +367,22 @@ class _NewKeyState extends State<_NewKey> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               if (made == null) ...<Widget>[
-                TextField(
-                  controller: _name,
-                  autofocus: true,
-                  maxLength: 60,
-                  decoration: InputDecoration(labelText: l.deployKeyName),
+                LabeledField(
+                  label: l.deployKeyName,
+                  child: TextField(
+                    controller: _name,
+                    autofocus: true,
+                    maxLength: 60,
+                    decoration: InputDecoration(),
+                  ),
                 ),
-                TextField(
-                  controller: _group,
-                  maxLength: 40,
-                  decoration: InputDecoration(labelText: l.deployKeyGroup),
+                LabeledField(
+                  label: l.deployKeyGroup,
+                  child: TextField(
+                    controller: _group,
+                    maxLength: 40,
+                    decoration: InputDecoration(),
+                  ),
                 ),
                 const SizedBox(height: Tk.s2),
                 PillChoice<String>(
@@ -388,24 +394,27 @@ class _NewKeyState extends State<_NewKey> {
                   onChanged: (v) => setState(() => _access = v),
                 ),
                 const SizedBox(height: Tk.s3),
-                TextField(
-                  controller: _uses,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: l.deployKeyMaxUses,
-                    hintText: l.shareLinkAnyNumber,
+                LabeledField(
+                  label: l.deployKeyMaxUses,
+                  child: TextField(
+                    controller: _uses,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(hintText: l.shareLinkAnyNumber),
                   ),
                 ),
-                PsSelect<int>(
-                  value: _days ?? 0,
-                  decoration: InputDecoration(labelText: l.deployKeyWorksFor),
-                  options: <(int, String)>[
-                    (1, l.deployKeyDaysOption(1)),
-                    (7, l.deployKeyDaysOption(7)),
-                    (30, l.deployKeyDaysOption(30)),
-                    (0, l.deployKeyUntilOff),
-                  ],
-                  onChanged: (v) => setState(() => _days = v == 0 ? null : v),
+                LabeledField(
+                  label: l.deployKeyWorksFor,
+                  child: PsSelect<int>(
+                    value: _days ?? 0,
+                    decoration: InputDecoration(),
+                    options: <(int, String)>[
+                      (1, l.deployKeyDaysOption(1)),
+                      (7, l.deployKeyDaysOption(7)),
+                      (30, l.deployKeyDaysOption(30)),
+                      (0, l.deployKeyUntilOff),
+                    ],
+                    onChanged: (v) => setState(() => _days = v == 0 ? null : v),
+                  ),
                 ),
               ] else ...<Widget>[
                 Text(

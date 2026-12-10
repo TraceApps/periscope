@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../theme/tokens.dart';
+import 'page_parts.dart';
 
 /// Password input with a reveal toggle.
 ///
@@ -40,7 +41,7 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    return TextFormField(
+    return LabeledField(label: widget.labelText ?? context.l10n.editorPassword, child: TextFormField(
       controller: widget.controller,
       obscureText: _obscured,
       autofocus: widget.autofocus,
@@ -49,7 +50,6 @@ class _PasswordFieldState extends State<PasswordField> {
       autocorrect: false,
       enableSuggestions: false,
       decoration: InputDecoration(
-        labelText: widget.labelText ?? context.l10n.editorPassword,
         hintText: widget.hintText,
         helperText: widget.helperText,
         helperMaxLines: 2,
@@ -68,6 +68,6 @@ class _PasswordFieldState extends State<PasswordField> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

@@ -1129,18 +1129,17 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
                       style: monoStyle(context, size: 14),
                     ),
                     const SizedBox(height: Tk.s3),
-                    TextField(
+                    LabeledField(label: l.serverTwoStepCode, child: TextField(
                       controller: _code,
                       autofocus: true,
                       enabled: !_busy,
                       keyboardType: TextInputType.number,
                       autofillHints: const <String>[AutofillHints.oneTimeCode],
                       decoration: InputDecoration(
-                        labelText: l.serverTwoStepCode,
                         hintText: '123456',
                       ),
                       onSubmitted: (_) => unawaited(_confirm()),
-                    ),
+                    )),
                     if (_error != null) ...<Widget>[
                       const SizedBox(height: Tk.s3),
                       Text(

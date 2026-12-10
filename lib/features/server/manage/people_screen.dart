@@ -326,12 +326,14 @@ class _InviteDialogState extends State<_InviteDialog> {
                 ),
                 if (_canEmail) ...<Widget>[
                   const SizedBox(height: Tk.s3),
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      labelText: l.peopleInviteEmail,
-                      helperText: l.peopleInviteEmailHint,
+                  LabeledField(
+                    label: l.peopleInviteEmail,
+                    child: TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        helperText: l.peopleInviteEmailHint,
+                      ),
                     ),
                   ),
                 ],

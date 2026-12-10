@@ -138,17 +138,16 @@ class _BackupsScreenState extends State<BackupsScreen>
                 children: <Widget>[
                   Text(l.bkDownloadBody),
                   const SizedBox(height: 12),
-                  TextField(
+                  LabeledField(label: l.bkPassphraseOptional, child: TextField(
                     controller: pass,
                     obscureText: generated == null || generated != pass.text,
                     autofocus: true,
                     decoration: InputDecoration(
-                      labelText: l.bkPassphraseOptional,
                       helperText: pass.text.isEmpty ? null : l.bkPassphraseShort(bkMinPassphrase),
                       helperMaxLines: 3,
                     ),
                     onChanged: (_) => setInner(() {}),
-                  ),
+                  )),
                   if (pass.text.isNotEmpty)
                     StrengthMeter(
                       password: pass,
@@ -173,15 +172,14 @@ class _BackupsScreenState extends State<BackupsScreen>
                   ],
                   if (pass.text.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 8),
-                    TextField(
+                    LabeledField(label: l.bkPassphraseAgain, child: TextField(
                       controller: again,
                       obscureText: true,
                       decoration: InputDecoration(
-                        labelText: l.bkPassphraseAgain,
                         errorText: mismatch ? l.bkPassphraseMismatch : null,
                       ),
                       onChanged: (_) => setInner(() {}),
-                    ),
+                    )),
                   ],
                 ],
               ),
@@ -649,16 +647,16 @@ Future<String?> askBackupPassphrase(BuildContext context, {String? why}) {
           children: <Widget>[
             Text(l.bkLockedBody),
             const SizedBox(height: 12),
-            TextField(
+            LabeledField(label: l.bkPassphrase, child: TextField(
               controller: pass,
               obscureText: true,
               autofocus: true,
-              decoration: InputDecoration(labelText: l.bkPassphrase, errorText: why),
+              decoration: InputDecoration(errorText: why),
               onChanged: (_) => setInner(() {}),
               onSubmitted: (v) {
                 if (v.isNotEmpty) Navigator.pop(ctx, v);
               },
-            ),
+            )),
           ],
         ),
         actions: <Widget>[

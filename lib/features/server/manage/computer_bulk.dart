@@ -320,10 +320,13 @@ class _AddComputerState extends State<_AddComputer> {
               Text(l.addComputerBody),
               const SizedBox(height: Tk.s4),
               if (link == null) ...<Widget>[
-                TextField(
-                  controller: _group,
-                  maxLength: 40,
-                  decoration: InputDecoration(labelText: l.addComputerGroup),
+                LabeledField(
+                  label: l.addComputerGroup,
+                  child: TextField(
+                    controller: _group,
+                    maxLength: 40,
+                    decoration: InputDecoration(),
+                  ),
                 ),
                 const SizedBox(height: Tk.s2),
                 PillChoice<String>(

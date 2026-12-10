@@ -129,25 +129,29 @@ class _AddressesDialogState extends State<_AddressesDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            TextField(
-              controller: _home,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: l.serverAddressHomeLabel,
-                hintText: l.serverAddressHomeHint,
-                prefixIcon: const Icon(PsIcons.house),
+            LabeledField(
+              label: l.serverAddressHomeLabel,
+              child: TextField(
+                controller: _home,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  hintText: l.serverAddressHomeHint,
+                  prefixIcon: const Icon(PsIcons.house),
+                ),
               ),
             ),
             const SizedBox(height: Tk.s3),
-            TextField(
-              controller: _remote,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: l.serverAddressRemoteLabel,
-                hintText: l.serverAddressRemoteHint,
-                prefixIcon: const Icon(PsIcons.globe),
+            LabeledField(
+              label: l.serverAddressRemoteLabel,
+              child: TextField(
+                controller: _remote,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  hintText: l.serverAddressRemoteHint,
+                  prefixIcon: const Icon(PsIcons.globe),
+                ),
               ),
             ),
             const SizedBox(height: Tk.s4),
