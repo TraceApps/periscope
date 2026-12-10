@@ -823,7 +823,9 @@
   .field-row .value { justify-self: stretch; }
   .field-row .value > :global(*) { flex: 1; }
   .link-row { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  .link-row .value { color: var(--text-3); }
+  .row.link-row .value { color: var(--text-3); display: inline-flex; justify-self: end; }
+  /* Its chevron stays beside the label on a phone, where other rows stack. */
+  .row.link-row { grid-template-columns: minmax(0, 1fr) auto; }
   .notes-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h2 { font-size: var(--fs-name); font-weight: 700; margin: 0 0 var(--s3); }
   /* The fact sheet: label above value, two columns where there's room. */
