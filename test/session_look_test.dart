@@ -102,7 +102,7 @@ void main() {
   test('R4 the bar slides and fades on every side', () {
     expect(app, contains('AnimatedSlide('));
     expect(web, contains('transition:barSlide'));
-    expect(viewer, contains('@starting-style { #bar { opacity: 0; transform: translate(-50%, -60px); } }'));
+    expect(viewer, contains('@starting-style { #bar { opacity: 0; transform: translate(-50%, -160%); } }'));
     expect(viewer, contains('display var(--move) allow-discrete'));
   });
 
@@ -113,7 +113,7 @@ void main() {
     expect(web, contains('.notice { position: absolute; top: 68px;'));
     expect(web, contains('function say(text, ms = 4000) {'));
     expect(viewer, contains('#notice { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px);'));
-    expect(viewer, contains('}, 4000);'));
+    expect(viewer, contains('noticeTimer = setTimeout(noticeHide, 4000);'));
     for (final panel in <String>['.rec { position: absolute; top: 68px;', '.perf { position: absolute; left: 12px; top: 68px;', '.minimap { position: absolute; right: 12px; top: 68px;', '.files { position: absolute; top: 68px;']) {
       expect(web, contains(panel));
     }
