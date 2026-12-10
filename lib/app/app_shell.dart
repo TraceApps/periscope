@@ -38,6 +38,7 @@ import '../features/import/incoming_files.dart';
 import '../features/shortcuts/launcher_shortcuts.dart';
 import 'place_back.dart';
 import '../core/widgets/person_avatar.dart';
+import '../core/widgets/toast.dart';
 
 /// The app's places, in order: the ones everyone has, the admin ones, and
 /// the ones under you (the avatar's menu, or the phone's You tab).
@@ -92,6 +93,19 @@ class _AppShellState extends State<AppShell> {
   /// somewhere else in the tree; without this key Flutter would rebuild it
   /// from scratch there, and every open session would reconnect.
   final GlobalKey _bodyKey = GlobalKey();
+
+  /// Beside the sidebar, the pages a place opens (a person, a computer, a
+  /// server section) open in their own navigator, so the sidebar stays on
+  /// screen, as the web console's does. A phone's open over everything.
+  final GlobalKey<NavigatorState> _pagesKey = GlobalKey<NavigatorState>();
+
+  /// The sidebar opened out on a window too narrow for it to be by default
+  /// (under [_roomyWidth]): for now, not kept.
+  bool _narrowOpen = false;
+
+  /// From this window width the sidebar is opened out unless it's been
+  /// closed; under it, slim unless it's opened for now.
+  static const double _roomyWidth = 1100;
 
   /// Holds focus when nothing inside does, so the app's shortcuts hear keys.
   final FocusNode _focus = FocusNode(debugLabel: 'AppShell');
@@ -186,11 +200,31 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _go(Place place) => setState(() {
-    _place = place;
-    _visited.add(place);
-    _barHidden = false;
-  });
+  void _go(Place place) {
+    // A page opened from the place before (a person, a computer) closes.
+    _pagesKey.currentState?.popUntil((r) => r.isFirst);
+    setState(() {
+      _place = place;
+      _visited.add(place);
+      _barHidden = false;
+    });
+  }
+
+  /// Whether the sidebar is opened out at this window width.
+  bool _sidebarOpen(double width) {
+    return width >= _roomyWidth
+        ? AppScope.of(context).settings.sidebarExpanded
+        : _narrowOpen;
+  }
+
+  void _toggleSidebar(double width) {
+    if (width >= _roomyWidth) {
+      final settings = AppScope.of(context).settings;
+      unawaited(settings.setSidebarExpanded(!settings.sidebarExpanded));
+    } else {
+      setState(() => _narrowOpen = !_narrowOpen);
+    }
+  }
 
   /// Admin places, for an admin signed in to a server.
   bool get _admin {
@@ -370,7 +404,9 @@ class _AppShellState extends State<AppShell> {
       // so Connect always lands in the session. After the frame: a dialog
       // that opened it closes itself first.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        _pagesKey.currentState?.popUntil((route) => route.isFirst);
       });
     } else if (sessions.sessions.isEmpty &&
         _place == Place.sessions &&
@@ -490,9 +526,19 @@ class _AppShellState extends State<AppShell> {
 
     final updateWaiting =
         AppScope.of(context).updates?.updateAvailable ?? false;
+    final server = AppScope.of(context).server;
     Widget icon(Place p, {required bool selected}) {
       final (plain, filled) = _icons(p);
-      final glyph = Icon(selected ? filled : plain);
+      Widget glyph = Icon(selected ? filled : plain);
+      // You, signed in: your photo (or initial), as the web console's tab.
+      if (p == Place.you && (server?.signedIn ?? false)) {
+        glyph = PersonAvatar(
+          name: server!.accountName ?? server.username ?? '',
+          id: server.accountId,
+          picture: server.accountPicture,
+          radius: 12,
+        );
+      }
       if ((p == Place.settings || p == Place.you) && updateWaiting) {
         return Badge(smallSize: 8, child: glyph);
       }
@@ -536,10 +582,8 @@ class _AppShellState extends State<AppShell> {
       ctrl(LogicalKeyboardKey.digit2): () => go(Place.sessions),
       ctrl(LogicalKeyboardKey.digit3): () => go(Place.files),
       ctrl(LogicalKeyboardKey.slash): () => showKeyboardShortcuts(context),
-      ctrl(LogicalKeyboardKey.keyB): () {
-        final settings = AppScope.of(context).settings;
-        settings.setSidebarExpanded(!settings.sidebarExpanded);
-      },
+      ctrl(LogicalKeyboardKey.keyB): () =>
+          _toggleSidebar(MediaQuery.sizeOf(context).width),
     };
   }
 
@@ -555,6 +599,7 @@ class _AppShellState extends State<AppShell> {
         // upright gets the sidebar, not a phone's tabs.
         final wide = constraints.maxWidth >= 600;
         if (!wide) {
+          toastStart.value = 0;
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
           final immersed = _place == Place.sessions && count > 0;
@@ -601,10 +646,17 @@ class _AppShellState extends State<AppShell> {
             unawaited(PictureInPicture.instance.exit());
           });
         }
-        if (fullScreen && inSessions) return Scaffold(body: body);
+        final pages = _pages(body);
+        if (fullScreen && inSessions) {
+          toastStart.value = 0;
+          return Scaffold(body: pages);
+        }
         // A phone on its side is wide enough for the sidebar, but a session
         // there wants every pixel, as it gets upright.
-        if (inSessions && _isPhone(context)) return Scaffold(body: body);
+        if (inSessions && _isPhone(context)) {
+          toastStart.value = 0;
+          return Scaffold(body: pages);
+        }
         // You is the phone's: wider, it's the avatar's menu.
         if (_place == Place.you) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -612,7 +664,9 @@ class _AppShellState extends State<AppShell> {
           });
         }
 
-        final settings = AppScope.of(context).settings;
+        final width = constraints.maxWidth;
+        final open = _sidebarOpen(width);
+        toastStart.value = open ? sidebarWideWidth : sidebarSlimWidth;
         return Scaffold(
           body: Row(
             children: <Widget>[
@@ -620,17 +674,31 @@ class _AppShellState extends State<AppShell> {
               _sidebar(
                 context,
                 icon,
-                expanded: settings.sidebarExpanded,
-                onToggle: () =>
-                    settings.setSidebarExpanded(!settings.sidebarExpanded),
+                expanded: open,
+                onToggle: () => _toggleSidebar(width),
               ),
-              Expanded(child: body),
+              Expanded(child: pages),
             ],
           ),
         );
       },
     );
   }
+}
+
+/// The places, and over them the pages they open, beside the sidebar: the
+/// system back closes such a page first.
+extension on _AppShellState {
+  Widget _pages(Widget body) => NavigatorPopHandler(
+    onPopWithResult: (_) => _pagesKey.currentState?.maybePop(),
+    child: Navigator(
+      key: _pagesKey,
+      pages: <Page<Object?>>[
+        MaterialPage<void>(key: const ValueKey<String>('places'), child: body),
+      ],
+      onDidRemovePage: (_) {},
+    ),
+  );
 }
 
 /// You, at the bottom of the sidebar: your name and role (or You, not
