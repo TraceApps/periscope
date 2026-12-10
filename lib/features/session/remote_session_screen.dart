@@ -122,6 +122,18 @@ bool releaseNotHeld(
   KeyEvent event,
 ) => event is KeyUpEvent && !held.containsKey(event.physicalKey);
 
+/// A key event of one of the session's own shortcuts (Ctrl+Alt+End's End,
+/// [swallow]: their keys still down): its repeats and its release stay in
+/// the app, never the remote's, as the browser viewer keeps such keys
+/// (pageKeys). The release takes it off the list.
+@visibleForTesting
+bool shortcutKeyEvent(Set<PhysicalKeyboardKey> swallow, KeyEvent event) =>
+    switch (event) {
+      KeyRepeatEvent() => swallow.contains(event.physicalKey),
+      KeyUpEvent() => swallow.remove(event.physicalKey),
+      _ => false,
+    };
+
 /// Dark around the remote picture whatever the app's theme, as MSRDC,
 /// Parsec and the browser viewer are: a light bar glares over a desktop.
 /// The person's accent stays, and Pure Black where they chose it.
@@ -3348,7 +3360,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
     // A shortcut's own key let go: never the computer's, session or not
     // (a release key pressed with the session gone is let go after it).
-    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
+    if (shortcutKeyEvent(_swallowUp, event)) {
       return KeyEventResult.handled;
     }
     final input = _input;

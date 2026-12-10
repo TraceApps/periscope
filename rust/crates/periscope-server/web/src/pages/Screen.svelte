@@ -1402,7 +1402,9 @@
     // Ctrl+Alt+End: Ctrl+Alt+Del on the computer, which Windows keeps from
     // every page, as in the app and Microsoft's Remote Desktop. Its End
     // isn't the computer's when it's let go either.
-    if (down && cadChord(e) && pictured) { e.preventDefault(); cadEnd = true; if (!viewOnly) ctrlAltDel(); return; }
+    // Held down, it's said once: its repeats stay here, as the viewer's.
+    if (down && cadChord(e) && pictured) { e.preventDefault(); cadEnd = true; if (!viewOnly && !e.repeat) ctrlAltDel(); return; }
+    if (down && e.repeat && cadEnd && (e.code === 'End' || e.key === 'End')) { e.preventDefault(); return; }
     if (!down && cadEnd && (e.code === 'End' || e.key === 'End')) { e.preventDefault(); cadEnd = false; return; }
     // The page's own shortcuts stay with the page only when it isn't focused.
     if (viewOnly) { e.preventDefault(); return; }

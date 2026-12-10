@@ -150,6 +150,31 @@ void main() {
     );
   });
 
+  test('a shortcut key held down: its repeats and release stay here', () {
+    // Ctrl+Alt+End held: End's repeats would reach the computer as End
+    // pressed again, with no release to follow (it's swallowed).
+    final swallow = <PhysicalKeyboardKey>{PhysicalKeyboardKey.end};
+    const repeat = KeyRepeatEvent(physicalKey: PhysicalKeyboardKey.end, logicalKey: LogicalKeyboardKey.end, timeStamp: Duration.zero);
+    const up = KeyUpEvent(physicalKey: PhysicalKeyboardKey.end, logicalKey: LogicalKeyboardKey.end, timeStamp: Duration.zero);
+    expect(shortcutKeyEvent(swallow, repeat), isTrue);
+    expect(shortcutKeyEvent(swallow, repeat), isTrue);
+    expect(shortcutKeyEvent(swallow, up), isTrue);
+    expect(swallow, isEmpty);
+    // Then End is the computer's again.
+    expect(shortcutKeyEvent(swallow, repeat), isFalse);
+    expect(shortcutKeyEvent(swallow, up), isFalse);
+    final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
+    expect(app, contains('if (shortcutKeyEvent(_swallowUp, event)) {'));
+  });
+
+  test('holding Ctrl+Alt+End sends Ctrl+Alt+Del once, on every side', () {
+    final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
+    final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
+    expect(web, contains('if (!viewOnly && !e.repeat) ctrlAltDel();'));
+    expect(web, contains("if (down && e.repeat && cadEnd && (e.code === 'End' || e.key === 'End')) { e.preventDefault(); return; }"));
+    expect(viewer, contains('if (down && e.repeat && pageKeys.has(e.code)) { e.preventDefault(); return; }'));
+  });
+
   test('Ctrl+Alt+Home opens the bar with the keyboard on it, on every side', () {
     final app = File('lib/features/session/remote_session_screen.dart').readAsStringSync();
     final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
