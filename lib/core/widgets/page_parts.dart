@@ -105,10 +105,14 @@ class PageHeader extends StatelessWidget {
     this.back,
     this.trailing,
     this.below,
+    this.leading,
     super.key,
   });
 
   final String title;
+
+  /// Before the title and its line (a person's picture).
+  final Widget? leading;
 
   /// The muted line under the title.
   final String? intro;
@@ -155,8 +159,17 @@ class PageHeader extends StatelessWidget {
                 const SizedBox(height: Tk.s3),
               ],
               Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                // The actions at the far end, whatever room the title
+                // leaves (a loose Flexible otherwise sits mid-row).
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: leading == null
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.center,
                 children: <Widget>[
+                  if (leading case final leading?) ...<Widget>[
+                    leading,
+                    const SizedBox(width: Tk.s4),
+                  ],
                   Expanded(
                     flex: 2,
                     child: Column(
@@ -184,7 +197,7 @@ class PageHeader extends StatelessWidget {
                       flex: 3,
                       child: Padding(
                         padding: EdgeInsets.only(
-                          bottom: compact && line != null ? 22 : 0,
+                          bottom: compact && line != null && leading == null ? 22 : 0,
                         ),
                         // Where they don't all fit beside the title, they
                         // wrap onto a second line, as the web's do.
