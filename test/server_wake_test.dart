@@ -337,11 +337,10 @@ void main() {
     expect(find.text('Wake Through'), findsOneWidget);
     await tester.ensureVisible(find.text('Wake Through'));
     await tester.pump();
+    // The choice, boxed, and what Automatic means under it.
+    expect(find.text('Automatic'), findsOneWidget);
     expect(
-      find.text(
-        'Automatic (a Periscope agent computer on its network, this '
-        'server, or your Wake Routers)',
-      ),
+      find.textContaining('Automatic wakes it through a Periscope agent'),
       findsOneWidget,
     );
     await tester.tap(find.byType(PsSelect<String?>));
@@ -360,7 +359,7 @@ void main() {
     await tester.tap(find.byType(PsSelect<String?>));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.textContaining('Automatic (a Periscope agent').last);
+    await tester.tap(find.text('Automatic').last);
     await tester.pump();
     await settle(tester);
     expect(fake.wakeViaPuts.last, {'via': null});
