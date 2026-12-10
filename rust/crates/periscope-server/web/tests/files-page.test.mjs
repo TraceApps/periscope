@@ -47,3 +47,12 @@ test("a session's Shared Files asks before Delete and rows its transfers", () =>
   assert.match(s, /aria-label=\{t\('sharedRefresh'\)\} onclick=\{loadFiles\}/);
   assert.doesNotMatch(s, /onclick=\{\(\) => removeFile\(f\.name\)\}/);
 });
+
+// Windows-ness from the path's shape, the shared rule (file-rows.js), so a
+// Linux folder named a\b is joined and walked up with slashes.
+test('the file browser joins and walks up by the shared path rule', () => {
+  const s = src('lib/FileBrowser.svelte');
+  assert.match(s, /const windows = \$derived\(crumbsOf\(path\)\.sep === '\\\\'\);/);
+  assert.match(s, /const join = joinPath;/);
+  assert.doesNotMatch(s, /\/\^\[A-Za-z\]:\|\\\\\//);
+});

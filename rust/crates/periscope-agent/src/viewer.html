@@ -3549,9 +3549,14 @@ function fileIcon(name) {
   return FILE_KINDS.find(([exts]) => exts.includes(ext))?.[1] ?? 'file';
 }
 function crumbsOf(path) {
-  const windows = /^[A-Za-z]:|\\/.test(path);
+  // A Windows computer's by its shape alone (a drive first, or a network
+  // share's \\): a backslash in a Linux folder's name is part of the name.
+  const share = path.startsWith('\\\\');
+  const windows = share || /^[A-Za-z]:/.test(path);
   const sep = windows ? '\\' : '/';
-  const parts = path.split(/[\\/]+/).filter(Boolean);
+  const parts = path.split(windows ? /[\\/]+/ : /\/+/).filter(Boolean);
+  // A share's first step is the server and the share together.
+  if (share && parts.length) parts.unshift(`\\\\${parts.splice(0, 2).join('\\')}`);
   const crumbs = windows ? [] : [{ label: '/', to: '/' }];
   let at = windows ? '' : '/';
   for (const [i, p] of parts.entries()) {
@@ -3580,7 +3585,13 @@ function agoText(at, now = Date.now()) {
 // A Windows computer's paths (C:\Users) joined and walked up the Windows
 // way, as the web console's: Up One Level from C:\Users\jay is C:\Users,
 // not /.
-function joinPath(dir, name) { return /[\\/]$/.test(dir) ? dir + name : dir + crumbsOf(dir).sep + name; }
+function joinPath(dir, name) {
+  if (crumbsOf(dir).sep === '\\' || /^\/[A-Za-z]:(\/|$)/.test(dir)) {
+    if (/[\\/]$/.test(dir)) return dir + name;
+    return dir + (dir.includes('\\') ? '\\' : '/') + name;
+  }
+  return dir.endsWith('/') ? dir + name : `${dir}/${name}`;
+}
 function parentPath(p) { const c = crumbsOf(p).crumbs; return c.length > 1 ? c[c.length - 2].to : p; }
 // </file-rows>
 
@@ -4500,7 +4511,7 @@ function wireFiles() {
   // <upload-conflicts> The web console's folderNames and uploadConflicts
   // (web/src/lib/uploads.js), word for word in what they decide: its test
   // runs these too.
-  const isWindowsPath = path => /^\/?[A-Za-z]:|\\/.test(path ?? '');
+  const isWindowsPath = path => /^([A-Za-z]:|\\\\)|^\/[A-Za-z]:(\/|$)/.test(path ?? '');
   function folderNames(entries, caseless = false) {
     const key = name => (caseless ? name.toLowerCase() : name);
     const names = new Map();

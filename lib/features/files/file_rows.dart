@@ -110,9 +110,20 @@ typedef Crumb = ({String label, String to});
 /// A path as steps back to the top, each opening its folder: "/" then each
 /// folder, or a Windows drive ("C:") then each folder, joined with [sep].
 ({String sep, List<Crumb> crumbs}) crumbsOf(String path) {
-  final windows = RegExp(r'^[A-Za-z]:|\\').hasMatch(path);
+  // A Windows computer's by its shape alone (a drive first, or a network
+  // share's \\): a backslash in a Linux folder's name is part of the name.
+  final share = path.startsWith(r'\\');
+  final windows = share || RegExp(r'^[A-Za-z]:').hasMatch(path);
   final sep = windows ? r'\' : '/';
-  final parts = path.split(RegExp(r'[\\/]+')).where((p) => p.isNotEmpty);
+  final parts = path
+      .split(windows ? RegExp(r'[\\/]+') : RegExp('/+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  // A share's first step is the server and the share together.
+  if (share && parts.isNotEmpty) {
+    final top = parts.take(2).join(r'\');
+    parts.replaceRange(0, parts.length < 2 ? parts.length : 2, ['\\\\$top']);
+  }
   final crumbs = <Crumb>[if (!windows) (label: '/', to: '/')];
   var at = windows ? '' : '/';
   var i = 0;

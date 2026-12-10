@@ -58,9 +58,14 @@ export function fileIcon(name) {
 /** A path as steps back to the top, each opening its folder: "/" then each
  *  folder, or a Windows drive ("C:") then each folder, joined with [sep]. */
 export function crumbsOf(path) {
-  const windows = /^[A-Za-z]:|\\/.test(path);
+  // A Windows computer's by its shape alone (a drive first, or a network
+  // share's \\): a backslash in a Linux folder's name is part of the name.
+  const share = path.startsWith('\\\\');
+  const windows = share || /^[A-Za-z]:/.test(path);
   const sep = windows ? '\\' : '/';
-  const parts = path.split(/[\\/]+/).filter(Boolean);
+  const parts = path.split(windows ? /[\\/]+/ : /\/+/).filter(Boolean);
+  // A share's first step is the server and the share together.
+  if (share && parts.length) parts.unshift(`\\\\${parts.splice(0, 2).join('\\')}`);
   const crumbs = windows ? [] : [{ label: '/', to: '/' }];
   let at = windows ? '' : '/';
   for (const [i, p] of parts.entries()) {
@@ -68,6 +73,18 @@ export function crumbsOf(path) {
     crumbs.push({ label: p, to: at });
   }
   return { sep, crumbs };
+}
+
+/** [name] in the folder [dir], in the folder's own spelling: a Windows
+ *  computer's (crumbsOf) with its backslash, or the slash it was written
+ *  with (C:/Users, /C:/Users); any other's with a slash, a backslash at
+ *  its end being part of a name. As the app's SftpBrowser.join. */
+export function joinPath(dir, name) {
+  if (crumbsOf(dir).sep === '\\' || /^\/[A-Za-z]:(\/|$)/.test(dir)) {
+    if (/[\\/]$/.test(dir)) return dir + name;
+    return dir + (dir.includes('\\') ? '\\' : '/') + name;
+  }
+  return dir.endsWith('/') ? dir + name : `${dir}/${name}`;
 }
 
 /** A row's details on one line, as a phone shows them under the name:
