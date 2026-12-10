@@ -2,7 +2,8 @@
 // in the browser viewer and in the app: Ctrl+Alt+Home (as Microsoft's
 // Remote Desktop brings up its connection bar) opens the toolbar with focus
 // on its first button, Left and Right (Home and End) move along it, and
-// Escape puts it away, typing going back to the computer. The viewer can't
+// Escape puts it away, typing going back to the computer. Ctrl+Alt+End
+// sends Ctrl+Alt+Del, as Microsoft's Remote Desktop does. The viewer can't
 // import this: it carries a copy between its bar-keys marks, run through
 // the same cases (tests/bar-keys.test.mjs).
 
@@ -12,6 +13,14 @@
  *  AltGr (which Windows reports as Ctrl and Alt both). */
 function toolbarChord(e) {
   return !!e.ctrlKey && !!e.altKey && !e.shiftKey && !e.metaKey && !e.getModifierState?.('AltGraph') && (e.key === 'Home' || e.code === 'Home');
+}
+
+/** Whether a keydown is Ctrl+Alt+End, sent to the computer as Ctrl+Alt+Del
+ *  (which Windows keeps for itself, so no page or app can take it), as in
+ *  the app and Microsoft's Remote Desktop. Not with Shift or the system
+ *  key too, nor AltGr. */
+function cadChord(e) {
+  return !!e.ctrlKey && !!e.altKey && !e.shiftKey && !e.metaKey && !e.getModifierState?.('AltGraph') && (e.key === 'End' || e.code === 'End');
 }
 
 /** Where focus goes along a row of [count] buttons from [at] (-1: none)
@@ -27,4 +36,4 @@ function barStep(key, at, count) {
 }
 // </bar-keys>
 
-export { toolbarChord, barStep };
+export { toolbarChord, cadChord, barStep };

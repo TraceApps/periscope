@@ -279,65 +279,10 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
               ),
             ),
           _OffTheCrease(
-            child: Padding(
-              padding: const EdgeInsets.all(Tk.s4),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: c.surfaceRaised.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(Tk.radiusLg),
-                    border: Border.all(color: c.borderStrong),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Tk.s4,
-                      Tk.s4,
-                      Tk.s2,
-                      Tk.s2,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            const SizedBox(width: Tk.s3),
-                            Expanded(
-                              child: Text(
-                                widget.detail,
-                                style: t.bodyMedium?.copyWith(
-                                  color: c.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: Tk.s2),
-                          ],
-                        ),
-                        const SizedBox(height: Tk.s2),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: <Widget>[
-                            TextButton(
-                              onPressed: widget.onStopRetrying ?? widget.onClose,
-                              child: Text(l.commonCancel),
-                            ),
-                            if (counting)
-                              TextButton(
-                                onPressed: widget.onReconnect,
-                                child: Text(l.sessionReconnectNow),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            child: ReconnectingCard(
+              text: widget.detail,
+              onCancel: widget.onStopRetrying ?? widget.onClose,
+              onNow: counting ? widget.onReconnect : null,
             ),
           ),
         ],
@@ -630,12 +575,16 @@ class SessionToolbar extends StatelessWidget {
     required this.actions,
     this.focus,
     this.onEscape,
+    this.touch = false,
     super.key,
   });
 
   final String hostLabel;
   final bool live;
   final List<Widget> actions;
+
+  /// A touch screen's bar: a finger's size.
+  final bool touch;
   final FocusScopeNode? focus;
   final VoidCallback? onEscape;
 
@@ -662,49 +611,454 @@ class SessionToolbar extends StatelessWidget {
     );
   }
 
+  /// Bigger on a touch screen (a finger's size), compact with a mouse so
+  /// it covers less of the picture, as the browser viewer's and the web
+  /// console's bars.
+  static double buttonSize(bool touch) => touch ? Tk.minTap : 36;
+  static double iconSize(bool touch) => touch ? 22 : 20;
+
   Widget _pill(BuildContext context) {
     final c = PsColors.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Tk.radiusLg),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.only(left: Tk.s4, right: Tk.s1),
-          decoration: BoxDecoration(
-            color: c.surfaceRaised.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(Tk.radiusLg),
-            border: Border.all(color: c.borderStrong.withValues(alpha: 0.7)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: live ? c.reachable : c.sleeping,
+    final button = buttonSize(touch);
+    // Full-strength icons, the accent while on, on the bar's own rounded
+    // squares, as the browsers' bars draw them.
+    final style = ButtonStyle(
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled)
+            ? c.textFaint
+            : s.contains(WidgetState.selected)
+            ? c.accent
+            : c.textPrimary,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            s.contains(WidgetState.hovered) ||
+                s.contains(WidgetState.focused) ||
+                s.contains(WidgetState.pressed)
+            ? c.surfaceHigh
+            : null,
+      ),
+      minimumSize: WidgetStatePropertyAll<Size>(Size.square(button)),
+      fixedSize: WidgetStatePropertyAll<Size>(Size.square(button)),
+      padding: const WidgetStatePropertyAll<EdgeInsets>(EdgeInsets.zero),
+      iconSize: WidgetStatePropertyAll<double>(iconSize(touch)),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: WidgetStatePropertyAll<OutlinedBorder>(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(Tk.radius)),
+      ),
+    );
+    // Frosted, as the app's always was, with the browsers' 12 px corners.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Tk.radius),
+        boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Tk.radius),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: const EdgeInsets.all(Tk.s1),
+            decoration: BoxDecoration(
+              color: c.surfaceRaised.withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(Tk.radius),
+              border: Border.all(color: c.borderStrong.withValues(alpha: 0.7)),
+            ),
+            child: IconButtonTheme(
+              data: IconButtonThemeData(style: style),
+              child: IconTheme.merge(
+                data: IconThemeData(size: iconSize(touch)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const SizedBox(width: 10),
+                    // Green once the picture is here; a faint neutral grey
+                    // before it, the same on every side.
+                    Container(
+                      key: const ValueKey<String>('session-bar-dot'),
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: live ? c.reachable : c.textFaint,
+                      ),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width < 520
+                            ? 120
+                            : 180,
+                      ),
+                      child: Text(
+                        hostLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: touch ? 15 : 14,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    Container(
+                      width: 1,
+                      height: 22,
+                      margin: const EdgeInsets.only(right: 2),
+                      color: c.borderStrong,
+                    ),
+                    for (final a in actions)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: a,
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(width: Tk.s2),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width < 520 ? 120 : 180,
-                ),
-                child: Text(
-                  hostLabel,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              const SizedBox(width: Tk.s2),
-              Container(width: 1, height: 22, color: c.border),
-              ...actions,
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The toolbar put away: a band at the top edge, recessed so only a sliver
+/// shows, dropping a little under the pointer, in a quiet neutral color
+/// (the browser viewer's and the web console's tab).
+class SessionBarTab extends StatefulWidget {
+  const SessionBarTab({
+    required this.onOpen,
+    required this.label,
+    this.touch = false,
+    this.onHover,
+    this.onExit,
+    super.key,
+  });
+
+  final VoidCallback onOpen;
+  final String label;
+
+  /// A finger's height to hit.
+  final bool touch;
+  final void Function(PointerHoverEvent)? onHover;
+  final void Function(PointerExitEvent)? onExit;
+
+  /// The band: 76 by 24, sunk 15 above the edge (9 to see), 5 on hover.
+  static const double width = 76;
+  static const double height = 24;
+  static const double sunk = 15;
+  static const double hoverSunk = 5;
+
+  @override
+  State<SessionBarTab> createState() => _SessionBarTabState();
+}
+
+class _SessionBarTabState extends State<SessionBarTab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.quick;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onHover: widget.onHover,
+      onExit: (e) {
+        setState(() => _hover = false);
+        widget.onExit?.call(e);
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onOpen,
+        child: Semantics(
+          button: true,
+          label: widget.label,
+          child: SizedBox(
+            width: widget.touch ? 112 : SessionBarTab.width + Tk.s5,
+            height: widget.touch ? Tk.minTap : SessionBarTab.height,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: AnimatedSlide(
+                  duration: motion,
+                  curve: const Cubic(0.2, 0.7, 0.2, 1),
+                  offset: Offset(
+                    0,
+                    -(_hover ? SessionBarTab.hoverSunk : SessionBarTab.sunk) /
+                        SessionBarTab.height,
+                  ),
+                  child: Container(
+                    key: const ValueKey<String>('session-bar-tab'),
+                    width: SessionBarTab.width,
+                    height: SessionBarTab.height,
+                    decoration: BoxDecoration(
+                      color: c.textPrimary.withValues(alpha: 0.55),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(Tk.radius),
+                      ),
+                      boxShadow: Tk.shadowFor(Brightness.dark, Elevation.sm),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dropped connection being made again: what's happening (the countdown,
+/// or trying now), Cancel, and Reconnect Now while it waits. Over the
+/// picture as it was, grayed; the same card as the browsers'.
+class ReconnectingCard extends StatelessWidget {
+  const ReconnectingCard({
+    required this.text,
+    required this.onCancel,
+    this.onNow,
+    super.key,
+  });
+
+  final String text;
+  final VoidCallback onCancel;
+
+  /// Cuts the wait short; null while a try is under way (nothing to cut).
+  final VoidCallback? onNow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.all(Tk.s4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surfaceRaised.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(Tk.radiusLg),
+            border: Border.all(color: c.borderStrong),
+            boxShadow: Tk.shadowFor(Brightness.dark, Elevation.lg),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s4, Tk.s2, Tk.s2),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.accentFill,
+                        ),
+                      ),
+                      const SizedBox(width: Tk.s3),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 22 / 15,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Tk.s2),
+                    ],
+                  ),
+                  const SizedBox(height: Tk.s2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      TextButton(onPressed: onCancel, child: Text(l.commonCancel)),
+                      if (onNow != null)
+                        TextButton(
+                          onPressed: onNow,
+                          child: Text(l.sessionReconnectNow),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a session says to the person (saved, copied, couldn't): a pill at
+/// the top center, below the toolbar, for 4 s, as the browser viewer and the
+/// web console say it. Takes the SnackBar the rest of the app would show,
+/// so a word reads the same in and out of a session; once the session has
+/// gone, it goes to [fallback] (the app's own messages, at the bottom).
+class SessionNotices {
+  SessionNotices();
+
+  final ValueNotifier<SnackBar?> current = ValueNotifier<SnackBar?>(null);
+
+  /// The app's messenger, for words said after the session closed.
+  ScaffoldMessengerState? fallback;
+  bool _gone = false;
+  Timer? _timer;
+  SnackBar? _said;
+
+  /// Notices that stay until let go (a transfer's progress, with Cancel):
+  /// the newest shows whenever nothing else is being said.
+  final List<SnackBar> _held = <SnackBar>[];
+
+  void showSnackBar(SnackBar bar) {
+    if (_gone) {
+      fallback
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(bar);
+      return;
+    }
+    _timer?.cancel();
+    _said = bar;
+    // A SnackBar's own time: 4 s unless it asked for longer.
+    _timer = Timer(bar.duration, hideCurrentSnackBar);
+    _refresh();
+  }
+
+  /// Takes down what's being said; a held notice comes back.
+  void hideCurrentSnackBar() {
+    _timer?.cancel();
+    _timer = null;
+    _said = null;
+    _refresh();
+  }
+
+  /// Keeps [bar] up until [release] (another word shows over it a moment).
+  void hold(SnackBar bar) {
+    if (_gone) return;
+    _held.add(bar);
+    _refresh();
+  }
+
+  void release(SnackBar bar) {
+    if (_gone) return;
+    _held.remove(bar);
+    _refresh();
+  }
+
+  void _refresh() {
+    if (_gone) return;
+    current.value = _said ?? _held.lastOrNull;
+  }
+
+  /// The session closed: anything said from now on goes to [fallback].
+  void dispose() {
+    _gone = true;
+    _timer?.cancel();
+    current.dispose();
+  }
+}
+
+/// [SessionNotices]' pill, faded and slid in at the top center.
+class SessionNoticeView extends StatelessWidget {
+  const SessionNoticeView({required this.notices, super.key});
+
+  final SessionNotices notices;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.move;
+    return ValueListenableBuilder<SnackBar?>(
+      valueListenable: notices.current,
+      builder: (context, bar, _) {
+        final action = bar?.action;
+        return AnimatedSwitcher(
+          duration: motion,
+          switchInCurve: Tk.ease,
+          switchOutCurve: Tk.exit,
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, -0.25),
+                end: Offset.zero,
+              ).animate(a),
+              child: child,
+            ),
+          ),
+          child: bar == null
+              ? const SizedBox.shrink(key: ValueKey<String>('none'))
+              : Center(
+                  key: ObjectKey(bar),
+                  child: IgnorePointer(
+                    ignoring: action == null,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: c.surfaceRaised.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(Tk.radius),
+                          border: Border.all(color: c.borderStrong),
+                          boxShadow: Tk.shadowFor(
+                            Brightness.dark,
+                            Elevation.md,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            14,
+                            Tk.s2,
+                            action == null ? 14 : Tk.s1,
+                            Tk.s2,
+                          ),
+                          child: Semantics(
+                            liveRegion: true,
+                            container: true,
+                            child: Row(
+                              key: const ValueKey<String>('session-notice'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(
+                                  child: DefaultTextStyle.merge(
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      height: 22 / 15,
+                                      color: c.textPrimary,
+                                    ),
+                                    child: bar.content,
+                                  ),
+                                ),
+                                if (action != null) ...<Widget>[
+                                  const SizedBox(width: Tk.s2),
+                                  TextButton(
+                                    onPressed: () {
+                                      notices.hideCurrentSnackBar();
+                                      action.onPressed();
+                                    },
+                                    child: Text(action.label),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
     );
   }
 }

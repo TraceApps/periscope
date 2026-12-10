@@ -9581,6 +9581,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionConnectionLost => 'The connection was lost.';
 
   @override
+  String get sessionConnectionLostReconnecting =>
+      'Connection lost. Reconnecting';
+
+  @override
   String get sessionDomainOptional => 'Domain (Optional)';
 
   @override

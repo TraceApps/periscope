@@ -24,10 +24,10 @@ void main() {
     expect(viewer, contains('#stats { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 68px);'));
     expect(viewer, contains('body.recording #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }'));
     expect(viewer, isNot(contains('bottom: 59px')));
-    // The web page's toolbar sits 14 px lower in its own box: 74 = 14 + 60.
-    expect(web, contains('.rec { position: absolute; top: 74px; left: 12px;'));
-    expect(web, contains('.perf { position: absolute; left: 12px; top: 74px;'));
-    expect(web, contains('.perf.below-rec { top: 110px; }'));
+    // The web page's, the same 68 (its toolbar 8 down, as the others').
+    expect(web, contains('.rec { position: absolute; top: 68px; left: 12px;'));
+    expect(web, contains('.perf { position: absolute; left: 12px; top: 68px;'));
+    expect(web, contains('.perf.below-rec { top: 104px; }'));
   });
 
   test('the frames-a-second trace: a line with a soft fill, newest at the right', () {
@@ -38,7 +38,8 @@ void main() {
   });
 
   test('the collapsed tab is neutral without a quality report', () {
-    expect(app, contains('null => c.textPrimary.withValues('));
+    final overlay = File('lib/features/session/widgets/session_overlay.dart').readAsStringSync();
+    expect(overlay, contains('color: c.textPrimary.withValues(alpha: 0.55),'));
     final tab = RegExp(r'\.tab::before \{[^}]*\}').firstMatch(web)!.group(0)!;
     expect(tab, contains('var(--text) 55%'));
     expect(tab, isNot(contains('accent')));

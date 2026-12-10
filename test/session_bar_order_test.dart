@@ -1,7 +1,8 @@
 // One order for a remote desktop's toolbar across the app, the web
-// console's desktop page and the agent's browser viewer: status, the view
-// (Monitors, View Only, Fit, Full Screen), input (Touch Mode, Keyboard,
-// Special Keys), then Picture-in-Picture, Chat and the microphone. On a
+// console's desktop page and the agent's browser viewer: the signal, View
+// Only while watching, Touch Mode (touch screens), the view (Monitors,
+// Fit, Full Screen), the keyboard and Special Keys, then
+// Picture-in-Picture, Chat and the microphone (parity17 R6). On a
 // phone the bar keeps only the quality, one button for the moment, Special
 // Keys and More, and More lists what it left out in that same order.
 //
@@ -36,29 +37,29 @@ void main() {
   final viewer = File('rust/crates/periscope-agent/src/viewer.html').readAsStringSync();
 
   test('the app: the wide bar, and a phone\'s More in the same order', () {
-    final wide = between(app, 'final phone = _isPhone && !_viewOnly', 'more,\n    ];');
-    expectInOrder(wide, <String>['?monitorsBtn', '?viewOnlyBtn', 'fitBtn', 'FullScreenButton', '?touchBtn', '?keyboardBtn', 'keysBtn', 'pictureInpicture', '?chatBtn', '?micBtn'], 'app bar');
+    final wide = between(app, 'return <Widget>[\n      ?qualityBtn', 'more,\n    ];');
+    expectInOrder(wide, <String>['?qualityBtn', '?viewOnlyBtn', '?touchBtn', '?monitorsBtn', 'fitBtn', 'FullScreenButton', '?keyboardBtn', 'keysBtn', 'pictureInpicture', '?chatBtn', '?micBtn'], 'app bar');
     final phone = between(app, "// On a phone, what the bar leaves out", "// A phone's own buttons");
-    expectInOrder(phone, <String>['_SessionAction.monitors', '_SessionAction.fit', '_SessionAction.fullScreen', '_SessionAction.touchMode', '_SessionAction.keyboard', '_SessionAction.pictureInPicture', '_SessionAction.chat', '_SessionAction.microphone'], 'app phone More');
+    expectInOrder(phone, <String>['_SessionAction.touchMode', '_SessionAction.monitors', '_SessionAction.fit', '_SessionAction.fullScreen', '_SessionAction.keyboard', '_SessionAction.pictureInPicture', '_SessionAction.chat', '_SessionAction.microphone'], 'app phone More');
   });
 
   test('the web console\'s desktop page, the same', () {
-    final bar = between(web, '{#if wide}', '{#if menuOpen}');
-    expectInOrder(bar, <String>["t('sessionFitToWindow')", "t('sessionFullScreen')", "t('sessionTouchTrackpad')", "t('keyBarShowKeyboard')", "t('sessionShowKeys')", "t('sessionPictureInPicture')", 'micShown && wide}{@render micButton()}'], 'web bar');
+    final bar = between(web, '{#if coarse && wide}', '{#if menuOpen}');
+    expectInOrder(bar, <String>["t('sessionTouchTrackpad')", "t('sessionFitToWindow')", "t('sessionFullScreen')", "t('keyBarShowKeyboard')", "t('sessionShowKeys')", "t('sessionPictureInPicture')", 'micShown && wide}{@render micButton()}'], 'web bar');
     // A phone's bar: one button for the moment (View Only, else the
     // microphone) before Special Keys, then More, as the app's.
     final phoneBar = between(web, '<div class="bar"', '{#if menuOpen}');
     expectInOrder(phoneBar, <String>['{#if !wide && micShown && !viewOnly}', '{@render micButton()}', "t('sessionShowKeys')", "t('commonMore')"], 'web phone bar');
     expect(web.contains("t('settingsMicrophone')"), isTrue);
     final phone = between(web, '{#if !wide}', '<hr>');
-    expectInOrder(phone, <String>['toggleZoom()', 'fullscreen()', 'toggleTouch()', 'toggleKeyboard()', 'pip()', 'micMuted = !micMuted'], 'web phone More');
+    expectInOrder(phone, <String>['toggleTouch()', 'toggleZoom()', 'fullscreen()', 'toggleKeyboard()', 'pip()', 'micMuted = !micMuted'], 'web phone More');
   });
 
   test('the agent\'s browser viewer, the same', () {
     final bar = between(viewer, '<div id="bar"', '</div>');
-    expectInOrder(bar, <String>['id="monitorsBtn"', 'id="viewOnlyBtn"', 'id="fitBtn"', 'id="full"', 'id="touchBtn"', 'id="keyboardBtn"', 'id="keysBtn"', 'id="pipBtn"', 'id="chatBtn"'], 'viewer bar');
+    expectInOrder(bar, <String>['id="signalBtn"', 'id="viewOnlyBtn"', 'id="touchBtn"', 'id="monitorsBtn"', 'id="fitBtn"', 'id="full"', 'id="keyboardBtn"', 'id="keysBtn"', 'id="pipBtn"', 'id="chatBtn"'], 'viewer bar');
     final phone = between(viewer, 'function phoneRows()', '// A phone\'s own buttons');
-    expectInOrder(phone, <String>["label: 'Monitors'", "getElementById('fitBtn').title", 'full.title', "'Touch Mode: Direct'", 'keyboardBtn.title', "label: 'Picture-in-Picture'", "label: 'Chat'"], 'viewer phone More');
+    expectInOrder(phone, <String>["'Touch Mode: Direct'", "label: 'Monitors'", "getElementById('fitBtn').title", 'full.title', 'keyboardBtn.title', "label: 'Picture-in-Picture'", "label: 'Chat'"], 'viewer phone More');
   });
 
   // More's input group: View Only, Capture Mouse, Ctrl+Alt+Del, Type

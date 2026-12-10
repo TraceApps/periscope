@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'cursor_arrow.g.dart';
+
 /// What the remote side wants the pointer to look like.
 enum RemoteCursorMode {
   /// The local system arrow. Also the state before the server says anything.
@@ -128,7 +130,8 @@ class RemoteCursorView extends StatelessWidget {
               final f = fallback;
               if (f == null) return const SizedBox.shrink();
               child = f;
-              hot = Offset.zero;
+              // The fallback arrow's tip (design/cursor.json).
+              hot = cursorArrowHotspot;
             case RemoteCursorMode.shape:
               final image = cursor.image;
               if (image == null) return const SizedBox.shrink();

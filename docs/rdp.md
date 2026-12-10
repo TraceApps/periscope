@@ -82,7 +82,7 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   a slow link with smooth fonts kept, say, or Best without the wallpaper.
   Windows honors these; a KDE desktop (krdp) streams its screen as it is.
 
-Tap the handle at the top of the screen to bring back the toolbar. Its menu
+Tap the tab at the top of the screen to bring back the toolbar. Its **More** menu (a sheet from the bottom on a phone)
 has **Send Ctrl+Alt+Del**, **Type Clipboard Text** (for login screens and
 password prompts that won't take a paste), **Send Files**, **Browse Files**,
 **Shared Files**, **Save Screenshot** and session info.
