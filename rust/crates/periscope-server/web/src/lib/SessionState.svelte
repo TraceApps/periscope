@@ -12,6 +12,7 @@
   import Icon from './Icon.svelte';
   import ConnectingMark from './ConnectingMark.svelte';
   import OsBadge from './OsBadge.svelte';
+  import { fadeIn, fadeOut } from './motion.js';
 
   // kind: 'connecting', 'failed' (never got in) or 'ended' (was in).
   // status: the connecting line. detail: what happened. technical: the
@@ -38,10 +39,15 @@
   const again = $derived(kind === 'failed' ? t('commonTryAgain') : t('sessionReconnect'));
 </script>
 
-<div class="state" class:ended={kind !== 'connecting'} class:inline>
+<!-- In and out as a whole (the picture arriving under it, or the session
+     ending over it) on the same cross-fade, as the app's. -->
+<div class="state" class:ended={kind !== 'connecting'} class:inline in:fadeIn|global out:fadeOut|global>
   {#if picture}<img class="backdrop" src={picture} alt="">{/if}
   <div class="scrim"></div>
-  <div class="body" role={kind === 'connecting' ? 'status' : 'alert'}>
+  <!-- Connecting giving way to what happened cross-fades, as the app's
+       AnimatedSwitcher (Tk.move: in on ease, out on exit). -->
+  {#key kind === 'connecting'}
+  <div class="body" role={kind === 'connecting' ? 'status' : 'alert'} in:fadeIn out:fadeOut>
     {#if kind === 'connecting'}
       {#if picture}
         <div class="lens">
@@ -82,6 +88,7 @@
       {#if onEdit}<button class="button text small" type="button" onclick={onEdit}><Icon name="pencil-simple" size={16} />{editLabel}</button>{/if}
     {/if}
   </div>
+  {/key}
 </div>
 
 <style>
@@ -91,7 +98,7 @@
   .ended .backdrop { opacity: 0.25; }
   .scrim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 8%, transparent), color-mix(in srgb, var(--canvas) 85%, transparent)); }
   .ended .scrim { background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--danger) 8%, transparent), color-mix(in srgb, var(--canvas) 85%, transparent)); }
-  .body { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); max-width: 560px; width: 100%;
+  .body { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s2); max-width: 560px; width: 100%;
     padding: var(--s5) var(--s4); text-align: center; }
   h2 { margin: var(--s4) 0 0; font-size: var(--fs-title); overflow-wrap: anywhere; }
   .endpoint { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-3); overflow-wrap: anywhere; }

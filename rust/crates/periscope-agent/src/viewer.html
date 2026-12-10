@@ -393,7 +393,7 @@
      console opened the viewer in place (its lens.svelte.js). */
   @view-transition { navigation: auto; }
   #stateLens { view-transition-name: lens; }
-  ::view-transition-group(lens) { animation-duration: var(--reveal); animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+  ::view-transition-group(lens) { animation-duration: var(--reveal); animation-timing-function: var(--ease); }
   ::view-transition-old(lens), ::view-transition-new(lens) { animation-duration: var(--reveal); height: 100%; object-fit: cover; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--quick); }
   @media (prefers-reduced-motion: reduce) {
@@ -416,13 +416,17 @@
   #stateMark .wline { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
   #stateMark .layer { animation: markDrift 8s linear infinite; will-change: transform; }
   @keyframes markDrift { to { transform: translateX(calc(var(--p) * -1)); } }
-  #stateMark .ping { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    transform-box: view-box; transform-origin: 54px 31px; animation: markPing 3s linear infinite; }
+  /* Round the lens's center (57, 31), 5 of the mark's 100 units thick (5.8px
+     at 116), as the app's. */
+  #stateMark .ping { fill: none; stroke: var(--accent); stroke-width: 5.8; stroke-linecap: round; vector-effect: non-scaling-stroke;
+    transform-box: view-box; transform-origin: 57px 31px; animation: markPing 3s linear infinite; }
+  #stateMark .ping.p2 { animation-delay: -1s; }
+  #stateMark .ping.p3 { animation-delay: -2s; }
   @keyframes markPing { 0% { transform: scale(0.5); opacity: 0; } 10% { opacity: 0.95; } 70% { opacity: 0.5; } 100% { transform: scale(3); opacity: 0; } }
   #ended .broken { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-muted); color: var(--danger); }
   #ended .broken svg { width: 30px; height: 30px; }
   #ended [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { #ended .sweep .arc, #stateMark .layer, #ended .line .spin, .card .wait .spin { animation: none; } #stateMark .ping { animation-duration: 6s; } }
+  @media (prefers-reduced-motion: reduce) { #ended .sweep .arc, #stateMark .layer, #ended .line .spin, .card .wait .spin { animation: none; } #stateMark .ping { animation-duration: 6s; } #stateMark .ping.p2 { animation-delay: -2s; } #stateMark .ping.p3 { animation-delay: -4s; } }
   @media (max-width: 400px) { #ended.done .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; } }
   /* A dropped connection being made again, as the app's note: over the
      picture as it was, grayed. */
@@ -517,6 +521,16 @@
   #filesBusy.on::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent-fill); animation: busy 1.1s ease-in-out infinite; }
   @keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
   @media (prefers-reduced-motion: reduce) { #filesBusy.on::after { animation: none; width: 100%; opacity: 0.5; } }
+  /* Settings' Reduce Motion (data-calm, from the console's appearance), as
+     the console has it: nothing slides, fades or pulses, and what keeps a
+     reduced motion (the periscope's slower pings, the still busy bar) shows
+     as it does with the browser's own setting. */
+  :root[data-calm] *, :root[data-calm] *::before, :root[data-calm] *::after { transition: none !important; animation: none !important; }
+  :root[data-calm]::view-transition-group(*), :root[data-calm]::view-transition-old(*), :root[data-calm]::view-transition-new(*) { animation: none !important; }
+  :root[data-calm] #stateMark .ping { animation: markPing 6s linear infinite !important; }
+  :root[data-calm] #stateMark .ping.p2 { animation-delay: -2s !important; }
+  :root[data-calm] #stateMark .ping.p3 { animation-delay: -4s !important; }
+  :root[data-calm] #filesBusy.on::after { width: 100%; opacity: 0.5; }
   #fileList { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
   /* A row: two lines (the name, then its size and when it changed), or on
      a panel with room for them, columns of Name, Size and Modified under
@@ -705,7 +719,22 @@
   };
   apply();
   if (!chosen) light.addEventListener('change', apply);
+  // Settings' Reduce Motion, as the console's data-calm: whatever the
+  // browser's own setting, nothing slides, fades or pulses more than it must.
+  if (a.calm) root.dataset.calm = '';
 })();
+// Motion run from script, on the tokens' durations and curves (--move,
+// --ease ...), as the console's lib/motion.js: none when motion is turned
+// down, by the browser or in Settings.
+function motionCalm() {
+  return document.documentElement.hasAttribute('data-calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function motionMs(name) {
+  return motionCalm() ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--' + name)) || 0;
+}
+function motionCurve(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim() || 'linear';
+}
 </script>
 </head>
 <body>
@@ -766,7 +795,7 @@
     <span id="stateMark" hidden><svg viewBox="0 0 100 100" aria-hidden="true">
       <defs>
         <clipPath id="markFrame"><rect x="0" y="0" width="100" height="100"/></clipPath>
-        <linearGradient id="markWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.18"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
+        <linearGradient id="markWater" gradientUnits="userSpaceOnUse" x1="0" y1="71" x2="0" y2="118"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.18"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
       </defs>
       <g clip-path="url(#markFrame)">
         <g class="layer" style="--p:36px; animation-duration:11s"><path class="wline" stroke-width="3.8" opacity="0.4" d="M-108,83 Q-99,76 -90,83 Q-81,90 -72,83 Q-63,76 -54,83 Q-45,90 -36,83 Q-27,76 -18,83 Q-9,90 0,83 Q9,76 18,83 Q27,90 36,83 Q45,76 54,83 Q63,90 72,83 Q81,76 90,83 Q99,90 108,83 Q117,76 126,83 Q135,90 144,83 Q153,76 162,83 Q171,90 180,83"/></g>
@@ -775,8 +804,8 @@
       <path class="pbody" d="M33,75 L33,43 Q33,31 45,31 L51,31"/>
       <path class="peye" fill-rule="evenodd" d="M50,21 L58,21 A6,6 0 0 1 64,27 L64,35 A6,6 0 0 1 58,41 L50,41 A6,6 0 0 1 44,35 L44,27 A6,6 0 0 1 50,21 Z M57,26.4 A4.6,4.6 0 1 0 57,35.6 A4.6,4.6 0 1 0 57,26.4 Z"/>
       <path class="ping" d="M68.9,21.87 A15,15 0 0 1 68.9,40.13"/>
-      <path class="ping" style="animation-delay:-1s" d="M68.9,21.87 A15,15 0 0 1 68.9,40.13"/>
-      <path class="ping" style="animation-delay:-2s" d="M68.9,21.87 A15,15 0 0 1 68.9,40.13"/>
+      <path class="ping p2" d="M68.9,21.87 A15,15 0 0 1 68.9,40.13"/>
+      <path class="ping p3" d="M68.9,21.87 A15,15 0 0 1 68.9,40.13"/>
     </svg></span>
     <span class="broken" id="stateBroken" hidden></span>
     <h2 id="endedTitle"></h2>
@@ -6021,6 +6050,38 @@ const tabs = (() => {
 
 // The state page's parts.
 const stateEl = document.getElementById('ended');
+// The state page comes and goes on a cross-fade, as the app's and the web
+// console's (Tk.move: in on ease, out on exit; at once with less motion):
+// over the picture as it arrives, and from connecting to what happened.
+// The state page stays exactly as the session knows it (shown or hidden);
+// what fades is a copy of how it looked, taken out after.
+function stateGhost() {
+  const ms = motionMs('move');
+  if (!ms || stateEl.hidden) return;
+  // Its ids kept, for the page's styles: placed after the real one, it's
+  // never the one getElementById finds.
+  const ghost = stateEl.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  ghost.style.pointerEvents = 'none';
+  stateEl.after(ghost);
+  ghost.animate({ opacity: [1, 0] }, { duration: ms, easing: motionCurve('exit') }).finished.finally(() => ghost.remove());
+}
+function stateShow(kindChanges) {
+  const ms = motionMs('move');
+  // From connecting to what happened (or back): the old fades out over the
+  // new fading in. From the picture: the page fades in over it.
+  if (ms && (stateEl.hidden || kindChanges)) {
+    stateEl.hidden = false;
+    stateEl.animate({ opacity: [0, 1] }, { duration: ms, easing: motionCurve('ease') });
+  }
+  stateEl.hidden = false;
+}
+function stateHide() {
+  stateGhost();
+  stateEl.hidden = true;
+}
 const signedIn = !!CONFIG.offer?.startsWith('/api/devices/');
 // Power is for whoever manages the computer, never a help session's (the
 // server's rule, as the web console's page and the app's menus show it):
@@ -6077,6 +6138,8 @@ for (const type of ['pagereveal', 'pageswap']) {
 // while, why it might be slow. Cancel goes back to Computers.
 function showConnecting(text) {
   document.body.classList.add('stated');
+  const kindChanges = !stateEl.hidden && stateEl.classList.contains('done');
+  if (kindChanges) stateGhost();
   stateEl.classList.remove('done');
   stateLens(true);
   stateParts('stateBroken').hidden = true;
@@ -6097,12 +6160,12 @@ function showConnecting(text) {
       stateParts('stateHint').hidden = false;
     }, 8000);
   }
-  stateEl.hidden = false;
+  stateShow(kindChanges);
 }
 function hideState() {
   clearTimeout(stateSlow);
   document.body.classList.remove('stated');
-  stateEl.hidden = true;
+  stateHide();
   // Back in (a Reconnect) while still in full screen: the system keys go
   // to the computer again. The ended page gave them back, and the lock is
   // otherwise only taken as full screen starts.
@@ -6136,6 +6199,8 @@ function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '
   try { navigator.keyboard?.unlock?.(); } catch {}
   clearTimeout(stateSlow);
   document.body.classList.add('stated');
+  const kindChanges = !stateEl.hidden && !stateEl.classList.contains('done');
+  if (kindChanges) stateGhost();
   stateEl.classList.add('done');
   stateLens(false);
   stateParts('stateBroken').hidden = false;
@@ -6160,7 +6225,7 @@ function showEnded(why, title = 'Disconnected', button = 'Reconnect', detail = '
   again.classList.add('primary');
   const wake = stateParts('wakeAgain');
   wake.hidden = true;
-  stateEl.hidden = false;
+  stateShow(kindChanges);
   // Off, and theirs to wake: Wake and Connect, last.
   if (signedIn && CONFIG.device) {
     fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {

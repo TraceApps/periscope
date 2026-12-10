@@ -6,6 +6,7 @@
 // the page load (@view-transition, the viewer's #stateLens). Where neither
 // can run (another tab, no View Transitions, reduced motion), it just opens.
 import { tick } from 'svelte';
+import { calm } from './motion.js';
 
 let from = null;
 
@@ -25,7 +26,7 @@ function fresh() {
   const f = from;
   from = null;
   if (!f || performance.now() - f.at > 1500 || !f.el.isConnected) return null;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  if (calm()) return null;
   return f.el;
 }
 

@@ -205,6 +205,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+:root[data-calm]::view-transition-group(*), :root[data-calm]::view-transition-old(*), :root[data-calm]::view-transition-new(*) { animation: none !important; }
 
 /* Every dialog arrives rather than appears: up a little and in, its
    backdrop fading with it (the move token, eased out), as the app's

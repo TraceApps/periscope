@@ -5,7 +5,7 @@
 <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
   <defs>
     <clipPath id="cmFrame"><rect x="0" y="0" width="100" height="100" /></clipPath>
-    <linearGradient id="cmWater" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="cmWater" gradientUnits="userSpaceOnUse" x1="0" y1="71" x2="0" y2="118">
       <stop offset="0" stop-color="var(--accent)" stop-opacity="0.18" />
       <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
     </linearGradient>
@@ -33,10 +33,23 @@
   .layer.back { --p: 36px; animation-duration: 11s; }
   .layer.front { --p: 28px; }
   @keyframes cmDrift { to { transform: translateX(calc(var(--p) * -1)); } }
-  .ping { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke;
-    transform-box: view-box; transform-origin: 54px 31px; animation: cmPing 3s linear infinite; }
+  /* Scaled about the lens's center (57, 31), as the app's arcs grow round
+     it; a stroke of 5 of the mark's 100 units whatever the ring's size, as
+     the app paints it (5.6px at 112). */
+  .ping { fill: none; stroke: var(--accent); stroke-width: 5.6; stroke-linecap: round; vector-effect: non-scaling-stroke;
+    transform-box: view-box; transform-origin: 57px 31px; animation: cmPing 3s linear infinite; }
   .ping.p2 { animation-delay: -1s; }
   .ping.p3 { animation-delay: -2s; }
   @keyframes cmPing { 0% { transform: scale(0.5); opacity: 0; } 10% { opacity: 0.95; } 70% { opacity: 0.5; } 100% { transform: scale(3); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .layer { animation: none; } .ping { animation-duration: 6s; } }
+  /* Less motion (the browser's or Settings' Reduce Motion): the water holds
+     still and the pings go at half speed, still a third of the way apart. */
+  @media (prefers-reduced-motion: reduce) {
+    .layer { animation: none; }
+    .ping { animation-duration: 6s; }
+    .ping.p2 { animation-delay: -2s; }
+    .ping.p3 { animation-delay: -4s; }
+  }
+  :global(:root[data-calm]) .ping { animation: cmPing 6s linear infinite !important; }
+  :global(:root[data-calm]) .ping.p2 { animation-delay: -2s !important; }
+  :global(:root[data-calm]) .ping.p3 { animation-delay: -4s !important; }
 </style>

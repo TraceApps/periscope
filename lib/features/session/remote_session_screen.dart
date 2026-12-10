@@ -5594,6 +5594,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     // vanishing.
                     child: AnimatedSwitcher(
                       duration: motion,
+                      switchInCurve: Tk.ease,
+                      switchOutCurve: Tk.exit,
                       child: stage == SessionStage.live
                           ? const SizedBox.shrink()
                           : SessionStateOverlay(

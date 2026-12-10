@@ -183,6 +183,9 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     final ended = widget.stage == SessionStage.ended;
 
     final backdrop = widget.backdrop;
+    final fade = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.move;
     if (widget.retrying && !ended) return _retryingView(context, c, t, l);
     // Clipped: a blur paints past its child's edges (about three times its
     // sigma), which put the last picture's colors over the tab bar and the
@@ -199,8 +202,10 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                 sigmaY: 36,
                 tileMode: TileMode.clamp,
               ),
-              child: Opacity(
+              child: AnimatedOpacity(
                 opacity: ended ? 0.25 : 0.55,
+                duration: fade,
+                curve: Tk.ease,
                 child: Image.memory(
                   backdrop,
                   fit: BoxFit.cover,
@@ -208,7 +213,11 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                 ),
               ),
             ),
-          DecoratedBox(
+          // Dimming and tinting toward what happened as the words change,
+          // as the web console's state cross-fades.
+          AnimatedContainer(
+            duration: fade,
+            curve: Tk.ease,
             decoration: BoxDecoration(
               gradient: RadialGradient(
                 center: const Alignment(0, -0.2),
@@ -228,8 +237,12 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                 padding: const EdgeInsets.all(Tk.s5),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
+                  // Connecting giving way to what happened: a cross-fade,
+                  // in on ease and out on exit, as the web console's.
                   child: AnimatedSwitcher(
-                    duration: Tk.move,
+                    duration: fade,
+                    switchInCurve: Tk.ease,
+                    switchOutCurve: Tk.exit,
                     child: ended
                         ? _ended(context, c, t, l)
                         : _connecting(context, c, t, l),
