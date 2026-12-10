@@ -269,6 +269,7 @@ abstract final class PsIcons {
   static const IconData signOut = IconData(0xe42a, fontFamily: 'PhosphorRegular');
   static const IconData slidersHorizontal = IconData(0xe434, fontFamily: 'PhosphorRegular');
   static const IconData sortAscending = IconData(0xe444, fontFamily: 'PhosphorRegular');
+  static const IconData sortDescending = IconData(0xe446, fontFamily: 'PhosphorRegular');
   static const IconData sparkle = IconData(0xe6a2, fontFamily: 'PhosphorRegular');
   static const IconData speakerHigh = IconData(0xe44a, fontFamily: 'PhosphorRegular');
   static const IconData speakerSlash = IconData(0xe45a, fontFamily: 'PhosphorRegular');

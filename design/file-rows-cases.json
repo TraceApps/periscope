@@ -1,0 +1,55 @@
+{
+  "_doc": "How a folder's rows are ordered, what a file's icon is and how a path breaks into steps, one set of cases for all three file browsers: the app (lib/features/files/file_rows.dart, test/file_rows_test.dart), the web console (web/src/lib/file-rows.js) and the browser viewer (its <file-rows> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/file-rows.test.mjs. sort: folders always first; by name (capitals ignored), size or modified; a click on the column already sorted turns it around, a click on another starts it the way people look at it first (names A to Z, the biggest and the newest first). Ties go by name, A to Z. Entries: [name, dir, size, modified]. icons: [name, icon]. crumbs: [path, separator, [[label, opens], ...]].",
+  "entries": [
+    ["Projects", true, null, 300],
+    ["archive", true, null, 900],
+    ["Notes.txt", false, 3, 500],
+    ["photo.jpg", false, 3100000, 100],
+    ["b.pdf", false, 2400000, 700],
+    ["a.pdf", false, 2400000, 700],
+    ["empty", false, 0, null]
+  ],
+  "sort": [
+    [{ "key": "name", "dir": "asc" }, ["archive", "Projects", "a.pdf", "b.pdf", "empty", "Notes.txt", "photo.jpg"]],
+    [{ "key": "name", "dir": "desc" }, ["Projects", "archive", "photo.jpg", "Notes.txt", "empty", "b.pdf", "a.pdf"]],
+    [{ "key": "size", "dir": "desc" }, ["archive", "Projects", "photo.jpg", "a.pdf", "b.pdf", "Notes.txt", "empty"]],
+    [{ "key": "size", "dir": "asc" }, ["archive", "Projects", "empty", "Notes.txt", "a.pdf", "b.pdf", "photo.jpg"]],
+    [{ "key": "modified", "dir": "desc" }, ["archive", "Projects", "a.pdf", "b.pdf", "Notes.txt", "photo.jpg", "empty"]],
+    [{ "key": "modified", "dir": "asc" }, ["Projects", "archive", "empty", "photo.jpg", "Notes.txt", "a.pdf", "b.pdf"]]
+  ],
+  "next": [
+    [{ "key": "name", "dir": "asc" }, "name", { "key": "name", "dir": "desc" }],
+    [{ "key": "name", "dir": "desc" }, "name", { "key": "name", "dir": "asc" }],
+    [{ "key": "name", "dir": "asc" }, "size", { "key": "size", "dir": "desc" }],
+    [{ "key": "size", "dir": "desc" }, "modified", { "key": "modified", "dir": "desc" }],
+    [{ "key": "modified", "dir": "desc" }, "modified", { "key": "modified", "dir": "asc" }],
+    [{ "key": "modified", "dir": "asc" }, "name", { "key": "name", "dir": "asc" }]
+  ],
+  "parse": [
+    ["name:asc", { "key": "name", "dir": "asc" }],
+    ["size:desc", { "key": "size", "dir": "desc" }],
+    ["modified:asc", { "key": "modified", "dir": "asc" }],
+    ["", { "key": "name", "dir": "asc" }],
+    ["color:up", { "key": "name", "dir": "asc" }],
+    ["size", { "key": "name", "dir": "asc" }]
+  ],
+  "icons": [
+    ["photo.JPG", "file-image"],
+    ["clip.webm", "file-video"],
+    ["song.flac", "music-note"],
+    ["backup.tar", "file-zip"],
+    ["build.sh", "code"],
+    ["report.pdf", "file-pdf"],
+    ["notes.txt", "file"],
+    ["Makefile", "file"],
+    [".bashrc", "file"]
+  ],
+  "crumbs": [
+    ["/", "/", [["/", "/"]]],
+    ["/home/jay", "/", [["/", "/"], ["home", "/home"], ["jay", "/home/jay"]]],
+    ["/home/jay/", "/", [["/", "/"], ["home", "/home"], ["jay", "/home/jay"]]],
+    ["C:\\", "\\", [["C:", "C:\\"]]],
+    ["C:\\Users\\jay", "\\", [["C:", "C:\\"], ["Users", "C:\\Users"], ["jay", "C:\\Users\\jay"]]],
+    ["/C:/Users", "/", [["/", "/"], ["C:", "/C:"], ["Users", "/C:/Users"]]]
+  ]
+}
