@@ -1057,6 +1057,95 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  Future<(_Fake, PeriscopeServer)> openFirst(
+    WidgetTester tester, {
+    Widget screen = const HostsScreen(),
+  }) async {
+    final fake = await open(
+      tester,
+      screen,
+      settles: false,
+      before: (f) => f.devices = <Map<String, Object?>>[],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Add This Computer'), findsOneWidget);
+    return (fake, server);
+  }
+
+  int asked(_Fake fake) =>
+      fake.requests.where((r) => r.url.path == '/api/join-links/J1').length;
+
+  testWidgets('Computers: signed out, Add This Computer goes, and stops '
+      'asking after its link', (tester) async {
+    final (_, server) = await openFirst(tester);
+    await tester.runAsync(server.signOut);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Add This Computer'), findsNothing);
+    expect(find.textContaining('http://srv/join/J1'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Computers: Add This Computer waits quietly while the app is '
+      'in the background', (tester) async {
+    final (fake, _) = await openFirst(tester);
+    final before = asked(fake);
+    await tester.pump(const Duration(seconds: 4));
+    expect(asked(fake), greaterThan(before));
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    final away = asked(fake);
+    await tester.pump(const Duration(seconds: 10));
+    expect(asked(fake), away);
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump(const Duration(seconds: 3));
+    expect(asked(fake), greaterThan(away));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Computers: Add This Computer waits quietly under another '
+      'place', (tester) async {
+    final (fake, _) = await openFirst(
+      tester,
+      screen: const _TickerSwitch(child: HostsScreen()),
+    );
+    final hosts = tester.element(find.byType(HostsScreen));
+    // As FadeIndexedStack hides a place: its tickers off.
+    final under = tester.state<_TickerSwitchState>(
+      find.byType(_TickerSwitch),
+    );
+    under.set(false);
+    await tester.pump();
+    final away = asked(fake);
+    await tester.pump(const Duration(seconds: 10));
+    expect(asked(fake), away);
+    under.set(true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(asked(fake), greaterThan(away));
+    expect(hosts.mounted, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Computers: a server with none, and none saved here, is the '
       "empty page for a member", (tester) async {
     await open(
@@ -3242,4 +3331,22 @@ class _Launcher extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns its child's tickers off and on, as a hidden place has them.
+class _TickerSwitch extends StatefulWidget {
+  const _TickerSwitch({required this.child});
+  final Widget child;
+
+  @override
+  State<_TickerSwitch> createState() => _TickerSwitchState();
+}
+
+class _TickerSwitchState extends State<_TickerSwitch> {
+  bool _on = true;
+  void set(bool on) => setState(() => _on = on);
+
+  @override
+  Widget build(BuildContext context) =>
+      TickerMode(enabled: _on, child: widget.child);
 }
