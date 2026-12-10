@@ -81,24 +81,39 @@ class _AccountScreenState extends State<AccountScreen>
     _emailField.addListener(() => setState(() {}));
   }
 
+  /// What each inline field was last filled with from the server (or
+  /// saved as): a field still holding it hasn't been edited, so a reload
+  /// may bring the server's word; one being typed in is left alone.
+  final Map<TextEditingController, String> _filled =
+      <TextEditingController, String>{};
+
+  void _fill(TextEditingController field, String value) {
+    if (field.text == (_filled[field] ?? '')) field.text = value;
+    _filled[field] = value;
+  }
+
   @override
   Future<_Account> fetch() async {
-    final me = await _server.api('GET', '/me') as Map;
-    final sso = await _server.api('GET', '/me/sso') as Map;
-    _nameField.text = me['name'] as String? ?? '';
-    _emailField.text = sso['email'] as String? ?? '';
+    // Taken now: the page may close before the answers come.
+    final server = _server;
+    final me = await server.api('GET', '/me') as Map;
+    final sso = await server.api('GET', '/me/sso') as Map;
+    if (mounted) {
+      _fill(_nameField, me['name'] as String? ?? '');
+      _fill(_emailField, sso['email'] as String? ?? '');
+    }
     return _Account(
       me.cast<String, Object?>(),
       sso.cast<String, Object?>(),
-      await _signIns(),
+      await _signIns(server),
     );
   }
 
   /// Signed-In Devices alone: one that can't load doesn't keep the rest of
   /// Account shut.
-  Future<_SignIns> _signIns() async {
+  Future<_SignIns> _signIns([PeriscopeServer? on]) async {
     try {
-      final body = await _server.api('GET', '/me/sessions') as Map;
+      final body = await (on ?? _server).api('GET', '/me/sessions') as Map;
       return _SignIns(
         list: <Map<String, Object?>>[
           for (final s in body['sessions'] as List)
@@ -531,15 +546,24 @@ class _AccountScreenState extends State<AccountScreen>
 
   /// Saves the inline Name or Email field (a wide window's), as the web
   /// console's cards do.
-  Future<void> _saveField(String path, Map<String, Object?> body) async {
+  Future<void> _saveField(
+    String path,
+    Map<String, Object?> body,
+    TextEditingController field,
+  ) async {
     setState(() => _saving = true);
+    final saved = field.text;
     final ok = await attempt(
       context,
       () => _server.api('PUT', path, body: body),
       done: context.l10n.manageSaved,
     );
-    if (mounted) setState(() => _saving = false);
-    if (ok) await reload();
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!ok) return;
+    // Saved, so no longer an edit: the server's word fills it again.
+    if (field.text == saved) _filled[field] = saved;
+    await reload();
   }
 
   @override
@@ -760,7 +784,11 @@ class _AccountScreenState extends State<AccountScreen>
                     _nameField.text.trim() == current
                 ? null
                 : () => unawaited(
-                    _saveField('/me/name', {'name': _nameField.text.trim()}),
+                    _saveField(
+                      '/me/name',
+                      {'name': _nameField.text.trim()},
+                      _nameField,
+                    ),
                   ),
             field: TextField(
               controller: _nameField,
@@ -821,7 +849,7 @@ class _AccountScreenState extends State<AccountScreen>
                   : () => unawaited(
                       _saveField('/me/email', {
                         'email': _emailField.text.trim(),
-                      }),
+                      }, _emailField),
                     ),
               field: TextField(
                 controller: _emailField,

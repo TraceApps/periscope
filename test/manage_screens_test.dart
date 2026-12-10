@@ -3238,6 +3238,40 @@ void main() {
     expect(y('Your Data'), lessThan(y('Wake Routers')));
   });
 
+  testWidgets('account on a wide window: a reload keeps a name being typed',
+      (tester) async {
+    await open(tester, const _Launcher());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Jay'), 'Jo');
+    await tester.pump();
+    // Something else on the page reloads it (Try Again, another save).
+    final state = tester.state(find.byType(AccountScreen)) as dynamic;
+    await tester.runAsync(() => state.reload() as Future<void>);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Jo'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Jay'), findsNothing);
+    // The email, not touched, takes what the server says.
+    expect(find.widgetWithText(TextField, 'jay@example.com'), findsOneWidget);
+  });
+
+  testWidgets('account closed while it loads leaves its fields be', (
+    tester,
+  ) async {
+    await open(tester, const AccountScreen());
+    final state = tester.state(find.byType(AccountScreen)) as dynamic;
+    final loading = tester.runAsync(() => state.fetch() as Future<Object?>);
+    await tester.pumpWidget(const SizedBox());
+    Object? failed;
+    try {
+      await loading;
+    } on Object catch (e) {
+      failed = e;
+    }
+    expect(failed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('account on a phone: rows that open an editor, the name '
       'explained under it', (tester) async {
     await open(tester, const _Launcher(), phone: true);

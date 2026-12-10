@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Account keeps the name or email you're typing,** in the app on a wide window: anything that reloaded the page (another save, Try Again) put the saved value back over it.
 - **A page opened beside the sidebar stays open when the window narrows,** in the app: folding a foldable or making a window narrower than the sidebar's width closed it. It now stays as it was, over everything as on a phone, and the tabs come back once it's closed.
 - **Computers and a computer's page wait under a dialog again** on a wide window, in the app: with pages beside the sidebar, their checks went on behind an open dialog.
 - **Add This Computer belongs to the account it was made for,** in the app: after signing out, or into another account or server, Computers no longer keeps showing the old install command and asking after its link every 2 s. It also stops asking while the app is in the background or another place is showing (in the web console, while the tab is hidden), and starts again on coming back.
