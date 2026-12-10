@@ -46,7 +46,6 @@ export const STRINGS = {
   "accountPasswordSetOff": "Password sign-in is turned off on this server, so a password can't be used to sign in. An admin can turn it on in Server > Sign-In.",
   "accountPasswordSetSave": "Set Password",
   "accountPasswordSetTitle": "Set a Password",
-  "accountPhoto": "Photo",
   "accountPhotoBody": "Shown beside your name to everyone here, in the app and the web console.",
   "accountPhotoRemoved": "Photo removed.",
   "accountPhotoSaved": "Photo saved.",
