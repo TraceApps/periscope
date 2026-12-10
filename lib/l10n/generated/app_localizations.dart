@@ -10942,6 +10942,12 @@ abstract class AppLocalizations {
   /// **'Invite Link'**
   String get peopleInviteLink;
 
+  /// No description provided for @peopleCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Link'**
+  String get peopleCopyLink;
+
   /// No description provided for @peopleInviteFor.
   ///
   /// In en, this message translates to:
@@ -17120,6 +17126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **', offline'**
   String get deployNoteOffline;
+
+  /// No description provided for @deployVersionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Version unknown'**
+  String get deployVersionUnknown;
 
   /// No description provided for @deployOnBuild.
   ///

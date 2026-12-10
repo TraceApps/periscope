@@ -6772,6 +6772,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleInviteLink => 'Invite Link';
 
   @override
+  String get peopleCopyLink => 'Copy Link';
+
+  @override
   String peopleInviteFor(String role) {
     return 'Invite for $role';
   }
@@ -10789,6 +10792,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deployNoteOffline => ', offline';
+
+  @override
+  String get deployVersionUnknown => 'Version unknown';
 
   @override
   String deployOnBuild(int current, int count) {

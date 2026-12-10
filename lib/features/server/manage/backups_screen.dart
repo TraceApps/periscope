@@ -33,7 +33,11 @@ import '../../../core/theme/theme.dart' show monoFont;
 const bkMinPassphrase = 12;
 
 class BackupsScreen extends StatefulWidget {
-  const BackupsScreen({super.key});
+  const BackupsScreen({this.embedded = false, super.key});
+
+  /// Under Server's tabs (a wide page): the content alone, with no bar of
+  /// its own.
+  final bool embedded;
 
   @override
   State<BackupsScreen> createState() => _BackupsScreenState();
@@ -418,17 +422,47 @@ class _BackupsScreenState extends State<BackupsScreen>
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    if (widget.embedded) {
+      return AdaptivePage(
+        header: const SizedBox.shrink(),
+        intro: Text(l.bkIntro),
+        children: data == null
+            ? <Widget>[
+                FullWidth(
+                  child: LoadState(
+                    error: loadError,
+                    padded: false,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ),
+              ]
+            : _groups(l),
+      );
+    }
+    // A page further in from Server: its back link above the title, as
+    // every sub-page has it.
     return Scaffold(
-      appBar: AppBar(title: Text(l.manageBackups)),
-      body: data == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(
-              intro: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(l.bkIntro),
-              ),
-              children: _groups(l),
-            ),
+      body: AdaptivePage(
+        header: PageHeader(
+          back: BackLink(
+            label: l.manageServerSettings,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+          title: l.manageBackups,
+          intro: l.bkIntro,
+        ),
+        children: data == null
+            ? <Widget>[
+                FullWidth(
+                  child: LoadState(
+                    error: loadError,
+                    padded: false,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ),
+              ]
+            : _groups(l),
+      ),
     );
   }
 

@@ -13,6 +13,7 @@
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { describe, diffLines } from '../lib/events.js';
+  import { activityExtras } from '../lib/admin-words.js';
 
   const FILTERS = [
     { key: 'all', label: t('activityAll'), kinds: [] },
@@ -168,15 +169,17 @@
     <ol>
       {#each d.events as { e, count, oldest } (e.id)}
         {@const say = describe(e)}
+        {@const xs = activityExtras(e, count > 1 ? span(oldest, e.at) : time(e.at))}
         <li class:warn={say.warn}>
-          <span class="icon" aria-hidden="true"><Icon name={say.icon} size={18} /></span>
+          <span class="icon" aria-hidden="true"><Icon name={say.icon} size={17} /></span>
           <span class="text">{say.text}{#if count > 1}<span class="times">· {t('activityTimes', { count })}</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
+          <!-- Undo, then the extras in one order on every side: Undone,
+               where from, the time (admin-words.js). -->
           <span class="meta">
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>{t('activityUndo')}</button>{/if}
-            {#if e.undone}<span class="ip">{t('activityUndone')}</span>{/if}
-            {#if e.ip}<span class="ip">{t('activityFrom', { ip: e.ip })}</span>{/if}
-            <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? span(oldest, e.at) : time(e.at)}</time>
+            {#each xs.slice(0, -1) as x (x)}<span class="ip">{x}</span>{/each}
+            <time datetime={new Date(e.at * 1000).toISOString()}>{xs.at(-1)}</time>
           </span>
         </li>
       {/each}
@@ -223,9 +226,11 @@
   .day { margin-bottom: var(--s5); }
   .day h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-3); margin-bottom: var(--s2); }
   ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
-  li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
+  li { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   li:last-child { border-bottom: 0; }
-  .icon { display: inline-flex; padding: var(--s2); border-radius: var(--r-sm); background: var(--raised); color: var(--text-2); flex-shrink: 0; }
+  /* The icon in a tile, as the app's row. */
+  .icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-sm);
+    background: var(--high); color: var(--text-2); flex-shrink: 0; }
   li.warn .icon { background: var(--danger-muted); color: var(--danger); }
   .text { flex-grow: 1; min-width: 0; }
   .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: var(--fs-meta); color: var(--text-2);
@@ -234,9 +239,13 @@
   .times { color: var(--text-3); margin-left: 6px; }
   .more { display: flex; justify-content: center; margin: var(--s2) 0 var(--s5); }
 
+  /* A phone: what happened, then the extras on a line under it, beside
+     the tile (the app's two-line row). */
   @media (max-width: 700px) {
-    li { flex-wrap: wrap; align-items: flex-start; }
-    .text { flex-basis: calc(100% - 60px); }
-    .meta { margin-left: 50px; }
+    .search { width: 100%; }
+    li { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: var(--s3); row-gap: 2px; align-items: start; }
+    .meta { grid-column: 2; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+    .meta .ip:not(:last-child)::after, .meta time:not(:last-child)::after { content: ' ·'; }
+    .meta .button { order: 9; margin-top: var(--s1); }
   }
 </style>

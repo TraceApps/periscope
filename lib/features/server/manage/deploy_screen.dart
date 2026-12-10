@@ -14,9 +14,11 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
 import '../periscope_server.dart';
+import '../../../core/theme/theme.dart';
+import 'admin_words.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
-import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/choice_cards.dart';
 import '../../../core/widgets/toast.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
@@ -127,73 +129,71 @@ class _DeployScreenState extends State<DeployScreen>
     final allCurrent =
         devices.isNotEmpty && devices.every((d) => d['state'] == 'current');
     final current = devices.where((d) => d['state'] == 'current').length;
-    return <Widget>[
-      // As the web console's: how many are on the newest build, the builds
-      // here (each with its hash), then each computer.
-      SettingsGroup(
-        title: l.deployUpdates,
-        footer: l.deployOnBuild(current, devices.length),
-        // Update All at the top, beside the heading, as the web's; up to
-        // date only when all are on its build, offline ones too.
-        action: Wrap(
-          spacing: Tk.s3,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            if (allCurrent)
-              Text(
-                l.deployUpdateNone,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: colors.textSecondary),
+    // Two columns on a wide page, as the web console's: agent updates on
+    // the left (the builds as tiles, then each computer), deploy keys on
+    // the right.
+    final updates = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SectionHead(
+          title: l.deployUpdates,
+          body: l.deployOnBuild(current, devices.length),
+          // Update All at the top, beside the heading; up to date only
+          // when all are on its build, offline ones too.
+          action: Wrap(
+            spacing: Tk.s3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              if (allCurrent)
+                Text(
+                  l.deployUpdateNone,
+                  style: TypeRoles.meta.style(colors.textSecondary),
+                ),
+              FilledButton.icon(
+                onPressed: behind == 0 ? null : () => unawaited(_updateAll()),
+                icon: const Icon(PsIcons.arrowCircleUp, size: 18),
+                label: Text(l.deployUpdateAll(behind)),
               ),
-            FilledButton.icon(
-              onPressed: behind == 0 ? null : () => unawaited(_updateAll()),
-              icon: const Icon(PsIcons.arrowCircleUp, size: 18),
-              label: Text(l.deployUpdateAll(behind)),
-            ),
-          ],
+            ],
+          ),
         ),
-        children: <Widget>[
-          for (final b in builds)
-            SettingsRow(
-              icon: b['sha256'] == null ? PsIcons.prohibit : PsIcons.package,
-              iconColor: b['sha256'] == null ? colors.textFaint : null,
-              title: '${b['label']}',
-              subtitle: b['sha256'] == null
-                  ? l.deployNoBuild
-                  // Built on a date, as the web's says it.
-                  : '${l.deployBuildHash(_short('${b['sha256']}'))} · '
-                        '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), _date((b['modified'] as num?)?.toInt()))}',
-            ),
-          if (devices.isEmpty)
-            SettingsRow(icon: PsIcons.monitor, title: l.computersNone)
-          else
+        // The builds here, at a glance: a tile each.
+        LayoutBuilder(
+          builder: (context, box) {
+            final per = box.maxWidth >= 440 ? 2 : 1;
+            final w = (box.maxWidth - (per - 1) * Tk.s3) / per;
+            return Wrap(
+              spacing: Tk.s3,
+              runSpacing: Tk.s3,
+              children: <Widget>[
+                for (final b in builds)
+                  SizedBox(width: w, child: _buildTile(l, b)),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: Tk.s4),
+        SettingsGroup(
+          empty: EmptyCard(
+            compact: true,
+            icon: PsIcons.monitor,
+            title: l.computersNone,
+          ),
+          children: <Widget>[
             for (final d in devices)
               SettingsRow(
-                icon: d['state'] == 'behind'
-                    ? PsIcons.arrowCircleUp
-                    : PsIcons.checkCircle,
-                iconColor: d['state'] == 'behind' ? colors.accent : null,
+                icon: PsIcons.monitor,
+                // The same OS badge as everywhere else.
+                leading: serverOsBadge(
+                  d['os'] as String?,
+                  name: d['system'] as String?,
+                  size: 30,
+                ),
                 title: '${d['name']}',
-                subtitle: <String>[
-                  l.deployComputerInfo(
-                    '${d['label']}',
-                    '${d['version'] ?? '?'}',
-                  ),
-                  switch (d['state']) {
-                    'current' => l.agentCurrent,
-                    'behind' => l.agentBehind,
-                    'no-build' => l.agentNoBuild,
-                    _ => l.agentUnknown,
-                  },
-                  // When it happens, as the web says it.
-                  if (d['online'] != true)
-                    l.deployNoteOffline
-                  else if (d['state'] == 'behind' && d['in_use'] == true)
-                    l.deployNoteAfterSession,
-                ].join(' · '),
+                subtitle: '${deployInfo(l, d)} · ${deployState(l, d)}',
                 // Each one updated on its own, as the web's rows.
                 trailing: d['state'] == 'behind'
-                    ? TextButton(
+                    ? OutlinedButton(
                         onPressed: d['online'] == true
                             ? () => unawaited(
                                 _updateAll(<int>[(d['id'] as num).toInt()]),
@@ -203,36 +203,119 @@ class _DeployScreenState extends State<DeployScreen>
                       )
                     : null,
               ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.deployKeys,
-        footer: l.deployKeysBody,
-        // New Key beside the heading, as the web's.
-        action: OutlinedButton.icon(
-          onPressed: () => unawaited(_newKey()),
-          icon: const Icon(PsIcons.plus, size: 18),
-          label: Text(l.deployKeyNew),
+          ],
         ),
-        children: <Widget>[
-          if (allKeys.isEmpty)
-            SettingsRow(
-              icon: PsIcons.barcode,
-              title: l.deployKeysNoneTitle,
-              subtitle: l.deployKeysNoneBody,
-            ),
-          for (final k in keys) _keyRow(l, k),
-          if (revokedCount > 0)
-            SettingsLink(
-              icon: _showRevoked ? PsIcons.eyeSlash : PsIcons.eye,
-              title: _showRevoked
-                  ? l.deployKeysHideOff(revokedCount)
-                  : l.deployKeysShowOff(revokedCount),
-              onTap: () => setState(() => _showRevoked = !_showRevoked),
-            ),
+      ],
+    );
+    final keyList = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SectionHead(
+          title: l.deployKeys,
+          body: l.deployKeysBody,
+          action: OutlinedButton.icon(
+            onPressed: () => unawaited(_newKey()),
+            icon: const Icon(PsIcons.plus, size: 18),
+            label: Text(l.deployKeyNew),
+          ),
+        ),
+        if (allKeys.isEmpty)
+          EmptyCard(
+            compact: true,
+            icon: PsIcons.barcode,
+            title: l.deployKeysNoneTitle,
+            body: l.deployKeysNoneBody,
+          ),
+        for (final k in keys) ...<Widget>[
+          _keyCard(l, k),
+          const SizedBox(height: Tk.s3),
         ],
+        if (revokedCount > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _showRevoked = !_showRevoked),
+              child: Text(
+                _showRevoked
+                    ? l.deployKeysHideOff(revokedCount)
+                    : l.deployKeysShowOff(revokedCount),
+              ),
+            ),
+          ),
+      ],
+    );
+    return <Widget>[
+      FullWidth(
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 960
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: updates),
+                    const SizedBox(width: Tk.s6),
+                    Expanded(child: keyList),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    updates,
+                    const SizedBox(height: Tk.s6),
+                    keyList,
+                  ],
+                ),
+        ),
       ),
     ];
+  }
+
+  /// A build the server holds: its kind, then its hash, size and date, or
+  /// where to put the missing one.
+  Widget _buildTile(AppLocalizations l, Map<String, Object?> b) {
+    final c = PsColors.of(context);
+    final meta = TypeRoles.meta.style(c.textSecondary);
+    final missing = b['sha256'] == null;
+    // The sentence with its file name set apart, kept one string.
+    const mark = '\u0001';
+    final parts = l.deployNoBuildPut(mark).split(mark);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            '${b['label'] ?? b['arch']}',
+            style: TypeRoles.body.style(c.textPrimary, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 3),
+          if (missing)
+            Text.rich(
+              TextSpan(
+                style: meta,
+                children: <InlineSpan>[
+                  TextSpan(text: parts.first),
+                  TextSpan(
+                    text: '${b['file']}',
+                    style: monoStyle(context, size: 12.5, color: c.textSecondary),
+                  ),
+                  if (parts.length > 1) TextSpan(text: parts.last),
+                ],
+              ),
+            )
+          else
+            Text(
+              '${l.deployBuildHash(_short('${b['sha256']}'))} · '
+              '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), _date((b['modified'] as num?)?.toInt()))}',
+              style: meta,
+            ),
+        ],
+      ),
+    );
   }
 
   /// The day a build was made: "Oct 21, 2026", as the web's Deploy.
@@ -241,46 +324,83 @@ class _DeployScreenState extends State<DeployScreen>
       : DateFormat.yMMMd(Localizations.localeOf(context).toString())
             .format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
 
-  Widget _keyRow(AppLocalizations l, Map<String, Object?> k) {
+  /// A deploy key: its name and what it does, Turn Off at the top right,
+  /// then its command to copy (as the web's).
+  Widget _keyCard(AppLocalizations l, Map<String, Object?> k) {
+    final c = PsColors.of(context);
     final revoked = k['revoked'] == true;
     final max = (k['max_uses'] as num?)?.toInt();
     final uses = (k['uses'] as num?)?.toInt() ?? 0;
-    return SettingsRow(
-      icon: revoked ? PsIcons.toggleLeft : PsIcons.barcode,
-      title: '${k['name']}',
-      // As the web console's: its group, how its computers are reached, how
-      // many it has added, and until when it works.
-      subtitle: <String>[
-        '${k['group']}',
-        k['access'] == 'ask' ? l.deviceAccessAsk : l.deviceAccessNow,
-        max == null ? l.deployKeyUses(uses) : l.deployKeyUsesOf(uses, max),
-        if (revoked)
-          l.deployKeyOff
-        else if (k['expires'] case final num expires)
-          expires > DateTime.now().millisecondsSinceEpoch / 1000
-              ? l.deployKeyExpires(untilText(context, expires.toInt()))
-              : l.deployKeyRanOut
-        else
-          l.deployKeyNoEnd,
-      ].join(' · '),
-      // Its command right there to copy (as the web's), then Turn Off.
-      below: revoked
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                InstallCommandPicker(url: '${k['url']}'),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    icon: const Icon(PsIcons.toggleLeft, size: 18),
-                    label: Text(l.deployKeyRevoke),
-                    onPressed: () => unawaited(_revoke(k)),
-                  ),
+    final card = Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '${k['name']}',
+                      style: TypeRoles.body.style(
+                        c.textPrimary,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    // Its group, how its computers are reached, how many
+                    // it has added, and until when it works.
+                    Text(
+                      <String>[
+                        '${k['group']}',
+                        k['access'] == 'ask'
+                            ? l.deviceAccessAsk
+                            : l.deviceAccessNow,
+                        max == null
+                            ? l.deployKeyUses(uses)
+                            : l.deployKeyUsesOf(uses, max),
+                        if (revoked)
+                          l.deployKeyOff
+                        else if (k['expires'] case final num expires)
+                          expires > DateTime.now().millisecondsSinceEpoch / 1000
+                              ? l.deployKeyExpires(
+                                  untilText(context, expires.toInt()),
+                                )
+                              : l.deployKeyRanOut
+                        else
+                          l.deployKeyNoEnd,
+                      ].join(' · '),
+                      style: TypeRoles.meta.style(c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              if (!revoked) ...<Widget>[
+                const SizedBox(width: Tk.s4),
+                // A change of state: an outlined button.
+                OutlinedButton(
+                  onPressed: () => unawaited(_revoke(k)),
+                  child: Text(l.deployKeyRevoke),
                 ),
               ],
-            ),
+            ],
+          ),
+          if (!revoked) ...<Widget>[
+            const SizedBox(height: 14),
+            InstallCommandPicker(url: '${k['url']}'),
+          ],
+        ],
+      ),
     );
+    return revoked ? Opacity(opacity: 0.6, child: card) : card;
   }
 }
 
@@ -373,27 +493,40 @@ class _NewKeyState extends State<_NewKey> {
                     controller: _name,
                     autofocus: true,
                     maxLength: 60,
-                    decoration: InputDecoration(),
+                    decoration: InputDecoration(
+                      hintText: l.deployKeyNameHint,
+                    ),
                   ),
                 ),
                 LabeledField(
                   label: l.deployKeyGroup,
                   child: TextField(
                     controller: _group,
+                    // The server's limit for a group.
                     maxLength: 40,
                     decoration: InputDecoration(),
                   ),
                 ),
                 const SizedBox(height: Tk.s2),
-                PillChoice<String>(
-                  options: <PillOption<String>>[
-                    PillOption<String>('unattended', l.deviceAccessNow),
-                    PillOption<String>('ask', l.deviceAccessAsk),
+                // Each with what it means, under its legend (the web's).
+                ChoiceCards<String>(
+                  legend: l.addComputerWhenConnects,
+                  options: <ChoiceCardOption<String>>[
+                    ChoiceCardOption<String>(
+                      'unattended',
+                      l.deviceAccessNow,
+                      l.deviceAccessNowBody,
+                    ),
+                    ChoiceCardOption<String>(
+                      'ask',
+                      l.deviceAccessAsk,
+                      l.deviceAccessAskBody,
+                    ),
                   ],
                   value: _access,
                   onChanged: (v) => setState(() => _access = v),
                 ),
-                const SizedBox(height: Tk.s3),
+                const SizedBox(height: Tk.s4),
                 LabeledField(
                   label: l.deployKeyMaxUses,
                   child: TextField(
@@ -456,3 +589,44 @@ class _NewKeyState extends State<_NewKey> {
 
 /// A hash's first eight characters, as the web console shows a build's.
 String _short(String sha) => sha.length > 8 ? sha.substring(0, 8) : sha;
+
+/// A section's head, as the web console's: its title and a line on what
+/// it is, and its action at the end.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.title, required this.body, this.action});
+  final String title;
+  final String body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: Tk.s4,
+        runSpacing: Tk.s3,
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  child: Text(title, style: TypeRoles.title.style(c.textPrimary)),
+                ),
+                const SizedBox(height: Tk.s1),
+                Text(body, style: TypeRoles.body.style(c.textSecondary)),
+              ],
+            ),
+          ),
+          ?action,
+        ],
+      ),
+    );
+  }
+}

@@ -16,6 +16,8 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
+  import ChoiceCards from '../lib/ChoiceCards.svelte';
+  import { deployInfo, deployState } from '../lib/admin-words.js';
 
   let data = $state(null);
   let error = $state('');
@@ -123,21 +125,6 @@
     making = true;
   }
 
-  const stateLabel = {
-    current: t('agentCurrent'),
-    behind: t('agentBehind'),
-    // It hasn't said which build it runs: not connected since joining, or
-    // an agent from before builds were reported.
-    unknown: t('agentUnknown'),
-    'no-build': t('agentNoBuild'),
-  };
-
-  /** After the state, what's worth knowing: when an update happens. */
-  const note = (d) => {
-    if (!d.online) return t('deployNoteOffline');
-    if (d.state === 'behind' && d.in_use) return t('deployNoteAfterSession');
-    return '';
-  };
 </script>
 
 <PageHead title={t('manageDeploy')} intro={t('deployIntro')} />
@@ -146,6 +133,9 @@
 {#if loadError}<LoadError error={loadError} onRetry={load} />{:else if !data}<Spinner />{/if}
 
 {#if data}
+<!-- Two columns on a wide page, as the app's: agent updates (the builds as
+     tiles, then each computer) on the left, deploy keys on the right. -->
+<div class="cols">
   <section aria-labelledby="agents">
     <div class="section-head">
       <div>
@@ -183,11 +173,11 @@
               <OsBadge id={d.os} size={34} />
               <div class="stack">
                 <span class="name">{d.name}</span>
-                <span class="sub">{t('deployComputerInfo', { label: d.label || d.arch || '?', version: d.version ?? '?' })}</span>
+                <span class="sub">{deployInfo(d)}</span>
               </div>
             </div>
             <div class="state {d.state}" role="cell">
-              <span>{stateLabel[d.state]}</span>{#if note(d)}<span class="sub">{note(d)}</span>{/if}
+              <span>{deployState(d)}</span>
             </div>
             <div class="actions" role="cell">
               {#if d.state === 'behind'}
@@ -244,6 +234,7 @@
       </button>
     {/if}
   </section>
+</div>
 {/if}
 
 {#if making}
@@ -260,19 +251,12 @@
         </div>
         <div class="field">
           <label for="key-group">{t('deployKeyGroup')}</label>
-          <input id="key-group" bind:value={keyGroup} maxlength="60" autocomplete="off">
+          <input id="key-group" bind:value={keyGroup} maxlength="40" autocomplete="off">
         </div>
-        <fieldset>
-          <legend>{t('addComputerWhenConnects')}</legend>
-          <label class="choice" class:on={keyAccess === 'unattended'}>
-            <input type="radio" bind:group={keyAccess} value="unattended">
-            <span><strong>{t('deviceAccessNow')}</strong><span class="muted">{t('deviceAccessNowBody')}</span></span>
-          </label>
-          <label class="choice" class:on={keyAccess === 'ask'}>
-            <input type="radio" bind:group={keyAccess} value="ask">
-            <span><strong>{t('deviceAccessAsk')}</strong><span class="muted">{t('deviceAccessAskBody')}</span></span>
-          </label>
-        </fieldset>
+        <ChoiceCards legend={t('addComputerWhenConnects')} value={keyAccess} onchange={(v) => (keyAccess = v)} options={[
+          { value: 'unattended', title: t('deviceAccessNow'), body: t('deviceAccessNowBody') },
+          { value: 'ask', title: t('deviceAccessAsk'), body: t('deviceAccessAskBody') },
+        ]} />
         <div class="pair">
           <div class="field">
             <label for="key-limit">{t('deployKeyMaxUses')}</label>
@@ -308,17 +292,19 @@
   </Modal>
 {/if}
 <style>
-  section { margin-bottom: 40px; }
+  section { margin-bottom: 40px; min-width: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s6); align-items: start; }
+  @media (min-width: 1240px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s4); flex-wrap: wrap; }
   .section-head h2 { margin-bottom: var(--s1); }
   .error { margin-bottom: var(--s4); }
-  .builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+  .builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
   .build { display: flex; flex-direction: column; gap: 3px; padding: var(--s3) var(--s4); border-radius: var(--r-md); border: 1px solid var(--border);
-    background: var(--surface); min-width: 260px; }
+    background: var(--surface); min-width: 0; }
   .arch { font-weight: 600; font-size: var(--fs-body); }
   code { font-family: var(--mono); font-size: var(--fs-meta); }
   .table { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 2fr 1.5fr 120px; align-items: center; gap: var(--s4); min-height: 64px; padding: 0 20px;
+  .row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) auto; align-items: center; gap: var(--s4); min-height: 64px; padding: 0 20px;
     border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   .row:last-child { border-bottom: 0; }
   .device { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
@@ -337,14 +323,6 @@
   .key.revoked { opacity: 0.6; }
   .key-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); }
   .link { margin-top: var(--s3); padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--fs-body); cursor: pointer; }
-  fieldset { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; border: 0; }
-  legend { margin-bottom: var(--s2); font-size: var(--fs-meta); font-weight: 600; }
-  .choice { position: relative; display: flex; padding: var(--s3) 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong);
-    background: var(--surface); cursor: pointer; }
-  .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
-  .choice.on { border-color: var(--accent); background: var(--accent-muted); }
-  .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 
   @media (max-width: 700px) {

@@ -9,6 +9,10 @@
   import LoadError from './LoadError.svelte';
   import { toast } from './toast.svelte.js';
 
+  // bare: in a phone's sheet (its title is the sheet's), without the
+  // card; onSaved: after a save, as to close it.
+  let { bare = false, onSaved = null } = $props();
+
   // What the server sends in place of a saved password.
   const KEPT = '••••••••';
 
@@ -78,6 +82,7 @@
       await api('PUT', '/email', body());
       toast(host ? t('adminEmailSaved') : t('adminEmailTurnedOff'));
       await load();
+      onSaved?.();
     } catch (err) {
       error = err.message;
     }
@@ -106,8 +111,8 @@
   }
 </script>
 
-<section class="card panel" aria-labelledby="email">
-  <h2 id="email">{t('adminEmail')}</h2>
+<section class={bare ? 'bare' : 'card panel'} aria-labelledby={bare ? null : 'email'}>
+  {#if !bare}<h2 id="email">{t('adminEmail')}</h2>{/if}
   <p class="muted">{t('adminEmailBody')}</p>
   {#if locked}
     <p class="lock" role="status">{t('adminEmailLocked')}</p>
@@ -181,6 +186,7 @@
 {/if}
 
 <style>
+  .bare { display: flex; flex-direction: column; gap: var(--s4); }
   form { display: flex; flex-direction: column; gap: var(--s4); }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
   .two:has(.wide) { grid-template-columns: minmax(0, 1fr) 110px; }

@@ -7,12 +7,13 @@ import 'package:flutter/material.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
-import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'activity_screen.dart';
-import 'computer_screen.dart' show ComputerScreen, FactSheet;
+import 'computer_screen.dart' show ComputerScreen;
+import '../../hosts/model/host.dart' show Reachability;
+import '../../hosts/ui/status_dot.dart';
 import 'events.dart';
 import 'manage_common.dart';
 import 'removal.dart';
@@ -279,17 +280,50 @@ class _PersonScreenState extends State<PersonScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final d = data;
+    // Back to People, above the title, as every sub-page has it; the
+    // sidebar stays (G5).
+    final back = BackLink(
+      label: l.managePeople,
+      onTap: () => Navigator.of(context).maybePop(),
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(d == null ? l.managePeople : _name)),
-      body: d == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _body(context, l, d)),
+      body: LayoutBuilder(
+        builder: (context, box) => Align(
+          alignment: Alignment.topLeft,
+          child: SingleChildScrollView(
+            padding: pagePadding(context, box.maxWidth),
+            child: d == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      back,
+                      const SizedBox(height: Tk.s4),
+                      LoadState(
+                        error: loadError,
+                        padded: false,
+                        onRetry: () => unawaited(reload()),
+                      ),
+                    ],
+                  )
+                : _page(context, l, d, back, box.maxWidth),
+          ),
+        ),
+      ),
     );
   }
 
-  List<Widget> _body(BuildContext context, AppLocalizations l, _Person d) {
+  /// From this width (the page's content) the page is two columns: their
+  /// computers and activity, and beside them the facts and what can be done.
+  static const double _twoColumns = 960;
+
+  Widget _page(
+    BuildContext context,
+    AppLocalizations l,
+    _Person d,
+    BackLink back,
+    double width,
+  ) {
     final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
     final p = d.person;
     final you = p['you'] == true;
     final admin = p['role'] == 'admin';
@@ -297,154 +331,285 @@ class _PersonScreenState extends State<PersonScreen>
     final twoStep = p['two_step'] == true;
     final last = (p['last_active'] as num?)?.toInt();
     final joined = (p['created'] as num?)?.toInt();
-    return <Widget>[
-      // Who they are: their initial, name, username and role.
-      Padding(
-        padding: const EdgeInsets.only(bottom: Tk.s5),
-        child: Row(
-          children: <Widget>[
-            PersonAvatar(
-              name: _name,
-              id: widget.id,
-              picture: (data!.person['picture'] as num?)?.toInt(),
-              radius: 28,
+    final header = PageHeader(
+      back: back,
+      leading: PersonAvatar(
+        name: _name,
+        id: widget.id,
+        picture: (p['picture'] as num?)?.toInt(),
+        radius: 28,
+      ),
+      title: you ? '$_name (${l.peopleYou})' : _name,
+      intro: '${p['username']}',
+      trailing: RolePill(admin: admin),
+    );
+    final facts = _Facts(<(String, String)>[
+      (l.peopleRole, admin ? l.peopleRoleAdmin : l.peopleRoleMember),
+      (l.peopleComputersLabel, '${p['computers'] ?? 0}'),
+      (l.peopleTwoStepLabel, twoStep ? l.peopleOn : l.peopleOff),
+      (l.peopleLastActiveLabel, agoText(context, last)),
+      if (joined != null) (l.peopleJoined, agoText(context, joined)),
+    ]);
+    final computers = SettingsGroup(
+      title: l.personComputers,
+      empty: EmptyCard(
+        compact: true,
+        icon: PsIcons.monitor,
+        title: l.personNoComputers,
+      ),
+      children: <Widget>[
+        for (final pc in d.computers) _computer(context, l, pc),
+      ],
+    );
+    final activity = SettingsGroup(
+      title: l.personActivity,
+      empty: EmptyCard(
+        compact: true,
+        icon: PsIcons.clockCounterClockwise,
+        title: l.personNoActivity,
+      ),
+      children: <Widget>[
+        for (final a in d.activity)
+          SettingsRow(
+            icon: describeEvent(l, a.e).icon,
+            title: a.count > 1
+                ? '${describeEvent(l, a.e).text} · ${l.activityTimes(a.count)}'
+                : describeEvent(l, a.e).text,
+            subtitle: agoText(context, (a.e['at'] as num?)?.toInt()),
+          ),
+        // The page shows the latest few; the rest are in Activity, kept
+        // to this person.
+        if (d.moreActivity)
+          SettingsLink(
+            icon: PsIcons.clockCounterClockwise,
+            title: l.personSeeAllActivity,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ActivityScreen(
+                  person: widget.id,
+                  personName: '${d.person['name'] ?? ''}',
+                ),
+              ),
             ),
-            const SizedBox(width: Tk.s4),
+          ),
+      ],
+    );
+    // What an admin can do for them, as labeled buttons.
+    final actions = Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              if (!you)
+                OutlinedButton.icon(
+                  onPressed: onlyAdmin ? null : () => unawaited(_role()),
+                  icon: const Icon(PsIcons.userGear, size: 18),
+                  label: Text(admin ? l.peopleMakeMember : l.peopleMakeAdmin),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_reset()),
+                icon: const Icon(PsIcons.lockOpen, size: 18),
+                label: Text(l.peopleResetLink),
+              ),
+              if (twoStep && !you)
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_twoStepOff()),
+                  icon: const Icon(PsIcons.shieldSlash, size: 18),
+                  label: Text(l.peopleTwoStepOff),
+                ),
+            ],
+          ),
+          if (onlyAdmin) ...<Widget>[
+            const SizedBox(height: Tk.s2),
+            Text(
+              l.peopleOnlyAdmin,
+              style: TypeRoles.meta.style(c.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+    final remove = you
+        ? null
+        : SettingsGroup(
+            title: l.peopleRemove,
+            children: <Widget>[
+              SettingsRow(
+                icon: PsIcons.minusCircle,
+                iconColor: c.danger,
+                title: l.peopleRemoveBody,
+                trailing: FilledButton(
+                  style: dangerButtonStyle(context),
+                  onPressed: () => unawaited(_remove()),
+                  child: Text(l.manageRemove),
+                ),
+              ),
+            ],
+          );
+    const gap = SizedBox(height: Tk.s5);
+    if (width < _twoColumns) {
+      // One column, in the web console's order.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          header,
+          facts,
+          gap,
+          computers,
+          activity,
+          actions,
+          ?remove,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        header,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
             Expanded(
+              flex: 3,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[computers, activity],
+              ),
+            ),
+            const SizedBox(width: Tk.s5),
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Text(
-                    you ? '$_name (${l.peopleYou})' : _name,
-                    style: t.headlineSmall,
-                  ),
-                  Text(
-                    '${p['username']}',
-                    style: t.bodyMedium?.copyWith(color: c.textSecondary),
-                  ),
+                  // Level with the first card beside it, under its
+                  // heading.
+                  const SizedBox(height: 26),
+                  facts,
+                  gap,
+                  actions,
+                  ?remove,
                 ],
               ),
             ),
-            RolePill(admin: admin),
           ],
         ),
+      ],
+    );
+  }
+
+  /// One of their computers: its status as a dot and a word (Online,
+  /// Asleep, Offline), as the web's, and its page a tap away.
+  Widget _computer(
+    BuildContext context,
+    AppLocalizations l,
+    Map<String, Object?> pc,
+  ) {
+    final c = PsColors.of(context);
+    final status = pc['online'] == true
+        ? Reachability.reachable
+        : pc['can_wake'] == true
+        ? Reachability.sleeping
+        : Reachability.unreachable;
+    final word = switch (status) {
+      Reachability.reachable => l.statusOnline,
+      Reachability.sleeping => l.statusAsleep,
+      _ => l.statusOffline,
+    };
+    return InkWell(
+      onTap: () => unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ComputerScreen((pc['id'] as num).toInt()),
+          ),
+        ),
       ),
-      FactSheet(
-        facts: <(String, String, double?)>[
-          (l.peopleRole, admin ? l.peopleRoleAdmin : l.peopleRoleMember, null),
-          (l.peopleComputersLabel, '${p['computers'] ?? 0}', null),
-          (l.peopleTwoStepLabel, twoStep ? l.peopleOn : l.peopleOff, null),
-          (l.peopleLastActiveLabel, agoText(context, last), null),
-          if (joined != null) (l.peopleJoined, agoText(context, joined), null),
-        ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
+          child: Row(
+            children: <Widget>[
+              SizedBox(
+                width: 30,
+                child: Center(child: StatusDot(status: status, announce: false)),
+              ),
+              const SizedBox(width: Tk.s3),
+              Expanded(
+                child: Text(
+                  '${pc['name']}',
+                  style: TypeRoles.body.style(
+                    c.textPrimary,
+                    weight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Tk.s3),
+              Text(word, style: TypeRoles.meta.style(c.textSecondary)),
+              const SizedBox(width: Tk.s2),
+              Icon(PsIcons.caretRight, size: 18, color: c.textFaint),
+            ],
+          ),
+        ),
       ),
-      const SizedBox(height: Tk.s4),
-      SettingsGroup(
-        title: l.personComputers,
+    );
+  }
+}
+
+/// A person's facts as a card of label and value lines, as the web's.
+class _Facts extends StatelessWidget {
+  const _Facts(this.facts);
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (d.computers.isEmpty)
-            SettingsRow(icon: PsIcons.monitor, title: l.personNoComputers)
-          else
-            for (final pc in d.computers)
-              SettingsLink(
-                icon: PsIcons.monitor,
-                title: '${pc['name']}',
-                value: pc['online'] == true
-                    ? l.computerOnline
-                    : l.computerOffline,
-                onTap: () => unawaited(
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ComputerScreen((pc['id'] as num).toInt()),
+          for (final (i, (label, value)) in facts.indexed) ...<Widget>[
+            if (i > 0) Divider(height: 1, color: c.border),
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s4,
+                  vertical: Tk.s3,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 160,
+                      child: Text(
+                        label,
+                        style: TypeRoles.body.style(c.textSecondary),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-        ],
-      ),
-      SettingsGroup(
-        title: l.personActivity,
-        children: <Widget>[
-          if (d.activity.isEmpty)
-            SettingsRow(
-              icon: PsIcons.clockCounterClockwise,
-              title: l.personNoActivity,
-            )
-          else
-            for (final a in d.activity)
-              SettingsRow(
-                icon: describeEvent(l, a.e).icon,
-                title: a.count > 1
-                    ? '${describeEvent(l, a.e).text} · ${l.activityTimes(a.count)}'
-                    : describeEvent(l, a.e).text,
-                subtitle: agoText(context, (a.e['at'] as num?)?.toInt()),
-              ),
-          // The page shows the latest few; the rest are in Activity, kept
-          // to this person.
-          if (d.moreActivity)
-            SettingsLink(
-              icon: PsIcons.clockCounterClockwise,
-              title: l.personSeeAllActivity,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ActivityScreen(
-                    person: widget.id,
-                    personName: '${d.person['name'] ?? ''}',
-                  ),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(
+                      child: Text(
+                        value,
+                        style: TypeRoles.body.style(c.textPrimary),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
+          ],
         ],
       ),
-      // What an admin can do for them, as labeled buttons.
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: Tk.s3),
-        child: Wrap(
-          spacing: Tk.s2,
-          runSpacing: Tk.s2,
-          children: <Widget>[
-            if (!you)
-              OutlinedButton.icon(
-                onPressed: onlyAdmin ? null : () => unawaited(_role()),
-                icon: const Icon(PsIcons.userGear, size: 18),
-                label: Text(admin ? l.peopleMakeMember : l.peopleMakeAdmin),
-              ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(_reset()),
-              icon: const Icon(PsIcons.lockOpen, size: 18),
-              label: Text(l.peopleResetLink),
-            ),
-            if (twoStep && !you)
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_twoStepOff()),
-                icon: const Icon(PsIcons.shieldSlash, size: 18),
-                label: Text(l.peopleTwoStepOff),
-              ),
-          ],
-        ),
-      ),
-      if (onlyAdmin)
-        Text(
-          l.peopleOnlyAdmin,
-          style: t.bodySmall?.copyWith(color: c.textSecondary),
-        ),
-      if (!you)
-        SettingsGroup(
-          title: l.peopleRemove,
-          children: <Widget>[
-            SettingsRow(
-              icon: PsIcons.minusCircle,
-              iconColor: c.danger,
-              title: l.peopleRemoveBody,
-              trailing: FilledButton(
-                style: dangerButtonStyle(context),
-                onPressed: () => unawaited(_remove()),
-                child: Text(l.manageRemove),
-              ),
-            ),
-          ],
-        ),
-    ];
+    );
   }
 }
 

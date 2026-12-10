@@ -18,6 +18,8 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../../../core/widgets/toast.dart';
 import '../server_settings.dart' show showServerSignIn;
+import '../../hosts/model/host_os.dart';
+import '../../hosts/ui/os_badge.dart';
 
 /// Runs [action] and says what happened: [done] as a note when it worked, the
 /// server's own sentence when it didn't. True when it worked.
@@ -487,3 +489,16 @@ class Pill extends StatelessWidget {
     return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
   }
 }
+
+/// The OS badge for a computer the server lists by its os-release id
+/// ("arch", "windows"), as the web console's OsBadge: the same badge as
+/// everywhere else.
+Widget serverOsBadge(String? id, {String? name, double size = 36}) => OsBadge(
+  os: HostOs(
+    id: id ?? 'linux',
+    name: name ?? '',
+    source: OsSource.agent,
+    checked: DateTime.fromMillisecondsSinceEpoch(0),
+  ),
+  size: size,
+);

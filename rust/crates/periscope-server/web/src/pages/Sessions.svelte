@@ -113,6 +113,8 @@
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+<!-- Side by side on a wide page, as the app's columns; stacked on a phone. -->
+<div class="cols">
 <section aria-labelledby="yours">
   <h2 id="yours">{t('sessionsYours')}</h2>
   {#if yours.length}
@@ -139,10 +141,11 @@
 
 <section aria-labelledby="others">
   <h2 id="others">{admin ? t('sessionsEveryone') : t('sessionsOnYourComputers')}</h2>
-  {#if loadError}
-    <LoadError error={loadError} onRetry={load} />
-  {:else if !sessions}
-    <Spinner />
+  <!-- A refresh that failed: said over the list it last had, with Try
+       Again; the list stays (the app's the same). -->
+  {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
+  {#if !sessions}
+    {#if !loadError}<Spinner />{/if}
   {:else if others.length}
     <ul class="list">
       {#each others as s (s.device_id)}
@@ -158,9 +161,10 @@
       {/each}
     </ul>
   {:else}
-    <p class="none">{t('sessionsNobodyElse')}</p>
+    <Empty compact icon="stack" title={t('sessionsNobodyElse')} />
   {/if}
 </section>
+</div>
 
 {#if leaving}
   <DisconnectConfirm host={leaving.name} onStay={() => (leaving = null)} onDisconnect={() => { const y = leaving; leaving = null; leave(y, true); }} />
@@ -179,8 +183,10 @@
 {/if}
 
 <style>
-  section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 760px; }
-  h2 { font-size: var(--fs-body); font-weight: 700; margin: 0 2px; }
+  section { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); min-width: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s5); align-items: start; }
+  @media (min-width: 1240px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  h2 { font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); margin: 0 var(--s1); }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; padding: var(--s3) 18px; border-bottom: 1px solid var(--border); }
   li:last-child { border-bottom: 0; }
@@ -189,7 +195,6 @@
   .name { font-weight: 600; overflow-wrap: anywhere; }
   .sub { font-size: var(--fs-meta); color: var(--text-2); overflow-wrap: anywhere; }
   .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-body); white-space: nowrap; }
-  .none { margin: 0; padding: var(--s4) 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); }
   /* Its title on a line of its own, then the sentence, as the app's row. */
   @media (max-width: 520px) { li { flex-wrap: wrap; } .time { margin-left: auto; } }
 </style>

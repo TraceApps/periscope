@@ -1351,6 +1351,7 @@
   "peopleInviteExpires",
   "peopleInviteFor",
   "peopleInviteLink",
+  "peopleCopyLink",
   "peopleInviteMake",
   "peopleInvites",
   "peopleRoleAdminBody",
@@ -1412,6 +1413,8 @@
   "deployNoBuildPut",
   "deployNoteAfterSession",
   "deployNoteOffline",
+  "deployVersionUnknown",
+  "peopleLastActive",
   "deployOnBuild",
   "deployUpdateOne",
   "installFor",
@@ -1998,5 +2001,15 @@
   "settingsWakeRoutersInAccount",
   "accountEmailTitle",
   "manageNotSet",
-  "accountPasswordSetTitle"
+  "accountPasswordSetTitle",
+  "manageBackupsBody",
+  "serverSectionGeneralBody",
+  "serverSectionSignInBody",
+  "serverSectionNotificationsBody",
+  "serverSectionFeaturesBody",
+  "serverSectionConnectionBody",
+  "serverSectionDiagnosticsBody",
+  "adminEmailOn",
+  "adminEmailOff",
+  "adminAlertsWebhookNone"
 ]

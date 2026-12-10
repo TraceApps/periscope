@@ -3,6 +3,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
@@ -22,8 +23,13 @@ import 'overview.dart';
 import 'people_screen.dart';
 import 'server_log_screen.dart';
 import 'sso.dart';
-import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/choice_cards.dart';
+import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/toast.dart';
+
+/// From this page width on, Server shows its sections as tabs across the
+/// top (as the web console's); narrower, a list of pages.
+const double serverTabsWidth = 920;
 
 class _Admin {
   const _Admin(this.settings, this.email, this.sso, this.alerts, this.health);
@@ -79,7 +85,11 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
       'backups' => const BackupsScreen(),
       _ => null,
     };
-    if (page == null) return _open(to);
+    if (page == null) {
+      if (_tabbed) return setState(() => _tab = to);
+      return _open(to);
+    }
+    if (to == 'backups' && _tabbed) return setState(() => _tab = to);
     // Back from fixing it, the Overview says how it stands now.
     unawaited(
       Navigator.of(context)
@@ -152,92 +162,47 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     }
   }
 
-  Future<void> _saveAlerts(Map<String, Object> change) async {
-    if (await attempt(
-      context,
-      () => _server.api('PUT', '/alerts', body: change),
-      done: context.l10n.manageSaved,
-    )) {
-      await reload();
-    }
-  }
+  /// Where alerts go, for a phone's row: the address it holds, email, or
+  /// nothing yet.
+  static String _alertsSummary(AppLocalizations l, Map<String, Object?> a) =>
+      a['webhook_set'] == true
+      ? '${a['webhook_hint']}'
+      : a['email'] == true
+      ? l.adminAlertsEmail
+      : l.adminAlertsWebhookNone;
 
-  /// What the alerts' address is called for [format]: its server, or a
-  /// webhook (the web console's words).
-  static String _hookLabel(AppLocalizations l, Object? format) =>
-      switch (format) {
-        'ntfy' => l.adminAlertsServerNtfy,
-        'gotify' => l.adminAlertsServerGotify,
-        'apprise' => l.adminAlertsServerApprise,
-        _ => l.adminAlertsWebhook,
-      };
-
-  Future<void> _alertWebhook(Object? format) async {
+  /// Alerts' whole form as a page of its own (a phone's row opens it).
+  Future<void> _editAlerts() async {
     final l = context.l10n;
-    final hook = await askText(
-      context,
-      title: _hookLabel(l, format),
-      label: _hookLabel(l, format),
-      allowEmpty: true,
-      keyboard: TextInputType.url,
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Scaffold(
+          body: AdaptivePage(
+            header: PageHeader(
+              back: BackLink(
+                label: l.serverSectionNotifications,
+                onTap: () => Navigator.of(ctx).maybePop(),
+              ),
+              title: l.adminAlerts,
+              intro: l.adminAlertsBody,
+            ),
+            children: <Widget>[
+              FullWidth(
+                child: _AlertsForm(
+                  _server,
+                  data!.alerts,
+                  onSaved: () async {
+                    await reload();
+                    if (ctx.mounted) Navigator.of(ctx).maybePop();
+                  },
+                  page: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
-    if (hook != null) await _saveAlerts({'webhook': hook});
-  }
-
-  Future<void> _alertTopic(bool ntfy) async {
-    final l = context.l10n;
-    final topic = await askText(
-      context,
-      title: ntfy ? l.adminAlertsTopic : l.adminAlertsTag,
-      label: ntfy ? l.adminAlertsTopic : l.adminAlertsTag,
-      initial: '${data!.alerts['topic'] ?? ''}',
-      allowEmpty: !ntfy,
-    );
-    if (topic != null) await _saveAlerts({'topic': topic});
-  }
-
-  Future<void> _alertToken() async {
-    final l = context.l10n;
-    final token = await askText(
-      context,
-      title: l.adminAlertsAppToken,
-      label: l.adminAlertsAppToken,
-      allowEmpty: true,
-    );
-    if (token != null) await _saveAlerts({'token': token});
-  }
-
-  Future<void> _alertGrace() async {
-    final l = context.l10n;
-    final minutes = await askText(
-      context,
-      title: l.adminAlertsGrace,
-      label: l.adminAlertsGrace,
-      initial: '${data!.alerts['grace_minutes']}',
-      keyboard: TextInputType.number,
-    );
-    final n = int.tryParse(minutes ?? '');
-    if (n != null) await _saveAlerts({'grace_minutes': n});
-  }
-
-  Future<void> _alertTest() async {
-    final l = context.l10n;
-    Map? result;
-    if (!await attempt(context, () async {
-      result = await _server.api('POST', '/alerts/test') as Map;
-    })) {
-      return;
-    }
-    if (!mounted) return;
-    final results = result?['results'] as Map?;
-    final hook = results?['webhook'];
-    final mail = results?['email'];
-    final failed = <String>[
-      if (hook != null && hook != 'ok') l.adminAlertsTestFailed('$hook'),
-      if (mail != null && mail != 'sent') l.adminAlertsTestEmailFailed('$mail'),
-    ];
-    final text = failed.isEmpty ? l.adminAlertsTestSent : failed.join(' ');
-    ScaffoldMessenger.of(context).toast(text, error: failed.isNotEmpty);
   }
 
   Future<void> _passwordLogin(bool on) async {
@@ -249,25 +214,122 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     }
   }
 
+  /// The tab open on a wide page: Overview first (General on a server too
+  /// old for it).
+  String? _tab;
+
+  /// Whether the page shows its tabs (a wide page) or its list of pages.
+  bool _tabbed = false;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final a = data;
+    final header = PageHeader(
+      title: l.manageServerSettings,
+      intro: l.serverIntro,
+    );
     return Scaffold(
-      body: AdaptivePage(
-        header: PageHeader(title: l.manageServerSettings, intro: l.serverIntro),
-        children: a == null
-            ? <Widget>[
-                FullWidth(
-                  child: LoadState(
-                    error: loadError,
-                    padded: false,
-                    onRetry: () => unawaited(reload()),
-                  ),
-                ),
-              ]
-            : _groups(l, a),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          // A wide page: tabs across the top, landing on Overview, each
+          // section at the page's width, as the web console's. A phone:
+          // its list of pages, each a page further in.
+          _tabbed = box.maxWidth >= serverTabsWidth;
+          if (_tabbed) return _tabs(context, l, a, header, box.maxWidth);
+          return AdaptivePage(
+            header: header,
+            children: a == null
+                ? <Widget>[
+                    FullWidth(
+                      child: LoadState(
+                        error: loadError,
+                        padded: false,
+                        onRetry: () => unawaited(reload()),
+                      ),
+                    ),
+                  ]
+                : _groups(l, a),
+          );
+        },
       ),
+    );
+  }
+
+  static const List<String> _sections = <String>[
+    'overview',
+    'general',
+    'sign-in',
+    'notifications',
+    'features',
+    'connection',
+    'backups',
+    'diagnostics',
+  ];
+
+  Widget _tabs(
+    BuildContext context,
+    AppLocalizations l,
+    _Admin? a,
+    PageHeader header,
+    double width,
+  ) {
+    final sections = <String>[
+      for (final k in _sections)
+        if (k != 'overview' || a?.health != null) k,
+    ];
+    final tab = sections.contains(_tab) ? _tab! : sections.first;
+    final pad = pagePadding(context, width);
+    final strip = _TabStrip(
+      label: l.manageServerSettings,
+      tabs: <(String, String)>[
+        for (final k in sections)
+          (k, k == 'backups' ? l.manageBackups : _title(l, k)),
+      ],
+      value: tab,
+      onChanged: (k) => setState(() => _tab = k),
+    );
+    // The tabs right under the header; the page's own room below them,
+    // as the web console's.
+    final head = Padding(
+      padding: EdgeInsets.fromLTRB(pad.left, pad.top, pad.right, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          PageHeader(title: header.title, intro: header.intro),
+          strip,
+        ],
+      ),
+    );
+    // Each tab's content under the tabs, at the page's width.
+    final Widget body;
+    if (a == null) {
+      body = AdaptivePage(
+        header: const SizedBox.shrink(),
+        children: <Widget>[
+          FullWidth(
+            child: LoadState(
+              error: loadError,
+              padded: false,
+              onRetry: () => unawaited(reload()),
+            ),
+          ),
+        ],
+      );
+    } else if (tab == 'backups') {
+      body = const BackupsScreen(embedded: true);
+    } else {
+      body = AdaptivePage(
+        header: const SizedBox.shrink(),
+        children: _groups(l, a, tab, true),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        head,
+        Expanded(child: body),
+      ],
     );
   }
 
@@ -294,16 +356,31 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(_title(l, section))),
+          builder: (ctx) => Scaffold(
             body: ValueListenableBuilder<int>(
               valueListenable: _changed,
-              builder: (_, _, _) => data == null
-                  ? LoadState(
-                      error: loadError,
-                      onRetry: () => unawaited(reload()),
-                    )
-                  : AdaptivePage(children: _groups(l, data!, section)),
+              builder: (_, _, _) => AdaptivePage(
+                // Back to Server, above the section's title, as every
+                // sub-page has it.
+                header: PageHeader(
+                  back: BackLink(
+                    label: l.manageServerSettings,
+                    onTap: () => Navigator.of(ctx).maybePop(),
+                  ),
+                  title: _title(l, section),
+                ),
+                children: data == null
+                    ? <Widget>[
+                        FullWidth(
+                          child: LoadState(
+                            error: loadError,
+                            padded: false,
+                            onRetry: () => unawaited(reload()),
+                          ),
+                        ),
+                      ]
+                    : _groups(l, data!, section),
+              ),
             ),
           ),
         ),
@@ -321,7 +398,12 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     _ => l.serverSectionDiagnostics,
   };
 
-  List<Widget> _groups(AppLocalizations l, _Admin a, [String? section]) {
+  List<Widget> _groups(
+    AppLocalizations l,
+    _Admin a, [
+    String? section,
+    bool wide = false,
+  ]) {
     final s = a.settings;
     final relay = (s['relay'] as Map?)?.cast<String, Object?>();
     final email = a.email;
@@ -422,19 +504,29 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     return switch (section) {
       'overview' => <Widget>[
         if (a.health case final health?)
-          ServerOverview(health: health, onOpen: _fix),
+          FullWidth(
+            child: ServerOverview(health: health, onOpen: _fix),
+          ),
       ],
       'general' => <Widget>[
-        SettingsGroup(
-          children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.identificationBadge,
-              title: l.adminServerName,
-              value: (s['name'] as String?) ?? 'Periscope',
-              onTap: () => unawaited(_rename()),
-            ),
-          ],
-        ),
+        // A wide page: the field in its card with Save; a phone: a row
+        // that opens it.
+        if (wide)
+          _NameCard(
+            name: s['name'] as String? ?? '',
+            onSave: (name) => _put({'name': name}),
+          )
+        else
+          SettingsGroup(
+            children: <Widget>[
+              SettingsLink(
+                icon: PsIcons.identificationBadge,
+                title: l.adminServerName,
+                value: (s['name'] as String?) ?? 'Periscope',
+                onTap: () => unawaited(_rename()),
+              ),
+            ],
+          ),
         // From a server too old for the Overview, what it said here before.
         if (a.health == null)
           SettingsGroup(
@@ -459,216 +551,152 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           ),
       ],
       'sign-in' => <Widget>[
-        SettingsGroup(
+        // Each policy with what it asks for, both in view (the web's).
+        _Card(
+          title: l.adminPasswords,
           children: <Widget>[
-            SettingsRow(
-              icon: PsIcons.listChecks,
-              title: l.adminPolicy,
-              // What the chosen one asks for, as the web console says it.
-              subtitle: policy == 'strong'
-                  ? l.adminPolicyStrongBody
-                  : l.adminPolicyStandardBody,
-              below: PillChoice<String>(
-                options: <PillOption<String>>[
-                  PillOption<String>('standard', l.adminPolicyStandard),
-                  PillOption<String>('strong', l.adminPolicyStrong),
-                ],
-                value: policy,
-                onChanged: (v) => unawaited(_put({'password_policy': v})),
-              ),
+            ChoiceCards<String>(
+              legend: l.adminPolicy,
+              options: <ChoiceCardOption<String>>[
+                ChoiceCardOption<String>(
+                  'standard',
+                  l.adminPolicyStandard,
+                  l.adminPolicyStandardBody,
+                ),
+                ChoiceCardOption<String>(
+                  'strong',
+                  l.adminPolicyStrong,
+                  l.adminPolicyStrongBody,
+                ),
+              ],
+              value: policy,
+              onChanged: (v) => unawaited(_put({'password_policy': v})),
             ),
           ],
         ),
-        SettingsGroup(
-          title: l.adminSso,
-          footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
-          children: <Widget>[
-            if (providers.isEmpty)
-              SettingsRow(icon: PsIcons.sealCheck, title: l.adminSsoNone),
-            // As the web's rows: Off beside the name, the issuer, then
-            // what it does; one set by the environment says so instead
-            // of offering changes.
-            for (final p in providers)
-              SettingsRow(
-                icon: PsIcons.sealCheck,
-                leading: providerLogo(p['logo']),
-                title: '${p['name']}',
-                // Pills beside the name (a phone has no room at the end
-                // of the row for the longer one).
-                badge: p['enabled'] == false || p['locked'] == true
-                    ? Wrap(
-                        spacing: Tk.s2,
-                        runSpacing: Tk.s1,
-                        children: <Widget>[
-                          if (p['enabled'] == false) Pill(l.adminSsoOff),
-                          if (p['locked'] == true)
-                            Pill(
-                              l.adminSsoLocked,
-                              tooltip: l.adminSsoLockedTip,
-                            ),
-                        ],
-                      )
-                    : null,
-                subtitle: '${p['issuer']}\n${ssoSummary(l, p)}',
-                onTap: p['locked'] == true
-                    ? null
-                    : () => unawaited(_editProvider(p)),
-                trailing: p['locked'] == true
-                    ? null
-                    : IconButton(
-                        tooltip: l.manageRemove,
-                        icon: const Icon(PsIcons.minusCircle, size: 20),
-                        onPressed: () => unawaited(_removeProvider(p)),
-                      ),
+        // None yet: a card that says what it is, and Add Provider.
+        if (providers.isEmpty)
+          _Card(
+            title: l.adminSso,
+            body: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
+            children: <Widget>[
+              Text(
+                l.adminSsoNone,
+                style: TypeRoles.body.style(PsColors.of(context).textSecondary),
               ),
-            SettingsLink(
-              icon: PsIcons.plus,
-              title: l.adminSsoAdd,
-              onTap: () => unawaited(_editProvider()),
-            ),
-            if (providers.isNotEmpty)
-              SettingsRow(
-                icon: PsIcons.asterisk,
-                title: l.adminPasswordLogin,
-                subtitle: loginLocked
-                    ? l.adminPasswordLoginLocked
-                    : l.adminPasswordLoginBody,
-                trailing: Switch(
-                  value: a.sso['password_login'] != false,
-                  onChanged: loginLocked
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: () => unawaited(_editProvider()),
+                  icon: const Icon(PsIcons.plus, size: 18),
+                  label: Text(l.adminSsoAdd),
+                ),
+              ),
+            ],
+          )
+        else
+          SettingsGroup(
+            title: l.adminSso,
+            footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
+            children: <Widget>[
+              // As the web's rows: Off beside the name, the issuer, then
+              // what it does; one set by the environment says so instead
+              // of offering changes.
+              for (final p in providers)
+                SettingsRow(
+                  icon: PsIcons.sealCheck,
+                  leading: providerLogo(p['logo']),
+                  title: '${p['name']}',
+                  // Pills beside the name (a phone has no room at the end
+                  // of the row for the longer one).
+                  badge: p['enabled'] == false || p['locked'] == true
+                      ? Wrap(
+                          spacing: Tk.s2,
+                          runSpacing: Tk.s1,
+                          children: <Widget>[
+                            if (p['enabled'] == false) Pill(l.adminSsoOff),
+                            if (p['locked'] == true)
+                              Pill(
+                                l.adminSsoLocked,
+                                tooltip: l.adminSsoLockedTip,
+                              ),
+                          ],
+                        )
+                      : null,
+                  subtitle: '${p['issuer']}\n${ssoSummary(l, p)}',
+                  onTap: p['locked'] == true
                       ? null
-                      : (v) => unawaited(_passwordLogin(v)),
+                      : () => unawaited(_editProvider(p)),
+                  trailing: p['locked'] == true
+                      ? null
+                      : IconButton(
+                          tooltip: l.manageRemove,
+                          icon: const Icon(PsIcons.minusCircle, size: 20),
+                          onPressed: () => unawaited(_removeProvider(p)),
+                        ),
                 ),
+              SettingsLink(
+                icon: PsIcons.plus,
+                title: l.adminSsoAdd,
+                onTap: () => unawaited(_editProvider()),
               ),
-          ],
-        ),
+              if (providers.isNotEmpty)
+                SettingsRow(
+                  icon: PsIcons.asterisk,
+                  title: l.adminPasswordLogin,
+                  subtitle: loginLocked
+                      ? l.adminPasswordLoginLocked
+                      : l.adminPasswordLoginBody,
+                  trailing: Switch(
+                    value: a.sso['password_login'] != false,
+                    onChanged: loginLocked
+                        ? null
+                        : (v) => unawaited(_passwordLogin(v)),
+                  ),
+                ),
+            ],
+          ),
       ],
-      'notifications' => <Widget>[
-        SettingsGroup(
-          title: l.adminEmail,
-          footer: email['locked'] == true
-              ? l.adminEmailLocked
-              : l.adminEmailBody,
-          children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.envelopeSimple,
-              title: l.adminEmail,
-              subtitle: email['enabled'] == true
-                  ? l.adminEmailOn('${email['from']}')
-                  : l.adminEmailOff,
-              onTap: () => unawaited(_editEmail()),
-            ),
-          ],
-        ),
-        SettingsGroup(
-          title: l.adminAlerts,
-          footer: a.alerts['locked'] == true
-              ? l.adminAlertsLocked
-              : l.adminAlertsBody,
-          children: <Widget>[
-            SettingsLink(
-              icon: PsIcons.webhooksLogo,
-              title: _hookLabel(l, a.alerts['format']),
-              value: a.alerts['webhook_set'] == true
-                  ? '${a.alerts['webhook_hint']}'
-                  : l.adminAlertsWebhookNone,
-              onTap: a.alerts['locked'] == true
-                  ? null
-                  : () => unawaited(_alertWebhook(a.alerts['format'])),
-            ),
-            SettingsRow(
-              icon: PsIcons.bracketsCurly,
-              title: l.adminAlertsFormat,
-              below: Wrap(
-                spacing: Tk.s2,
-                children: <Widget>[
-                  for (final (value, label) in const <(String, String)>[
-                    ('ntfy', 'ntfy'),
-                    ('gotify', 'Gotify'),
-                    ('apprise', 'Apprise'),
-                    ('discord', 'Discord'),
-                    ('slack', 'Slack'),
-                    ('generic', 'JSON'),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      selected: (a.alerts['format'] ?? 'generic') == value,
-                      onSelected: a.alerts['locked'] == true
-                          ? null
-                          : (_) => unawaited(_saveAlerts({'format': value})),
+      'notifications' =>
+        wide
+            ? <Widget>[
+                // A wide page: each form in its card, with Save.
+                _EmailDialog(_server, email, inline: true, onSaved: reload),
+                _AlertsForm(_server, a.alerts, onSaved: reload),
+              ]
+            : <Widget>[
+                // A phone: a row each, that opens its form.
+                SettingsGroup(
+                  title: l.adminEmail,
+                  footer: email['locked'] == true
+                      ? l.adminEmailLocked
+                      : l.adminEmailBody,
+                  children: <Widget>[
+                    SettingsLink(
+                      icon: PsIcons.envelopeSimple,
+                      title: l.adminEmail,
+                      subtitle: email['enabled'] == true
+                          ? l.adminEmailOn('${email['from']}')
+                          : l.adminEmailOff,
+                      onTap: () => unawaited(_editEmail()),
                     ),
-                ],
-              ),
-            ),
-            if (const <String>['ntfy', 'apprise'].contains(a.alerts['format']))
-              SettingsLink(
-                icon: PsIcons.rss,
-                title: a.alerts['format'] == 'ntfy'
-                    ? l.adminAlertsTopic
-                    : l.adminAlertsTag,
-                value: '${a.alerts['topic'] ?? ''}',
-                onTap: a.alerts['locked'] == true
-                    ? null
-                    : () =>
-                          unawaited(_alertTopic(a.alerts['format'] == 'ntfy')),
-              ),
-            if (const <String>['ntfy', 'gotify'].contains(a.alerts['format']))
-              SettingsLink(
-                icon: PsIcons.ticket,
-                title: a.alerts['format'] == 'gotify'
-                    ? l.adminAlertsAppToken
-                    : l.adminAlertsAccessToken,
-                value: a.alerts['token_set'] == true
-                    ? '\u2022\u2022\u2022\u2022\u2022\u2022'
-                    : l.adminAlertsWebhookNone,
-                onTap: a.alerts['locked'] == true
-                    ? null
-                    : () => unawaited(_alertToken()),
-              ),
-            SettingsRow(
-              icon: PsIcons.mailbox,
-              title: l.adminAlertsEmail,
-              // Who gets it, or what it needs first, as the web's.
-              subtitle: a.alerts['email_possible'] == true
-                  ? l.adminAlertsEmailBody
-                  : l.adminAlertsEmailNeeds,
-              trailing: Switch(
-                value: a.alerts['email'] == true,
-                onChanged:
-                    a.alerts['locked'] == true ||
-                        a.alerts['email_possible'] != true
-                    ? null
-                    : (v) => unawaited(_saveAlerts({'email': v})),
-              ),
-            ),
-            SettingsLink(
-              icon: PsIcons.timer,
-              title: l.adminAlertsGrace,
-              value: '${a.alerts['grace_minutes']}',
-              onTap: a.alerts['locked'] == true
-                  ? null
-                  : () => unawaited(_alertGrace()),
-            ),
-            // Nothing to test until a webhook or email is set: dimmed and
-            // not tappable, as the web's button.
-            if (a.alerts['webhook_set'] != true && a.alerts['email'] != true)
-              Opacity(
-                opacity: 0.5,
-                child: SettingsLink(
-                  icon: PsIcons.megaphone,
-                  title: l.adminAlertsTest,
+                  ],
                 ),
-              )
-            else
-              SettingsLink(
-                icon: PsIcons.megaphone,
-                title: l.adminAlertsTest,
-                onTap: () => unawaited(_alertTest()),
-              ),
-          ],
-        ),
-      ],
+                SettingsGroup(
+                  title: l.adminAlerts,
+                  footer: a.alerts['locked'] == true
+                      ? l.adminAlertsLocked
+                      : l.adminAlertsBody,
+                  children: <Widget>[
+                    SettingsLink(
+                      icon: PsIcons.bellRinging,
+                      title: l.adminAlerts,
+                      subtitle: _alertsSummary(l, a.alerts),
+                      onTap: () => unawaited(_editAlerts()),
+                    ),
+                  ],
+                ),
+              ],
       'features' => <Widget>[
         SettingsGroup(
           children: <Widget>[
@@ -767,11 +795,541 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
 // In powers of 1024, as every other size here and on the web.
 String _size(int bytes) => formatBytes(bytes);
 
-/// The SMTP settings; saving, or trying them without saving.
+/// A settings card on a wide page (the web console's panel): its title,
+/// what it's for, then its fields, with room after it.
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.children, this.body});
+  final String title;
+  final String? body;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s5),
+      // A Material, so a switch row's ink shows on it.
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tk.radius),
+          side: BorderSide(color: c.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(Tk.s5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Semantics(
+                header: true,
+                child: Text(title, style: TypeRoles.name.style(c.textPrimary)),
+              ),
+              if (body case final body?) ...<Widget>[
+                const SizedBox(height: Tk.s2),
+                Text(body, style: TypeRoles.body.style(c.textSecondary)),
+              ],
+              for (final w in children) ...<Widget>[
+                const SizedBox(height: Tk.s4),
+                w,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Server's tabs across the top of a wide page, as the web console's: the
+/// open one in the accent, underlined; Left and Right move between them.
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({
+    required this.label,
+    required this.tabs,
+    required this.value,
+    required this.onChanged,
+  });
+  final String label;
+  final List<(String, String)> tabs;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  void _step(int by) {
+    final at = tabs.indexWhere((t) => t.$1 == value);
+    onChanged(tabs[(at + by + tabs.length) % tabs.length].$1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _step(1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _step(-1),
+      },
+      child: Semantics(
+        label: label,
+        container: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.border)),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                for (final (key, name) in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: Tk.s1),
+                    child: Semantics(
+                      selected: key == value,
+                      button: true,
+                      child: InkWell(
+                        onTap: () => onChanged(key),
+                        child: Container(
+                          height: 42,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                width: 2,
+                                color: key == value
+                                    ? c.accent
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            name,
+                            style: TypeRoles.body.style(
+                              key == value ? c.accent : c.textSecondary,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The server's name in its card, with Save (a wide page; a phone's row
+/// asks for it in a dialog).
+class _NameCard extends StatefulWidget {
+  const _NameCard({required this.name, required this.onSave});
+  final String name;
+  final Future<void> Function(String name) onSave;
+
+  @override
+  State<_NameCard> createState() => _NameCardState();
+}
+
+class _NameCardState extends State<_NameCard> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.name,
+  );
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(_NameCard old) {
+    super.didUpdateWidget(old);
+    if (old.name != widget.name) _name.text = widget.name;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    await widget.onSave(_name.text.trim());
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    return _Card(
+      title: l.adminServerName,
+      body: l.adminServerNameBody,
+      children: <Widget>[
+        LabeledField(
+          label: l.adminServerNameLabel,
+          child: TextField(
+            controller: _name,
+            maxLength: 60,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: l.adminServerNameHint,
+              counterText: '',
+            ),
+          ),
+        ),
+        Text(l.adminServerNameEmpty, style: TypeRoles.meta.style(c.textFaint)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _busy || _name.text.trim() == widget.name.trim()
+                ? null
+                : () => unawaited(_save()),
+            child: Text(l.manageSave),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Where alerts go and how: the address (held once saved, with Change), its
+/// format, topic and token as the format needs, email to the admins, how
+/// long to wait, Send Test and Save, as the web console's form. In its card
+/// on a wide page, or the whole of its own [page] (a phone's Alerts row).
+class _AlertsForm extends StatefulWidget {
+  const _AlertsForm(
+    this.server,
+    this.alerts, {
+    required this.onSaved,
+    this.page = false,
+  });
+  final PeriscopeServer server;
+  final Map<String, Object?> alerts;
+  final Future<void> Function() onSaved;
+  final bool page;
+
+  @override
+  State<_AlertsForm> createState() => _AlertsFormState();
+}
+
+class _AlertsFormState extends State<_AlertsForm> {
+  Map<String, Object?> get _a => widget.alerts;
+  final TextEditingController _hook = TextEditingController();
+  final TextEditingController _token = TextEditingController();
+  late final TextEditingController _topic = TextEditingController(
+    text: '${_a['topic'] ?? ''}',
+  );
+  late final TextEditingController _grace = TextEditingController(
+    text: '${_a['grace_minutes'] ?? 5}',
+  );
+  late String _format = '${_a['format'] ?? 'generic'}';
+  late bool _email = _a['email'] == true;
+  bool _changingHook = false;
+  bool _changingToken = false;
+  bool _busy = false;
+  String? _error;
+
+  bool get _locked => _a['locked'] == true;
+
+  @override
+  void didUpdateWidget(_AlertsForm old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.alerts, widget.alerts)) {
+      _hook.clear();
+      _token.clear();
+      _topic.text = '${_a['topic'] ?? ''}';
+      _grace.text = '${_a['grace_minutes'] ?? 5}';
+      _format = '${_a['format'] ?? 'generic'}';
+      _email = _a['email'] == true;
+      _changingHook = false;
+      _changingToken = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[_hook, _token, _topic, _grace]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _hookLabel(AppLocalizations l, String format) =>
+      switch (format) {
+        'ntfy' => l.adminAlertsServerNtfy,
+        'gotify' => l.adminAlertsServerGotify,
+        'apprise' => l.adminAlertsServerApprise,
+        _ => l.adminAlertsWebhook,
+      };
+
+  static String _hookHint(String format) => switch (format) {
+    'gotify' => 'https://gotify.example.com',
+    'apprise' => 'https://apprise.example.com',
+    'ntfy' => 'https://ntfy.sh',
+    _ => 'https://example.com/hook',
+  };
+
+  Map<String, Object> get _body => <String, Object>{
+    'format': _format,
+    'topic': _topic.text.trim(),
+    'email': _email,
+    'grace_minutes': int.tryParse(_grace.text.trim()) ?? 5,
+    if (_changingToken || _a['token_set'] != true) 'token': _token.text,
+    if (_changingHook || _a['webhook_set'] != true)
+      'webhook': _hook.text.trim(),
+  };
+
+  Future<bool> _put({bool quiet = false}) async {
+    try {
+      await widget.server.api('PUT', '/alerts', body: _body);
+      if (!quiet && mounted) {
+        ScaffoldMessenger.of(context).toast(context.l10n.manageSaved);
+      }
+      return true;
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+      return false;
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await _put();
+    if (mounted) setState(() => _busy = false);
+    if (ok) await widget.onSaved();
+  }
+
+  /// What's typed is saved first, so the test is of what's shown.
+  Future<void> _test() async {
+    final l = context.l10n;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    if (!_locked && !await _put(quiet: true)) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    try {
+      final r = await widget.server.api('POST', '/alerts/test') as Map;
+      final results = r['results'] as Map?;
+      final hook = results?['webhook'];
+      final mail = results?['email'];
+      final failed = <String>[
+        if (hook != null && hook != 'ok') l.adminAlertsTestFailed('$hook'),
+        if (mail != null && mail != 'sent')
+          l.adminAlertsTestEmailFailed('$mail'),
+      ];
+      if (mounted) {
+        ScaffoldMessenger.of(context).toast(
+          failed.isEmpty ? l.adminAlertsTestSent : failed.join(' '),
+          error: failed.isNotEmpty,
+        );
+      }
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+    if (!_locked) await widget.onSaved();
+  }
+
+  Widget _held(String shown, VoidCallback change) {
+    final l = context.l10n;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: TextFormField(
+            key: ValueKey<String>(shown),
+            initialValue: shown,
+            enabled: false,
+            decoration: const InputDecoration(),
+          ),
+        ),
+        if (!_locked) ...<Widget>[
+          const SizedBox(width: Tk.s2),
+          OutlinedButton(
+            onPressed: change,
+            child: Text(l.adminEmailPassChange),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final f = _format;
+    final fields = <Widget>[
+      if (_locked)
+        Text(l.adminAlertsLocked, style: TypeRoles.body.style(c.textSecondary)),
+      LabeledField(
+        label: _hookLabel(l, f),
+        child: _a['webhook_set'] == true && !_changingHook
+            ? _held(
+                '${_a['webhook_hint'] ?? ''}',
+                () => setState(() => _changingHook = true),
+              )
+            : TextField(
+                controller: _hook,
+                enabled: !_locked,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(hintText: _hookHint(f)),
+              ),
+      ),
+      LabeledField(
+        label: l.adminAlertsFormat,
+        child: PsSelect<String>(
+          value: f,
+          label: l.adminAlertsFormat,
+          options: const <(String, String)>[
+            ('ntfy', 'ntfy'),
+            ('gotify', 'Gotify'),
+            ('apprise', 'Apprise'),
+            ('discord', 'Discord'),
+            ('slack', 'Slack'),
+            ('generic', 'JSON'),
+          ],
+          onChanged: _locked ? null : (v) => setState(() => _format = v),
+        ),
+      ),
+      if (f == 'ntfy' || f == 'apprise')
+        LabeledField(
+          label: f == 'ntfy' ? l.adminAlertsTopic : l.adminAlertsTag,
+          child: TextField(
+            controller: _topic,
+            enabled: !_locked,
+            autocorrect: false,
+            decoration: const InputDecoration(hintText: 'periscope'),
+          ),
+        ),
+      if (f == 'ntfy' || f == 'gotify')
+        LabeledField(
+          label: f == 'gotify'
+              ? l.adminAlertsAppToken
+              : l.adminAlertsAccessToken,
+          child: _a['token_set'] == true && !_changingToken
+              ? _held(
+                  '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022',
+                  () => setState(() => _changingToken = true),
+                )
+              : PasswordField(controller: _token),
+        ),
+      // The switch on the right, as everywhere.
+      MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    l.adminAlertsEmail,
+                    style: TypeRoles.body.style(
+                      c.textPrimary,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                  // Who gets it, or what it needs first.
+                  Text(
+                    _a['email_possible'] == true
+                        ? l.adminAlertsEmailBody
+                        : l.adminAlertsEmailNeeds,
+                    style: TypeRoles.meta.style(c.textFaint),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Switch(
+              value: _email,
+              onChanged: _locked || _a['email_possible'] != true
+                  ? null
+                  : (v) => setState(() => _email = v),
+            ),
+          ],
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: LabeledField(
+            label: l.adminAlertsGrace,
+            child: TextField(
+              controller: _grace,
+              enabled: !_locked,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(),
+            ),
+          ),
+        ),
+      ),
+      if (_error != null) Text(_error!, style: TypeRoles.body.style(c.danger)),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: Tk.s3,
+        runSpacing: Tk.s2,
+        children: <Widget>[
+          // Nothing to test until there's somewhere to send it.
+          OutlinedButton(
+            onPressed:
+                _busy ||
+                    (_a['webhook_set'] != true &&
+                        _hook.text.trim().isEmpty &&
+                        !_email)
+                ? null
+                : () => unawaited(_test()),
+            child: Text(l.adminAlertsTest),
+          ),
+          if (!_locked)
+            FilledButton(
+              onPressed: _busy ? null : () => unawaited(_save()),
+              child: Text(l.manageSave),
+            ),
+        ],
+      ),
+    ];
+    if (widget.page) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final (i, w) in fields.indexed) ...<Widget>[
+            if (i > 0) const SizedBox(height: Tk.s4),
+            w,
+          ],
+        ],
+      );
+    }
+    return _Card(
+      title: l.adminAlerts,
+      body: l.adminAlertsBody,
+      children: fields,
+    );
+  }
+}
+
+/// The SMTP settings; saving, or trying them without saving. A dialog (a
+/// phone's Email row opens it), or [inline] in its card with Save (a wide
+/// page).
 class _EmailDialog extends StatefulWidget {
-  const _EmailDialog(this.server, this.email);
+  const _EmailDialog(
+    this.server,
+    this.email, {
+    this.inline = false,
+    this.onSaved,
+  });
   final PeriscopeServer server;
   final Map<String, Object?> email;
+  final bool inline;
+
+  /// Inline: after a save, to load what's saved.
+  final Future<void> Function()? onSaved;
 
   @override
   State<_EmailDialog> createState() => _EmailDialogState();
@@ -897,8 +1455,11 @@ class _EmailDialogState extends State<_EmailDialog> {
     final l = context.l10n;
     await _run(() async {
       await widget.server.api('PUT', '/email', body: _form);
-      if (mounted) {
-        ScaffoldMessenger.of(context).toast(l.adminEmailSaved);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).toast(l.adminEmailSaved);
+      if (widget.inline) {
+        await widget.onSaved?.call();
+      } else {
         Navigator.of(context).pop(true);
       }
     }, action: 'save');
@@ -920,6 +1481,25 @@ class _EmailDialogState extends State<_EmailDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final save = FilledButton(
+      onPressed: _busy ? null : () => unawaited(_save()),
+      child: _busy && _action == 'save'
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(l.manageSave),
+    );
+    if (widget.inline) {
+      return _Card(
+        title: l.adminEmail,
+        body: l.adminEmailBody,
+        children: <Widget>[
+          ..._fields(context, l),
+          if (!_locked) Align(alignment: Alignment.centerRight, child: save),
+        ],
+      );
+    }
     return AlertDialog(
       title: DialogTitle(l.adminEmail),
       content: DialogWidth(
@@ -927,123 +1507,7 @@ class _EmailDialogState extends State<_EmailDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              if (_locked) ...<Widget>[
-                Text(l.adminEmailLocked),
-                const SizedBox(height: Tk.s3),
-              ],
-              LabeledField(
-                label: l.adminEmailHost,
-                child: TextField(
-                  controller: _host,
-                  enabled: !_locked,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  decoration: InputDecoration(),
-                ),
-              ),
-              LabeledField(
-                label: l.adminEmailPort,
-                child: TextField(
-                  controller: _port,
-                  enabled: !_locked,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(),
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _secure,
-                onChanged: _locked
-                    ? null
-                    : (v) {
-                        _secure = v;
-                        _edited();
-                      },
-                title: Text(l.adminEmailSecure),
-              ),
-              LabeledField(
-                label: l.adminEmailUser,
-                child: TextField(
-                  controller: _user,
-                  enabled: !_locked,
-                  autocorrect: false,
-                  decoration: InputDecoration(),
-                ),
-              ),
-              const SizedBox(height: Tk.s2),
-              if (_changingPass) ...<Widget>[
-                PasswordField(controller: _pass, labelText: l.adminEmailPass),
-                if (_elsewhere)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Tk.s1),
-                    child: Text(
-                      l.adminEmailPassAgain,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-              ] else
-                Row(
-                  children: <Widget>[
-                    Expanded(child: Text('${l.adminEmailPass}: ••••••••')),
-                    if (!_locked)
-                      TextButton(
-                        onPressed: () => setState(() => _changingPass = true),
-                        child: Text(l.adminEmailPassChange),
-                      ),
-                  ],
-                ),
-              LabeledField(
-                label: l.adminEmailFrom,
-                child: TextField(
-                  controller: _from,
-                  enabled: !_locked,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(hintText: l.adminEmailFromHint),
-                ),
-              ),
-              if (!_locked) ...<Widget>[
-                const SizedBox(height: Tk.s4),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: LabeledField(
-                        label: l.adminEmailTestTo,
-                        child: TextField(
-                          controller: _to,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Tk.s2),
-                    OutlinedButton(
-                      onPressed: _busy || _to.text.trim().isEmpty
-                          ? null
-                          : () => unawaited(_test()),
-                      child: _busy && _action == 'test'
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(l.adminEmailTest),
-                    ),
-                  ],
-                ),
-              ],
-              if (_note != null) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                Text(_note!),
-              ],
-              if (_error != null) ...<Widget>[
-                const SizedBox(height: Tk.s3),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
+            children: _fields(context, l),
           ),
         ),
       ),
@@ -1052,18 +1516,129 @@ class _EmailDialogState extends State<_EmailDialog> {
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
           child: Text(_locked ? l.manageDone : l.commonCancel),
         ),
-        if (!_locked)
-          FilledButton(
-            onPressed: _busy ? null : () => unawaited(_save()),
-            child: _busy && _action == 'save'
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(l.manageSave),
-          ),
+        if (!_locked) save,
       ],
     );
+  }
+
+  List<Widget> _fields(BuildContext context, AppLocalizations l) {
+    return <Widget>[
+      if (_locked) ...<Widget>[
+        Text(l.adminEmailLocked),
+        const SizedBox(height: Tk.s3),
+      ],
+      LabeledField(
+        label: l.adminEmailHost,
+        child: TextField(
+          controller: _host,
+          enabled: !_locked,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(),
+        ),
+      ),
+      LabeledField(
+        label: l.adminEmailPort,
+        child: TextField(
+          controller: _port,
+          enabled: !_locked,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(),
+        ),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _secure,
+        onChanged: _locked
+            ? null
+            : (v) {
+                _secure = v;
+                _edited();
+              },
+        title: Text(l.adminEmailSecure),
+      ),
+      LabeledField(
+        label: l.adminEmailUser,
+        child: TextField(
+          controller: _user,
+          enabled: !_locked,
+          autocorrect: false,
+          decoration: InputDecoration(),
+        ),
+      ),
+      const SizedBox(height: Tk.s2),
+      if (_changingPass) ...<Widget>[
+        PasswordField(controller: _pass, labelText: l.adminEmailPass),
+        if (_elsewhere)
+          Padding(
+            padding: const EdgeInsets.only(top: Tk.s1),
+            child: Text(
+              l.adminEmailPassAgain,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ] else
+        Row(
+          children: <Widget>[
+            Expanded(child: Text('${l.adminEmailPass}: ••••••••')),
+            if (!_locked)
+              TextButton(
+                onPressed: () => setState(() => _changingPass = true),
+                child: Text(l.adminEmailPassChange),
+              ),
+          ],
+        ),
+      LabeledField(
+        label: l.adminEmailFrom,
+        child: TextField(
+          controller: _from,
+          enabled: !_locked,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(hintText: l.adminEmailFromHint),
+        ),
+      ),
+      if (!_locked) ...<Widget>[
+        const SizedBox(height: Tk.s4),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: LabeledField(
+                label: l.adminEmailTestTo,
+                child: TextField(
+                  controller: _to,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ),
+            const SizedBox(width: Tk.s2),
+            OutlinedButton(
+              onPressed: _busy || _to.text.trim().isEmpty
+                  ? null
+                  : () => unawaited(_test()),
+              child: _busy && _action == 'test'
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l.adminEmailTest),
+            ),
+          ],
+        ),
+      ],
+      if (_note != null) ...<Widget>[
+        const SizedBox(height: Tk.s3),
+        Text(_note!),
+      ],
+      if (_error != null) ...<Widget>[
+        const SizedBox(height: Tk.s3),
+        Text(
+          _error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ],
+    ];
   }
 }
 
