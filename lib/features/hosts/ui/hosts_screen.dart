@@ -28,6 +28,8 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../data/reachability_probe.dart';
 import '../data/host_query.dart';
+import '../data/host_sort.dart';
+import '../../server/manage/first_computer.dart';
 import '../data/tags.dart';
 import '../data/owner_line.dart';
 import '../../command/command_bar.dart';
@@ -61,14 +63,16 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 
 class HostsScreen extends StatefulWidget {
-  const HostsScreen({super.key});
+  const HostsScreen({this.onShowDeploy, super.key});
+
+  /// Deploy, for an admin's first page (Many Computers).
+  final VoidCallback? onShowDeploy;
 
   @override
   State<HostsScreen> createState() => _HostsScreenState();
 }
 
-class _HostsScreenState extends State<HostsScreen>
-    with WidgetsBindingObserver {
+class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   final Map<String, Reachability> _status = <String, Reachability>{};
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -353,9 +357,8 @@ class _HostsScreenState extends State<HostsScreen>
       }
       final host = scope.hosts.hosts.where((h) => h.id == id).firstOrNull;
       if (host == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).toast(context.l10n.shortcutHostGone, error: true);
+        ScaffoldMessenger.of(context)
+            .toast(context.l10n.shortcutHostGone, error: true);
         continue;
       }
       switch (kind) {
@@ -590,7 +593,9 @@ class _HostsScreenState extends State<HostsScreen>
                     server,
                     <int>[
                       for (final h in late)
-                        int.parse(h.id.substring(PeriscopeServer.hostPrefix.length)),
+                        int.parse(
+                          h.id.substring(PeriscopeServer.hostPrefix.length),
+                        ),
                     ],
                     'wake',
                     wentFor: (ids) => unawaited(_watchWakeMany(ids)),
@@ -630,13 +635,12 @@ class _HostsScreenState extends State<HostsScreen>
     return go;
   }
 
-  void _openWake() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => WakeScreen(
-        // A server's computer is woken by the server, as from its card.
-        onWake: (h) => h.fromServer ? _wakeAny(h) : _wake(h),
-        onSetUp: (host) => _act(host, HostAction.setUpWake),
-      ),
+  void _openWake() => unawaited(
+    showWakeScreen(
+      context,
+      // A server's computer is woken by the server, as from its card.
+      onWake: (h) => h.fromServer ? _wakeAny(h) : _wake(h),
+      onSetUp: (host) => _act(host, HostAction.setUpWake),
     ),
   );
 
@@ -658,7 +662,8 @@ class _HostsScreenState extends State<HostsScreen>
   Future<void> _connect(Host host) async {
     if (host.protocol.overSsh &&
         (host.username == null || host.username!.isEmpty)) {
-      ScaffoldMessenger.of(context).toast(context.l10n.hostsNeedsUsername, error: true);
+      ScaffoldMessenger.of(context)
+          .toast(context.l10n.hostsNeedsUsername, error: true);
       return;
     }
 
@@ -828,28 +833,24 @@ class _HostsScreenState extends State<HostsScreen>
       Reachability.unreachable => 3,
     };
     // A server's computer: on now is most recent, then when it was last
-    // seen, as the web console sorts it.
-    DateTime? recent(Host h) => switch (_device(h)) {
-      final d? when d.online => DateTime(9999),
-      final d? => d.lastSeen,
-      null => h.lastConnected,
+    // seen, as the web console sorts it (host_sort.dart).
+    int? recent(Host h) => switch (_device(h)) {
+      final d? when d.online => 9999999999,
+      final d? =>
+        d.lastSeen == null ? null : d.lastSeen!.millisecondsSinceEpoch ~/ 1000,
+      null => switch (h.lastConnected) {
+        final at? => at.millisecondsSinceEpoch ~/ 1000,
+        null => null,
+      },
     };
-    int compare(Host a, Host b) {
-      // Favorites first, whatever the order below them.
-      if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
-      final byKey = switch (sort) {
-        HostSort.name => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
-        HostSort.recent => switch ((recent(a), recent(b))) {
-          (null, null) => 0,
-          (null, _) => 1,
-          (_, null) => -1,
-          (final x?, final y?) => y.compareTo(x),
-        },
-        HostSort.status => rank(a).compareTo(rank(b)),
-        HostSort.added => 0,
-      };
-      return byKey != 0 ? byKey : added[a.id]!.compareTo(added[b.id]!);
-    }
+    SortKey key(Host h) => SortKey(
+      name: h.label,
+      favorite: h.favorite,
+      recent: recent(h),
+      rank: rank(h),
+      added: added[h.id]!,
+    );
+    int compare(Host a, Host b) => compareMachines(key(a), key(b), sort);
 
     final query = HostQuery.parse(q);
     return hosts.where((h) {
@@ -1111,7 +1112,9 @@ class _HostsScreenState extends State<HostsScreen>
         }
 
         final row = Row(
-          crossAxisAlignment: sameHeight ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+          crossAxisAlignment: sameHeight
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
           children: <Widget>[
             side(0, widths.$1),
             const SizedBox(width: Tk.s4),
@@ -1231,6 +1234,61 @@ class _HostsScreenState extends State<HostsScreen>
   /// Chose to use the app without a server, for now: the welcome steps aside
   /// for Add's choices.
   bool _noServer = false;
+
+  /// An admin's new, empty server: the first page is adding this computer
+  /// (FirstComputer), as the web console's, until something's added or it's
+  /// set aside. Decided once the server's list is in.
+  bool? _firstRun;
+  bool _firstJoined = false;
+  bool _firstAsking = false;
+  final GlobalKey<FirstComputerState> _firstKey =
+      GlobalKey<FirstComputerState>();
+
+  /// Whether the first page stays: [nothing] listed yet, or the computer
+  /// that came in is the one it waits on (shown as in, with Connect).
+  bool _showFirst(PeriscopeServer? server, bool nothing, bool savedAny) {
+    if (_firstRun == null &&
+        server != null &&
+        server.signedIn &&
+        server.loaded &&
+        server.error == null &&
+        server.role != null) {
+      _firstRun = server.role == 'admin' && nothing;
+    }
+    if (_firstRun != true) return false;
+    if (nothing || _firstJoined || _firstAsking) return true;
+    // A saved host: it gives way.
+    if (savedAny) {
+      _firstRun = false;
+      return false;
+    }
+    // A computer came in: the one it waits on, or another?
+    _firstAsking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final mine = await _firstKey.currentState?.check() ?? false;
+      if (!mounted) return;
+      setState(() {
+        _firstAsking = false;
+        if (mine) {
+          _firstJoined = true;
+        } else {
+          _firstRun = false;
+        }
+      });
+    });
+    return true;
+  }
+
+  Future<void> _firstConnect(int id) async {
+    final server = AppScope.of(context).server;
+    setState(() => _firstRun = false);
+    await server?.refresh();
+    if (!mounted) return;
+    final host = server?.hosts
+        .where((h) => h.id == '${PeriscopeServer.hostPrefix}$id')
+        .firstOrNull;
+    if (host != null) await _connect(host);
+  }
 
   /// The welcome's two ways to start: a Periscope Server (its address, or
   /// the setup link from its log), or this device on its own.
@@ -1387,8 +1445,7 @@ class _HostsScreenState extends State<HostsScreen>
       await runBulk(context, server, ids, 'move', group: name, done: moved);
       unawaited(server.refresh());
     } else {
-      ScaffoldMessenger.of(context)
-          .toast(moved);
+      ScaffoldMessenger.of(context).toast(moved);
     }
     return true;
   }
@@ -1637,8 +1694,9 @@ class _HostsScreenState extends State<HostsScreen>
                 // Says why on a tap, as the web console's does.
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: c.textFaint),
-                  onPressed: () => ScaffoldMessenger.of(context)
-                      .toast(l.bulkMixedRemove, error: true),
+                  onPressed: () =>
+                      ScaffoldMessenger.of(context)
+                          .toast(l.bulkMixedRemove, error: true),
                   icon: const Icon(PsIcons.minusCircle, size: 18),
                   label: Text(l.bulkRemove),
                 )
@@ -1760,12 +1818,13 @@ class _HostsScreenState extends State<HostsScreen>
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
           // Said, with Edit for the copy, as the web console says it.
-          ScaffoldMessenger.of(context).toast(context.l10n.computersDuplicated(copy.label), action: SnackBarAction(
-                  label: context.l10n.commonEdit,
-                  onPressed: () => unawaited(
-                    _act(copy, HostAction.edit),
-                  ),
-                ));
+          ScaffoldMessenger.of(context).toast(
+            context.l10n.computersDuplicated(copy.label),
+            action: SnackBarAction(
+              label: context.l10n.commonEdit,
+              onPressed: () => unawaited(_act(copy, HostAction.edit)),
+            ),
+          );
         }
       case HostAction.power:
         // A server's computer through its own agent, or over a saved SSH
@@ -1819,7 +1878,8 @@ class _HostsScreenState extends State<HostsScreen>
         });
         await scope.hosts.restore(<Host>[copy]);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).toast(context.l10n.hostSavedCopy(host.label));
+        ScaffoldMessenger.of(context)
+            .toast(context.l10n.hostSavedCopy(host.label));
       case HostAction.select:
         _toggle(host);
       case HostAction.updateAgent:
@@ -1992,6 +2052,25 @@ class _HostsScreenState extends State<HostsScreen>
                   return (left, right);
                 }();
 
+                // Compact is a table, as the web console's: its lines in
+                // one bordered box.
+                Widget framed(Widget sliver) => dense && !grid && split == null
+                    ? DecoratedSliver(
+                        decoration: BoxDecoration(
+                          color: PsColors.of(context).surface,
+                          borderRadius: BorderRadius.circular(Tk.radius),
+                          border: Border.all(
+                            color: PsColors.of(context).border,
+                          ),
+                        ),
+                        sliver: SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Tk.s1,
+                          ),
+                          sliver: sliver,
+                        ),
+                      )
+                    : sliver;
                 final syncOn =
                     scope.settings.syncWeb && (server?.signedIn ?? false);
                 Widget card(Host host) => _draggableHost(
@@ -2089,8 +2168,17 @@ class _HostsScreenState extends State<HostsScreen>
                                 hosts: everything,
                                 status: _status,
                                 probing: _probing,
-                                wide: wide,
-                                onRefresh: _refresh,
+                                // A saved host of yours (woken, or set up
+                                // to be), or a computer you may wake.
+                                canWake:
+                                    all.isNotEmpty ||
+                                    (server?.devices ?? const <ServerDevice>[])
+                                        .any(
+                                          (d) =>
+                                              d.canWake &&
+                                              d.manage &&
+                                              !d.temporary,
+                                        ),
                                 // The empty list offers the choices itself.
                                 onAdd: nothing ? null : _add,
                                 onWake: _openWake,
@@ -2105,9 +2193,32 @@ class _HostsScreenState extends State<HostsScreen>
                               ),
                             ),
                           ),
+                          // An admin's new server: add this computer.
+                          if (_showFirst(
+                            server,
+                            nothing,
+                            all.isNotEmpty || sharedAll.isNotEmpty,
+                          ))
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(horizontal: pad),
+                              sliver: SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: FirstComputer(
+                                  key: _firstKey,
+                                  server: server!,
+                                  onConnect: (id) =>
+                                      unawaited(_firstConnect(id)),
+                                  onDone: () =>
+                                      setState(() => _firstRun = false),
+                                  onAnother: () => unawaited(_addComputer()),
+                                  onMany: widget.onShowDeploy,
+                                  onHost: () => unawaited(_addHost()),
+                                ),
+                              ),
+                            )
                           // Signed in and the server's list isn't in yet:
                           // not "No computers yet", which may be untrue.
-                          if (nothing && serverLoading)
+                          else if (nothing && serverLoading)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: LoadState(
@@ -2300,32 +2411,94 @@ class _HostsScreenState extends State<HostsScreen>
                                       pad,
                                       i == sections.length - 1 ? Tk.s7 : 0,
                                     ),
-                                    sliver: split != null
-                                        ? _splitRows(
-                                            count: section.hosts.length,
-                                            widths: split,
-                                            // As tall as the taller side.
-                                            height: null,
-                                            gap: grid
-                                                ? Tk.s4
-                                                : (dense ? Tk.s1 : Tk.s3),
-                                            cell: (j) => card(section.hosts[j]),
-                                            sameHeight: !dense,
-                                          )
-                                        : grid
-                                        // Rows of cards, each row as tall
-                                        // as its tallest card, so a card's
-                                        // tags and whose it is wrap onto
-                                        // more lines rather than being cut
-                                        // off (the web console's grid).
-                                        ? SliverList.separated(
-                                            itemCount:
-                                                (section.hosts.length / columns)
-                                                    .ceil(),
-                                            separatorBuilder: (_, _) =>
-                                                const SizedBox(height: Tk.s4),
-                                            itemBuilder: (context, r) =>
-                                                IntrinsicHeight(
+                                    sliver: framed(
+                                      split != null
+                                          ? _splitRows(
+                                              count: section.hosts.length,
+                                              widths: split,
+                                              // As tall as the taller side.
+                                              height: null,
+                                              gap: grid
+                                                  ? Tk.s4
+                                                  : (dense ? Tk.s1 : Tk.s3),
+                                              cell: (j) =>
+                                                  card(section.hosts[j]),
+                                              sameHeight: !dense,
+                                            )
+                                          : grid
+                                          // Rows of cards, each row as tall
+                                          // as its tallest card, so a card's
+                                          // tags and whose it is wrap onto
+                                          // more lines rather than being cut
+                                          // off (the web console's grid).
+                                          ? SliverList.separated(
+                                              itemCount:
+                                                  (section.hosts.length /
+                                                          columns)
+                                                      .ceil(),
+                                              separatorBuilder: (_, _) =>
+                                                  const SizedBox(height: Tk.s4),
+                                              itemBuilder: (context, r) =>
+                                                  IntrinsicHeight(
+                                                    child: Row(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .stretch,
+                                                      children: <Widget>[
+                                                        for (
+                                                          var k = 0;
+                                                          k < columns;
+                                                          k++
+                                                        ) ...<Widget>[
+                                                          if (k > 0)
+                                                            const SizedBox(
+                                                              width: Tk.s4,
+                                                            ),
+                                                          SizedBox(
+                                                            width: cardWidth,
+                                                            child:
+                                                                r * columns +
+                                                                        k <
+                                                                    section
+                                                                        .hosts
+                                                                        .length
+                                                                ? card(
+                                                                    section
+                                                                        .hosts[r *
+                                                                            columns +
+                                                                        k],
+                                                                  )
+                                                                : null,
+                                                          ),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  ),
+                                            )
+                                          : SliverList.separated(
+                                              itemCount:
+                                                  (section.hosts.length /
+                                                          listColumns)
+                                                      .ceil(),
+                                              // Rows as the web console's
+                                              // list: a hairline between, no
+                                              // box around each.
+                                              separatorBuilder: (_, _) =>
+                                                  Divider(
+                                                    height: 1,
+                                                    thickness: 1,
+                                                    color: PsColors.of(context)
+                                                        .border,
+                                                  ),
+                                              itemBuilder: (context, r) {
+                                                Widget at(int j) =>
+                                                    card(section.hosts[j]);
+                                                if (listColumns == 1) {
+                                                  return at(r);
+                                                }
+                                                // A row of rows, as tall as its
+                                                // tallest, so their edges line up.
+                                                return IntrinsicHeight(
                                                   child: Row(
                                                     crossAxisAlignment:
                                                         CrossAxisAlignment
@@ -2333,89 +2506,33 @@ class _HostsScreenState extends State<HostsScreen>
                                                     children: <Widget>[
                                                       for (
                                                         var k = 0;
-                                                        k < columns;
+                                                        k < listColumns;
                                                         k++
                                                       ) ...<Widget>[
                                                         if (k > 0)
                                                           const SizedBox(
                                                             width: Tk.s4,
                                                           ),
-                                                        SizedBox(
-                                                          width: cardWidth,
+                                                        Expanded(
                                                           child:
-                                                              r * columns + k <
+                                                              r * listColumns +
+                                                                      k <
                                                                   section
                                                                       .hosts
                                                                       .length
-                                                              ? card(
-                                                                  section
-                                                                      .hosts[r *
-                                                                          columns +
-                                                                      k],
+                                                              ? at(
+                                                                  r * listColumns +
+                                                                      k,
                                                                 )
-                                                              : null,
+                                                              : const SizedBox(),
                                                         ),
                                                       ],
                                                     ],
                                                   ),
-                                                ),
-                                          )
-                                        : SliverList.separated(
-                                            itemCount:
-                                                (section.hosts.length /
-                                                        listColumns)
-                                                    .ceil(),
-                                            // Rows as the web console's
-                                            // list: a hairline between, no
-                                            // box around each.
-                                            separatorBuilder: (_, _) => Divider(
-                                              height: 1,
-                                              thickness: 1,
-                                              color: PsColors.of(context)
-                                                  .border,
+                                                );
+                                              },
                                             ),
-                                            itemBuilder: (context, r) {
-                                              Widget at(int j) =>
-                                                  card(section.hosts[j]);
-                                              if (listColumns == 1) {
-                                                return at(r);
-                                              }
-                                              // A row of rows, as tall as its
-                                              // tallest, so their edges line up.
-                                              return IntrinsicHeight(
-                                                child: Row(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment
-                                                          .stretch,
-                                                  children: <Widget>[
-                                                    for (
-                                                      var k = 0;
-                                                      k < listColumns;
-                                                      k++
-                                                    ) ...<Widget>[
-                                                      if (k > 0)
-                                                        const SizedBox(
-                                                          width: Tk.s4,
-                                                        ),
-                                                      Expanded(
-                                                        child:
-                                                            r * listColumns +
-                                                                    k <
-                                                                section
-                                                                    .hosts
-                                                                    .length
-                                                            ? at(
-                                                                r * listColumns +
-                                                                    k,
-                                                              )
-                                                            : const SizedBox(),
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              );
-                                            },
-                                          ),
+                                    ),
                                   ),
                               ],
                           ],
@@ -2487,91 +2604,138 @@ class _HostsScreenState extends State<HostsScreen>
               ),
       ),
     );
-    final filters = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          // Status, as the web console's: a menu on a phone, the choices in
-          // a row where there's room.
-          if (MediaQuery.sizeOf(context).width >= 600)
-            Padding(
-              padding: const EdgeInsets.only(right: Tk.s2),
-              child: PillChoice<_Show>(
-                options: <PillOption<_Show>>[
-                  for (final v in _Show.values)
-                    PillOption<_Show>(v, v.label(context)),
-                ],
-                value: _show,
-                onChanged: (v) => setState(() => _show = v),
-              ),
-            )
-          else
-            _StatusButton(
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    // Few tags: chips under the filters, as the web console's, where
+    // there's room; many (or a phone): one Tags menu.
+    final tagChips = !phone && tags.isNotEmpty && tags.length <= tagChipsMax;
+    final tagsOn = <String>{
+      for (final t in tags)
+        if (hasToken(_search.text, tagToken(t))) t,
+    };
+    void toggleTag(String t) =>
+        setState(() => _search.text = toggleToken(_search.text, tagToken(t)));
+    void clearTags() => setState(() {
+      var text = _search.text;
+      for (final t in tagsOn) {
+        text = toggleToken(text, tagToken(t));
+      }
+      _search.text = text;
+    });
+    final controls = <Widget>[
+      // Status, as the web console's: a menu on a phone, the choices in
+      // a row where there's room.
+      if (!phone)
+        Padding(
+          padding: const EdgeInsets.only(right: Tk.s2),
+          // Its own width in the row, not all of it.
+          child: IntrinsicWidth(
+            child: PillChoice<_Show>(
+              label: context.l10n.hostsStatus,
+              options: <PillOption<_Show>>[
+                for (final v in _Show.values)
+                  PillOption<_Show>(v, v.label(context)),
+              ],
               value: _show,
               onChanged: (v) => setState(() => _show = v),
             ),
-          if (protocols.length > 1)
-            _TypeButton(
-              // Periscope's own first, then as the web console lists them.
-              protocols: kindOrder.where(protocols.contains).toList(),
-              selected: _protocols,
-              onToggle: (p) => setState(
-                () => _protocols.contains(p)
-                    ? _protocols.remove(p)
-                    : _protocols.add(p),
-              ),
-            ),
-          if (tags.isNotEmpty)
-            // Tags go in the search as tag: terms, as the web console's
-            // chips put them, so the box shows what's narrowing the list.
-            _TagsButton(
-              tags: tags,
-              selected: <String>{
-                for (final t in tags)
-                  if (hasToken(_search.text, tagToken(t))) t,
-              },
-              onToggle: (t) => setState(
-                () => _search.text = toggleToken(_search.text, tagToken(t)),
-              ),
-              onClear: () => setState(() {
-                var text = _search.text;
-                for (final t in tags) {
-                  if (hasToken(text, tagToken(t))) {
-                    text = toggleToken(text, tagToken(t));
-                  }
-                }
-                _search.text = text;
-              }),
-            ),
-          // A phone has one button for both, so the filters fit.
-          if (MediaQuery.sizeOf(context).width >= 600)
-            _SortButton(
-              value: AppScope.of(context).settings.hostSort,
-              onChanged: AppScope.of(context).settings.setHostSort,
-            ),
-          _ViewButton(
-            settings: AppScope.of(context).settings,
-            withSort: MediaQuery.sizeOf(context).width < 600,
           ),
-          if (_filtering)
-            TextButton(
-              onPressed: _clearFilters,
-              child: Text(context.l10n.commonClear),
+        )
+      else
+        _StatusButton(
+          value: _show,
+          onChanged: (v) => setState(() => _show = v),
+        ),
+      if (protocols.length > 1)
+        _TypeButton(
+          // Periscope's own first, then as the web console lists them.
+          protocols: kindOrder.where(protocols.contains).toList(),
+          selected: _protocols,
+          onToggle: (p) => setState(
+            () => _protocols.contains(p)
+                ? _protocols.remove(p)
+                : _protocols.add(p),
+          ),
+        ),
+      if (tags.isNotEmpty && !tagChips)
+        // Tags go in the search as tag: terms, as the web console's
+        // chips put them, so the box shows what's narrowing the list.
+        _TagsButton(
+          tags: tags,
+          selected: tagsOn,
+          onToggle: toggleTag,
+          onClear: clearTags,
+        ),
+      // A phone has one button for both, so the filters fit.
+      if (!phone)
+        _SortButton(
+          value: AppScope.of(context).settings.hostSort,
+          onChanged: AppScope.of(context).settings.setHostSort,
+        ),
+      _ViewButton(settings: AppScope.of(context).settings, withSort: phone),
+      // Whenever something narrows the list, the way back to all of it.
+      if (_filtering)
+        TextButton.icon(
+          onPressed: _clearFilters,
+          icon: const Icon(PsIcons.x, size: 16),
+          label: Text(context.l10n.hostsClearFilters),
+        ),
+      // A wide window rechecks with a button, as the web console's; a
+      // phone, with a pull.
+      if (!phone)
+        IconButton(
+          tooltip: context.l10n.hostsRecheckAll,
+          onPressed: _probing ? null : () => unawaited(_refresh()),
+          icon: _probing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(PsIcons.arrowClockwise, size: 18),
+        ),
+    ];
+    // A phone: one row that scrolls sideways. Wider: they wrap onto a
+    // second line rather than scroll out of sight.
+    final filters = phone
+        ? EdgeFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: controls),
             ),
-        ],
-      ),
-    );
+          )
+        : Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: Tk.s2,
+            children: controls,
+          );
+    final chips = tagChips
+        ? Padding(
+            padding: const EdgeInsets.only(top: Tk.s3),
+            child: _TagChips(
+              tags: tags,
+              on: tagsOn,
+              onToggle: toggleTag,
+              onClear: clearTags,
+            ),
+          )
+        : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         // A wide window has room for the filters beside the search, which
         // gives the hosts another row.
         if (constraints.maxWidth >= 1100) {
-          return Row(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              SizedBox(width: 360, child: search),
-              const SizedBox(width: Tk.s4),
-              Expanded(child: EdgeFade(child: filters)),
+              Row(
+                children: <Widget>[
+                  SizedBox(width: 280, child: search),
+                  const SizedBox(width: Tk.s4),
+                  Expanded(child: filters),
+                ],
+              ),
+              ?chips,
             ],
           );
         }
@@ -2580,10 +2744,59 @@ class _HostsScreenState extends State<HostsScreen>
           children: <Widget>[
             search,
             const SizedBox(height: Tk.s3),
-            EdgeFade(child: filters),
+            filters,
+            ?chips,
           ],
         );
       },
+    );
+  }
+}
+
+/// Up to how many tags show as chips under the filters, as the web
+/// console's; beyond it, one Tags menu.
+const int tagChipsMax = 8;
+
+/// A few tags as chips, as the web console's: one tap narrows the list to
+/// it, another lets it go.
+class _TagChips extends StatelessWidget {
+  const _TagChips({
+    required this.tags,
+    required this.on,
+    required this.onToggle,
+    required this.onClear,
+  });
+
+  final List<String> tags;
+  final Set<String> on;
+  final ValueChanged<String> onToggle;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.l10n.hostsTags,
+      container: true,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          for (final t in tags)
+            FilterChip(
+              label: Text(t),
+              selected: on.contains(t),
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => onToggle(t),
+            ),
+          if (on.isNotEmpty)
+            TextButton(
+              onPressed: onClear,
+              child: Text(context.l10n.hostsClearTags),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -2593,8 +2806,7 @@ class _Header extends StatelessWidget {
     required this.hosts,
     required this.status,
     required this.probing,
-    required this.wide,
-    required this.onRefresh,
+    required this.canWake,
     required this.onAdd,
     required this.onWake,
     this.inUse = 0,
@@ -2606,8 +2818,9 @@ class _Header extends StatelessWidget {
   final List<Host> hosts;
   final Map<String, Reachability> status;
   final bool probing;
-  final bool wide;
-  final VoidCallback onRefresh;
+
+  /// Something here can be woken, or set up to be: Wake shows.
+  final bool canWake;
 
   /// Add, or null while the empty list shows the choices.
   final VoidCallback? onAdd;
@@ -2652,21 +2865,13 @@ class _Header extends StatelessWidget {
         style: TypeRoles.body.style(c.textSecondary),
       ),
       actions: <PageAction>[
-        // With no hosts yet, the page itself offers finding, adding and
-        // importing them, and there's nothing to wake or check.
-        if (hosts.isNotEmpty)
+        // Only where there's something to wake, or to set up for it, as
+        // the web console's.
+        if (canWake)
           PageAction(
             icon: PsIcons.lightning,
-            label: l.wakeScreenTitle,
+            label: l.commonWake,
             onPressed: onWake,
-          ),
-        // A wide window rechecks with a button; a phone, with a pull.
-        if (wide && hosts.isNotEmpty)
-          PageAction(
-            icon: PsIcons.arrowClockwise,
-            label: l.hostsRecheckAll,
-            busy: probing,
-            onPressed: probing ? null : onRefresh,
           ),
         if (onHelp case final help?)
           PageAction(
@@ -3444,15 +3649,18 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
     final l = context.l10n;
     return AlertDialog(
       title: DialogTitle(widget.title),
-      content: LabeledField(label: l.hostsGroupName, child: TextField(
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        // As a computer's group (the web console's field too).
-        maxLength: 40,
-        decoration: InputDecoration(),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
-      )),
+      content: LabeledField(
+        label: l.hostsGroupName,
+        child: TextField(
+          controller: _name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          // As a computer's group (the web console's field too).
+          maxLength: 40,
+          decoration: InputDecoration(),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+        ),
+      ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

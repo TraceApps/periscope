@@ -2566,8 +2566,8 @@
   "bulkDelete": "Delete",
   "bulkDeleteTitle": "Delete {what}?",
   "@bulkDeleteTitle": {"placeholders": {"what": {"type": "String"}}},
-  "bulkDeleteBody": "This can't be undone.",
-  "bulkDeleteBodySynced": "They're deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "bulkDeleteBody": "Their trusted keys, notes and tags go with them. This can't be undone.",
+  "bulkDeleteBodySynced": "Their trusted keys, notes and tags go with them, and they're deleted from the Periscope app too, the next time it syncs. This can't be undone.",
   "bulkDeleteBodyApp": "Their saved passwords, previews and port forwards go with them, and they're deleted from the web console too. This can't be undone.",
   "bulkDeleteBodyLocal": "Their saved passwords, previews and port forwards go with them. This can't be undone.",
   "bulkMixedRemove": "Select only computers, or only hosts, to remove them.",
@@ -2779,8 +2779,7 @@
   "rightFiles": "Files",
   "rightClipboard": "Clipboard",
   "shareViewOnly": "View Only",
-  "deviceWakeThroughAutomatic": "Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)",
-  "deviceWakeThroughHelp": "A router or another SSH host on its network wakes it (the same setting as in the web console).",
+  "deviceWakeThroughAutomatic": "Automatic",
   "deviceWakeThroughGone": "A host that is no longer here",
   "deviceDiag": "Detailed Logging",
   "deviceDiagOff": "Off",
@@ -3830,7 +3829,16 @@
   "@bulkWorking": {"placeholders": {"what": {"type": "String"}}},
   "commandBarTitle": "Command Bar",
   "computersAdminCanUpdate": "An admin can update it.",
-  "computersDeleteHostBody": "It's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "computersDeleteHostBody": "Its trusted key, notes and tags go with it, and it's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "computersDeleteHostBodyLocal": "Its trusted key, notes and tags go with it. This can't be undone.",
+  "computersDeleteHostShared": "{count, plural, =1{It's shared with 1 person, who loses it too.} other{It's shared with {count} people, who lose it too.}}",
+  "@computersDeleteHostShared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "computersDuplicated": "Duplicated as {name}.",
   "@computersDuplicated": {"placeholders": {"name": {"type": "String"}}},
   "computersFavorite": "Favorite",
@@ -3928,7 +3936,7 @@
   "deviceTagAddPlaceholder": "Add a tag: office, laptop",
   "deviceTagRemoveNamed": "Remove {tag}",
   "@deviceTagRemoveNamed": {"placeholders": {"tag": {"type": "String"}}},
-  "deviceWakeThroughHint": "A router or another SSH host on its network can wake it instead: you type that host's sign-in when you press Wake; it isn't saved.",
+  "deviceWakeThroughHint": "Automatic wakes it through a Periscope agent computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host's sign-in when you press Wake; it isn't saved.",
   "deviceWatchBodyAdmin": "A message goes out if it stays offline for a while, and when it's back (Server > Notifications).",
   "deviceWatchOff": "No message if it goes offline.",
   "powerTrust": "Trust and Continue",

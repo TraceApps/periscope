@@ -11,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/theme/tokens.dart';
+import 'package:periscope/core/widgets/page_parts.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow, SettingsSwitch;
@@ -206,6 +207,15 @@ class _Fake {
       );
     }
     switch ((r.method, r.url.path)) {
+      // An install link (Add This Computer), not used yet.
+      case ('POST', '/api/join-links'):
+        return ok({
+          'token': 'J1',
+          'url': 'http://srv/join/J1',
+          'expires': 4102444800,
+        });
+      case ('GET', '/api/join-links/J1'):
+        return ok({'joined': null, 'device': null, 'usable': true});
       case ('GET', '/api/setup'):
         return ok({'needed': false, 'name': 'Home Lab'});
       case ('GET', '/api/me'):
@@ -848,6 +858,7 @@ void main() {
     bool phone = false,
     Brightness brightness = Brightness.dark,
     Size? size,
+    bool settles = true,
   }) async {
     tester.view.physicalSize = size ?? Size(phone ? 390 : 900, 1600);
     tester.view.devicePixelRatio = 1;
@@ -905,8 +916,9 @@ void main() {
         ),
       ),
     );
-    // A held list keeps its spinner turning: nothing to settle.
-    if (fake.holdDevices == null) {
+    // A held list keeps its spinner turning: nothing to settle (nor a page
+    // that waits with a pulse).
+    if (fake.holdDevices == null && settles) {
       await settle(tester);
     } else {
       await tester.pump();
@@ -1008,17 +1020,56 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('Computers: a server with none, and none saved here, is '
+      "an admin's Add This Computer, as the web console's", (tester) async {
+    final fake = await open(
+      tester,
+      const HostsScreen(),
+      settles: false,
+      before: (f) => f.devices = <Map<String, Object?>>[],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    // It waits with a pulse, which never settles.
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Add This Computer'), findsOneWidget);
+    expect(find.text('Nothing Here Yet'), findsNothing);
+    // Its link made at once, Home and connecting right away, as the web's.
+    expect(
+      fake.changes.where((c) => c.$2 == '/api/join-links').single.$3,
+      '{"group":"Home","access":"unattended"}',
+    );
+    expect(find.textContaining('http://srv/join/J1'), findsWidgets);
+    expect(find.text('Waiting for this computer to check in…'), findsOneWidget);
+    for (final other in <String>[
+      'Another Computer',
+      'A Machine Without the Agent',
+    ]) {
+      expect(find.text(other), findsOneWidget);
+    }
+    // Set aside, nothing is left over: Add's choices.
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Computers: a server with none, and none saved here, is the '
-      'empty page', (tester) async {
+      "empty page for a member", (tester) async {
     await open(
       tester,
       const HostsScreen(),
+      role: 'member',
       before: (f) => f.devices = <Map<String, Object?>>[],
     );
     final server = AppScope.of(tester.element(find.byType(HostsScreen)))
         .server!;
     await tester.runAsync(server.refresh);
     await tester.pumpAndSettle();
+    expect(find.text('Add This Computer'), findsNothing);
     expect(find.text('Nothing Here Yet'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.textContaining('Couldn\'t load this'), findsNothing);
@@ -1562,14 +1613,15 @@ void main() {
     // Shared with one person, on its own line, as the web's card.
     expect(find.text('Shared with 1 person'), findsWidgets);
     // Its tag is a filter: pressed, only what has it shows.
-    await tester.tap(find.text('office'));
+    // (The card's; the filter row's chip says the same.)
+    await tester.tap(find.text('office').last);
     await tester.pump();
     expect(find.text('Laptop'), findsNothing);
     expect(
       tester.widget<TextField>(find.byType(TextField).first).controller!.text,
       'tag:office',
     );
-    await tester.tap(find.text('office'));
+    await tester.tap(find.text('office').last);
     await tester.pump();
     expect(find.text('Laptop'), findsOneWidget);
     // Behind and online, for an admin: Update Agent on the card, then
@@ -1652,13 +1704,11 @@ void main() {
     expect(find.text('periscope-agent install-service'), findsOneWidget);
     expect(find.text('Upgrade to Full Access'), findsNothing);
     expect(find.text('Vic'), findsOneWidget);
-    await tester.tap(find.text('Add a Tag'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'laptop');
-    await tester.pump();
-    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
-    await tester.tap(find.text('Save'));
+    // Typed in place, Enter adds it (no dialog).
+    final tagField = find.widgetWithText(TextField, 'Add');
+    await tester.ensureVisible(tagField);
+    await tester.enterText(tagField, 'laptop');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(fake.changes.last, (
       'PATCH',
@@ -1708,8 +1758,16 @@ void main() {
     );
     await settle(tester);
     expect(find.text("Couldn't load this: database is locked"), findsNothing);
-    // Gone from sight: no more asking.
-    await tester.pageBack();
+    // Gone from sight: no more asking. Back is the page's own link.
+    final back = find.descendant(
+      of: find.byType(BackLink),
+      matching: find.text('Computers'),
+    );
+    await tester.ensureVisible(back);
+    await tester.pump();
+    await tester.tap(back);
+    await settle(tester);
+    expect(find.text('Desk Page'), findsOneWidget);
     await settle(tester);
     final gone = asked();
     await tester.pump(const Duration(seconds: 10));

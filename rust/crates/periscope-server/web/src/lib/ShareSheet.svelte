@@ -105,7 +105,7 @@
                   <div class="kinds" role="group" aria-label={t('shareRightsOf', { name: p.name })}>
                     {#each KINDS as [bit, label, hint] (bit)}
                       <button type="button" class="kind" class:on={rightsOf(p.id) & bit} aria-pressed={!!(rightsOf(p.id) & bit)} title={hint}
-                        onclick={() => flip(p.id, bit)}>{label}</button>
+                        onclick={() => flip(p.id, bit)}>{#if rightsOf(p.id) & bit}<Icon name="check" size={14} />{/if}{label}</button>
                     {/each}
                   </div>
                 {/if}
@@ -130,10 +130,13 @@
   .person.on { background: var(--surface); border-radius: var(--r-md); }
   /* What they may do, in words: not the online green, which is a status. */
   .level { margin-left: auto; font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
-  .kinds { display: flex; gap: 6px; padding: 0 var(--s3) 10px 56px; flex-wrap: wrap; }
-  .kind { min-height: 32px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
-    font: inherit; font-size: var(--fs-meta); cursor: pointer; text-decoration: line-through; }
-  .kind.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
+  /* What each may do: check chips, as the app's, under the name. */
+  .kinds { display: flex; gap: var(--s2); padding: 0 var(--s3) 10px 86px; flex-wrap: wrap; }
+  .kind { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong);
+    background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
+  .kind:hover { background: var(--surface); }
+  .kind.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
+  .kind:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .person-pick { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s3); border-radius: var(--r-md); cursor: pointer; font-size: var(--fs-body); }
   .person-pick:hover { background: var(--surface); }
   .person-pick input { width: 18px; height: 18px; accent-color: var(--accent-fill); }

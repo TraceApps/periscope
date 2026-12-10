@@ -44,6 +44,7 @@
   "clipboard-text": "clipboard-text",
   "clock-countdown": "clock-countdown",
   "clock-counter-clockwise": "clock-counter-clockwise",
+  "cloud-slash": "cloud-slash",
   "coffee": "coffee",
   "command": "command",
   "control": "control",
@@ -75,6 +76,7 @@
   "folder-user": "folder-user",
   "folders": "folders",
   "frame-corners": "frame-corners",
+  "funnel": "funnel",
   "game-controller": "game-controller",
   "gear": "gear",
   "gear-fill": "!gear",
@@ -194,6 +196,7 @@
   "warning-circle": "warning-circle",
   "wifi-high": "wifi-high",
   "wifi-high-fill": "!wifi-high",
+  "wrench": "wrench",
   "x": "x",
   "x-circle": "x-circle"
 }

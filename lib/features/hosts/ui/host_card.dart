@@ -200,7 +200,7 @@ class StatusPill extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: uiFont,
-              fontSize: 12,
+              fontSize: TypeRoles.caption.size,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
               color: onImage ? glassText : color,
@@ -515,15 +515,25 @@ class _HostCardState extends State<HostCard>
   String get _subtitle {
     // A server's computer is reached through the server, whose address says
     // nothing about it: what it is instead.
-    if (host.fromServer) {
-      final os = host.os;
-      if (os == null) return host.address;
-      return <String>[os.name, ?os.desktop].join(' · ');
-    }
-    final via = widget.via;
-    return via == null
+    // Short, as the web console's ("Arch Linux"): the desktop it runs is
+    // on its page.
+    if (host.fromServer) return host.os?.name ?? host.address;
+    // Who it signs in as, and where, as the web console's card says it.
+    final user = host.username;
+    final at = user == null || user.isEmpty
         ? host.endpoint
-        : context.l10n.hostCardVia(host.endpoint, via.label);
+        : '$user@${host.endpoint}';
+    final via = widget.via;
+    return via == null ? at : context.l10n.hostCardVia(at, via.label);
+  }
+
+  /// "Now", or when a server's computer was last seen ("5 min ago").
+  String? _lastSeen(BuildContext context) {
+    final d = AppScope.of(context).server?.deviceFor(host);
+    if (d == null) return null;
+    if (d.online) return context.l10n.computerNow;
+    final at = d.lastSeen;
+    return at == null ? null : timeAgo(at, context.l10n);
   }
 
   bool get _off => widget.status == Reachability.unreachable;
@@ -554,7 +564,7 @@ class _HostCardState extends State<HostCard>
 
   static TextStyle _statusStyle(Color color) => TextStyle(
     fontFamily: uiFont,
-    fontSize: 13,
+    fontSize: TypeRoles.meta.size,
     fontWeight: FontWeight.w600,
     color: color,
   );
@@ -691,7 +701,7 @@ class _HostCardState extends State<HostCard>
                                 style: TextStyle(
                                   fontFamily: uiFont,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                                  fontSize: TypeRoles.meta.size,
                                   color: wakes && !toPage
                                       ? c.canvas
                                       : c.onAccent,
@@ -715,7 +725,9 @@ class _HostCardState extends State<HostCard>
                     Flexible(
                       child: Text(
                         host.label,
-                        style: t.titleSmall?.copyWith(fontSize: 15),
+                        style: t.titleSmall?.copyWith(
+                          fontSize: TypeRoles.body.size,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -772,7 +784,7 @@ class _HostCardState extends State<HostCard>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: uiFont,
-                          fontSize: 13,
+                          fontSize: TypeRoles.meta.size,
                           color: c.textFaint,
                           fontFeatures: const <FontFeature>[
                             FontFeature.tabularFigures(),
@@ -869,11 +881,23 @@ class _HostCardState extends State<HostCard>
                           owner,
                           style: TextStyle(
                             fontFamily: uiFont,
-                            fontSize: 12,
+                            fontSize: TypeRoles.caption.size,
                             color: c.textSecondary,
                           ),
                         ),
                     ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: Tk.s3),
+              // Its kind, as a pill, as on a list row.
+              SizedBox(
+                width: 64,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _ProtocolBadge(
+                    protocol: host.protocol,
+                    synced: widget.synced,
                   ),
                 ),
               ),
@@ -885,14 +909,14 @@ class _HostCardState extends State<HostCard>
                   flex: 3,
                   child: Text(
                     _subtitle,
-                    style: TextStyle(
-                      fontFamily: uiFont,
-                      fontSize: 13,
-                      color: c.textFaint,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
+                    style: TypeRoles.meta
+                        .style(c.textFaint)
+                        .copyWith(
+                          fontFamily: uiFont,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -900,8 +924,19 @@ class _HostCardState extends State<HostCard>
               const SizedBox(width: Tk.s3),
               // Its status in words, with the In Use ring, as on a card.
               Expanded(flex: 2, child: _status(context)),
-              const SizedBox(width: Tk.s2),
-              _ProtocolBadge(protocol: host.protocol, synced: widget.synced),
+              // When it was last seen, as the web console's table: a
+              // computer's (a saved host has nobody to tell).
+              if (box.maxWidth >= 600) ...<Widget>[
+                const SizedBox(width: Tk.s3),
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    _lastSeen(context) ?? '',
+                    overflow: TextOverflow.ellipsis,
+                    style: TypeRoles.meta.style(c.textSecondary),
+                  ),
+                ),
+              ],
               // Wake or Connect, the thing to do, at the end (a session open
               // to it: the plug, which is all there is to say).
               // As wide as Connect, so every line's columns stay put
@@ -1038,7 +1073,9 @@ class _HostCardState extends State<HostCard>
                           Flexible(
                             child: Text(
                               host.label,
-                              style: t.titleSmall?.copyWith(fontSize: 15),
+                              style: t.titleSmall?.copyWith(
+                                fontSize: TypeRoles.body.size,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1093,7 +1130,7 @@ class _HostCardState extends State<HostCard>
                         text: '   $_subtitle',
                         style: TextStyle(
                           fontFamily: uiFont,
-                          fontSize: 13,
+                          fontSize: TypeRoles.meta.size,
                           color: c.textFaint,
                           fontFeatures: const <FontFeature>[
                             FontFeature.tabularFigures(),
@@ -1472,7 +1509,7 @@ class _WakeWord extends StatelessWidget {
               context.l10n.commonWake,
               style: TextStyle(
                 fontFamily: uiFont,
-                fontSize: 13,
+                fontSize: TypeRoles.meta.size,
                 fontWeight: FontWeight.w600,
                 color: c.accent,
               ),
@@ -1511,7 +1548,7 @@ class _OwnerLine extends StatelessWidget {
     text,
     style: TextStyle(
       fontFamily: uiFont,
-      fontSize: 13,
+      fontSize: TypeRoles.meta.size,
       color: PsColors.of(context).textSecondary,
     ),
   );
@@ -1665,7 +1702,7 @@ class _Tag extends StatelessWidget {
               label,
               style: TextStyle(
                 fontFamily: uiFont,
-                fontSize: 12,
+                fontSize: TypeRoles.caption.size,
                 fontWeight: FontWeight.w500,
                 color: fg,
               ),

@@ -9703,13 +9703,13 @@ abstract class AppLocalizations {
   /// No description provided for @bulkDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This can\'t be undone.'**
+  /// **'Their trusted keys, notes and tags go with them. This can\'t be undone.'**
   String get bulkDeleteBody;
 
   /// No description provided for @bulkDeleteBodySynced.
   ///
   /// In en, this message translates to:
-  /// **'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
+  /// **'Their trusted keys, notes and tags go with them, and they\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
   String get bulkDeleteBodySynced;
 
   /// No description provided for @bulkDeleteBodyApp.
@@ -10741,14 +10741,8 @@ abstract class AppLocalizations {
   /// No description provided for @deviceWakeThroughAutomatic.
   ///
   /// In en, this message translates to:
-  /// **'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)'**
+  /// **'Automatic'**
   String get deviceWakeThroughAutomatic;
-
-  /// No description provided for @deviceWakeThroughHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'A router or another SSH host on its network wakes it (the same setting as in the web console).'**
-  String get deviceWakeThroughHelp;
 
   /// No description provided for @deviceWakeThroughGone.
   ///
@@ -15787,8 +15781,20 @@ abstract class AppLocalizations {
   /// No description provided for @computersDeleteHostBody.
   ///
   /// In en, this message translates to:
-  /// **'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
+  /// **'Its trusted key, notes and tags go with it, and it\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
   String get computersDeleteHostBody;
+
+  /// No description provided for @computersDeleteHostBodyLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Its trusted key, notes and tags go with it. This can\'t be undone.'**
+  String get computersDeleteHostBodyLocal;
+
+  /// No description provided for @computersDeleteHostShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It\'s shared with 1 person, who loses it too.} other{It\'s shared with {count} people, who lose it too.}}'**
+  String computersDeleteHostShared(int count);
 
   /// No description provided for @computersDuplicated.
   ///
@@ -16237,7 +16243,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceWakeThroughHint.
   ///
   /// In en, this message translates to:
-  /// **'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.'**
+  /// **'Automatic wakes it through a Periscope agent computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.'**
   String get deviceWakeThroughHint;
 
   /// No description provided for @deviceWatchBodyAdmin.

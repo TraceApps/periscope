@@ -439,7 +439,7 @@ class _AppShellState extends State<AppShell> {
 
   Widget _placePage(BuildContext context, Place p) {
     return switch (p) {
-      Place.computers => const HostsScreen(),
+      Place.computers => HostsScreen(onShowDeploy: () => _go(Place.deploy)),
       Place.files => const FilesHome(),
       // A session opened from a host card grows out of that card.
       Place.sessions => LaunchReveal(

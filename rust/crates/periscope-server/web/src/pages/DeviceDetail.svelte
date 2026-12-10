@@ -4,6 +4,8 @@
      history, and Remove apart at the end. Kept current while it's in sight. -->
 <script>
   import Select from '../lib/Select.svelte';
+  import Segmented from '../lib/Segmented.svelte';
+  import PageHead from '../lib/PageHead.svelte';
   import { t } from '../lib/i18n.js';
 
   import { api } from '../lib/api.js';
@@ -35,6 +37,16 @@
   import { systemName } from '../lib/os.js';
 
   let { id, user, onBack, onOpenFiles } = $props();
+  // A phone: settings that need typing are rows that open them, as the
+  // app's; wider, the fields in place.
+  let narrow = $state(matchMedia('(max-width: 760px)').matches);
+  $effect(() => {
+    const q = matchMedia('(max-width: 760px)');
+    const change = () => (narrow = q.matches);
+    q.addEventListener('change', change);
+    return () => q.removeEventListener('change', change);
+  });
+  let notesDraft = $state(null);
   let d = $state(null);
   let error = $state('');
   let loadError = $state('');
@@ -335,14 +347,16 @@
     new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
 
-<a class="back tall-hit" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>
+{#if !d}<a class="back tall-hit" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>{/if}
 
 {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if d}
-  <!-- Its name and how it's doing, then the ways in. -->
-  <header class="hero">
+  <!-- Its name and how it's doing, then the ways in: the page header every
+       page has, its way back above it (the app's the same). -->
+  <PageHead back={t('navHosts')} backHref="/devices" {onBack}>
+  <div class="hero">
     <OsBadge id={d.about?.id} kernel={d.about?.kernel} name={systemName(d.about)} size={56} />
     <div class="title">
       {#if editing === 'name'}
@@ -374,8 +388,8 @@
         {#if d.temporary}<span class="tag-pill accent">{t('computerHelpSession')}</span>{/if}
       </div>
     </div>
-  </header>
-
+  </div>
+  {#snippet below()}
   <div class="doors">
     {#if d.online}
       <!-- Its own tab (a second Connect brings it forward), and asked first
@@ -401,7 +415,13 @@
       <button class="button" type="button" onclick={() => (sharing = true)}><Icon name="share-network" size={18} />{t('commonShare')}</button>
     {/if}
   </div>
+  {/snippet}
+  </PageHead>
 
+  <!-- Wide: Settings on the left, what it is on the right, as the app's.
+       A phone: what it is first, then its settings. -->
+  <div class="cols">
+  <div class="col about-col">
   <!-- What it is, in titled groups, two columns where there's room (the
        app's the same: lib/facts.js). A bar turns brass when it's nearly
        full. -->
@@ -430,135 +450,6 @@
     {/each}
     {#if !m.cpu && !m.memory}<p class="muted small">{t('deviceHardwareLater')}</p>{/if}
   </section>
-
-  <!-- How it's reached and kept: one list. -->
-  {#if !d.temporary}
-    <section>
-      <h2>{t('navSettings')}</h2>
-      <div class="rows">
-        <div class="row">
-          <span class="label">{t('deviceGroup')}</span>
-          <span class="value">
-            {#if editing === 'group'}
-              <form class="inline" onsubmit={(e) => { e.preventDefault(); save('group', draft.trim()); }}>
-                <input aria-label={t('deviceGroup')} bind:value={draft} maxlength="40" required>
-                <button class="button small text" type="button" onclick={() => (editing = null)}>{t('commonCancel')}</button>
-                <button class="button primary small" disabled={saving || !draft.trim()}>{t('manageSave')}</button>
-              </form>
-            {:else}
-              {d.group}
-              {#if d.manage}<button class="icon" type="button" aria-label={t('deviceGroupChange')} title={t('deviceGroupChange')} onclick={() => edit('group')}><Icon name="squares-four" size={16} /></button>{/if}
-            {/if}
-          </span>
-        </div>
-        <div class="row">
-          <span class="label">{t('deviceTags')}</span>
-          <span class="value tags">
-            {#each d.tags ?? [] as tg (tg)}
-              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label={t('deviceTagRemoveNamed', { tag: tg })} title={t('bulkUntag')} onclick={() => dropTag(tg)}><Icon name="minus-circle" size={12} /></button>{/if}</span>
-            {/each}
-            {#if d.manage}
-              <form class="tag-add" onsubmit={addTag}>
-                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength="24" disabled={saving}>
-              </form>
-            {:else if !d.tags?.length}
-              {t('deviceTagsNone')}
-            {/if}
-          </span>
-        </div>
-        <div class="row">
-          <span class="label">{t('deviceConnecting')}</span>
-          <span class="value">
-            {#if d.manage}
-              <Select variant="inline" label={t('deviceConnecting')} value={d.access} onchange={(v) => save('access', v)}
-                options={[{ value: 'unattended', label: t('deviceAccessNow') }, { value: 'ask', label: t('deviceAccessAsk') }]} />
-            {:else}
-              {d.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')}
-            {/if}
-          </span>
-          <span class="hint">{d.access === 'ask' ? t('deviceAccessAskBody') : t('deviceAccessNowBody')}</span>
-        </div>
-        {#if d.manage}
-          <div class="row">
-            <span class="label">{t('deviceWatch')}</span>
-            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceWatch')}</span></label></span>
-            <span class="hint">{d.watch ? (user.role === 'admin' ? t('deviceWatchBodyAdmin') : t('deviceWatchBody')) : t('deviceWatchOff')}</span>
-          </div>
-        {/if}
-        {#if d.manage && d.about?.connection_notices != null}
-          <div class="row">
-            <span class="label">{t('deviceConnectionNotices')}</span>
-            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
-              onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceConnectionNotices')}</span></label></span>
-            <span class="hint">{!d.online
-              ? t('deviceConnectionNoticesOffline')
-              : d.about.connection_notices
-                ? t('deviceConnectionNoticesOn')
-                : t('deviceConnectionNoticesOff')}</span>
-          </div>
-        {/if}
-        {#if d.manage && d.about?.lock_on_disconnect != null}
-          <div class="row">
-            <span class="label">{t('sessionLockOnLeave')}</span>
-            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.lock_on_disconnect} disabled={locking || !d.online}
-              onchange={(e) => setLockOnLeave(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('sessionLockOnLeave')}</span></label></span>
-            <span class="hint">{!d.online ? t('deviceConnectionNoticesOffline') : t('computerLockOnLeaveBody')}</span>
-          </div>
-        {/if}
-        {#if canPickVia}
-          <div class="row">
-            <label class="label" for="d-wake-via">{t('editorWakeThrough')}</label>
-            <span class="value">
-              {#key `${d.wake_via}|${viaHosts?.length}`}
-                <Select variant="inline" id="d-wake-via" label={t('editorWakeThrough')} value={d.wake_via ?? ''} disabled={savingVia} onchange={setWakeVia}
-                  options={[{ value: '', label: t('deviceWakeThroughAutomatic') }, ...(viaHosts ?? []).map((x) => ({ value: x.client, label: t('editorThroughItem', { name: x.label }) })),
-                    ...(d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via) ? [{ value: d.wake_via, label: t('deviceWakeThroughGone') }] : [])]} />
-              {/key}
-            </span>
-            <span class="hint">{t('deviceWakeThroughHint')}</span>
-          </div>
-        {/if}
-        {#if d.manage}
-          <div class="row">
-            <span class="label">{t('deviceDiag')}</span>
-            <span class="value">
-              <Select variant="inline" label={t('deviceDiag')} value={diagnostics} disabled={diagnosing} onchange={(v) => setDiagnostics(v)}
-                options={[{ value: 'off', label: t('deviceDiagOff') }, { value: 'hour', label: t('deviceDiagOn') }, { value: 'keep', label: t('deviceDiagKeep') }]} />
-            </span>
-            <span class="hint">{diagnostics === 'keep'
-              ? (d.about?.id === 'windows' ? t('deviceDiagKept') : t('deviceDiagKeptJournal'))
-              : diagnostics === 'hour'
-                ? t('deviceDiagUntil', { when: until(d.diagnostics_until) })
-                : t('deviceDiagBody')}</span>
-          </div>
-          <div class="row">
-            <span class="label">{t('deviceLogsLabel')}</span>
-            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />{t('deviceLog')}</button></span>
-            <span class="hint">{d.online ? t('deviceLogBody') : t('deviceLogOffline')}</span>
-          </div>
-        {/if}
-        {#if d.manage || d.notes}
-          <div class="row notes-row">
-            <span class="label">{t('deviceNotes')}</span>
-            {#if d.manage}
-              <textarea aria-label={t('deviceNotes')} rows="3" maxlength="4000" placeholder={t('deviceNotesNone')}
-                bind:value={d.notes} oninput={() => (notesDirty = true)}></textarea>
-              {#if notesDirty}
-                <div class="note-actions">
-                  <button class="button small text" type="button" onclick={() => { notesDirty = false; load(); }}>{t('commonCancel')}</button>
-                  <button class="button primary small" type="button" disabled={saving} onclick={() => save('notes', d.notes)}>{t('manageSave')}</button>
-                </div>
-              {/if}
-            {:else}
-              <p class="notes">{d.notes}</p>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    </section>
-
-    {#if d.manage}<ShareLinks id={d.id} name={d.name} />{/if}
-  {/if}
 
   <section>
     <h2>{t('deviceAgent')}</h2>
@@ -646,6 +537,147 @@
     </dl>
   </section>
 
+  </div>
+
+  <div class="col settings-col">
+
+  <!-- How it's reached and kept: one list. -->
+  {#if !d.temporary}
+    <section>
+      <h2>{t('navSettings')}</h2>
+      <div class="rows">
+        <div class="row">
+          <span class="label">{t('deviceGroup')}</span>
+          <span class="value">
+            {#if editing === 'group'}
+              <form class="inline" onsubmit={(e) => { e.preventDefault(); save('group', draft.trim()); }}>
+                <input aria-label={t('deviceGroup')} bind:value={draft} maxlength="40" required>
+                <button class="button small text" type="button" onclick={() => (editing = null)}>{t('commonCancel')}</button>
+                <button class="button primary small" disabled={saving || !draft.trim()}>{t('manageSave')}</button>
+              </form>
+            {:else}
+              {d.group}
+              {#if d.manage}<button class="icon" type="button" aria-label={t('deviceGroupChange')} title={t('deviceGroupChange')} onclick={() => edit('group')}><Icon name="squares-four" size={16} /></button>{/if}
+            {/if}
+          </span>
+        </div>
+        <div class="row">
+          <span class="label">{t('deviceTags')}</span>
+          <span class="value tags">
+            {#each d.tags ?? [] as tg (tg)}
+              <span class="tag-pill tag">{tg}{#if d.manage}<button type="button" aria-label={t('deviceTagRemoveNamed', { tag: tg })} title={t('bulkUntag')} onclick={() => dropTag(tg)}><Icon name="minus-circle" size={12} /></button>{/if}</span>
+            {/each}
+            {#if d.manage}
+              <form class="tag-add" onsubmit={addTag}>
+                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength="24" disabled={saving}>
+              </form>
+            {:else if !d.tags?.length}
+              {t('deviceTagsNone')}
+            {/if}
+          </span>
+        </div>
+        <div class="row">
+          <span class="label">{t('deviceConnecting')}</span>
+          <span class="value">
+            {#if d.manage}
+              <Select variant="inline" label={t('deviceConnecting')} value={d.access} onchange={(v) => save('access', v)}
+                options={[{ value: 'unattended', label: t('deviceAccessNow') }, { value: 'ask', label: t('deviceAccessAsk') }]} />
+            {:else}
+              {d.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')}
+            {/if}
+          </span>
+          <span class="hint">{d.access === 'ask' ? t('deviceAccessAskBody') : t('deviceAccessNowBody')}</span>
+        </div>
+        {#if d.manage}
+          <div class="row">
+            <span class="label">{t('deviceWatch')}</span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceWatch')}</span></label></span>
+            <span class="hint">{d.watch ? (user.role === 'admin' ? t('deviceWatchBodyAdmin') : t('deviceWatchBody')) : t('deviceWatchOff')}</span>
+          </div>
+        {/if}
+        {#if d.manage && d.about?.connection_notices != null}
+          <div class="row">
+            <span class="label">{t('deviceConnectionNotices')}</span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
+              onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceConnectionNotices')}</span></label></span>
+            <span class="hint">{!d.online
+              ? t('deviceConnectionNoticesOffline')
+              : d.about.connection_notices
+                ? t('deviceConnectionNoticesOn')
+                : t('deviceConnectionNoticesOff')}</span>
+          </div>
+        {/if}
+        {#if d.manage && d.about?.lock_on_disconnect != null}
+          <div class="row">
+            <span class="label">{t('sessionLockOnLeave')}</span>
+            <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.lock_on_disconnect} disabled={locking || !d.online}
+              onchange={(e) => setLockOnLeave(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('sessionLockOnLeave')}</span></label></span>
+            <span class="hint">{!d.online ? t('deviceConnectionNoticesOffline') : t('computerLockOnLeaveBody')}</span>
+          </div>
+        {/if}
+        {#if canPickVia}
+          <div class="row field-row">
+            <label class="label" for="d-wake-via">{t('editorWakeThrough')}</label>
+            <span class="value">
+              {#key `${d.wake_via}|${viaHosts?.length}`}
+                <Select id="d-wake-via" label={t('editorWakeThrough')} value={d.wake_via ?? ''} disabled={savingVia} onchange={setWakeVia}
+                  options={[{ value: '', label: t('deviceWakeThroughAutomatic') }, ...(viaHosts ?? []).map((x) => ({ value: x.client, label: t('editorThroughItem', { name: x.label }) })),
+                    ...(d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via) ? [{ value: d.wake_via, label: t('deviceWakeThroughGone') }] : [])]} />
+              {/key}
+            </span>
+            <span class="hint">{t('deviceWakeThroughHint')}</span>
+          </div>
+        {/if}
+        {#if d.manage}
+          <div class="row">
+            <span class="label">{t('deviceDiag')}</span>
+            <span class="value">
+              <!-- All three at once, as the app's. -->
+              <Segmented label={t('deviceDiag')} value={diagnostics} disabled={diagnosing} onchange={(v) => setDiagnostics(v)} small
+                options={[{ value: 'off', label: t('deviceDiagOff') }, { value: 'hour', label: t('deviceDiagOn') }, { value: 'keep', label: t('deviceDiagKeep') }]} />
+            </span>
+            <span class="hint">{diagnostics === 'keep'
+              ? (d.about?.id === 'windows' ? t('deviceDiagKept') : t('deviceDiagKeptJournal'))
+              : diagnostics === 'hour'
+                ? t('deviceDiagUntil', { when: until(d.diagnostics_until) })
+                : t('deviceDiagBody')}</span>
+          </div>
+          <div class="row">
+            <span class="label">{t('deviceLogsLabel')}</span>
+            <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />{t('deviceLog')}</button></span>
+            <span class="hint">{d.online ? t('deviceLogBody') : t('deviceLogOffline')}</span>
+          </div>
+        {/if}
+        {#if d.manage && narrow}
+          <!-- A phone: a row that opens them, as the app's. -->
+          <button class="row link-row" type="button" onclick={() => (notesDraft = d.notes ?? '')}>
+            <span class="label">{t('deviceNotes')}</span>
+            <span class="value"><Icon name="caret-right" size={16} /></span>
+            <span class="hint notes-line">{d.notes || t('deviceNotesNone')}</span>
+          </button>
+        {:else if d.manage || d.notes}
+          <div class="row notes-row">
+            <span class="label">{t('deviceNotes')}</span>
+            {#if d.manage}
+              <textarea aria-label={t('deviceNotes')} rows="3" maxlength="4000" placeholder={t('deviceNotesNone')}
+                bind:value={d.notes} oninput={() => (notesDirty = true)}></textarea>
+              {#if notesDirty}
+                <div class="note-actions">
+                  <button class="button small text" type="button" onclick={() => { notesDirty = false; load(); }}>{t('commonCancel')}</button>
+                  <button class="button primary small" type="button" disabled={saving} onclick={() => save('notes', d.notes)}>{t('manageSave')}</button>
+                </div>
+              {/if}
+            {:else}
+              <p class="notes">{d.notes}</p>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </section>
+
+    {#if d.manage}<ShareLinks id={d.id} name={d.name} />{/if}
+  {/if}
+
   <section>
     <h2>{t('deviceAccess')}</h2>
     <dl class="facts">
@@ -689,8 +721,25 @@
       </div>
     </section>
   {/if}
+  </div>
+  </div>
 {:else if !loadError}
   <Spinner />
+{/if}
+
+{#if notesDraft !== null && d}
+  <Modal title={t('deviceNotesEdit')} onClose={() => (notesDraft = null)} phoneFull>
+    {#snippet children()}
+      <textarea aria-label={t('deviceNotes')} rows="6" maxlength="4000" placeholder={t('deviceNotesNone')} bind:value={notesDraft}></textarea>
+    {/snippet}
+    {#snippet headAction(close)}
+      <button class="button primary small" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 {#if inUse}
@@ -736,7 +785,24 @@
   .status .asleep { color: var(--asleep); }
   .doors { display: flex; gap: 10px; flex-wrap: wrap; padding-bottom: var(--s5); margin-bottom: var(--s2); border-bottom: 1px solid var(--border); }
   .wake-by { align-self: center; font-size: var(--fs-meta); }
-  section { max-width: 980px; margin-top: 28px; }
+  section { margin-top: 28px; }
+  /* Wide: Settings left, what it is right (the app's); else one column,
+     what it is first. */
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--s7); }
+  .col > section:first-child { margin-top: var(--s2); }
+  @media (min-width: 1200px) {
+    .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .settings-col { grid-column: 1; grid-row: 1; }
+    .about-col { grid-column: 2; grid-row: 1; }
+  }
+  .hero .title { display: flex; flex-direction: column; gap: 6px; }
+  /* Wake Through: a boxed field under its name, the long words in its hint. */
+  .field-row { grid-template-columns: 1fr; }
+  .field-row .value { justify-self: stretch; }
+  .field-row .value > :global(*) { flex: 1; }
+  .link-row { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .link-row .value { color: var(--text-3); }
+  .notes-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h2 { font-size: var(--fs-name); font-weight: 700; margin: 0 0 var(--s3); }
   /* The fact sheet: label above value, two columns where there's room. */
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 var(--s6); margin: 0; }
@@ -778,12 +844,12 @@
   .notes-row { grid-template-columns: 1fr; }
   .tags { gap: 6px; justify-content: flex-end; }
   /* Tags as the app's: square-ish pills, with a way to take one off. */
-  .tag { font-size: var(--fs-meta); padding: 2px 3px 2px var(--s2); }
+  .tag { font-size: var(--fs-meta); padding: 3px 3px 3px var(--s2); border: 1px solid var(--border-strong); border-radius: var(--r-sm); background: var(--surface); }
   .tag:not(:has(button)) { padding-right: var(--s2); }
   .tag button { display: inline-flex; align-items: center; justify-content: center; padding: 3px; border: 0; border-radius: 4px;
     background: transparent; color: inherit; cursor: pointer; }
   .tag button:hover { background: var(--border-strong); color: var(--text); }
-  .tag-add input { height: 30px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm); border: 1px dashed var(--border-strong);
+  .tag-add input { height: 30px; width: 200px; max-width: 100%; padding: 0 10px; border-radius: var(--r-sm); border: 1px dashed var(--border-strong);
     background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-meta); }
   @media (pointer: coarse) { .tag-add input { height: var(--min-tap); } }
   .tag-add input:focus { border-style: solid; outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }

@@ -26,5 +26,5 @@ test('nothing for a host nothing wakes through, or one with no client id', () =>
 test('Delete says the app loses it too only where the app syncs the list', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/pages/Computers.svelte', import.meta.url), 'utf8');
-  assert.match(page, /\{synced \? t\('computersDeleteHostBody'\) : t\('bulkDeleteBody'\)\}/);
+  assert.match(page, /\{synced \? t\('computersDeleteHostBody'\) : t\('computersDeleteHostBodyLocal'\)\}/);
 });

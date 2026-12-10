@@ -294,15 +294,13 @@ class _SharePeopleListState extends State<SharePeopleList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (widget.everyone case final everyone?) ...<Widget>[
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
+          _PersonRow(
             value: everyone,
             onChanged: widget.enabled
-                ? (v) => widget.onEveryone?.call(v == true)
+                ? (v) => widget.onEveryone?.call(v)
                 : null,
-            secondary: avatar(const Icon(PsIcons.usersThree)),
-            title: Text(l.shareFolderEveryone),
+            avatar: avatar(const Icon(PsIcons.usersThree)),
+            title: l.shareFolderEveryone,
           ),
           const Divider(height: 1),
         ],
@@ -330,14 +328,22 @@ class _SharePeopleListState extends State<SharePeopleList> {
               ),
             ),
           for (final p in shown) ...<Widget>[
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
+            // As the web's row: the box, their photo, who they are, and what
+            // they may do at the end.
+            _PersonRow(
               value: widget.chosen.containsKey((p['id'] as num).toInt()),
               onChanged: widget.enabled
-                  ? (v) => widget.onPick((p['id'] as num).toInt(), v == true)
+                  ? (v) => widget.onPick((p['id'] as num).toInt(), v)
                   : null,
-              secondary:
+              avatar: PersonAvatar(
+                name: '${p['name']}',
+                id: (p['id'] as num?)?.toInt(),
+                picture: (p['picture'] as num?)?.toInt(),
+                radius: 16,
+              ),
+              title: '${p['name']}',
+              subtitle: '${p['username']}',
+              trailing:
                   rights != null &&
                       widget.chosen.containsKey((p['id'] as num).toInt())
                   // What they may do, in words: not a status color.
@@ -345,19 +351,13 @@ class _SharePeopleListState extends State<SharePeopleList> {
                       _summary(l, widget.chosen[(p['id'] as num).toInt()]!),
                       style: t.labelMedium?.copyWith(color: c.textSecondary),
                     )
-                  : PersonAvatar(
-                      name: '${p['name']}',
-                      id: (p['id'] as num?)?.toInt(),
-                      picture: (p['picture'] as num?)?.toInt(),
-                      radius: 16,
-                    ),
-              title: Text('${p['name']}'),
-              subtitle: Text('${p['username']}'),
+                  : null,
             ),
             if (rights != null &&
                 widget.chosen.containsKey((p['id'] as num).toInt()))
               Padding(
-                padding: const EdgeInsets.only(left: 48, bottom: Tk.s2),
+                // Under the name, past the box and the photo.
+                padding: const EdgeInsets.only(left: 96, bottom: Tk.s2),
                 child: Wrap(
                   spacing: Tk.s2,
                   children: <Widget>[
@@ -386,6 +386,66 @@ class _SharePeopleListState extends State<SharePeopleList> {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// One person to share with: the box, their photo, who they are, and
+/// anything at the end, the whole row a tap (the web's row).
+class _PersonRow extends StatelessWidget {
+  const _PersonRow({
+    required this.value,
+    required this.onChanged,
+    required this.avatar,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Widget avatar;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final change = onChanged;
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Tk.radius),
+        onTap: change == null ? null : () => change(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Tk.s1),
+          child: Row(
+            children: <Widget>[
+              Checkbox(
+                value: value,
+                onChanged: change == null ? null : (v) => change(v == true),
+              ),
+              const SizedBox(width: Tk.s1),
+              avatar,
+              const SizedBox(width: Tk.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title, style: TypeRoles.body.style(c.textPrimary)),
+                    if (subtitle case final sub?)
+                      Text(sub, style: TypeRoles.meta.style(c.textSecondary)),
+                  ],
+                ),
+              ),
+              if (trailing case final end?) ...<Widget>[
+                const SizedBox(width: Tk.s2),
+                end,
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

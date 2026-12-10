@@ -106,13 +106,17 @@ class PageHeader extends StatelessWidget {
     this.trailing,
     this.below,
     this.leading,
+    this.titleTrailing,
     super.key,
   });
 
   final String title;
 
-  /// Before the title and its line (a person's picture).
+  /// Before the title and its line (a person's picture, a computer's system badge).
   final Widget? leading;
+
+  /// Right after the title, on its line (a computer's Rename).
+  final Widget? titleTrailing;
 
   /// The muted line under the title.
   final String? intro;
@@ -171,16 +175,25 @@ class PageHeader extends StatelessWidget {
                     const SizedBox(width: Tk.s4),
                   ],
                   Expanded(
-                    flex: 2,
+                    // A phone: the title takes what the icons leave, so
+                    // "Computers" isn't broken over two lines.
+                    flex: compact ? 1 : 2,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: TypeRoles.page.style(c.textPrimary),
-                          ),
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: TypeRoles.page.style(c.textPrimary),
+                                ),
+                              ),
+                            ),
+                            ?titleTrailing,
+                          ],
                         ),
                         if (line != null) ...<Widget>[
                           const SizedBox(height: 6),
@@ -194,7 +207,9 @@ class PageHeader extends StatelessWidget {
                     // Level with the title's line on a phone, where they're
                     // icons; with the intro's on a wide page, as the web's.
                     Flexible(
-                      flex: 3,
+                      flex: compact ? 0 : 3,
+                      // Wide: the room they have, so they sit at its end.
+                      fit: compact ? FlexFit.loose : FlexFit.tight,
                       child: Padding(
                         padding: EdgeInsets.only(
                           bottom: compact && line != null && leading == null ? 22 : 0,

@@ -402,7 +402,7 @@
         onOpenHost={(h) => go(null, `/hosts/${h.id}/files`, '/files')} />
     {:else if current.path === '/devices'}
       <Computers {user} {gateway} {gatewayError} onRetryGateway={() => checkGateway()} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`, '/devices')}
-        onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
+        onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : h.protocol === 'sftp' ? 'files' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
       <Sessions {user} onShowComputers={() => go(null, '/devices')} />
     {:else if current.path === '/people' && personId}

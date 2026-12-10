@@ -6006,11 +6006,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bulkDeleteBody => 'This can\'t be undone.';
+  String get bulkDeleteBody =>
+      'Their trusted keys, notes and tags go with them. This can\'t be undone.';
 
   @override
   String get bulkDeleteBodySynced =>
-      'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+      'Their trusted keys, notes and tags go with them, and they\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
 
   @override
   String get bulkDeleteBodyApp =>
@@ -6654,12 +6655,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareViewOnly => 'View Only';
 
   @override
-  String get deviceWakeThroughAutomatic =>
-      'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)';
-
-  @override
-  String get deviceWakeThroughHelp =>
-      'A router or another SSH host on its network wakes it (the same setting as in the web console).';
+  String get deviceWakeThroughAutomatic => 'Automatic';
 
   @override
   String get deviceWakeThroughGone => 'A host that is no longer here';
@@ -9888,7 +9884,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computersDeleteHostBody =>
-      'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+      'Its trusted key, notes and tags go with it, and it\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+
+  @override
+  String get computersDeleteHostBodyLocal =>
+      'Its trusted key, notes and tags go with it. This can\'t be undone.';
+
+  @override
+  String computersDeleteHostShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'It\'s shared with $count people, who lose it too.',
+      one: 'It\'s shared with 1 person, who loses it too.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String computersDuplicated(String name) {
@@ -10196,7 +10207,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceWakeThroughHint =>
-      'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.';
+      'Automatic wakes it through a Periscope agent computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.';
 
   @override
   String get deviceWatchBodyAdmin =>

@@ -18,7 +18,7 @@
   };
 </script>
 
-<Modal title={t('wakeScreenTitle')} {onClose} wide>
+<Modal title={t('wakeScreenTitle')} {onClose} wide phoneFull>
   {#snippet children()}
     <p class="muted">{t('wakeScreenIntro')}</p>
     {#if ready.length}

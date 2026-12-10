@@ -13,9 +13,10 @@ const shared = page.slice(start, page.indexOf('if (!h.mine) return items;', star
 
 test("a host shared with you has its files and Power, never Wake", () => {
   assert.ok(start > 0 && shared.length > 0);
-  assert.match(shared, /^\s*items\.push\(\{ label: t\('navFiles'\)/m, 'Files for every saved host');
+  assert.match(shared, /^\s*if \(h\.protocol !== 'sftp'\) items\.push\(\{ label: t\('navFiles'\)/m, 'Files for every saved host but SFTP (it opens its files)');
   assert.match(shared, /^\s*items\.push\(\{ label: t\('powerMenu'\)/m, 'Power for every saved host');
   assert.match(shared, /if \(h\.mine && h\.options\?\.mac[^\n]*t\('commonWake'\)/, 'Wake for the owner only');
+  assert.match(shared, /if \(h\.mine && !h\.options\?\.mac\) items\.push\(\{ label: t\('hostSetUpWake'\)/, 'Set Up Wake for the owner, with no MAC yet');
 });
 
 test("the command bar finds any saved host's files, as its menu", () => {
