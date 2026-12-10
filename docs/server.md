@@ -524,6 +524,9 @@ it to check in, then says so with **Connect**. It uses the Home group and
 connects right away; both can be changed on the computer's page later.
 **Another Computer** and **Many Computers** are under it.
 
+The app shows the same page to an admin signed in to a server with no
+computers yet (its **A Machine Without the Agent** adds a saved host instead).
+
 After that, **Computers > Add > Add Computer** makes an install link:
 
 - **This Computer** or **Another Computer**: a one-line command to run on
@@ -547,7 +550,7 @@ shared with you last (an admin sees everyone else's computers too, each
 person's under their name). Each shows its last picture (dimmed while it's
 asleep, its system's mark while it's off), its status (**Online**, **In Use**
 by someone, **Asleep** when it can be woken, **Offline** when it can't), its
-kind (Agent, RDP, VNC or SSH), its address or system, whose it is ("Shared
+kind (Agent, RDP, VNC, SSH or SFTP), its address or system, whose it is ("Shared
 by Alex", "Help session for Alex", "Shared with 2 people", "Shared with
 everyone") and its tags, which wrap onto more lines rather than being cut
 off; click a tag to show only what has it. Click it to connect; asleep, it's woken first (if you manage it); off, its page
@@ -560,13 +563,19 @@ saved host.
 
 Narrow the list with the search box, **Status** (All, Online, In Use,
 Asleep, Offline), **Kind** (only the kinds you have, each with its icon,
-when there are two or more) and **Tags**; order it with **Sort** (Recently
-Used, Name, Online First, Order Added) and pick a **View**: **Grid** (the
+when there are two or more) and **Tags** (with eight tags or fewer, each is
+a chip under the filters; more go in a **Tags** menu); order it with **Sort**
+(Recently Used, Name, Online First, Order Added; favorites first, then the
+same order in the app and the web console) and pick a **View**: **Grid** (the
 pictures), **List** (rows, as on a phone) or **Compact** (one line each,
 with its status in words and **Connect** or **Wake** at the end;
 **Automatic** is Grid where there's room and List on a phone), with
-**Screen Previews** and **Show Groups** to turn on or off. The lightning
-button is **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
+**Screen Previews** and **Show Groups** to turn on or off. On a phone,
+Status and Tags are menus and Sort and View share one. **Clear Filters**
+shows whenever a filter is on, and **Recheck** sits at the end of the
+filters (under **More** on a phone). A computer's box to select it shows
+once you're selecting (or when you point at a card). **Wake**, at the top,
+shows only when something can be woken, and opens **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
 hosts that still need a MAC address, with **Add MAC** (see
 [Wake-on-LAN](wake.md)). A search that finds nothing says what to try, with
 **Clear Filters**. A group's
@@ -576,7 +585,9 @@ shares its saved hosts. **Add** offers **Add Computer**, **Add Host** and
 everything: "11 computers, 5 online, 2 asleep".
 
 A computer's name opens **its page**, the same in the app and the web
-console, top to bottom:
+console, with the way back to Computers above its name. On a wide window
+it's two columns, its settings on the left and About This Computer and the
+agent on the right; on a phone, top to bottom:
 
 - **Its name and how it's doing** ("Asleep, last seen 16 min ago"; the dot
   pulses while it's being woken), then the ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
@@ -586,8 +597,11 @@ console, top to bottom:
   graphics, memory and disks (and how full they are); its networks, wired or
   Wi-Fi, with their addresses and MAC addresses.
 - **Settings**, one list: its group, tags, **Connecting** (Connect Right Away
-  or Ask Every Time), Offline Alerts, Connection Notices, Wake Through,
-  Detailed Logging, its logs and notes. Then its **Share Link**.
+  or Ask Every Time), Offline Alerts, Connection Notices, Wake Through
+  (**Automatic**, or a router or SSH host on its network, said under it),
+  Detailed Logging (**Off**, **For an Hour** or **Keep On**), its logs and
+  notes. A tag is typed in place (Enter adds it); notes are edited in place
+  on a wide window, and from a row on a phone. Then its **Share Link**.
 - **Periscope Agent**: its version, what it can do and how it runs (**Runs As:
   Service**, from startup and at the sign-in and lock screens, or **This
   Person**, limited, with **Upgrade to Full Access** for admins on Windows;
@@ -1012,8 +1026,8 @@ has none. It's in Activity too.
 
 Off by default. An admin turns it on under Server > Features > **Web Terminal and Remote Desktops**
 (or `PERISCOPE_WEB_TERMINAL=on`); everyone can then add saved hosts (**Add > Add Host**) and
-they appear in Computers beside the computers. Each person saves machines there (name, address, port, username) and opens an **SSH
-terminal** to one in the browser. The server makes the SSH connection, so it
+they appear in Computers beside the computers. Each person saves machines there (SSH, SFTP, RDP or VNC, as four tiles; name, address, port, username) and opens an **SSH
+terminal** to one in the browser (an SFTP host opens at its files). The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
 do that. The password or private key is typed each time and goes to the server
 only to sign in; nothing is kept. When a host turns a sign-in down, the page
@@ -1023,7 +1037,7 @@ the password after the key. Each person can have up to 20 web terminals and
 file sessions open at once; the next says "You have 20 terminals and file
 sessions open. Close one to open another." An idle terminal stays open
 behind a reverse proxy: the server pings the page every 25 seconds, so a
-proxy that cuts quiet connections after a minute leaves it alone. **Delete** removes a saved host (from the app too) after asking. The host's key is remembered the first time
+proxy that cuts quiet connections after a minute leaves it alone. **Delete** (also **Delete Host** at the bottom of its editor) removes a saved host (from the app too) after asking, and says what goes with it: its trusted key, notes and tags, and that anyone it's shared with loses it. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again, seeing the key trusted before beside the new one,
 as in the app. Opening a terminal is recorded in Activity (the
@@ -1168,7 +1182,8 @@ in Activity.
 
 ## Share links
 
-A computer's page (and the app's) has **Share Link**: a link for someone with
+A computer's page (and the app's) has **Share Link**: **Make a Link** opens
+the choices and **Make and Copy** puts the link on the clipboard. It's a link for someone with
 no account to watch that computer for a while (15 minutes to 7 days, and
 optionally a number of opens; an open is one visit to the link, however its
 viewer ends up connecting, and it covers reconnecting for ten minutes;

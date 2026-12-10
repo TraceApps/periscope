@@ -165,8 +165,8 @@ a screen-sharing session for anything that connects, so a status check
 would fill that desktop's tray with sessions nobody opened. Hosts are
 checked that way when the list opens (the app: **Settings > Check Hosts
 Automatically**, on unless turned off; pull down or **Recheck All Hosts**
-asks again, which the web console has beside the filters, or under **More**
-on a phone). Each minute while the list is showing, and when you come back
+asks again, at the end of the filters, or under **More** on a phone, in
+the app and the web console). Each minute while the list is showing, and when you come back
 to it, they're checked again more gently: a ping where ping works, and the
 port only when the ping can't tell (the address has never answered one, or
 a host that was down answers again), since a knock on SSH every minute is
@@ -188,7 +188,7 @@ on.
   `in-use`, `shared`, `mine`, `help`) and `agent:old`; put `-` before one to
   turn it around. An address in it offers Quick Connect.
 - **Add** offers **Add Computer** (installing Periscope, signed in to a
-  server), **Add Host** (RDP, VNC or SSH), **Import Hosts** and **Find on This
+  server), **Add Host** (SSH, SFTP, RDP or VNC), **Import Hosts** and **Find on This
   Network**. **Help Someone** sits beside it when you're signed in.
 - **Select** in a server computer's menu picks it; pick more with a tap
   (**Select All** takes every one shown), and a bar acts on them together: **Wake**, **Move**, **Add Tag**, **Remove
@@ -222,7 +222,14 @@ on.
   Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and
   others.
 - **Favorites** stay at the top. Sort by recent use, name, status or when
-  added.
+  added; ties go by name, the same rule as the web console's.
+- On a phone, Status and Tags are menus and Sort and View share one;
+  **Clear Filters** shows whenever a filter is on. With eight tags or fewer,
+  each is a chip under the filters. **Wake** at the top shows only when
+  something can be woken; on a wide window, Wake-on-LAN opens as a dialog.
+- An admin signed in to a server with no computers yet sees **Add This
+  Computer**, as the web console's first page: the command for this
+  computer, ready to copy, waiting for it to check in, then **Connect**.
 - **Connected** shows on a card while a session to it is open, and its menu
   then offers **Go to Session** and **Disconnect**.
 - **A card's menu** (the ⋮ button, or right-click on a computer) has
