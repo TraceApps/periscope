@@ -89,6 +89,31 @@ Future<HelpSession> _waiting(_Bridge bridge, {bool device = false}) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('a message written before the helper is in waits, then goes', () async {
+    final bridge = _Bridge();
+    final s = await _waiting(bridge);
+    expect(s.say('Hi, I need help with my email'), isTrue);
+    expect(s.say('   '), isFalse);
+    // Nobody watching: kept, said to be waiting, nothing sent.
+    expect(bridge.calls.where((c) => c.startsWith('chat ')), isEmpty);
+    expect(s.chat.lastWaiting, isTrue);
+    bridge.events.add(const rust.HelpEvent.asking(by: 'Jo', code: '123 456'));
+    await pumpEventQueue();
+    await s.answer(allow: true);
+    bridge.events.add(const rust.HelpEvent.watching(by: 'Jo', viewOnly: false));
+    await pumpEventQueue();
+    expect(bridge.calls.where((c) => c.startsWith('chat ')), <String>['chat Hi, I need help with my email']);
+    expect(s.chat.lastWaiting, isFalse);
+    expect(s.lastWatcher, 'Jo');
+    // Gone again: what's written waits for them.
+    bridge.events.add(const rust.HelpEvent.watching(viewOnly: false));
+    await pumpEventQueue();
+    s.say('Still there?');
+    expect(s.chat.lastWaiting, isTrue);
+    expect(bridge.calls.where((c) => c.startsWith('chat ')), hasLength(1));
+    await s.end();
+  });
+
   test('a /help link, a join link and the app link all name the server and token', () {
     expect(HelpSession.parseLink('https://remote.example.com/help/AB12C-DE34F'), (server: 'https://remote.example.com', token: 'AB12C-DE34F'));
     expect(HelpSession.parseLink('http://192.0.2.4:28740/join/TOKEN'), (server: 'http://192.0.2.4:28740', token: 'TOKEN'));
@@ -162,7 +187,7 @@ void main() {
 
     bridge.events.add(const rust.HelpEvent.chat(from: 'Jo', text: 'Tap Settings'));
     await pumpEventQueue();
-    expect(s.chat.single.text, 'Tap Settings');
+    expect(s.chat.messages.single.text, 'Tap Settings');
     s.say('Done');
     expect(bridge.calls.last, 'chat Done');
 

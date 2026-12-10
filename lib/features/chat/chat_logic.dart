@@ -1,7 +1,7 @@
 /// What a chat shows, worked out once: the unread count, the line under the
 /// last own message (Sending, Sent, Seen), the typing dots, links, the name
 /// and time over a message. The web console's web/src/lib/chat.js and the
-/// browser viewer's <chat-logic> block are the same; all three are held to
+/// browser viewer's `<chat-logic>` block are the same; all three are held to
 /// design/chat-cases.json by their tests.
 library;
 

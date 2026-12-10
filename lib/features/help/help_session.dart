@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/platform/help_device.dart';
 import '../../l10n/l10n.dart';
+import '../chat/chat_view.dart';
 import '../../src/rust/api/help.dart' as rust;
 import '../server/periscope_server.dart';
 
@@ -33,13 +34,6 @@ enum HelpStage {
   ended,
 }
 
-/// A chat line in the session.
-class HelpChatLine {
-  const HelpChatLine({required this.mine, required this.from, required this.text});
-  final bool mine;
-  final String from;
-  final String text;
-}
 
 /// A file the helper sent ([fetched] false: its name, and where it's saved,
 /// to open it by), or fetched (they downloaded it from the phone; [id], the
@@ -200,7 +194,14 @@ class HelpSession extends ChangeNotifier {
   Timer? _shareGrace;
   static const Duration _shareKept = Duration(seconds: 30);
 
-  final List<HelpChatLine> chat = <HelpChatLine>[];
+  /// The conversation with the helper, as a session's chat (ChatThread).
+  /// Messages written with nobody watching wait, and go when someone's in.
+  final ChatController chat = ChatController();
+  int _heard = 0;
+
+  /// The last helper who watched: "Waiting for {name}" while they're back
+  /// to it; before anyone's been in, "Waiting for someone to join".
+  String? lastWatcher;
 
   /// Files the helper sent or fetched, newest last.
   final List<HelpFile> received = <HelpFile>[];
@@ -534,7 +535,9 @@ class HelpSession extends ChangeNotifier {
           }
           // Gone again while Android asked.
           if (watcher != by) return;
+          lastWatcher = by;
           _set(HelpStage.watching);
+          _sendWaiting();
         } else {
           // Nobody watching, or the one asking gone: the question too.
           _asks++;
@@ -582,7 +585,7 @@ class HelpSession extends ChangeNotifier {
         ];
         notifyListeners();
       case rust.HelpEvent_Chat(:final from, :final text):
-        chat.add(HelpChatLine(mine: false, from: from, text: text));
+        chat.add(ChatMessage(id: 'h${_heard++}', mine: false, from: from, text: text, at: DateTime.now()));
         notifyListeners();
         // In another app: a notification, answered where it's read.
         if (_device && _away) {
@@ -801,12 +804,28 @@ class HelpSession extends ChangeNotifier {
     }
   }
 
-  void say(String text) {
+  /// A message to the helper: sent now, or waiting until someone's
+  /// watching. Whether it was taken (not blank, not over).
+  bool say(String text) {
     final t = text.trim();
-    if (t.isEmpty || watcher == null) return;
-    _bridge.chat(_deviceName, t);
-    chat.add(HelpChatLine(mine: true, from: _deviceName, text: t));
+    if (t.isEmpty || _over) return false;
+    final ready = watcher != null && stage == HelpStage.watching;
+    if (ready) _bridge.chat(_deviceName, t);
+    // The help host says no Sent or Seen yet (host.rs): sent is all.
+    chat.add(ChatMessage(id: 'm${chat.messages.length}', mine: true, from: _deviceName, text: t, at: DateTime.now(), acked: ready, waiting: !ready));
     notifyListeners();
+    return true;
+  }
+
+  /// What was written with nobody watching, sent now someone is, in order.
+  void _sendWaiting() {
+    final waiting = chat.messages.where((m) => m.mine && m.waiting).toList();
+    if (waiting.isEmpty) return;
+    for (final m in waiting) {
+      _bridge.chat(_deviceName, m.text);
+      m.acked = true;
+    }
+    chat.sentWaiting();
   }
 
   /// Whether Periscope isn't what the person is looking at (they're in
@@ -890,6 +909,7 @@ class HelpSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    chat.dispose();
     unawaited(end());
     // Once the server's been told (or given up on).
     final leaving = _leaving;

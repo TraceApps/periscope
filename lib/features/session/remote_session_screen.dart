@@ -51,6 +51,9 @@ import 'session_media.dart';
 import 'session_info_text.dart';
 import 'view/desktop_view.dart';
 import 'widgets/chat_panel.dart';
+import '../chat/chat_logic.dart';
+import '../chat/chat_view.dart';
+import '../../core/platform/chat_alerts.dart';
 import 'widgets/cursor_arrow.g.dart';
 import 'widgets/file_clip_card.dart';
 import 'widgets/key_bar.dart';
@@ -545,118 +548,177 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       );
   }
 
-  final ValueNotifier<List<ChatEntry>> _chat = ValueNotifier<List<ChatEntry>>(
-    <ChatEntry>[],
+  /// The conversation with whoever's at the computer (see ChatController):
+  /// Sent, Seen and typing said both ways once the agent's About says
+  /// chat_live.
+  late final ChatController _chat = ChatController(
+    onTyping: (typing) => _agentCall(
+      (id) => agent.agentChatTyping(textureId: id, typing: typing),
+    ),
+    onSeen: (seen) =>
+        _agentCall((id) => agent.agentChatSeen(textureId: id, id: seen)),
   );
-  int _chatUnread = 0;
+
+  /// What's half written, kept while the sheet is closed and opened again.
+  final TextEditingController _chatDraft = TextEditingController();
   bool _chatBeside = false;
   bool _chatSheet = false;
 
+  /// The newest message while chat is closed, under the toolbar for 6 s.
+  ChatMessage? _chatPeek;
+  Timer? _chatPeekTimer;
+
   bool get _chatShown => _chatBeside || _chatSheet;
 
+  void _agentCall(void Function(int id) call) {
+    final id = _textureId;
+    if (id == null) return;
+    try {
+      call(id);
+    } catch (_) {
+      // The session's over.
+    }
+  }
+
+  /// Chat in sight and the app in front: what's there is Seen.
+  void _chatInSight() => _chat.shown = _chatShown && appInFront();
+
   void _openChat() {
-    setState(() => _chatUnread = 0);
+    _chatPeekTimer?.cancel();
+    setState(() => _chatPeek = null);
+    unawaited(ChatAlerts.clear());
     if (MediaQuery.sizeOf(context).width >= 720) {
       setState(() => _chatBeside = true);
+      _chatInSight();
       return;
     }
     _chatSheet = true;
+    _chatInSight();
+    setState(() {});
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         sheetAnimationStyle: psSheetStyle(context),
         isScrollControlled: true,
         useSafeArea: true,
+        showDragHandle: false,
         builder: (sheet) => Padding(
           // Above the keyboard.
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(sheet).bottom,
           ),
           child: SizedBox(
-            height: MediaQuery.sizeOf(sheet).height * 0.6,
-            child: _chatPanel(onClose: () => Navigator.of(sheet).pop()),
+            height: MediaQuery.sizeOf(sheet).height * 0.62,
+            child: _chatPanel(
+              sheet: true,
+              onClose: () => Navigator.of(sheet).pop(),
+            ),
           ),
         ),
-      ).whenComplete(() => _chatSheet = false),
+      ).whenComplete(() {
+        _chatSheet = false;
+        _chatInSight();
+        if (mounted) setState(() {});
+      }),
     );
   }
 
-  Widget _chatPanel({required VoidCallback onClose}) {
+  void _closeChatBeside() {
+    setState(() => _chatBeside = false);
+    _chatInSight();
+  }
+
+  Widget _chatSide(BuildContext context) => SizedBox(
+    width: ChatPanel.width,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: PsColors.of(context).border)),
+      ),
+      child: _chatPanel(onClose: _closeChatBeside),
+    ),
+  );
+
+  Widget _chatPanel({required VoidCallback onClose, bool sheet = false}) {
     final l = context.l10n;
     return ChatPanel(
       title: l.sessionChatWith(_host.label),
       empty: l.sessionChatEmpty(_host.label),
-      entries: _chat,
+      computer: _host.label,
+      controller: _chat,
+      draft: _chatDraft,
+      sheet: sheet,
       onSend: _sendChat,
       onClose: onClose,
     );
   }
 
-  void _sendChat(String text) {
+  bool _sendChat(String text) {
     final id = _textureId;
-    if (id == null) return;
+    if (id == null) return false;
     final random = math.Random.secure();
     final key = List<String>.generate(
       12,
       (_) => random.nextInt(16).toRadixString(16),
     ).join();
-    _chat.value = <ChatEntry>[
-      ..._chat.value,
-      ChatEntry(
+    _chat.add(
+      ChatMessage(
         id: key,
         mine: true,
         from: '',
         text: text,
         at: DateTime.now(),
-        pending: true,
       ),
-    ];
+    );
     try {
       agent.agentChat(textureId: id, id: key, text: text);
     } catch (_) {
       // The session's over.
     }
+    return true;
   }
 
   void _chatHeard(String id, String from, String text, int at) {
-    if (_chat.value.any((e) => !e.mine && e.id == id)) return;
-    _chat.value = <ChatEntry>[
-      ..._chat.value,
-      ChatEntry(
-        id: id,
-        mine: false,
-        from: from,
-        text: text,
-        at: DateTime.fromMillisecondsSinceEpoch(at * 1000),
-      ),
-    ];
-    if (_chatShown) return;
-    setState(() => _chatUnread++);
-    final l = context.l10n;
-    _notices
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            l.sessionChatMessage(
-              from,
-              text.length > 140 ? '${text.substring(0, 140)}…' : text,
-            ),
-          ),
-          action: SnackBarAction(
-            label: l.sessionChatOpen,
-            onPressed: _openChat,
-          ),
+    if (_chat.has(id, mine: false)) return;
+    final m = ChatMessage(
+      id: id,
+      mine: false,
+      from: from,
+      text: text,
+      at: DateTime.fromMillisecondsSinceEpoch(at * 1000),
+    );
+    _chat.add(m);
+    final front = appInFront();
+    // A soft sound while it isn't in sight, as Play Sound allows.
+    if ((!_chatShown || !front) && _soundOn) {
+      unawaited(agent.chatChime());
+    }
+    // In the background: the system's notification, answered from there.
+    if (!front) {
+      final l = context.l10n;
+      unawaited(
+        ChatAlerts.show(
+          key: widget.host.id,
+          title: from,
+          text: text,
+          unread: _chat.unread,
+          channelName: l.sessionChat,
+          reply: l.chatReplyTo(from),
+          summary: l.chatNewMessages(_chat.unread),
         ),
       );
+    }
+    if (_chatShown) return;
+    _chatPeekTimer?.cancel();
+    setState(() => _chatPeek = m);
+    _chatPeekTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _chatPeek = null);
+    });
   }
 
-  void _chatAcked(String id) {
-    final entries = _chat.value;
-    for (final e in entries) {
-      if (e.mine && e.id == id) e.pending = false;
-    }
-    _chat.value = List<ChatEntry>.of(entries);
+  /// A reply typed in the notification, for this session.
+  void _chatReplied(String key, String text) {
+    if (key != widget.host.id || text.trim().isEmpty) return;
+    _sendChat(text.trim());
   }
 
   /// The agent's computer can make a virtual display for this screen: one
@@ -1205,8 +1267,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _updateKeyCapture();
         _updateAgentStream();
         if (state != AppLifecycleState.resumed) _releaseHeldKeys();
+        _chatInSight();
+        if (state == AppLifecycleState.resumed && _chatShown) {
+          unawaited(ChatAlerts.clear());
+        }
       },
     );
+    ChatAlerts.listen(_chatReplied);
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
@@ -1385,6 +1452,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     _watchPads(false);
     _virtualResize?.cancel();
     _chat.dispose();
+    _chatDraft.dispose();
+    _chatPeekTimer?.cancel();
+    ChatAlerts.forget(_chatReplied);
     if (_mouseCaptured) {
       mouseCaptured.value = false;
       unawaited(_mouseChannel.invokeMethod<bool>('capture', false));
@@ -2296,6 +2366,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final gamepads,
         :final virtualDisplay,
         :final chat,
+        :final chatLive,
         :final gameMode,
         :final blockInput,
         :final lockOnDisconnect,
@@ -2311,6 +2382,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _agentGamepads = gamepads;
           _agentVirtualDisplay = virtualDisplay;
           _agentChat = chat;
+          _chat.live = chatLive;
           _agentGameMode = gameMode;
           _agentBlockInput = blockInput;
           _agentOsId = osId;
@@ -2686,7 +2758,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       ):
         _chatHeard(id, from, text, at);
       case rust.BridgeEvent_AgentChatAck(:final id):
-        _chatAcked(id);
+        _chat.acked(id);
+      case rust.BridgeEvent_AgentChatSeen(:final id):
+        _chat.seen(id);
+      case rust.BridgeEvent_AgentChatTyping(:final typing):
+        _chat.typing(typing);
       case rust.BridgeEvent_AgentReconnecting():
         // Said again by the agent if it's still up once back.
         setState(() {
@@ -4985,10 +5061,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         ? IconButton(
             tooltip: l.sessionChat,
             isSelected: _chatShown,
-            icon: Badge(
-              isLabelVisible: _chatUnread > 0,
-              label: Text('$_chatUnread'),
-              child: const Icon(PsIcons.chatCircle),
+            icon: ListenableBuilder(
+              listenable: _chat,
+              builder: (context, _) => Badge(
+                isLabelVisible: _chat.unread > 0,
+                label: Text(badgeText(_chat.unread)),
+                child: const Icon(PsIcons.chatCircle),
+              ),
             ),
             onPressed: _chatButton,
           )
@@ -5075,7 +5154,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         : null;
     final Widget? contextual = narrow
         ? viewOnlyBtn ??
-              (_chatUnread > 0 || _chatShown ? chatBtn : null) ??
+              (_chat.unread > 0 || _chatShown ? chatBtn : null) ??
               micBtn
         : null;
     // More's rows, built when it opens (what's on changes with the session).
@@ -5447,7 +5526,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// Chat: shown, or out of the way when it's beside the picture.
   void _chatButton() {
     if (_chatBeside) {
-      setState(() => _chatBeside = false);
+      _closeChatBeside();
     } else {
       _openChat();
     }
@@ -5556,6 +5635,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         child: Column(
         children: <Widget>[
           Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
             child: DropTarget(
               enable:
                   !_isTouchPlatform && stage == SessionStage.live && !_viewOnly,
@@ -5566,26 +5649,43 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 children: <Widget>[
                   if (id != null)
                     Positioned.fill(child: _desktop(context, id, touchMode)),
-                  // The chat, beside the picture on a wide screen.
-                  if (_chatBeside)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      width: 380,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: PsColors.of(context).border,
-                            ),
+                  // A message while chat's closed: under the toolbar, with
+                  // Open, for a few seconds.
+                  Positioned(
+                    top: top + 52,
+                    left: Tk.s3,
+                    right: Tk.s3,
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: motion,
+                        switchInCurve: Tk.ease,
+                        switchOutCurve: Tk.exitReverse,
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, -0.3),
+                              end: Offset.zero,
+                            ).animate(a),
+                            child: child,
                           ),
                         ),
-                        child: _chatPanel(
-                          onClose: () => setState(() => _chatBeside = false),
-                        ),
+                        child: _chatPeek == null || stage != SessionStage.live
+                            ? const SizedBox.shrink()
+                            : ConstrainedBox(
+                                key: ValueKey<String>(_chatPeek!.id),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 360,
+                                ),
+                                child: ChatPreview(
+                                  from: _chatPeek!.from,
+                                  text: _chatPeek!.text,
+                                  onOpen: _openChat,
+                                ),
+                              ),
                       ),
                     ),
+                  ),
                   if (AppScope.of(context).settings.showInputLog)
                     Positioned(
                       left: Tk.s2,
@@ -5838,6 +5938,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     ),
                 ],
               ),
+            ),
+          ),
+                // The chat, beside the picture on a wide window: the
+                // picture gives up its room rather than hiding under it.
+                if (_chatBeside) _chatSide(context),
+              ],
             ),
           ),
           if (_keysVisible && id != null && stage == SessionStage.live)

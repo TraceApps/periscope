@@ -7399,7 +7399,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionChatEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Messages go to whoever\'s at {name}, as a notification they can answer.'**
+  /// **'Messages go to whoever\'s at {name}.'**
   String sessionChatEmpty(String name);
 
   /// No description provided for @sessionChatHint.
@@ -7417,8 +7417,74 @@ abstract class AppLocalizations {
   /// No description provided for @sessionChatSending.
   ///
   /// In en, this message translates to:
-  /// **'Sending…'**
+  /// **'Sending'**
   String get sessionChatSending;
+
+  /// No description provided for @chatSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get chatSent;
+
+  /// No description provided for @chatSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Seen'**
+  String get chatSeen;
+
+  /// No description provided for @chatWaitingFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}'**
+  String chatWaitingFor(String name);
+
+  /// No description provided for @chatWaitingSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for someone to join'**
+  String get chatWaitingSomeone;
+
+  /// No description provided for @chatTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is typing'**
+  String chatTyping(String name);
+
+  /// No description provided for @chatMessageTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Message {name}'**
+  String chatMessageTo(String name);
+
+  /// No description provided for @chatReplyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply to {name}'**
+  String chatReplyTo(String name);
+
+  /// No description provided for @chatNewMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new message} other{{count} new messages}}'**
+  String chatNewMessages(int count);
+
+  /// No description provided for @chatCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Text'**
+  String get chatCopy;
+
+  /// No description provided for @chatCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get chatCopied;
+
+  /// No description provided for @chatPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Message from {name}'**
+  String chatPreview(String name);
 
   /// No description provided for @sessionChatYou.
   ///

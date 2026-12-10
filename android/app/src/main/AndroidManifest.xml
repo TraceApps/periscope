@@ -169,6 +169,10 @@
         <receiver
             android:name=".HelpReplyReceiver"
             android:exported="false" />
+        <!-- A reply typed in a session's chat notification (ChatAlerts.kt). -->
+        <receiver
+            android:name=".ChatReplyReceiver"
+            android:exported="false" />
         <!-- Get Help: the helper's taps and typing, only when the person has
              turned it on in Settings > Accessibility, and only during a
              session they started. Only the system can bind it. -->
