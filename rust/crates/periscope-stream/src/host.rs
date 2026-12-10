@@ -100,7 +100,22 @@ pub enum HostEvent {
     /// control), which a viewer let straight back in may (as before).
     Watching(Option<String>, bool),
     Gesture(Gesture),
-    Chat { from: String, text: String },
+    /// A chat message from the helper: [id] made by their viewer (already
+    /// acked to it, and each id told once), [at] in seconds since 1970, as
+    /// it arrived here.
+    Chat { id: String, from: String, text: String, at: u64 },
+    /// The helper's viewer got [Host::chat]'s message [id] (show Sent).
+    ChatAck { id: String },
+    /// The helper was shown the message [id] from here, and every one
+    /// before it (show Seen under the last of them).
+    ChatSeen(String),
+    /// The helper is typing a reply (true, said again every few seconds
+    /// while they type) or stopped (false, also when their message comes).
+    /// A true that isn't said again within 6 seconds is over.
+    ChatTyping(bool),
+    /// [Host::chat]'s message [id] went nowhere: nobody was watching.
+    /// Keep it to send again when someone is ([HostEvent::Watching]).
+    ChatUnsent(String),
     /// A file the helper sent, whole, at [path].
     Received { path: String },
     /// A file the helper started fetching from [path], told as it starts
@@ -144,7 +159,9 @@ enum Command {
     #[cfg_attr(not(feature = "sound"), allow(dead_code))]
     Sound { packet: Vec<u8>, at: Instant, samples: u64 },
     Answer(Allow),
-    Chat { from: String, text: String },
+    Chat { id: String, from: String, text: String },
+    ChatSeen(String),
+    ChatTyping(bool),
     Files(Option<Scope>),
     StopTransfer(u32),
     About(About),
@@ -325,9 +342,25 @@ impl Host {
         self.send(Command::Answer(allow));
     }
 
-    /// A chat message from the person here.
-    pub fn chat(&self, from: String, text: String) {
-        self.send(Command::Chat { from, text });
+    /// A chat message from the person here, [id] made by the caller and
+    /// unique in the session: [HostEvent::ChatAck] with it when the
+    /// helper's viewer has it, [HostEvent::ChatUnsent] when nobody is
+    /// watching (nothing is kept here).
+    pub fn chat(&self, id: String, from: String, text: String) {
+        self.send(Command::Chat { id, from, text });
+    }
+
+    /// The person here was shown the helper's message [id] (and every one
+    /// before it): the helper sees Seen. Say it once per newest message.
+    pub fn chat_seen(&self, id: String) {
+        self.send(Command::ChatSeen(id));
+    }
+
+    /// The person here is typing a reply (true, at most every 3 seconds
+    /// while they type) or stopped (false, once: on clearing the box or
+    /// sending).
+    pub fn chat_typing(&self, on: bool) {
+        self.send(Command::ChatTyping(on));
     }
 
     /// What the helper may reach of the device's files, changed (the phone's
@@ -528,13 +561,23 @@ impl Session {
             Command::Frame(f) => self.frame(f),
             Command::Sound { packet, at, samples } => self.sound(packet, at, samples),
             Command::Answer(allow) => self.answered(allow),
-            Command::Chat { from, text } => {
+            Command::Chat { id, from, text } => {
                 if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
-                    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-                    let id = format!("h{:x}{}", since.as_millis(), v.chats.len());
                     // Seconds, as viewers read it (milliseconds showed a
                     // time thousands of years on).
-                    send(v, &wire::chat_message(&ChatMessage { id, from, text, at: since.as_secs() }));
+                    send(v, &wire::chat_message(&ChatMessage { id, from, text, at: now_secs() }));
+                } else {
+                    self.emit(HostEvent::ChatUnsent(id));
+                }
+            }
+            Command::ChatSeen(id) => {
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
+                    send(v, &wire::chat_seen(&id));
+                }
+            }
+            Command::ChatTyping(on) => {
+                if let Some(v) = self.viewer.as_mut().filter(|v| v.stage == Stage::In) {
+                    send(v, &wire::chat_typing(on));
                 }
             }
             Command::About(about) => {
@@ -1095,6 +1138,7 @@ impl Session {
         let Some(v) = self.viewer.as_mut() else { return false };
         let mut gestures = Vec::new();
         let mut chats = Vec::new();
+        let mut live = Vec::new();
         let mut points = Vec::new();
         let mut leaving = false;
         let now = Instant::now();
@@ -1106,10 +1150,13 @@ impl Session {
                 InputEvent::Paused(p) => v.paused = p,
                 InputEvent::Chat { id, text } if v.stage == Stage::In => {
                     send(v, &wire::chat_ack(&id));
-                    if v.chats.insert(id) {
-                        chats.push(text);
+                    if v.chats.insert(id.clone()) {
+                        chats.push((id, text));
                     }
                 }
+                InputEvent::ChatAck(id) if v.stage == Stage::In => live.push(HostEvent::ChatAck { id }),
+                InputEvent::ChatSeen(id) if v.stage == Stage::In => live.push(HostEvent::ChatSeen(id)),
+                InputEvent::ChatTyping(on) if v.stage == Stage::In => live.push(HostEvent::ChatTyping(on)),
                 ev if v.stage == Stage::In && v.rights & rights::CONTROL != 0 => v.touches.input(&ev, now, &mut gestures),
                 _ => {}
             }
@@ -1119,8 +1166,12 @@ impl Session {
         for g in gestures {
             self.emit(HostEvent::Gesture(g));
         }
-        for text in chats {
-            self.emit(HostEvent::Chat { from: from.clone(), text });
+        for e in live {
+            self.emit(e);
+        }
+        let at = now_secs();
+        for (id, text) in chats {
+            self.emit(HostEvent::Chat { id, from: from.clone(), text, at });
         }
         // Only the last of a burst: one circle, where they ended up.
         if let Some(&(x, y)) = points.last() {
@@ -1187,10 +1238,16 @@ impl Session {
     }
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
+}
+
 /// [about] as this viewer may use it: control left out of what a
 /// view-only helper is told it can do.
 fn about_for(about: &About, rights: u8) -> About {
     let mut a = about.clone();
+    // This host says Sent, Seen and typing ([Host::chat_seen] and the rest).
+    a.chat_live = a.chat;
     if rights & rights::CONTROL == 0 && !a.limits.iter().any(|l| l == "control") {
         a.limits.push("control".to_owned());
     }
@@ -1734,6 +1791,34 @@ mod back_tests {
 
     fn said(heard: &mpsc::Receiver<HostEvent>) -> Vec<HostEvent> {
         heard.try_iter().collect()
+    }
+
+    #[test]
+    fn chat_says_sent_seen_and_typing_both_ways_and_never_drops_a_line_quietly() {
+        let (mut s, heard) = session();
+        // Nobody watching: the caller hears it went nowhere, to keep it.
+        s.command(Command::Chat { id: "m1".into(), from: "Sam".into(), text: "hi".into() });
+        assert_eq!(said(&heard), [HostEvent::ChatUnsent("m1".into())]);
+        watching(&mut s, "fp-jo", "Jo", "t1");
+        let _ = said(&heard);
+        s.command(Command::Chat { id: "m1".into(), from: "Sam".into(), text: "hi".into() });
+        s.command(Command::ChatSeen("v1".into()));
+        s.command(Command::ChatTyping(true));
+        assert!(said(&heard).is_empty(), "sent to the helper");
+        let lines = [
+            wire::chat_ack("m1"),
+            wire::chat_seen("m1"),
+            wire::chat_typing(true),
+            wire::chat_from_viewer("v2", "on it"),
+            wire::chat_from_viewer("v2", "on it"),
+        ];
+        assert!(!s.lines(&lines.join("\n")));
+        let heard = said(&heard);
+        assert_eq!(heard[..3], [HostEvent::ChatAck { id: "m1".into() }, HostEvent::ChatSeen("m1".into()), HostEvent::ChatTyping(true)]);
+        assert_eq!(heard.len(), 4, "the same message twice is told once");
+        assert!(matches!(&heard[3], HostEvent::Chat { id, from, text, at } if id == "v2" && from == "Jo" && text == "on it" && *at > 1_700_000_000));
+        // Told it says all that.
+        assert!(about_for(&About { chat: true, ..About::default() }, 0).chat_live);
     }
 
     #[test]
