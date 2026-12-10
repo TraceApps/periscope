@@ -4105,6 +4105,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWakeRouters => 'Wake Routers';
 
   @override
+  String get settingsWakeRoutersInAccount =>
+      'Kept with your account, under Account > Your Data.';
+
+  @override
   String get wakeRouterAdd => 'Add Router';
 
   @override
@@ -5297,6 +5301,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDevices => 'Signed-In Devices';
+
+  @override
+  String get accountSectionData => 'Your Data';
 
   @override
   String get accountDevicesBody =>
@@ -10393,10 +10400,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutsKeysCommandBar => '/ or Ctrl+K';
-
-  @override
-  String get wakeRouterSameList =>
-      'The same list as the app\'s Settings > Wake.';
 
   @override
   String get wakeRouterNeedsTerminalAdmin =>

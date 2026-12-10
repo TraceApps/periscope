@@ -57,7 +57,8 @@ A wake message is a broadcast, and broadcasts don't cross networks or VPNs.
 So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
 packet through a machine already on that network, usually your router.
 
-Set it up once in **Settings > Wake > Wake Routers**: turn on SSH on the
+Set it up once in **Account > Your Data > Wake Routers** (signed in to a
+server; without one, **Settings > Wake > Wake Routers**): turn on SSH on the
 router (on ASUS: Administration > System), then **Add Your Router**. After
 that, every machine on its network wakes through it, and Periscope looks up
 their addresses through it too, with no per-host setup. A single machine can
@@ -91,9 +92,11 @@ is saved on this device, the app signs in to it and sends the wake from there
 itself; otherwise the server does, asking for the host's sign-in.
 
 Signed in to a Periscope server (with Sync App Settings on), the routers are
-kept with your account: every device you sign in on, and the web console's
-**Account > Wake Routers**, share the same list, and the web console wakes
-through them too.
+kept with your account, under **Account > Your Data** in the app and the web
+console alike (the app's **Settings > Wake** links there): every device you
+sign in on and the web console share the same list, and the web console wakes
+through them too. **Confirm Before Waking** is each device's or browser's own,
+under **Settings > Wake**.
 
 When the server wakes a computer, a Wake Through comes first: the
 computer's own, or the one on the same machine saved as a host (matched by

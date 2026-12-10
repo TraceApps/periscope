@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
-import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
@@ -91,70 +90,60 @@ Future<void> confirmServerSignOut(
   if (go == true) await server.signOut();
 }
 
-/// Account's groups for the server you're signed in to: who you are there
-/// and its addresses, your synced connections, Help Someone and the web
-/// console. (Sign Out is the page's last group: [serverSignOutGroup].)
-List<Widget> serverAccountGroups(BuildContext context, PeriscopeServer server) {
+/// Account's first word while this device's sign-in has run out: Sign In
+/// Again. Nothing otherwise.
+Widget serverSignedOutBanner(BuildContext context, PeriscopeServer server) {
   final l = context.l10n;
-  return <Widget>[
-    SettingsGroup(
-      children: <Widget>[
-        if (server.needsSignIn)
-          SettingsRow(
-            icon: PsIcons.clockCountdown,
-            iconColor: Theme.of(context).colorScheme.error,
-            title: l.serverSignedOutTitle,
-            subtitle: l.serverSignedOutBody(server.url ?? ''),
-            trailing: FilledButton(
-              onPressed: () => unawaited(showServerSignIn(context, server)),
-              child: Text(l.serverSignInAgain),
-            ),
-          ),
-        SettingsRow(
-          icon: PsIcons.user,
-          // Your photo where you have one, as beside your name everywhere.
-          leading: PersonAvatar(
-            name: server.accountName ?? server.username ?? '',
-            id: server.accountId,
-            picture: server.accountPicture,
-            radius: 16,
-          ),
-          title: server.accountName ?? server.username ?? '',
-          subtitle: l.serverAccountOn(server.username ?? '', server.title),
+  if (!server.needsSignIn) return const SizedBox.shrink();
+  return SettingsGroup(
+    children: <Widget>[
+      SettingsRow(
+        icon: PsIcons.clockCountdown,
+        iconColor: Theme.of(context).colorScheme.error,
+        title: l.serverSignedOutTitle,
+        subtitle: l.serverSignedOutBody(server.url ?? ''),
+        trailing: FilledButton(
+          onPressed: () => unawaited(showServerSignIn(context, server)),
+          child: Text(l.serverSignInAgain),
         ),
-        SettingsLink(
-          icon: PsIcons.mapPin,
-          title: l.serverAddressesTitle,
-          subtitle: server.url,
-          badge: ServerAddressPill(server),
-          onTap: () => unawaited(showServerAddresses(context, server)),
-        ),
-      ],
-    ),
-    const BackupSettings().serverSyncGroup(context, server),
-    SettingsGroup(
-      title: l.serverGroup,
-      children: <Widget>[
-        SettingsLink(
-          icon: PsIcons.headset,
-          title: l.serverHelpSomeone,
-          subtitle: l.serverHelpSomeoneBody,
-          onTap: () => unawaited(showHelpSomeone(context, server)),
-        ),
-        SettingsLink(
-          icon: PsIcons.browser,
-          title: l.serverOpenInBrowser,
-          subtitle: l.serverOpenInBrowserBody,
-          onTap: () => unawaited(
-            launchUrl(
-              Uri.parse(server.url!),
-              mode: LaunchMode.externalApplication,
-            ),
+      ),
+    ],
+  );
+}
+
+/// Account's group for the server itself, the app's alone (a browser is
+/// already at it): where it is, Help Someone and the web console.
+Widget serverLinksGroup(BuildContext context, PeriscopeServer server) {
+  final l = context.l10n;
+  return SettingsGroup(
+    title: l.serverGroup,
+    children: <Widget>[
+      SettingsLink(
+        icon: PsIcons.mapPin,
+        title: l.serverAddressesTitle,
+        subtitle: server.url,
+        badge: ServerAddressPill(server),
+        onTap: () => unawaited(showServerAddresses(context, server)),
+      ),
+      SettingsLink(
+        icon: PsIcons.headset,
+        title: l.serverHelpSomeone,
+        subtitle: l.serverHelpSomeoneBody,
+        onTap: () => unawaited(showHelpSomeone(context, server)),
+      ),
+      SettingsLink(
+        icon: PsIcons.browser,
+        title: l.serverOpenInBrowser,
+        subtitle: l.serverOpenInBrowserBody,
+        onTap: () => unawaited(
+          launchUrl(
+            Uri.parse(server.url!),
+            mode: LaunchMode.externalApplication,
           ),
         ),
-      ],
-    ),
-  ];
+      ),
+    ],
+  );
 }
 
 /// Account's last group: signing out of [server].
@@ -181,11 +170,9 @@ Future<bool> showServerSignIn(
         builder: (_) => _SignInDialog(server),
       ) ??
       false;
-  // A new device on a server that keeps this person's connections.
-  if (signedIn && context.mounted) {
-    await offerServerRestore(context);
-    if (context.mounted) await offerWebHosts(context);
-  }
+  // A new device on a server that keeps this person's connections. (Showing
+  // its hosts in the web console is offered on Account, as a card.)
+  if (signedIn && context.mounted) await offerServerRestore(context);
   return signedIn;
 }
 
@@ -272,16 +259,24 @@ class _SignInDialogState extends State<_SignInDialog> {
     final address = _split(_address.text).address;
     if (address.length < 4 ||
         !address.contains('.') && !address.contains(':')) {
-      if (_options != null) setState(() => _options = null);
+      if (_options != null || _serverName != null) {
+        setState(() {
+          _options = null;
+          _serverName = null;
+        });
+      }
       return;
     }
     _ask = Timer(at, () async {
       final found = await widget.server.signInOptions(address);
-      final fresh = found != null && await widget.server.setupNeeded(address);
+      final setup = found == null
+          ? null
+          : await widget.server.setupInfo(address);
       if (mounted && _split(_address.text).address == address) {
         setState(() {
           _options = found;
-          _newServer = fresh;
+          _newServer = setup?.needed ?? false;
+          _serverName = setup?.name;
         });
       }
     });
@@ -314,6 +309,9 @@ class _SignInDialogState extends State<_SignInDialog> {
 
   /// Where the address is a new server: a first account, with its setup code.
   bool _newServer = false;
+
+  /// The server's name, once the address has answered and it has one.
+  String? _serverName;
 
   Future<void> _join({bool setup = false}) async {
     final signedIn = await showDialog<bool>(
@@ -430,6 +428,46 @@ class _SignInDialogState extends State<_SignInDialog> {
     }
   }
 
+  /// The page's main button, full width as the web console's sign-in
+  /// card has it: off until what it needs is filled, a spinner beside its
+  /// word while it works.
+  Widget _mainButton(String label) => FilledButton(
+    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(Tk.minTap)),
+    onPressed: _ready && !_busy ? () => unawaited(_submit()) : null,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (_busy) ...<Widget>[
+          const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: Tk.s2),
+        ],
+        Text(label),
+      ],
+    ),
+  );
+
+  /// What went wrong (or what the server said to a reset request), above
+  /// the main button, as the web's.
+  List<Widget> _said(BuildContext context) => <Widget>[
+    if (_notice != null && _error == null) ...<Widget>[
+      Text(_notice!),
+      const SizedBox(height: Tk.s3),
+    ],
+    if (_error != null) ...<Widget>[
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          _error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ),
+      const SizedBox(height: Tk.s3),
+    ],
+  ];
+
   List<Widget> _codeStep(AppLocalizations l) => <Widget>[
     Text(_recovery ? l.serverTwoStepRecoveryBody : l.serverTwoStepBody),
     const SizedBox(height: Tk.s4),
@@ -455,29 +493,69 @@ class _SignInDialogState extends State<_SignInDialog> {
         onSubmitted: (_) => unawaited(_submit()),
       ),
     ),
-    Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: TextButton(
-        onPressed: _busy
-            ? null
-            : () => setState(() {
-                _recovery = !_recovery;
-                _code.clear();
-                _error = null;
-                _sentFor = '';
-              }),
-        child: Text(
-          _recovery ? l.serverUseAuthenticator : l.serverUseRecoveryCode,
-        ),
+    const SizedBox(height: Tk.s4),
+    ..._said(context),
+    _mainButton(l.serverVerify),
+    const SizedBox(height: Tk.s2),
+    TextButton(
+      onPressed: _busy
+          ? null
+          : () => setState(() {
+              _recovery = !_recovery;
+              _code.clear();
+              _error = null;
+              _sentFor = '';
+            }),
+      child: Text(
+        _recovery ? l.serverUseAuthenticator : l.serverUseRecoveryCode,
       ),
     ),
+    // Back, quietly under the rest, as the web's.
+    TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: PsColors.of(context).textSecondary,
+      ),
+      onPressed: _busy
+          ? null
+          : () => setState(() {
+              _asking = false;
+              _recovery = false;
+              _error = null;
+              _sentFor = '';
+            }),
+      child: Text(l.commonBack),
+    ),
   ];
+
+  /// "or" between the providers and the password, on a rule, as the web's.
+  Widget _or(AppLocalizations l) {
+    final c = PsColors.of(context);
+    return Row(
+      children: <Widget>[
+        Expanded(child: Divider(color: c.border, height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Tk.s3),
+          child: Text(l.serverSsoOr, style: TypeRoles.meta.style(c.textFaint)),
+        ),
+        Expanded(child: Divider(color: c.border, height: 1)),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final c = PsColors.of(context);
+    final address = _split(_address.text).address;
     return AlertDialog(
-      title: DialogTitle(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
+      // A phone's margins as the web console's (16): room for the fields.
+      insetPadding: MediaQuery.sizeOf(context).width < pageHeaderCompactWidth
+          ? const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s6)
+          : null,
+      title: DialogTitle(
+        _asking ? l.serverTwoStepTitle : l.serverSignInTitle,
+        onClose: _busy ? () {} : null,
+      ),
       // Scrolls on a short screen (a phone on its side, a small window).
       content: DialogWidth(
         child: AutofillGroup(
@@ -495,12 +573,21 @@ class _SignInDialogState extends State<_SignInDialog> {
                     label: l.serverAddress,
                     child: TextField(
                       controller: _address,
-                      autofocus: _split(_address.text).address.isEmpty,
+                      autofocus: address.isEmpty,
                       keyboardType: TextInputType.url,
                       autocorrect: false,
                       enabled: !_busy,
                       decoration: InputDecoration(
                         hintText: 'remote.example.com',
+                        // The server's name, once it has answered, as the
+                        // web console's sign-in shows it.
+                        suffixIcon: _serverName == null
+                            ? null
+                            : Icon(
+                                PsIcons.checkCircle,
+                                size: 18,
+                                color: c.reachable,
+                              ),
                       ),
                       onChanged: (_) {
                         setState(() {});
@@ -508,12 +595,35 @@ class _SignInDialogState extends State<_SignInDialog> {
                       },
                     ),
                   ),
-                  PlainHttpNote(_split(_address.text).address),
+                  if (_serverName case final name?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Tk.s2),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(PsIcons.hardDrives, size: 16, color: c.textSecondary),
+                          const SizedBox(width: Tk.s2),
+                          Expanded(
+                            child: Text(
+                              name,
+                              overflow: TextOverflow.ellipsis,
+                              style: TypeRoles.meta.style(
+                                c.textSecondary,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  PlainHttpNote(address),
                   if (_options case final options?
                       when options.providers.isNotEmpty) ...<Widget>[
                     const SizedBox(height: Tk.s4),
                     for (final provider in options.providers) ...<Widget>[
                       OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(Tk.minTap),
+                        ),
                         icon:
                             providerLogo(provider.logo) ??
                             const Icon(PsIcons.sealCheck, size: 18),
@@ -531,18 +641,16 @@ class _SignInDialogState extends State<_SignInDialog> {
                       ),
                     if (options.passwordLogin) ...<Widget>[
                       const SizedBox(height: Tk.s2),
-                      Center(child: Text(l.serverSsoOr)),
+                      _or(l),
                     ],
                   ],
                   if (_passwordForm) ...<Widget>[
-                    const SizedBox(height: Tk.s3),
+                    const SizedBox(height: Tk.s4),
                     LabeledField(
                       label: l.serverUsername,
                       child: TextField(
                         controller: _user,
-                        autofocus:
-                            _split(_address.text).address.isNotEmpty &&
-                            _user.text.isEmpty,
+                        autofocus: address.isNotEmpty && _user.text.isEmpty,
                         autocorrect: false,
                         enabled: !_busy,
                         autofillHints: const <String>[AutofillHints.username],
@@ -550,55 +658,40 @@ class _SignInDialogState extends State<_SignInDialog> {
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
-                    const SizedBox(height: Tk.s3),
+                    const SizedBox(height: Tk.s4),
                     PasswordField(
                       controller: _password,
-                      autofocus:
-                          _split(_address.text).address.isNotEmpty &&
-                          _user.text.isNotEmpty,
+                      autofocus: address.isNotEmpty && _user.text.isNotEmpty,
                       onSubmitted: (_) => unawaited(_submit()),
                     ),
-                    // Once the server has said whether it can mail a link;
-                    // without email, Forgot says who to ask.
-                    if (_options != null)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
+                    const SizedBox(height: Tk.s5),
+                    ..._said(context),
+                    _mainButton(l.serverSignIn),
+                  ] else ...<Widget>[
+                    const SizedBox(height: Tk.s3),
+                    ..._said(context),
+                  ],
+                  const SizedBox(height: Tk.s2),
+                  // The other ways in, as links under Sign In: Forgot (once
+                  // the server has said whether it can mail a link), and an
+                  // invite, a reset link or a new server.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: <Widget>[
+                      if (_passwordForm && _options != null)
+                        TextButton(
                           onPressed: _busy ? null : () => unawaited(_forgot()),
                           child: Text(l.serverForgotPassword),
                         ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => unawaited(_join(setup: _newServer)),
+                        child: Text(
+                          _newServer ? l.serverSetupThis : l.serverHaveLink,
+                        ),
                       ),
-                  ],
-                ],
-                if (_newServer)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => unawaited(_join(setup: true)),
-                      child: Text(l.serverSetupThis),
-                    ),
-                  )
-                else
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: _busy ? null : () => unawaited(_join()),
-                      child: Text(l.serverHaveLink),
-                    ),
-                  ),
-                if (_notice != null && _error == null) ...<Widget>[
-                  const SizedBox(height: Tk.s3),
-                  Text(_notice!),
-                ],
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: Tk.s3),
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                    ],
                   ),
                 ],
               ],
@@ -606,31 +699,6 @@ class _SignInDialogState extends State<_SignInDialog> {
           ),
         ),
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _busy
-              ? null
-              : _asking
-              ? () => setState(() {
-                  _asking = false;
-                  _recovery = false;
-                  _error = null;
-                  _sentFor = '';
-                })
-              : () => Navigator.of(context).pop(false),
-          child: Text(_asking ? l.commonBack : l.commonCancel),
-        ),
-        if (_passwordForm)
-          FilledButton(
-            onPressed: _ready && !_busy ? () => unawaited(_submit()) : null,
-            child: _busy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(_asking ? l.serverVerify : l.serverSignIn),
-          ),
-      ],
     );
   }
 }

@@ -431,6 +431,9 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 200)),
     );
     await tester.pumpAndSettle();
+    // Under Sign In now, as the web's: scrolled to on a short test screen.
+    await tester.ensureVisible(find.text('Forgot Password?'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Forgot Password?'));
     await tester.pumpAndSettle();
     expect(find.text('Reset Your Password'), findsOneWidget);
@@ -448,6 +451,44 @@ void main() {
     await tester.tap(find.text('Back to Sign In'));
     await tester.pumpAndSettle();
     expect(find.text('Sign In to a Server'), findsOneWidget);
+  });
+
+  testWidgets('sign-in names the server once it answers, and Sign In waits '
+      'for both fields', (tester) async {
+    final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showServerSignIn(context, server),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    FilledButton signIn() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Sign In'),
+    );
+    expect(find.text('Home Lab'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(0), 'http://srv:8090');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Home Lab'), findsOneWidget);
+    expect(signIn().onPressed, isNull);
+    await tester.enterText(find.byType(TextField).at(1), 'jay');
+    await tester.pump();
+    expect(signIn().onPressed, isNull);
+    await tester.enterText(find.byType(TextField).at(2), 'pw');
+    await tester.pump();
+    expect(signIn().onPressed, isNotNull);
   });
 
   testWidgets('signing in over http:// to the internet says it is not '

@@ -4,7 +4,6 @@
   import CustomColorDialog from './CustomColorDialog.svelte';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
-  import Segmented from './Segmented.svelte';
   import { ACCENTS, appearance, chose, resolvedTheme, save } from './appearance.svelte.js';
 
   const themes = [{ value: 'system', label: t('settingsThemeSystem') }, { value: 'light', label: t('settingsThemeLight') }, { value: 'dark', label: t('settingsThemeDark') }];
@@ -40,6 +39,17 @@
     chose(key);
   }
 
+  // Arrow keys move between the themes and pick, as a radio group's do.
+  function themeKey(e) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const group = e.currentTarget;
+    const at = themes.findIndex((th) => th.value === appearance.theme);
+    set('theme', themes[(at + step + themes.length) % themes.length].value);
+    requestAnimationFrame(() => group.querySelector('[aria-checked="true"]')?.focus());
+  }
+
   // Arrow keys move between the colors and pick, as a radio group's do (the
   // app's swatches are the same choices).
   function swatchKey(e) {
@@ -60,9 +70,29 @@
   <h2>{t('settingsAppearance')}</h2>
   <p class="muted">{t('settingsAppearanceFollowsWeb')}</p>
 
-  <div class="setting">
-    <span class="label">{t('settingsTheme')}</span>
-    <Segmented label={t('settingsTheme')} options={themes} value={appearance.theme} onchange={(v) => set('theme', v)} />
+  <!-- A miniature of the page in each theme, to choose by sight, as the
+       app's (settings_screen.dart _ThemeTile); System split corner to corner. -->
+  <div class="setting column">
+    <span class="label" id="theme-label">{t('settingsTheme')}</span>
+    <div class="themes" role="radiogroup" aria-labelledby="theme-label" tabindex="-1" onkeydown={themeKey}>
+      {#each themes as th (th.value)}
+        {@const on = appearance.theme === th.value}
+        <button type="button" role="radio" class="theme" class:on aria-checked={on} tabindex={on ? 0 : -1}
+          aria-label={t('settingsThemeChoice', { name: th.label })} onclick={() => set('theme', th.value)}>
+          <span class="frame" aria-hidden="true">
+            {#each th.value === 'system' ? ['light', 'dark'] : [th.value] as look (look)}
+              <span class="mini" class:half={th.value === 'system' && look === 'dark'} data-preview={look}>
+                <span class="top"><span class="logo"></span><span class="bar title"></span></span>
+                <span class="row"><span class="dot online"></span><span class="bar"></span></span>
+                <span class="row"><span class="dot asleep"></span><span class="bar"></span></span>
+                <span class="go"></span>
+              </span>
+            {/each}
+          </span>
+          <span class="name">{th.label}</span>
+        </button>
+      {/each}
+    </div>
   </div>
 
   <!-- Pure Black under Theme, which it belongs to, as the app's. -->
@@ -125,6 +155,29 @@
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .label { font-weight: 600; }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); width: 100%; max-width: 480px; }
+  .theme { display: flex; flex-direction: column; align-items: stretch; gap: var(--s2); padding: 0; border: 0; background: none;
+    color: var(--text-2); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+  .theme.on { color: var(--accent); }
+  .frame { position: relative; display: block; height: 96px; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden;
+    transition: border-color var(--quick); }
+  .theme:hover .frame { border-color: var(--border-hover); }
+  .theme.on .frame { border: 2px solid var(--accent); }
+  .theme:focus-visible { outline: none; }
+  .theme:focus-visible .frame { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mini { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--canvas); }
+  /* System: dark from corner to corner over light. */
+  .mini.half { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .top { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+  .logo { width: 12px; height: 12px; border-radius: 3px; background: linear-gradient(135deg, var(--accent-fill), var(--alt)); }
+  .bar { width: 26px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text-2) 50%, transparent); }
+  .bar.title { width: 30px; background: color-mix(in srgb, var(--text) 70%, transparent); }
+  .row { display: flex; align-items: center; gap: 4px; height: 16px; padding-left: 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+  .dot { width: 5px; height: 5px; border-radius: 50%; }
+  .dot.online { background: var(--online); }
+  .dot.asleep { background: var(--asleep); }
+  .go { align-self: flex-end; width: 22px; height: 8px; margin-top: auto; border-radius: 3px; background: var(--accent-fill); }
+  .name { text-align: center; }
   .swatches { display: flex; flex-wrap: wrap; gap: var(--s3); }
   .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
     border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);

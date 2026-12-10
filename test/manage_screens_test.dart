@@ -13,10 +13,11 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
-import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow;
+import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow, SettingsSwitch;
 import 'package:periscope/features/backup/backup_settings.dart'
-    show offerWebHosts;
+    show WebHostsOffer;
 import 'package:periscope/features/files/files_home.dart';
+import 'package:periscope/features/settings/settings_screen.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
@@ -74,6 +75,9 @@ class _Fake {
 
   /// Password sign-in turned off at the server.
   bool passwordsOff = false;
+
+  /// Signed in on many devices (more than Signed-In Devices shows at once).
+  bool manySessions = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
   /// Every request, to see what was asked for.
@@ -268,6 +272,16 @@ class _Fake {
             },
             // From before the server kept any of it.
             {'id': 'cccc', 'current': false, 'app': false},
+            if (manySessions)
+              for (var i = 1; i <= 6; i++)
+                {
+                  'id': 'old$i',
+                  'current': false,
+                  'client': 'Chrome',
+                  'system': 'macOS',
+                  'app': false,
+                  'used': 1600000000 - i,
+                },
           ],
         });
       case ('DELETE', '/api/me/sessions/bbbb'):
@@ -829,8 +843,10 @@ void main() {
     Set<String> missing = const <String>{},
     Set<String>? failing,
     void Function(_Fake fake)? before,
+    bool phone = false,
+    Brightness brightness = Brightness.dark,
   }) async {
-    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.physicalSize = Size(phone ? 390 : 900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final fake = _Fake(
@@ -881,7 +897,7 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          theme: buildTheme(Brightness.dark),
+          theme: buildTheme(brightness),
           home: screen,
         ),
       ),
@@ -1881,19 +1897,25 @@ void main() {
     expect(find.text('Connect Through Home Lab'), findsOneWidget);
   });
 
-  testWidgets('the web console offer comes once, and yes turns it on', (
-    tester,
-  ) async {
+  testWidgets('the web console offer is a card that comes once, and yes '
+      'turns it on', (tester) async {
+    // Shown afresh each time n changes, as on a new visit to Account.
+    final n = ValueNotifier<int>(0);
+    addTearDown(n.dispose);
     await open(
       tester,
-      Builder(
-        builder: (context) => TextButton(
-          onPressed: () => offerWebHosts(context),
-          child: const Text('Offer'),
+      Scaffold(
+        body: ValueListenableBuilder<int>(
+          valueListenable: n,
+          builder: (_, v, _) => v == 0
+              ? const SizedBox(key: ValueKey<String>('none'))
+              : WebHostsOffer(key: ValueKey<int>(v)),
         ),
       ),
     );
-    final scope = AppScope.of(tester.element(find.text('Offer')));
+    final scope = AppScope.of(
+      tester.element(find.byKey(const ValueKey<String>('none'))),
+    );
     await tester.runAsync(() async {
       await scope.hosts.load();
       await scope.hosts.add(
@@ -1902,18 +1924,62 @@ void main() {
         protocol: Protocol.ssh,
       );
     });
-    await tester.tap(find.text('Offer'));
+    n.value = 1;
     await settle(tester);
+    // A card in the page, not a dialog in the way.
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Show Your Hosts in the Web Console?'), findsOneWidget);
     await tester.tap(find.text('Show My Hosts'));
     // Its answers are saved to disk, one after another.
     for (var i = 0; i < 6; i++) {
       await settle(tester);
     }
+    expect(find.text('Show Your Hosts in the Web Console?'), findsNothing);
     expect(scope.settings.syncWeb, isTrue);
     expect(scope.settings.webHostsAsked, isTrue);
     // Not again.
-    await tester.tap(find.text('Offer'));
+    n.value = 2;
+    await settle(tester);
+    expect(find.text('Show Your Hosts in the Web Console?'), findsNothing);
+  });
+
+  testWidgets('Not Now puts the web console offer away for good', (
+    tester,
+  ) async {
+    final n = ValueNotifier<int>(0);
+    addTearDown(n.dispose);
+    await open(
+      tester,
+      Scaffold(
+        body: ValueListenableBuilder<int>(
+          valueListenable: n,
+          builder: (_, v, _) => v == 0
+              ? const SizedBox(key: ValueKey<String>('none'))
+              : WebHostsOffer(key: ValueKey<int>(v)),
+        ),
+      ),
+    );
+    final scope = AppScope.of(
+      tester.element(find.byKey(const ValueKey<String>('none'))),
+    );
+    await tester.runAsync(() async {
+      await scope.hosts.load();
+      await scope.hosts.add(
+        label: 'Pi',
+        address: '192.0.2.7',
+        protocol: Protocol.ssh,
+      );
+    });
+    n.value = 1;
+    await settle(tester);
+    await tester.tap(find.text('Not Now'));
+    for (var i = 0; i < 4; i++) {
+      await settle(tester);
+    }
+    expect(find.text('Show Your Hosts in the Web Console?'), findsNothing);
+    expect(scope.settings.webHostsAsked, isTrue);
+    expect(scope.settings.syncWeb, isFalse);
+    n.value = 2;
     await settle(tester);
     expect(find.text('Show Your Hosts in the Web Console?'), findsNothing);
   });
@@ -2852,8 +2918,8 @@ void main() {
   }
 
   testWidgets('an account a provider made can set a password after signing '
-      'in again', (tester) async {
-    final fake = await open(tester, const _Launcher());
+      'in again (a phone: in a dialog)', (tester) async {
+    final fake = await open(tester, const _Launcher(), phone: true);
     fake.noPassword = true;
     final flow = SsoFlow.instance
       ..forceLink = true
@@ -2943,7 +3009,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(TextField), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Turn Off'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/me/two-step/off', '{}'));
@@ -2979,7 +3051,7 @@ void main() {
   testWidgets('email and sign-in methods are one group, as the web\'s card', (
     tester,
   ) async {
-    await open(tester, const _Launcher());
+    await open(tester, const _Launcher(), phone: true);
     await tester.tap(find.text('Account'));
     await settle(tester);
     expect(find.text('Email and Sign-In Methods'), findsOneWidget);
@@ -3003,6 +3075,101 @@ void main() {
     expect(find.descendant(of: group, matching: find.text('Dex')), findsOneWidget);
     expect(find.descendant(of: group, matching: find.text('Name')), findsNothing);
   });
+
+  testWidgets('account on a wide window: your role beside your name, and '
+      'name and email as fields with Save in their cards', (tester) async {
+    final fake = await open(tester, const _Launcher());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Admin'), findsWidgets);
+    expect(find.text('jay on Home Lab'), findsOneWidget);
+    expect(find.text('Your Name'), findsOneWidget);
+    expect(find.text('Email Address'), findsOneWidget);
+    // Nothing changed, nothing to save.
+    FilledButton save(int i) =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save').at(i));
+    expect(save(0).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Jay'), 'Jodie');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').first);
+    await settle(tester);
+    expect(fake.changes, contains(('PUT', '/api/me/name', '{"name":"Jodie"}')));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'jay@example.com'),
+      'jay@example.org',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await settle(tester);
+    expect(
+      fake.changes,
+      contains(('PUT', '/api/me/email', '{"email":"jay@example.org"}')),
+    );
+    // In the web's order: who you are, Sign-In, Signed-In Devices, Your Data.
+    double y(String text) => tester.getTopLeft(find.text(text).first).dy;
+    expect(y('Sign-In'), lessThan(y('Password')));
+    expect(y('Password'), lessThan(y('Two-Step Verification')));
+    await tester.scrollUntilVisible(
+      find.text('Your Data'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(y('Signed-In Devices'), lessThan(y('Your Data')));
+    expect(y('Your Data'), lessThan(y('Wake Routers')));
+  });
+
+  testWidgets('account on a phone: rows that open an editor, the name '
+      'explained under it', (tester) async {
+    await open(tester, const _Launcher(), phone: true);
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Your Name'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      find.textContaining('How you show up to others here'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Name'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Jay'), findsOneWidget);
+  });
+
+  testWidgets('Signed-In Devices shows this device and the most recent few, '
+      'then Show All', (tester) async {
+    await open(tester, const _Launcher(), before: (f) => f.manySessions = true);
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Show All (9)'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // This device, then by last use: one never used comes last.
+    expect(find.text('Chrome on macOS'), findsNWidgets(3));
+    expect(find.text('Unknown device'), findsNothing);
+    await tester.tap(find.text('Show All (9)'));
+    await settle(tester);
+    expect(find.text('Chrome on macOS'), findsNWidgets(6));
+    expect(find.text('Unknown device'), findsOneWidget);
+    expect(find.text('Show All (9)'), findsNothing);
+  });
+
+  for (final b in Brightness.values) {
+    testWidgets('Pure Black is offered only while the theme is dark '
+        '(${b.name})', (tester) async {
+      await open(tester, const SettingsScreen(), brightness: b);
+      final row = find.ancestor(
+        of: find.text('Pure Black'),
+        matching: find.byType(SettingsSwitch),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        tester.widget<SettingsSwitch>(row).onChanged,
+        b == Brightness.dark ? isNotNull : isNull,
+      );
+    });
+  }
 
   testWidgets('account on a server from before Signed-In Devices leaves it out', (
     tester,

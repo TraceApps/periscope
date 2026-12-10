@@ -182,6 +182,11 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     );
 
     return AlertDialog(
+      // A phone's margins as the web console's (16, not Material's 40): more
+      // room for the code.
+      insetPadding: MediaQuery.sizeOf(context).width < pageHeaderCompactWidth
+          ? const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s6)
+          : null,
       title: DialogTitle(
         ready != null ? l.helpReadyTitle(ready.label) : l.helpTitle,
       ),
@@ -292,7 +297,10 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                     childrenPadding: EdgeInsets.zero,
                     // With no code (an older server), the link is the way.
                     initiallyExpanded: code == null,
-                    title: Text(l.helpOrLink, style: t.titleSmall),
+                    title: Text(
+                      l.helpOrLink,
+                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
                     children: <Widget>[
                       copyRow(l.helpLinkLabel, link.url),
                       if (link.command case final command?)

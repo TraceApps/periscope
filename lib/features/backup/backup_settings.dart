@@ -112,11 +112,11 @@ Future<void> offerServerRestore(BuildContext context) async {
   if (yes == true && context.mounted) await turnServerSync(context, true);
 }
 
-/// Once, when this device is signed in to a server that has the web terminal
-/// and desktops on and has hosts the web console could open: asks whether to
-/// show them there. Whatever the answer, it isn't asked again.
-Future<void> offerWebHosts(BuildContext context) async {
-  final scope = AppScope.of(context);
+/// Whether Account offers to show this device's hosts in the web console:
+/// signed in to a server that has the web terminal and desktops on, with
+/// hosts the web console could open, and not answered yet (either answer
+/// is kept: it isn't offered again).
+Future<bool> webHostsOffered(AppScope scope) async {
   final server = scope.server;
   if (server == null ||
       !server.signedIn ||
@@ -124,37 +124,129 @@ Future<void> offerWebHosts(BuildContext context) async {
       scope.settings.syncWeb ||
       scope.settings.webHostsAsked ||
       !scope.hosts.hosts.any(MirrorHost.mirrors)) {
-    return;
+    return false;
   }
   try {
     final r = await server.api('GET', '/hosts') as Map;
-    if (r['enabled'] != true) return;
+    return r['enabled'] == true;
   } on Object {
-    return;
+    return false;
   }
-  if (!context.mounted) return;
-  final l = context.l10n;
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: DialogTitle(l.syncWebOfferTitle),
-      content: Text(l.syncWebOfferBody),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(l.syncWebOfferNo),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(l.syncWebOfferYes),
-        ),
-      ],
-    ),
-  );
+}
+
+/// The answer to [webHostsOffered]: kept, and yes shows them there now.
+Future<void> answerWebHosts(AppScope scope, {required bool yes}) async {
   await scope.settings.setWebHostsAsked(true);
-  if (yes == true) {
+  if (yes) {
     await scope.settings.setSyncWeb(true);
     unawaited(scope.sync?.syncNow());
+  }
+}
+
+/// "Show Your Hosts in the Web Console?", as a card at the top of Account
+/// (not a dialog in the way): Show My Hosts, or Not Now, which puts it
+/// away for good. Nothing while it isn't offered.
+class WebHostsOffer extends StatefulWidget {
+  const WebHostsOffer({super.key});
+
+  @override
+  State<WebHostsOffer> createState() => _WebHostsOfferState();
+}
+
+class _WebHostsOfferState extends State<WebHostsOffer> {
+  bool _shown = false;
+  bool _asked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    final scope = AppScope.of(context);
+    unawaited(
+      webHostsOffered(scope).then((yes) {
+        if (mounted && yes) setState(() => _shown = true);
+      }),
+    );
+  }
+
+  Future<void> _answer(bool yes) async {
+    final scope = AppScope.of(context);
+    setState(() => _shown = false);
+    await answerWebHosts(scope, yes: yes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    return AnimatedSize(
+      duration: Tk.quick,
+      alignment: Alignment.topCenter,
+      child: !_shown
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(bottom: Tk.s5),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s4, Tk.s2, Tk.s3),
+                decoration: BoxDecoration(
+                  color: c.accentMuted,
+                  borderRadius: BorderRadius.circular(Tk.radius),
+                  border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(PsIcons.browser, size: 22, color: c.accent),
+                    ),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l.syncWebOfferTitle,
+                              style: TypeRoles.name.style(c.textPrimary),
+                            ),
+                          ),
+                          const SizedBox(height: Tk.s1),
+                          Padding(
+                            padding: const EdgeInsets.only(right: Tk.s2),
+                            child: Text(
+                              l.syncWebOfferBody,
+                              style: TypeRoles.meta.style(c.textSecondary),
+                            ),
+                          ),
+                          const SizedBox(height: Tk.s2),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: Tk.s2,
+                            children: <Widget>[
+                              TextButton(
+                                onPressed: () => unawaited(_answer(false)),
+                                child: Text(l.syncWebOfferNo),
+                              ),
+                              FilledButton(
+                                onPressed: () => unawaited(_answer(true)),
+                                child: Text(l.syncWebOfferYes),
+                              ),
+                            ],
+                          ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
   }
 }
 

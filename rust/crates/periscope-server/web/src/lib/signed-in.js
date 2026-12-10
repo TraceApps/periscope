@@ -30,3 +30,15 @@ export function deviceIcon(s) {
   if (!s.app) return 'browser';
   return s.system === 'Android' || s.system === 'iOS' ? 'device-mobile' : 'laptop';
 }
+
+/** How many sign-ins Signed-In Devices shows before Show All. */
+export const SIGN_INS_SHOWN = 5;
+
+/** Signed-In Devices in the order it shows them: this device first, then
+ *  the most recently used; the first SIGN_INS_SHOWN of them unless all.
+ *  The app's shownSignIns, rule for rule. */
+export function shownSignIns(list, all = false) {
+  const last = (s) => s.used ?? s.created ?? 0;
+  const sorted = [...(list ?? [])].sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || last(b) - last(a));
+  return all ? sorted : sorted.slice(0, SIGN_INS_SHOWN);
+}

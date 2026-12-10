@@ -283,11 +283,18 @@ judges exactly as the policy does.
 
 **Settings > Appearance** (in the menu under your name, or under **You** on
 a phone) sets how the web page looks in your browser, as the app's
-Appearance settings do: **System**, **Light** or **Dark**, an
+Appearance settings do: **System**, **Light** or **Dark** (each shown as a
+small picture of the page in it), an
 accent color (Brass, the Trace apps' twelve and Graphite, or any color,
 picked by hue, saturation and brightness or typed as hex or RGB, as in the app), **Pure Black**
-for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
+for the dark theme on OLED screens (offered while the theme is dark), **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
+
+On a wide window, Settings lists its sections on the left (Appearance, Wake,
+Remote Desktop, Terminal, Trusted Servers, Support, About) with a search over
+them, and shows the one chosen beside it, as the app's Settings do; on a phone
+they're one list, the search on top. **Settings > Wake** has **Confirm Before
+Waking**, for this browser, and a way to your Wake Routers under Account.
 
 ### Support and About
 
@@ -309,6 +316,15 @@ when the server can't be reached it says so, with **Try Again**. Browsers
 offer this only over HTTPS (or localhost).
 
 ### Your photo
+
+Account (in the app and the web console) reads top to bottom: who you are
+(your photo, your name with **Admin** or **Member** beside it, and your
+username on the server), **Sign-In** (email and the providers you sign in
+with, password, two-step verification), **Signed-In Devices**, and **Your
+Data** (synced connections and Wake Routers). On a phone your name, email and
+password are rows that open their form; on a wider window the forms sit in
+their cards with **Save**. The app adds the server's own links (Server
+Addresses, Help Someone, Open Web Console) and **Sign Out** at the end.
 
 **Account > Photo** (in the app and the web console): **Change Photo** picks an
 image, cut to a square on your device (only its pixels go, not where a phone
@@ -357,7 +373,8 @@ with their recovery codes): the shield button beside them in **People**.
 everywhere your account is signed in: the browser or the Periscope app and
 its system ("Firefox on Linux", "Periscope on Android"), when it signed in,
 and when and from which address it was last used. The one you're looking
-from is marked **This Device**; a list that can't load says why there, with
+from is marked **This Device** and comes first, then the four used most
+recently, with **Show All** for the rest; a list that can't load says why there, with
 **Try Again**, and the rest of Account still opens. **End** signs one out,
 and **End All Others** (under the list) every one but this: each is signed out the next time it asks the
 server for anything, and both are recorded in Activity. What it has open
@@ -720,7 +737,7 @@ asked for as a wake asks it, and never saved on the server (the server would hav
 keep the key to read it back, so anyone with the server or a backup of it would have
 your router's password). The app uses a router as it's saved on the device instead.
 
-**Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Wake Routers, and the
+**Wake Routers** (Account > Your Data > Wake Routers, in the app too, and the
 same list, kept with your account so the two follow each other): your routers, or any
 SSH hosts on the networks your machines are on, each with the networks it serves, the
 first the default. When neither an agent computer on a machine's network nor the
@@ -1102,9 +1119,10 @@ Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
 server sees where each host is and its username, never passwords or keys, so this
-is separate from the encrypted sync and is off until you turn it on. The app asks
-once, the first time it's signed in to a server that has the web terminal on and
-the device has hosts to show. A host's settings have **Keep Off the Web Console**
+is separate from the encrypted sync and is off until you turn it on. The app
+offers it once, as a card at the top of Account (**Show My Hosts** or **Not
+Now**), when it's signed in to a server that has the web terminal on and the
+device has hosts to show. A host's settings have **Keep Off the Web Console**
 for one only that device can reach (the server makes the connection itself, so it
 has to be able to reach each address) or one you'd rather the server not list;
 marking a host that was shown takes it off the server and keeps it on the device.

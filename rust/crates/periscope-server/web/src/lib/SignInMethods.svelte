@@ -7,6 +7,11 @@
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
+  import EditRow from './EditRow.svelte';
+  import { narrow } from './narrow.svelte.js';
+
+  // On a phone, the email opens its form from a row, as the app's.
+  let editingEmail = $state(false);
 
   let info = $state(null);
   let email = $state('');
@@ -67,6 +72,7 @@
     try {
       await api('PUT', '/me/email', { email });
       toast(t('manageSaved'));
+      editingEmail = false;
       await load();
     } catch (err) {
       error = err.message;
@@ -94,14 +100,24 @@
 {#if info}
   <section class="card panel" aria-labelledby="signin">
     <h2 id="signin">{info.available.length || info.links.length ? t('accountEmailAndSignIn') : t('accountEmail')}</h2>
-    <p class="muted">{t('accountEmailBody')}</p>
-    <form class="mail" onsubmit={saveEmail}>
-      <div class="field">
-        <label for="my-email">{t('accountEmailLabel')}</label>
-        <input id="my-email" type="email" bind:value={email} autocomplete="email" maxlength="120">
+    {#if narrow.on}
+      <p class="muted">{t('accountEmailBody')}</p>
+      <div class="rows">
+        <EditRow icon="at" label={t('accountEmail')} value={info.email || t('manageNotSet')}
+          onclick={() => { email = info.email ?? ''; error = ''; editingEmail = true; }} />
       </div>
-      <button class="button" disabled={busy || email.trim() === (info.email ?? '')}>{t('manageSave')}</button>
-    </form>
+    {:else}
+      <form class="mail" onsubmit={saveEmail}>
+        <div class="field">
+          <label for="my-email">{t('accountEmailLabel')}</label>
+          <div class="with-save">
+            <input id="my-email" type="email" bind:value={email} autocomplete="email" maxlength="120">
+            <button class="button primary" disabled={busy || email.trim() === (info.email ?? '')}>{t('manageSave')}</button>
+          </div>
+          <span class="hint">{t('accountEmailBody')}</span>
+        </div>
+      </form>
+    {/if}
 
     {#if info.links.length}
       <ul class="list">
@@ -129,6 +145,23 @@
 {/if}
 
 
+{#if editingEmail}
+  <Modal title={t('accountEmailTitle')} onClose={() => (editingEmail = false)}>
+    {#snippet children()}
+      <form id="email-edit" class="field" onsubmit={saveEmail}>
+        <label for="my-email-edit">{t('accountEmailLabel')}</label>
+        <input id="my-email-edit" type="email" bind:value={email} autocomplete="email" maxlength="120">
+        <span class="hint">{t('accountEmailBody')}</span>
+      </form>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" form="email-edit" disabled={busy || email.trim() === (info.email ?? '')}>{t('manageSave')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if confirming}
   <Modal title={t('accountSsoConfirmTitle', { provider: confirming.provider })} onClose={() => answer(false)}>
     {#snippet children()}<p>{t('accountSsoConfirmBody', { provider: confirming.provider, account: confirming.account, name: confirming.name, username: confirming.username })}</p>{/snippet}
@@ -149,9 +182,14 @@
   </Modal>
 {/if}
 <style>
-  .mail { display: flex; gap: 10px; align-items: flex-end; }
-  .mail input { min-width: 0; }
-  .field { display: flex; flex-direction: column; gap: var(--s2); flex: 1; min-width: 0; font-size: var(--fs-meta); font-weight: 600; }
+  .with-save { display: flex; gap: var(--s3); }
+  .with-save input { flex: 1; min-width: 0; }
+  .rows { margin: 0 calc(-1 * var(--s5)); border-top: 1px solid var(--border); }
+  .rows:not(:last-child) { border-bottom: 1px solid var(--border); }
+  /* Last in its card: to its foot, as the app's group rows. */
+  .rows:last-child { margin-bottom: calc(-1 * var(--s5)); border-radius: 0 0 var(--r-md) var(--r-md); overflow: hidden; }
+  :global(:root[data-compact]) .rows { margin-inline: -18px; }
+  :global(:root[data-compact]) .rows:last-child { margin-bottom: calc(-1 * var(--s4)); }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .list li:last-child { border-bottom: 0; }

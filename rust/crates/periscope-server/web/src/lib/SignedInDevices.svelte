@@ -9,7 +9,7 @@
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
-  import { deviceName, deviceLines, deviceIcon } from './signed-in.js';
+  import { deviceName, deviceLines, deviceIcon, shownSignIns } from './signed-in.js';
 
   let sessions = $state(null);
   let error = $state('');
@@ -28,6 +28,9 @@
   $effect(() => { load(); });
 
   const others = $derived((sessions ?? []).filter((s) => !s.current));
+  // This device and the most recent few, the rest behind Show All.
+  let all = $state(false);
+  const shown = $derived(shownSignIns(sessions, all));
 
   async function end(close) {
     const what = ending;
@@ -49,12 +52,12 @@
   }
 </script>
 
-<section class="card panel" aria-labelledby="signed-in">
-  <h2 id="signed-in">{t('accountDevices')}</h2>
+<!-- Under Account's Signed-In Devices heading. -->
+<section class="card panel" aria-label={t('accountDevices')}>
   <p class="muted">{t('accountDevicesBody')}</p>
   {#if sessions}
     <ul class="list">
-      {#each sessions as s (s.id)}
+      {#each shown as s (s.id)}
         <li>
           <span class="mark"><Icon name={deviceIcon(s)} size={20} /></span>
           <span class="what">
@@ -67,9 +70,14 @@
         </li>
       {/each}
     </ul>
-    {#if others.length}
+    {#if others.length || shown.length < sessions.length}
       <div class="end">
-        <button class="button" type="button" disabled={busy} onclick={() => (ending = 'others')}>{t('accountDeviceEndAll')}</button>
+        {#if shown.length < sessions.length}
+          <button class="button small text" type="button" onclick={() => (all = true)}>{t('deviceShowAll', { count: sessions.length })}</button>
+        {/if}
+        {#if others.length}
+          <button class="button small all-others" type="button" disabled={busy} onclick={() => (ending = 'others')}>{t('accountDeviceEndAll')}</button>
+        {/if}
       </div>
     {/if}
   {:else if error}
@@ -100,5 +108,6 @@
   .name { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
   .sub { color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
   .chip { padding: 1px 8px; border-radius: 999px; background: var(--high); color: var(--text-2); font-size: var(--fs-meta); font-weight: 600; }
-  .end { display: flex; justify-content: flex-end; }
+  .end { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+  .end .all-others { margin-left: auto; }
 </style>

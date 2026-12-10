@@ -7,6 +7,7 @@
   import { ago } from './time.js';
   import { bytes } from './health.js';
   import { toast } from './toast.svelte.js';
+  import Modal from './Modal.svelte';
 
   let info = $state(null);
   let error = $state('');
@@ -24,12 +25,12 @@
   }
   $effect(() => { load(); });
 
-  async function remove() {
+  async function remove(close) {
     busy = true;
     error = '';
     try {
       await api('DELETE', '/me/sync');
-      sure = false;
+      close?.();
       // What it means for the apps, as the app says it.
       toast(t('syncDeleted'));
       await load();
@@ -51,20 +52,26 @@
         <dt>{t('accountSyncSize')}</dt><dd>{bytes(info.latest.size)}</dd>
         <dt>{t('accountSyncVersions')}</dt><dd>{t('accountSyncVersionsValue', { count: info.versions.length })}</dd>
       </dl>
-      {#if sure}
-        <p class="warn">{t('syncDeleteSure')}</p>
-        <div class="row">
-          <button class="button small text" type="button" onclick={() => (sure = false)}>{t('commonCancel')}</button>
-          <button class="button small danger" type="button" disabled={busy} onclick={remove}>{t('syncDelete')}</button>
-        </div>
-      {:else}
-        <div class="row"><button class="button small danger-text" type="button" onclick={() => (sure = true)}>{t('syncDelete')}</button></div>
-      {/if}
+      <div class="row"><button class="button small danger-text" type="button" onclick={() => (sure = true)}>{t('syncDelete')}</button></div>
     {:else if info}
       <p class="muted">{t('accountSyncNothing')}</p>
     {/if}
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error && !sure}<p class="error" role="alert">{error}</p>{/if}
   </section>
+{/if}
+
+<!-- Asked in a dialog, as the app asks. -->
+{#if sure}
+  <Modal title={t('syncDelete')} onClose={() => { sure = false; error = ''; }}>
+    {#snippet children()}
+      <p>{t('syncDeleteSure')}</p>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{t('commonDelete')}</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 <style>
@@ -74,5 +81,4 @@
   dt { color: var(--text-3); }
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .row { display: flex; gap: var(--s2); flex-wrap: wrap; }
-  .warn { margin: 0; color: var(--danger); font-size: var(--fs-body); }
 </style>

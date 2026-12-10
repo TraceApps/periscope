@@ -134,7 +134,7 @@
           <input id="who" bind:value={who} autocomplete="username" autocapitalize="off" required>
         </div>
         {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <button class="button primary" disabled={busy || !who.trim()}>{t('serverForgotSend')}</button>
+        <button class="button primary" disabled={busy || !who.trim()} aria-busy={busy}>{#if busy}<span class="spinner small" aria-hidden="true"></span>{/if}{t('serverForgotSend')}</button>
         <div class="links"><button type="button" class="link" onclick={() => { forgetting = false; error = ''; }}>{t('commonBack')}</button></div>
       {/if}
     </form>
@@ -157,7 +157,7 @@
         {/if}
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy}>{t('serverVerify')}</button>
+      <button class="button primary" disabled={busy || !code.trim()} aria-busy={busy}>{#if busy}<span class="spinner small" aria-hidden="true"></span>{/if}{t('serverVerify')}</button>
       <button type="button" class="link" onclick={other}>
         {recovery ? t('serverUseAuthenticator') : t('serverUseRecoveryCode')}
       </button>
@@ -183,7 +183,9 @@
       </div>
       <PlainHttpNote />
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy}>{t('serverSignIn')}</button>
+      <!-- Off until both are filled, and a spinner while it signs in, as the
+           app's. -->
+      <button class="button primary" disabled={busy || !username.trim() || !password} aria-busy={busy}>{#if busy}<span class="spinner small" aria-hidden="true"></span>{/if}{t('serverSignIn')}</button>
       {#if loaded}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; who = username.trim(); }}>{t('serverForgotPassword')}</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>

@@ -24,6 +24,7 @@ import '../strength_meter.dart';
 import '../provider_logo.dart';
 import '../sso_flow.dart';
 import '../server_settings.dart';
+import '../../settings/settings_screen.dart' show WakeRouterList;
 import 'manage_common.dart';
 import 'signed_in.dart';
 import '../../../core/widgets/toast.dart';
@@ -61,20 +62,31 @@ class _AccountScreenState extends State<AccountScreen>
     with ServerLoader<AccountScreen, _Account> {
   PeriscopeServer get _server => AppScope.of(context).server!;
 
+  /// The page as last laid out: wide enough for its forms in their cards.
+  bool _wide = false;
+
+  /// Signed-In Devices past the first few, shown.
+  bool _allSignIns = false;
+
+  /// The inline Name and Email fields on a wide window, as the account
+  /// last loaded them until they're edited.
+  final TextEditingController _nameField = TextEditingController();
+  final TextEditingController _emailField = TextEditingController();
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
-    // Once, signed in already when this opens: whether to show this
-    // device's hosts in the web console too (asked once, ever).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(offerWebHosts(context));
-    });
+    _nameField.addListener(() => setState(() {}));
+    _emailField.addListener(() => setState(() {}));
   }
 
   @override
   Future<_Account> fetch() async {
     final me = await _server.api('GET', '/me') as Map;
     final sso = await _server.api('GET', '/me/sso') as Map;
+    _nameField.text = me['name'] as String? ?? '';
+    _emailField.text = sso['email'] as String? ?? '';
     return _Account(
       me.cast<String, Object?>(),
       sso.cast<String, Object?>(),
@@ -200,103 +212,6 @@ class _AccountScreenState extends State<AccountScreen>
     if (mounted) setState(() => _photoBusy = false);
   }
 
-  Widget _photo(AppLocalizations l, _Account a) {
-    final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
-    final picture = _server.accountPicture;
-    return Padding(
-      padding: const EdgeInsets.all(Tk.s4),
-      child: Row(
-        children: <Widget>[
-          Semantics(
-            button: true,
-            label: l.accountChangePhoto,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _photoBusy ? null : () => unawaited(_pickPhoto()),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  PersonAvatar(
-                    name: a.me['name'] as String? ?? '',
-                    id: _server.accountId,
-                    picture: picture,
-                    radius: 36,
-                  ),
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: c.accentFill,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: c.surface, width: 2),
-                      ),
-                      child: Icon(
-                        PsIcons.cameraPlus,
-                        size: 16,
-                        color: c.onAccent,
-                      ),
-                    ),
-                  ),
-                  if (_photoBusy)
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.surround.withValues(alpha: 0.45),
-                        ),
-                        child: const Center(
-                          child: SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: Tk.s4),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l.accountPhotoBody,
-                  style: t.bodyMedium?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: Tk.s2),
-                Wrap(
-                  spacing: Tk.s2,
-                  children: <Widget>[
-                    OutlinedButton(
-                      onPressed: _photoBusy
-                          ? null
-                          : () => unawaited(_pickPhoto()),
-                      child: Text(l.accountChangePhoto),
-                    ),
-                    if (picture != null)
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: c.danger),
-                        onPressed: _photoBusy
-                            ? null
-                            : () => unawaited(_removePhoto()),
-                        child: Text(l.accountRemovePhoto),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _rename() async {
     final l = context.l10n;
     final name = await askText(
@@ -372,7 +287,8 @@ class _AccountScreenState extends State<AccountScreen>
         return;
       }
       await reload();
-      if (!mounted || data?.sso['fresh'] != true) return;
+      // A wide window's Password card has the form in it now.
+      if (!mounted || data?.sso['fresh'] != true || _wide) return;
     }
     final signedOut = await showDialog<bool>(
       context: context,
@@ -608,7 +524,22 @@ class _AccountScreenState extends State<AccountScreen>
   @override
   void dispose() {
     unawaited(SsoFlow.instance.cancel());
+    _nameField.dispose();
+    _emailField.dispose();
     super.dispose();
+  }
+
+  /// Saves the inline Name or Email field (a wide window's), as the web
+  /// console's cards do.
+  Future<void> _saveField(String path, Map<String, Object?> body) async {
+    setState(() => _saving = true);
+    final ok = await attempt(
+      context,
+      () => _server.api('PUT', path, body: body),
+      done: context.l10n.manageSaved,
+    );
+    if (mounted) setState(() => _saving = false);
+    if (ok) await reload();
   }
 
   @override
@@ -616,8 +547,9 @@ class _AccountScreenState extends State<AccountScreen>
     final l = context.l10n;
     final a = data;
     final server = AppScope.of(context).server;
-    // You on this server: its groups first (they need nothing loaded), then
-    // your profile and sign-in, then Sign Out.
+    // In the web console's order: who you are, how you sign in, where
+    // you're signed in, and what's kept for you; then the server itself
+    // (the app's alone) and Sign Out. One column, so it reads in order.
     return Scaffold(
       body: server == null
           ? const SizedBox.shrink()
@@ -631,25 +563,229 @@ class _AccountScreenState extends State<AccountScreen>
                       : l.accountIntroMember(server.username ?? ''),
                 ),
                 children: <Widget>[
-                  ...serverAccountGroups(context, server),
-                  if (a == null)
-                    FullWidth(
-                      child: LoadState(
-                        error: loadError,
-                        padded: false,
-                        onRetry: () => unawaited(reload()),
+                  FullWidth(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: accountColumnWidth,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, box) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              serverSignedOutBanner(context, server),
+                              const WebHostsOffer(),
+                              if (a == null) ...<Widget>[
+                                _identity(l, server, null, wide: false),
+                                LoadState(
+                                  error: loadError,
+                                  padded: false,
+                                  onRetry: () => unawaited(reload()),
+                                ),
+                                const SizedBox(height: Tk.s5),
+                              ] else
+                                ..._groups(
+                                  l,
+                                  server,
+                                  a,
+                                  wide: _wide =
+                                      box.maxWidth >= pageHeaderCompactWidth,
+                                ),
+                              serverLinksGroup(context, server),
+                              serverSignOutGroup(context, server),
+                            ],
+                          ),
+                        ),
                       ),
-                    )
-                  else
-                    ..._groups(l, a),
-                  serverSignOutGroup(context, server),
+                    ),
+                  ),
                 ],
               ),
             ),
     );
   }
 
-  List<Widget> _groups(AppLocalizations l, _Account a) {
+  /// A section's heading: Sign-In, Signed-In Devices, Your Data.
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(Tk.s1, Tk.s3, Tk.s1, Tk.s3),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: TypeRoles.title.style(PsColors.of(context).textPrimary),
+      ),
+    ),
+  );
+
+  /// Who you are: your photo (tap to change it), your name with your role,
+  /// your username on this server; and your name to change, a field with
+  /// Save on a wide window, a row that opens it on a phone.
+  Widget _identity(
+    AppLocalizations l,
+    PeriscopeServer server,
+    _Account? a, {
+    required bool wide,
+  }) {
+    final c = PsColors.of(context);
+    final name = a?.me['name'] as String? ??
+        server.accountName ??
+        server.username ??
+        '';
+    final admin = server.role == 'admin';
+    final picture = server.accountPicture;
+    final who = Padding(
+      padding: const EdgeInsets.all(Tk.s4),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            button: true,
+            label: l.accountChangePhoto,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _photoBusy || a == null
+                  ? null
+                  : () => unawaited(_pickPhoto()),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  PersonAvatar(
+                    name: name,
+                    id: server.accountId,
+                    picture: picture,
+                    radius: 32,
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: c.accentFill,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.surface, width: 2),
+                      ),
+                      child: Icon(
+                        PsIcons.cameraPlus,
+                        size: 14,
+                        color: c.onAccent,
+                      ),
+                    ),
+                  ),
+                  if (_photoBusy)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.surround.withValues(alpha: 0.45),
+                        ),
+                        child: const Center(
+                          child: SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: Tk.s4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Wrap(
+                  spacing: Tk.s2,
+                  runSpacing: Tk.s1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(name, style: TypeRoles.title.style(c.textPrimary)),
+                    Pill(
+                      admin ? l.peopleRoleAdmin : l.peopleRoleMember,
+                      accent: admin,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  l.serverAccountOn(server.username ?? '', server.title),
+                  style: TypeRoles.meta.style(c.textSecondary),
+                ),
+                if (a != null) ...<Widget>[
+                  const SizedBox(height: Tk.s2),
+                  Wrap(
+                    spacing: Tk.s2,
+                    children: <Widget>[
+                      OutlinedButton(
+                        onPressed: _photoBusy
+                            ? null
+                            : () => unawaited(_pickPhoto()),
+                        child: Text(l.accountChangePhoto),
+                      ),
+                      if (picture != null)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.danger,
+                          ),
+                          onPressed: _photoBusy
+                              ? null
+                              : () => unawaited(_removePhoto()),
+                          child: Text(l.accountRemovePhoto),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (a == null) return SettingsGroup(children: <Widget>[who]);
+    final current = a.me['name'] as String? ?? '';
+    return SettingsGroup(
+      footer: wide ? null : '${l.accountNameBody} ${l.accountPhotoBody}',
+      children: <Widget>[
+        who,
+        if (wide)
+          _InlineForm(
+            label: l.accountNameTitle,
+            hint: l.accountNameBody,
+            save: l.manageSave,
+            onSave: _saving ||
+                    _nameField.text.trim().isEmpty ||
+                    _nameField.text.trim() == current
+                ? null
+                : () => unawaited(
+                    _saveField('/me/name', {'name': _nameField.text.trim()}),
+                  ),
+            field: TextField(
+              controller: _nameField,
+              maxLength: 80,
+              autofillHints: const <String>[AutofillHints.name],
+              decoration: const InputDecoration(counterText: ''),
+            ),
+          )
+        else
+          SettingsLink(
+            icon: PsIcons.identificationBadge,
+            title: l.accountName,
+            value: current,
+            onTap: () => unawaited(_rename()),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _groups(
+    AppLocalizations l,
+    PeriscopeServer server,
+    _Account a, {
+    required bool wide,
+  }) {
     final hasPassword = a.sso['has_password'] == true;
     final email = a.sso['email'] as String?;
     final twoStep = a.me['two_step'] == true;
@@ -663,17 +799,9 @@ class _AccountScreenState extends State<AccountScreen>
         .where((p) => !linkedIds.contains(p['id']))
         .toList();
     return <Widget>[
-      SettingsGroup(title: l.accountPhoto, children: <Widget>[_photo(l, a)]),
-      SettingsGroup(
-        children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.identificationBadge,
-            title: l.accountName,
-            value: a.me['name'] as String? ?? '',
-            onTap: () => unawaited(_rename()),
-          ),
-        ],
-      ),
+      _identity(l, server, a, wide: wide),
+
+      _heading(l.serverSectionSignIn),
       // The email a provider can find you by, and the providers you sign
       // in with, in one group as the web's card (titled for both when
       // there are providers).
@@ -681,14 +809,36 @@ class _AccountScreenState extends State<AccountScreen>
         title: links.isNotEmpty || available.isNotEmpty
             ? l.accountEmailAndSignIn
             : l.accountEmail,
-        footer: l.accountEmailBody,
+        footer: wide ? null : l.accountEmailBody,
         children: <Widget>[
-          SettingsLink(
-            icon: PsIcons.at,
-            title: l.accountEmail,
-            value: email ?? l.manageNotSet,
-            onTap: () => unawaited(_email()),
-          ),
+          if (wide)
+            _InlineForm(
+              label: l.accountEmailLabel,
+              hint: l.accountEmailBody,
+              save: l.manageSave,
+              onSave: _saving || _emailField.text.trim() == (email ?? '')
+                  ? null
+                  : () => unawaited(
+                      _saveField('/me/email', {
+                        'email': _emailField.text.trim(),
+                      }),
+                    ),
+              field: TextField(
+                controller: _emailField,
+                // The server's limit, as the web's field holds it to.
+                maxLength: 120,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const <String>[AutofillHints.email],
+                decoration: const InputDecoration(counterText: ''),
+              ),
+            )
+          else
+            SettingsLink(
+              icon: PsIcons.at,
+              title: l.accountEmail,
+              value: email ?? l.manageNotSet,
+              onTap: () => unawaited(_email()),
+            ),
           for (final link in links)
             SettingsRow(
               icon: PsIcons.sealCheck,
@@ -715,12 +865,23 @@ class _AccountScreenState extends State<AccountScreen>
         title: l.accountPassword,
         children: <Widget>[
           if (hasPassword)
-            SettingsLink(
-              icon: PsIcons.password,
-              title: l.accountPasswordChange,
-              subtitle: l.accountPasswordBody,
-              onTap: () => unawaited(_password()),
-            )
+            if (wide)
+              _ChangePassword(
+                _server,
+                inline: true,
+                onDone: (signedOut) => ScaffoldMessenger.of(context).toast(
+                  signedOut
+                      ? l.accountPasswordChanged
+                      : l.accountPasswordChangedAlone,
+                ),
+              )
+            else
+              SettingsLink(
+                icon: PsIcons.password,
+                title: l.accountPasswordChange,
+                subtitle: l.accountPasswordBody,
+                onTap: () => unawaited(_password()),
+              )
           // Off on this server: a password couldn't be signed in with.
           else if (a.sso['password_login'] == false)
             SettingsRow(
@@ -737,11 +898,22 @@ class _AccountScreenState extends State<AccountScreen>
             // Set it now while the sign-in is fresh, or sign in again at
             // the provider first (one button each, as the web's card).
             if (a.sso['fresh'] == true)
-              SettingsLink(
-                icon: PsIcons.password,
-                title: l.accountPasswordSetTitle,
-                onTap: () => unawaited(_firstPassword(null)),
-              )
+              if (wide)
+                _ChangePassword(
+                  _server,
+                  first: true,
+                  inline: true,
+                  onDone: (_) {
+                    ScaffoldMessenger.of(context).toast(l.accountPasswordSetDone);
+                    unawaited(reload());
+                  },
+                )
+              else
+                SettingsLink(
+                  icon: PsIcons.password,
+                  title: l.accountPasswordSetTitle,
+                  onTap: () => unawaited(_firstPassword(null)),
+                )
             else
               for (final link in links)
                 SettingsLink(
@@ -788,45 +960,16 @@ class _AccountScreenState extends State<AccountScreen>
           ],
         ],
       ),
-      // As the web's section: This Device as a chip, End All Others under
-      // the list, and a list that couldn't load says so here alone.
-      if (a.sessions.list case final sessions?)
+
+      // As the web's section: This Device first, the most recent few and
+      // Show All, End All Others under the list, and a list that couldn't
+      // load says so here alone.
+      if (a.sessions.list case final sessions?) ...<Widget>[
+        _heading(l.accountDevices),
+        _devices(l, sessions),
+      ] else if (a.sessions.error case final error?) ...<Widget>[
+        _heading(l.accountDevices),
         SettingsGroup(
-          title: l.accountDevices,
-          footer: l.accountDevicesBody,
-          children: <Widget>[
-            for (final s in sessions)
-              SettingsRow(
-                icon: signedInIcon(s),
-                title: signedInName(l, s),
-                badge: s['current'] == true ? Pill(l.accountDeviceThis) : null,
-                subtitle: switch (signedInLines(l, s)) {
-                  final lines when lines.isEmpty => null,
-                  final lines => lines.join('\n'),
-                },
-                trailing: s['current'] == true
-                    ? null
-                    : OutlinedButton(
-                        onPressed: () => unawaited(_endSignIn(s)),
-                        child: Text(l.accountDeviceEnd),
-                      ),
-              ),
-            if (sessions.any((s) => s['current'] != true))
-              Padding(
-                padding: const EdgeInsets.all(Tk.s3),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: OutlinedButton(
-                    onPressed: () => unawaited(_endSignIn(null)),
-                    child: Text(l.accountDeviceEndAll),
-                  ),
-                ),
-              ),
-          ],
-        )
-      else if (a.sessions.error case final error?)
-        SettingsGroup(
-          title: l.accountDevices,
           footer: l.accountDevicesBody,
           children: <Widget>[
             LoadState(
@@ -835,13 +978,132 @@ class _AccountScreenState extends State<AccountScreen>
             ),
           ],
         ),
+      ],
+
+      // What's kept for you: your synced connections, and the routers your
+      // machines wake through (the web console's Account has both too).
+      _heading(l.accountSectionData),
+      const BackupSettings().serverSyncGroup(context, server),
+      SettingsGroup(
+        title: l.settingsWakeRouters,
+        footer: l.settingsWakeRouterFooter,
+        children: const <Widget>[WakeRouterList()],
+      ),
     ];
+  }
+
+  Widget _devices(AppLocalizations l, List<Map<String, Object?>> sessions) {
+    final shown = shownSignIns(sessions, all: _allSignIns);
+    final others = sessions.any((s) => s['current'] != true);
+    return SettingsGroup(
+      footer: l.accountDevicesBody,
+      children: <Widget>[
+        for (final s in shown)
+          SettingsRow(
+            icon: signedInIcon(s),
+            title: signedInName(l, s),
+            badge: s['current'] == true ? Pill(l.accountDeviceThis) : null,
+            subtitle: switch (signedInLines(l, s)) {
+              final lines when lines.isEmpty => null,
+              final lines => lines.join('\n'),
+            },
+            trailing: s['current'] == true
+                ? null
+                : OutlinedButton(
+                    onPressed: () => unawaited(_endSignIn(s)),
+                    child: Text(l.accountDeviceEnd),
+                  ),
+          ),
+        if (others || shown.length < sessions.length)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s2, Tk.s2, Tk.s3, Tk.s2),
+            child: Row(
+              children: <Widget>[
+                if (shown.length < sessions.length)
+                  TextButton(
+                    onPressed: () => setState(() => _allSignIns = true),
+                    child: Text(l.deviceShowAll(sessions.length)),
+                  ),
+                const Spacer(),
+                if (others)
+                  OutlinedButton(
+                    onPressed: () => unawaited(_endSignIn(null)),
+                    child: Text(l.accountDeviceEndAll),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// How wide Account's one column grows: room for a form, still read in one
+/// line of sight.
+const double accountColumnWidth = 760;
+
+/// A wide window's field in a card with its Save, as the web console's
+/// Account cards: the label above, the field and Save on one line, the
+/// hint under it.
+class _InlineForm extends StatelessWidget {
+  const _InlineForm({
+    required this.label,
+    required this.field,
+    required this.save,
+    required this.onSave,
+    this.hint,
+  });
+
+  final String label;
+  final Widget field;
+  final String save;
+
+  /// Null while there's nothing to save.
+  final VoidCallback? onSave;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LabeledField(
+            label: label,
+            child: Row(
+              children: <Widget>[
+                Expanded(child: field),
+                const SizedBox(width: Tk.s3),
+                FilledButton(onPressed: onSave, child: Text(save)),
+              ],
+            ),
+          ),
+          if (hint case final hint?) ...<Widget>[
+            const SizedBox(height: Tk.s2),
+            Text(hint, style: TypeRoles.meta.style(c.textSecondary)),
+          ],
+        ],
+      ),
+    );
   }
 }
 
 class _ChangePassword extends StatefulWidget {
-  const _ChangePassword(this.server, {this.first = false});
+  const _ChangePassword(
+    this.server, {
+    this.first = false,
+    this.inline = false,
+    this.onDone,
+  });
   final PeriscopeServer server;
+
+  /// In a wide window's card with its button (the web console's), not a
+  /// dialog: [onDone] once it's changed, with whether others were signed
+  /// out, and the fields empty again.
+  final bool inline;
+  final ValueChanged<bool>? onDone;
 
   /// Setting one on an account that has none: no current password to ask
   /// for (the server wants a fresh sign-in at the provider instead).
@@ -912,7 +1174,16 @@ class _ChangePasswordState extends State<_ChangePassword> {
       // said as the web says it.
       final ended = r is Map ? r['signed_out'] : null;
       final signedOut = ended == true || (ended is num && ended > 0);
-      if (mounted) Navigator.of(context).pop(signedOut);
+      if (!mounted) return;
+      if (widget.inline) {
+        _current.clear();
+        _next.clear();
+        _again.clear();
+        setState(() => _busy = false);
+        widget.onDone?.call(signedOut);
+      } else {
+        Navigator.of(context).pop(signedOut);
+      }
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
@@ -926,24 +1197,28 @@ class _ChangePasswordState extends State<_ChangePassword> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return AlertDialog(
-      title: DialogTitle(widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange),
-      content: DialogWidth(
-        child: Column(
+    final fields = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (widget.inline && !widget.first) ...<Widget>[
+              Text(
+                l.accountPasswordBody,
+                style: TypeRoles.meta.style(PsColors.of(context).textSecondary),
+              ),
+              const SizedBox(height: Tk.s3),
+            ],
             if (!widget.first) ...<Widget>[
               PasswordField(
                 controller: _current,
                 labelText: l.accountPasswordCurrent,
-                autofocus: true,
+                autofocus: !widget.inline,
               ),
               const SizedBox(height: Tk.s3),
             ],
             PasswordField(
               controller: _next,
-              autofocus: widget.first,
+              autofocus: widget.first && !widget.inline,
               labelText: l.accountPasswordNew,
               helperText: _strongAsked
                   ? l.accountPasswordHintStrong
@@ -980,21 +1255,39 @@ class _ChangePasswordState extends State<_ChangePassword> {
               ),
             ],
           ],
-        ),
+        );
+    final go = FilledButton(
+      onPressed: _busy || !_filled || !_strongOk
+          ? null
+          : () => unawaited(_go()),
+      child: Text(
+        widget.first ? l.accountPasswordSetSave : l.accountPasswordChange,
       ),
+    );
+    if (widget.inline) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            fields,
+            const SizedBox(height: Tk.s4),
+            Align(alignment: AlignmentDirectional.centerEnd, child: go),
+          ],
+        ),
+      );
+    }
+    return AlertDialog(
+      title: DialogTitle(
+        widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange,
+      ),
+      content: DialogWidth(child: fields),
       actions: <Widget>[
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
           child: Text(l.commonCancel),
         ),
-        FilledButton(
-          onPressed: _busy || !_filled || !_strongOk
-              ? null
-              : () => unawaited(_go()),
-          child: Text(
-            widget.first ? l.accountPasswordSetSave : l.accountPasswordChange,
-          ),
-        ),
+        go,
       ],
     );
   }

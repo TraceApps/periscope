@@ -397,6 +397,7 @@ List<_Entry> _searchIndex(
       l.settingsConfirmDisconnectBody,
     ),
     _Entry(_Section.wake, l.settingsWakeRouter, l.settingsWakeRouterBody),
+    _Entry(_Section.wake, l.settingsWakeRouters, l.settingsWakeRoutersInAccount),
     _Entry(_Section.wake, l.settingsWakeOnConnect, l.settingsWakeOnConnectBody),
     _Entry(_Section.wake, l.settingsConfirmWake, l.settingsConfirmWakeBody),
     if (android) ...<_Entry>[
@@ -903,7 +904,11 @@ class _SectionBody extends StatelessWidget {
           title: context.l10n.settingsPureBlack,
           subtitle: context.l10n.settingsPureBlackBody,
           value: s.amoled,
-          onChanged: s.setAmoled,
+          // Only while it's dark (chosen, or the system's), as the web
+          // console's: black is a dark theme's.
+          onChanged: Theme.of(context).brightness == Brightness.dark
+              ? s.setAmoled
+              : null,
         ),
       ],
     ),
@@ -1048,11 +1053,27 @@ class _SectionBody extends StatelessWidget {
     final l = context.l10n;
     final android = Theme.of(context).platform == TargetPlatform.android;
     return <Widget>[
-      SettingsGroup(
-        title: l.settingsWakeRouters,
-        footer: l.settingsWakeRouterFooter,
-        children: const <Widget>[_WakeRouter()],
-      ),
+      // Signed in, they go with the account: one home, Account > Your Data
+      // (the web console's too), and a way there from here.
+      if (AppScope.of(context).server?.signedIn == true &&
+          AccountLink.of(context) != null)
+        SettingsGroup(
+          title: l.settingsWakeRouters,
+          children: <Widget>[
+            SettingsLink(
+              icon: PsIcons.wifiHigh,
+              title: l.settingsWakeRouters,
+              subtitle: l.settingsWakeRoutersInAccount,
+              onTap: () => AccountLink.of(context)?.call(),
+            ),
+          ],
+        )
+      else
+        SettingsGroup(
+          title: l.settingsWakeRouters,
+          footer: l.settingsWakeRouterFooter,
+          children: const <Widget>[WakeRouterList()],
+        ),
       SettingsGroup(
         title: l.settingsWaking,
         children: <Widget>[
@@ -1626,11 +1647,12 @@ class _SectionBody extends StatelessWidget {
   }
 }
 
-/// The routers machines wake through (Settings > Connections), each for
-/// the networks it serves, with no per-host setup; the first also for
-/// machines on none of them.
-class _WakeRouter extends StatelessWidget {
-  const _WakeRouter();
+/// The routers machines wake through, each for the networks it serves,
+/// with no per-host setup; the first also for machines on none of them.
+/// Kept with your account when signed in to a server (Account > Your Data,
+/// as the web console's Account), in Settings > Wake when not.
+class WakeRouterList extends StatelessWidget {
+  const WakeRouterList({super.key});
 
   @override
   Widget build(BuildContext context) {

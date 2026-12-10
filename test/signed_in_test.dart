@@ -51,4 +51,15 @@ void main() {
     expect(signedInIcon({'app': true, 'system': 'iOS'}), PsIcons.deviceMobile);
     expect(signedInIcon({'app': true, 'system': 'Linux'}), PsIcons.laptop);
   });
+
+  test('this device first, then the five most recently used, unless all', () {
+    final list = <Map<String, Object?>>[
+      for (var i = 1; i <= 8; i++) {'id': i, 'used': at(i * 60)},
+      {'id': 9, 'used': at(9000), 'current': true},
+      {'id': 10, 'used': null, 'created': at(30)},
+    ];
+    expect(shownSignIns(list).map((s) => s['id']), <int>[9, 10, 1, 2, 3]);
+    expect(shownSignIns(list, all: true).map((s) => s['id']), <int>[9, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(shownSignIns(<Map<String, Object?>>[{'id': 1}]).length, 1);
+  });
 }
