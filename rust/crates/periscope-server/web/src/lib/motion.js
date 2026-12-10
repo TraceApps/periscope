@@ -86,3 +86,16 @@ export function pageChange(kind, change) {
   vt.updateCallbackDone.catch(() => {});
   vt.finished.catch(() => {}).finally(() => { if (root.dataset.vt === kind) delete root.dataset.vt; });
 }
+
+/** A screenshot's flash over [el], as the app's: white up to 55% in 60 ms,
+ *  held to 90 ms, then gone over 260 ms. None with less motion. */
+export function shutterFlash(el) {
+  if (!el || calm() || typeof el.getBoundingClientRect !== 'function') return;
+  const r = el.getBoundingClientRect();
+  const f = document.createElement('div');
+  Object.assign(f.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+    background: '#fff', opacity: '0', pointerEvents: 'none', zIndex: '40' });
+  document.body.append(f);
+  const a = f.animate([{ opacity: 0 }, { opacity: 0.55, offset: 60 / 350 }, { opacity: 0.55, offset: 90 / 350 }, { opacity: 0 }], { duration: 350 });
+  a.onfinish = a.oncancel = () => f.remove();
+}

@@ -7,7 +7,7 @@
   import Select from '../lib/Select.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
-  import { ms, ease, exit, fadeIn, fadeOut } from '../lib/motion.js';
+  import { ms, ease, exit, fadeIn, fadeOut, shutterFlash } from '../lib/motion.js';
   import { describeRdpError, mayBeAsleep } from '../lib/net-errors.js';
   import { bytes } from '../lib/health.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -1728,6 +1728,7 @@
   function screenshot() {
     canvas?.toBlob((b) => {
       if (!b) return;
+      shutterFlash(canvas);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(b);
       a.download = `${host?.label ?? 'desktop'} ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;

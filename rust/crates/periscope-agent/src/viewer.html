@@ -3329,11 +3329,24 @@ function wireMore(send, pcNow, files) {
       send(`y ${sym} 0`);
     }
   };
+  // A screenshot's flash over the picture, as the app's and the console's:
+  // white up to 55% in 60 ms, held to 90 ms, gone over 260 ms.
+  const shutterFlash = (el) => {
+    if (motionCalm()) return;
+    const r = el.getBoundingClientRect();
+    const f = document.createElement('div');
+    Object.assign(f.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+      background: '#fff', opacity: '0', pointerEvents: 'none', zIndex: '3' });
+    document.body.append(f);
+    const a = f.animate([{ opacity: 0 }, { opacity: 0.55, offset: 60 / 350 }, { opacity: 0.55, offset: 90 / 350 }, { opacity: 0 }], { duration: 350 });
+    a.onfinish = a.oncancel = () => f.remove();
+  };
   const screenshot = () => {
     if (!video.videoWidth) return;
     const c = document.createElement('canvas');
     c.width = video.videoWidth; c.height = video.videoHeight;
     c.getContext('2d').drawImage(video, 0, 0);
+    shutterFlash(video);
     c.toBlob(blob => {
       const a = document.createElement('a');
       const when = new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '.');

@@ -6049,7 +6049,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     Positioned.fill(
                       child: IgnorePointer(
                         child: AnimatedOpacity(
-                          opacity: _flash ? 0.55 : 0,
+                          // No flash with less motion (the toast still
+                          // says it was saved).
+                          opacity: _flash &&
+                                  !MediaQuery.disableAnimationsOf(context)
+                              ? 0.55
+                              : 0,
                           duration: Duration(milliseconds: _flash ? 60 : 260),
                           child: const ColoredBox(color: Colors.white),
                         ),
