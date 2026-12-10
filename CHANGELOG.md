@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Power in a session is offered only where it works,** in the browser viewer and the app: a computer only shared with you, or a help session's, showed Power, whose actions the server then refused. In the browser viewer, Escape now closes Power from inside it, and closing it while it asks no longer opens it again when the request fails: why is said in a notice instead.
 - **A computer's notes that didn't save stay in their dialog,** in the app and the web console on a phone: the dialog closed whatever happened, losing the notes typed. It now stays open with why, and closes once they're saved.
 - **Account keeps the name or email you're typing,** in the app on a wide window: anything that reloaded the page (another save, Try Again) put the saved value back over it.
 - **A page opened beside the sidebar stays open when the window narrows,** in the app: folding a foldable or making a window narrower than the sidebar's width closed it. It now stays as it was, over everything as on a phone, and the tabs come back once it's closed.

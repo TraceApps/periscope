@@ -73,6 +73,7 @@ import '../files/files_host.dart';
 import '../files/files_screen.dart';
 import '../hosts/model/host_os.dart';
 import '../hosts/os_detection.dart';
+import '../hosts/ui/host_card.dart' show serverPower;
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import 'first_picture_watch.dart';
@@ -5281,7 +5282,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   l.sessionVideo(VideoPref.parse(settings.videoCodec).label(l)),
                 ),
             ],
-          if (!_host.id.startsWith('quick:'))
+          // A server computer's only for whoever manages it, never a help
+          // session's (the server's rule), as the card's menu.
+          if (!_host.id.startsWith('quick:') &&
+              (!_host.fromServer || serverPower(context, _host)))
             <_MoreRow>[
               item(_SessionAction.power, PsIcons.plugCharging, l.powerMenu),
             ],
