@@ -383,8 +383,9 @@ In a session:
 - **Sound** plays unless you mute it (the session menu, or **Settings >
   Remote Desktop > Play Sound**).
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the
-  session: it reconnects by itself, keeping the last picture on screen with
-  a small **Reconnecting** note, and comes back on the monitor you were on.
+  session: it reconnects by itself, keeping the last picture on screen,
+  grayed, under a card saying "Connection lost. Reconnecting" with
+  **Cancel**, as in the browsers, and comes back on the monitor you were on.
   Only this same session is let straight back in. Connecting to a computer
   someone else is using asks first ("Desk Is In Use", with **Connect
   Anyway**). If another device (or another tab) takes the computer over, this

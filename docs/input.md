@@ -89,7 +89,8 @@ another window or switching tabs gives them straight back. **Ctrl+Alt+Home**
 gives them back until you click the remote desktop again, or put the
 session's toolbar away with **Esc** (it opens the toolbar with the keyboard on
 it), and
-**Ctrl+Alt+End** sends Ctrl+Alt+Del, which no app can take from Windows. On
+**Ctrl+Alt+End** sends Ctrl+Alt+Del, which no app can take from Windows (in
+the browser viewer and on the web console's desktop page too). On
 Linux with Wayland, KDE or GNOME may ask once whether Periscope may take
 them.
 

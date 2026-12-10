@@ -34,16 +34,20 @@ of those extras.
 
 ## The toolbar
 
-A small tab at the top of the screen opens the toolbar, the same as the
-app's, with the same icons. It closes 3 seconds after the pointer (or the
-keyboard) leaves.
-Once the computer reports how the connection is doing, the tab is a band
-in its color (green, gold or red), tucked away until you point at it. On a
+A session is always dark, whatever the page's theme, as in the app and the
+web console. A small gray tab at the top of the screen opens the toolbar,
+the same as the app's, with the same icons, in the same order: the signal,
+Touch Mode (on touch screens), Fit, Full Screen, Special Keys,
+Picture-in-Picture, Chat, Microphone and **More**, showing only what
+applies. It closes 3 seconds after the pointer (or the keyboard) leaves.
+**More** opens under its button, lined up with the bar's right edge; on a
+phone it rises from the bottom as a sheet, above the Special Keys row. On a
 phone the bar keeps the name, the connection, one button for the moment
 (View Only, else Chat while it has unread messages or is open), Special Keys and **More**, which has the rest,
-first what the bar left out, in the bar's own order (Monitors, Fit, Full
-Screen, Touch Mode, Keyboard, Picture-in-Picture, Chat), as in the app and
-the web console.
+first what the bar left out, in the bar's own order (Touch Mode, Monitors,
+Fit, Full Screen, Keyboard, Picture-in-Picture, Chat), as in the app and
+the web console. Short notes (such as "Slow network: 30 fps") show as a
+pill below the toolbar and go after 4 seconds.
 
 From the keyboard, **Ctrl+Alt+Home** opens the toolbar with its first button
 focused, as in the app and on the web console's desktop page: Left and
@@ -64,8 +68,7 @@ inside them while they're open, and **Esc** closes them.
   decoding time and buffering. Each has a dot, green, gold or red, by
   whether it's fine, and a line says in words what's slow, if anything is
   ("The network is dropping packets", "Going through the relay: a direct
-  path would be faster"), then the codec and picture size. The tab shows the
-  same color.
+  path would be faster"), then the codec and picture size.
 - **Touch Mode** (on touch screens): **Trackpad**, where your finger moves
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.
@@ -83,9 +86,13 @@ inside them while they're open, and **Esc** closes them.
   [Periscope Agent](agent.md#connecting-from-the-app); for a computer's
   owner and admins, where it can), Copy the Computer's Clipboard, Send
   Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
-  Session Info and Disconnect. Disconnect goes back to your computers when
+  Session Info, **Power** (Sleep, Restart or Shut Down, asking before
+  Restart and Shut Down; when you're signed in to the server and may use
+  it) and Disconnect. Disconnect goes back to your computers when
   you're signed in to the server (a share link's guest, or the computer's own
-  page on the network, gets the page saying it ended, with Reconnect).
+  page on the network, gets the page saying it ended, with Reconnect and
+  **Details** for the reason). **Ctrl+Alt+End** sends Ctrl+Alt+Del from your
+  keyboard, as in the app and the web console.
   **Unblock Keyboard and Mouse** stays there while
   they're blocked, even in View Only. In View Only the computer's pointer
   is drawn where it is, and your own mouse is a plain arrow (turning it on
