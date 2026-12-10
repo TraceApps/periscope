@@ -564,6 +564,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     unawaited(
       showModalBottomSheet<void>(
         context: context,
+        sheetAnimationStyle: psSheetStyle(context),
         isScrollControlled: true,
         useSafeArea: true,
         builder: (sheet) => Padding(
@@ -5458,6 +5459,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final items = _monitorItems(l).whereType<CheckedPopupMenuItem<int>>();
     final i = await showModalBottomSheet<int>(
       context: context,
+      sheetAnimationStyle: psSheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(

@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import '../../../core/widgets/dialog_motion.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -173,6 +174,7 @@ String? linkTarget(String link) {
 Future<void> showQuickConnect(BuildContext context, {String initial = ''}) =>
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: psSheetStyle(context),
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,

@@ -96,3 +96,17 @@ class PsDialogRoute<T> extends DialogRoute<T> {
     child: child,
   );
 }
+
+/// A bottom sheet's motion, as the web console's and the viewer's phone
+/// sheets: up over Tk.move on Tk.ease, back down over Tk.quick on Tk.exit;
+/// at once with motion turned down. For showModalBottomSheet's
+/// sheetAnimationStyle.
+AnimationStyle psSheetStyle(BuildContext context) {
+  final still = MediaQuery.disableAnimationsOf(context);
+  return AnimationStyle(
+    duration: still ? Duration.zero : Tk.move,
+    reverseDuration: still ? Duration.zero : Tk.quick,
+    curve: Tk.ease,
+    reverseCurve: Tk.exitReverse,
+  );
+}

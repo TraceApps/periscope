@@ -8,6 +8,13 @@
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
   import { ms, ease, exit, fadeIn, fadeOut, shutterFlash } from '../lib/motion.js';
+  // A phone's More sheet goes back down as the app's bottom sheets: over
+  // Tk.quick on the exit curve, its scrim fading with it. At once on a
+  // wide window (a menu, as the app's) and with less motion.
+  function sheetGone(node, { scrim }) {
+    if (!node.classList.contains('sheet') && !scrim) return { duration: 0 };
+    return { duration: ms('quick'), easing: exit, css: (x) => (scrim ? `opacity: ${x}` : `transform: translateY(${(1 - x) * 100}%)`) };
+  }
   import { describeRdpError, mayBeAsleep } from '../lib/net-errors.js';
   import { bytes } from '../lib/health.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -2063,8 +2070,8 @@
         <button class="icon" type="button" title={t('commonMore')} aria-label={t('commonMore')} aria-haspopup="menu" aria-expanded={menuOpen} bind:this={moreBtn} onclick={toggleMenu}><Icon name="dots-three-vertical" size={22} /></button>
       </div>
       {#if menuOpen}
-        {#if !wide}<div class="scrim" aria-hidden="true" style:bottom="{keysOpen ? kbBarHeight : 0}px" onpointerdown={(e) => { e.preventDefault(); menuOpen = false; }}></div>{/if}
-        <div class="menu" class:sheet={!wide} role="menu" tabindex="-1" aria-label={t('commonMore')} style:top={wide && menuAt ? `${menuAt.top}px` : null} style:right={wide && menuAt ? `${menuAt.right}px` : null}
+        {#if !wide}<div class="scrim" aria-hidden="true" out:sheetGone|global={{ scrim: true }} style:bottom="{keysOpen ? kbBarHeight : 0}px" onpointerdown={(e) => { e.preventDefault(); menuOpen = false; }}></div>{/if}
+        <div class="menu" class:sheet={!wide} out:sheetGone|global={{ scrim: false }} role="menu" tabindex="-1" aria-label={t('commonMore')} style:top={wide && menuAt ? `${menuAt.top}px` : null} style:right={wide && menuAt ? `${menuAt.right}px` : null}
           style:--kb="{keysOpen ? kbBarHeight : 0}px"
           use:menuKeys={{ onClose: () => (menuOpen = false), trigger: moreBtn, back: kbUp ? kbEl : canvas }} use:afterPress>
           {#if !wide}

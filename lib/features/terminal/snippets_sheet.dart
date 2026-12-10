@@ -19,6 +19,7 @@ Future<void> showSnippets(
   ValueChanged<Snippet>? onSend,
 }) => showModalBottomSheet<void>(
   context: context,
+  sheetAnimationStyle: psSheetStyle(context),
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,

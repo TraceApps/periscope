@@ -82,6 +82,7 @@ Future<PowerAction?> showPower(
   final action = MediaQuery.sizeOf(context).width < 600
       ? await showModalBottomSheet<PowerAction>(
           context: context,
+          sheetAnimationStyle: psSheetStyle(context),
           isScrollControlled: true,
           showDragHandle: true,
           useSafeArea: true,

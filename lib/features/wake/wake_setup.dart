@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import '../../core/widgets/dialog_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -24,6 +25,7 @@ enum WakeSetupResult { canceled, saved, savedAndWake }
 Future<WakeSetupResult> showWakeSetup(BuildContext context, Host host) async {
   final result = await showModalBottomSheet<WakeSetupResult>(
     context: context,
+    sheetAnimationStyle: psSheetStyle(context),
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,

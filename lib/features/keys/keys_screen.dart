@@ -357,6 +357,7 @@ class _KeyCard extends StatelessWidget {
     }
     final host = await showModalBottomSheet<Host>(
       context: context,
+      sheetAnimationStyle: psSheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: ListView(

@@ -591,6 +591,7 @@ Future<T?> showChooser<T>(
   }
   return showModalBottomSheet<T>(
     context: context,
+    sheetAnimationStyle: psSheetStyle(context),
     showDragHandle: true,
     useSafeArea: true,
     isScrollControlled: true,

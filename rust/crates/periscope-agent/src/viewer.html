@@ -975,9 +975,26 @@ function openBar(focus) {
   tab.setAttribute('aria-expanded', 'true');
   if (focus === true) barButtons()[0]?.focus();
 }
+// A phone's sheet goes back down as the app's: over the quick token on
+// the exit curve, its scrim fading with it (a copy, as the real one hides).
+function sheetGhost(el, keyframes) {
+  const ms = motionMs('quick');
+  if (!ms || el.hidden) return;
+  const ghost = el.cloneNode(true);
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  ghost.style.pointerEvents = 'none';
+  el.after(ghost);
+  ghost.animate(keyframes, { duration: ms, easing: motionCurve('exit') }).finished.finally(() => ghost.remove());
+}
 function closeMenus() {
-  for (const m of menus()) m.hidden = true;
-  document.getElementById('menuScrim').hidden = true;
+  for (const m of menus()) {
+    if (m.classList.contains('sheet')) sheetGhost(m, { transform: ['translateY(0)', 'translateY(100%)'] });
+    m.hidden = true;
+  }
+  const scrim = document.getElementById('menuScrim');
+  sheetGhost(scrim, { opacity: [1, 0] });
+  scrim.hidden = true;
   for (const b of document.querySelectorAll('#bar [aria-haspopup], #filesOptions')) b.setAttribute('aria-expanded', 'false');
 }
 // Typing goes back to the computer when it closes: focus leaves the bar

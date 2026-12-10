@@ -1,4 +1,5 @@
 import 'package:periscope/core/theme/ps_icons.g.dart';
+import '../../../core/widgets/dialog_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/theme.dart';
@@ -21,6 +22,7 @@ Future<HostAction?> showHostActions(
   bool connected = false,
 }) => showModalBottomSheet<HostAction>(
   context: context,
+  sheetAnimationStyle: psSheetStyle(context),
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
