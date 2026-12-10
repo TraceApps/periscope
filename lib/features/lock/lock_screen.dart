@@ -10,6 +10,7 @@ import '../../core/widgets/periscope_mark.dart';
 import '../../l10n/l10n.dart';
 import 'app_lock.dart';
 import 'pin_pad.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Covers the whole app, sessions and dialogs included, while [lock] is
 /// locked.
@@ -167,7 +168,7 @@ class _LockScreenState extends State<LockScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(PsIcons.broom),
-        title: Text(l.lockForgotTitle),
+        title: DialogTitle(l.lockForgotTitle),
         content: Text(l.lockForgotBody),
         actions: <Widget>[
           TextButton(

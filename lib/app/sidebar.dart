@@ -140,7 +140,10 @@ class _NavSidebarState extends State<NavSidebar> {
       width: expanded ? sidebarWideWidth : sidebarSlimWidth,
       // What doesn't fit yet, mid-animation, is cut off rather than wrapped.
       clipBehavior: Clip.hardEdge,
+      // On the surface color, as the web console's: it reads as apart from
+      // the page without leaning on its rule.
       decoration: BoxDecoration(
+        color: c.surface,
         border: Border(right: BorderSide(color: c.border)),
       ),
       // Laid out at the width it's heading for, and revealed or covered as

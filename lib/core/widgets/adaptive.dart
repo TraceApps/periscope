@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
+import 'page_parts.dart';
 
 /// The window widths the layouts change at (Material's size classes): a
 /// phone below [medium], an unfolded foldable or an upright tablet below
@@ -338,6 +339,7 @@ double listPaneWidth(
 class AdaptivePage extends StatelessWidget {
   const AdaptivePage({
     required this.children,
+    this.header,
     this.intro,
     this.footer,
     this.minColumnWidth = pageColumnWidth,
@@ -347,6 +349,11 @@ class AdaptivePage extends StatelessWidget {
   });
 
   final List<Widget> children;
+
+  /// The page's [PageHeader], when it's a place of its own (not a page
+  /// under an app bar): the page then has a place's margins, and the
+  /// status bar's room on top.
+  final Widget? header;
   final Widget? intro;
 
   /// Below every column, the width of the page.
@@ -371,19 +378,30 @@ class AdaptivePage extends StatelessWidget {
         final textWidth = splitAt != null && splitAt > 200
             ? math.min(720.0, splitAt - Tk.s5 / 2)
             : 720.0;
-        return _page(splitAt, textWidth);
+        return _page(
+          splitAt,
+          textWidth,
+          header == null
+              ? EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s5, bottomPadding)
+              : pagePadding(
+                  context,
+                  constraints.maxWidth,
+                  bottom: bottomPadding,
+                ),
+        );
       },
     );
   }
 
-  Widget _page(double? splitAt, double textWidth) {
+  Widget _page(double? splitAt, double textWidth, EdgeInsets padding) {
     return Align(
       alignment: Alignment.topLeft,
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s5, bottomPadding),
+        padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            ?header,
             if (intro case final intro?) ...<Widget>[
               Align(
                 alignment: Alignment.topLeft,

@@ -5,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../l10n/l10n.dart';
 import '../../server/periscope_server.dart';
 import '../model/host.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// What leans on [host]: the saved hosts that connect through it (their
 /// jump host), and the saved hosts and server computers ([devices]) woken
@@ -49,7 +50,7 @@ Future<bool> deleteHostAsking(BuildContext context, Host host) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.hostsDeleteTitle(host.label)),
+      title: DialogTitle(l.hostsDeleteTitle(host.label)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

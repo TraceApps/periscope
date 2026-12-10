@@ -726,7 +726,7 @@
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
-    margin-bottom: 20px; }
+    margin-bottom: var(--s3); }
   .back:hover { color: var(--accent); }
   .hero { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; min-width: 0; }
   .title { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; min-width: 0; }

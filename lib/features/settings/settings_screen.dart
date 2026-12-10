@@ -20,6 +20,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
@@ -44,6 +45,7 @@ import '../../l10n/l10n.dart';
 import 'support_screen.dart';
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
+import '../../core/widgets/toast.dart';
 
 /// The version shown before the running one has been read.
 const String _fallbackVersion = '1.0.0';
@@ -168,33 +170,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final c = PsColors.of(context);
         return Scaffold(
           body: SafeArea(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                SizedBox(
-                  // Ending on a foldable's hinge, where it has one.
-                  width: listPaneWidth(context, constraints.maxWidth),
-                  child: _SectionList(
-                    selected: _selected,
-                    onOpen: (s, [h]) => setState(() {
-                      _selected = s;
-                      _highlight = h;
-                      _shown++;
-                    }),
-                    embedded: true,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Tk.s6, Tk.s5, Tk.s6, 0),
+                  child: PageHeader(
+                    title: context.l10n.navSettings,
+                    intro: context.l10n.settingsIntro,
                   ),
                 ),
-                VerticalDivider(width: 1, color: c.border),
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: Tk.move,
-                    child: _Pane(
-                      key: ValueKey<String>('$_selected $_shown'),
-                      child: _SectionBody(
-                        section: _selected,
-                        showTitle: true,
-                        highlight: _highlight,
+                  child: Row(
+                    children: <Widget>[
+                      SizedBox(
+                        // Ending on a foldable's hinge, where it has one.
+                        width: listPaneWidth(context, constraints.maxWidth),
+                        child: _SectionList(
+                          selected: _selected,
+                          onOpen: (s, [h]) => setState(() {
+                            _selected = s;
+                            _highlight = h;
+                            _shown++;
+                          }),
+                          embedded: true,
+                        ),
                       ),
-                    ),
+                      VerticalDivider(width: 1, color: c.border),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: Tk.move,
+                          child: _Pane(
+                            key: ValueKey<String>('$_selected $_shown'),
+                            child: _SectionBody(
+                              section: _selected,
+                              showTitle: true,
+                              highlight: _highlight,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -607,22 +623,17 @@ class _SectionListState extends State<_SectionList> {
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s4, Tk.s3, Tk.s6),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
-          child: Row(
-            children: <Widget>[
-              // On a phone, opened from You: the way back to it.
-              if (PlaceBack.of(context) case final back? when !embedded) ...[
-                BackButton(onPressed: back),
-                const SizedBox(width: Tk.s1),
-              ],
-              Text(
-                l.navSettings,
-                style: embedded ? t.headlineSmall : t.headlineMedium,
-              ),
-            ],
+        // Its header, on a phone (beside the pane, it's across the top).
+        if (!embedded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Tk.s1,
+              MediaQuery.paddingOf(context).top,
+              Tk.s1,
+              0,
+            ),
+            child: PageHeader(title: l.navSettings, intro: l.settingsIntro),
           ),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s3),
           child: TextField(
@@ -1103,9 +1114,7 @@ class _SectionBody extends StatelessWidget {
               if (snap.data != true ||
                   !await LauncherShortcuts.addTile(l.tileDefault)) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(l.settingsTileAddBody)));
+                ScaffoldMessenger.of(context).toast(l.settingsTileAddBody);
               }
             },
           ),
@@ -1555,7 +1564,7 @@ class _SectionBody extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         context.l10n.settingsVersion(appVersion),
-                        style: monoStyle(context, size: 12),
+                        style: t.bodySmall,
                       ),
                       const SizedBox(height: Tk.s1),
                       Text(
@@ -2150,7 +2159,7 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
     final hex = _hexOf(color);
     final l = context.l10n;
     return AlertDialog(
-      title: Text(context.l10n.settingsAccentCustomTitle),
+      title: DialogTitle(context.l10n.settingsAccentCustomTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2191,17 +2200,19 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
               children: <Widget>[
                 Expanded(
                   flex: 5,
-                  child: TextField(
-                    controller: _hex,
-                    maxLength: 7,
-                    autocorrect: false,
-                    style: monoStyle(context, size: 14),
-                    decoration: InputDecoration(
-                      labelText: l.settingsHex,
-                      counterText: '',
-                      hintText: '#RRGGBB',
+                  child: LabeledField(
+                    label: l.settingsHex,
+                    child: TextField(
+                      controller: _hex,
+                      maxLength: 7,
+                      autocorrect: false,
+                      style: monoStyle(context, size: 14),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: '#RRGGBB',
+                      ),
+                      onChanged: _typedHex,
                     ),
-                    onChanged: _typedHex,
                   ),
                 ),
                 const SizedBox(width: Tk.s3),
@@ -2213,16 +2224,16 @@ class _CustomColorDialogState extends State<CustomColorDialog> {
                   if (i > 0) const SizedBox(width: Tk.s2),
                   Expanded(
                     flex: 3,
-                    child: TextField(
-                      controller: _rgb[i],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      maxLength: 3,
-                      decoration: InputDecoration(
-                        labelText: i == 0 ? '${l.settingsRgb} $name' : name,
-                        counterText: '',
+                    child: LabeledField(
+                      label: i == 0 ? '${l.settingsRgb} $name' : name,
+                      child: TextField(
+                        controller: _rgb[i],
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        maxLength: 3,
+                        decoration: InputDecoration(counterText: ''),
+                        onChanged: (v) => _typedChannel(i, v),
                       ),
-                      onChanged: (v) => _typedChannel(i, v),
                     ),
                   ),
                 ],

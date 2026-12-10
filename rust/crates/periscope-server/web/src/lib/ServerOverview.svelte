@@ -74,7 +74,7 @@
   /* Across both of the page's columns: it's the whole tab. */
   .card { column-span: all; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-body); color: var(--text-2); }
-  .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text); }
+  .version { font-size: var(--fs-meta); color: var(--text); }
   .verdict { display: flex; align-items: center; gap: 10px; font-size: var(--fs-name); font-weight: 600; color: var(--online); }
   .verdict.needs { color: var(--accent); }
   ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-md); }

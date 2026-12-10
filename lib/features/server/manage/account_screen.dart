@@ -10,10 +10,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -26,6 +26,7 @@ import '../sso_flow.dart';
 import '../server_settings.dart';
 import 'manage_common.dart';
 import 'signed_in.dart';
+import '../../../core/widgets/toast.dart';
 
 class _Account {
   const _Account(this.me, this.sso, this.sessions);
@@ -132,18 +133,10 @@ class _AccountScreenState extends State<AccountScreen>
     await attempt(context, () async {
       if (session == null) {
         final r = await _server.api('DELETE', '/me/sessions') as Map;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              l.accountDevicesEnded((r['ended'] as num?)?.toInt() ?? 0),
-            ),
-          ),
-        );
+        messenger.toast(l.accountDevicesEnded((r['ended'] as num?)?.toInt() ?? 0));
       } else {
         await _server.api('DELETE', '/me/sessions/${session['id']}');
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.accountDeviceEnded(name))),
-        );
+        messenger.toast(l.accountDeviceEnded(name));
       }
     });
     await reload();
@@ -184,7 +177,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (png == null) {
       setState(() => _photoBusy = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.accountPhotoUnreadable)));
+          .toast(l.accountPhotoUnreadable, error: true);
       return;
     }
     final picture = png;
@@ -354,15 +347,9 @@ class _AccountScreenState extends State<AccountScreen>
       builder: (_) => _ChangePassword(_server),
     );
     if (signedOut != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            signedOut
+      ScaffoldMessenger.of(context).toast(signedOut
                 ? l.accountPasswordChanged
-                : l.accountPasswordChangedAlone,
-          ),
-        ),
-      );
+                : l.accountPasswordChangedAlone);
     }
   }
 
@@ -394,7 +381,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (signedOut == null || !mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(l.accountPasswordSetDone)));
+    ).toast(l.accountPasswordSetDone);
     await reload();
   }
 
@@ -475,7 +462,7 @@ class _AccountScreenState extends State<AccountScreen>
   Future<void> _showCodes(List<String> codes) => showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(ctx.l10n.accountRecoveryTitle),
+      title: DialogTitle(ctx.l10n.accountRecoveryTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -593,7 +580,7 @@ class _AccountScreenState extends State<AccountScreen>
     if (!added || !mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(l.accountSignInAdded(name))));
+    ).toast(l.accountSignInAdded(name));
     await reload();
   }
 
@@ -632,21 +619,26 @@ class _AccountScreenState extends State<AccountScreen>
     // You on this server: its groups first (they need nothing loaded), then
     // your profile and sign-in, then Sign Out.
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageAccount),
-      ),
       body: server == null
           ? const SizedBox.shrink()
           : ListenableBuilder(
               listenable: server,
               builder: (context, _) => AdaptivePage(
+                header: PageHeader(
+                  title: l.manageAccount,
+                  intro: server.role == 'admin'
+                      ? l.accountIntroAdmin(server.username ?? '')
+                      : l.accountIntroMember(server.username ?? ''),
+                ),
                 children: <Widget>[
                   ...serverAccountGroups(context, server),
                   if (a == null)
-                    LoadState(
-                      error: loadError,
-                      onRetry: () => unawaited(reload()),
+                    FullWidth(
+                      child: LoadState(
+                        error: loadError,
+                        padded: false,
+                        onRetry: () => unawaited(reload()),
+                      ),
                     )
                   else
                     ..._groups(l, a),
@@ -935,9 +927,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(
-        widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange,
-      ),
+      title: DialogTitle(widget.first ? l.accountPasswordSetTitle : l.accountPasswordChange),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1080,7 +1070,7 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
     final l = context.l10n;
     final setup = _setup;
     return AlertDialog(
-      title: Text(l.accountTwoStepSetup),
+      title: DialogTitle(l.accountTwoStepSetup),
       content: DialogWidth(
         child: setup == null
             ? Padding(
@@ -1139,18 +1129,17 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
                       style: monoStyle(context, size: 14),
                     ),
                     const SizedBox(height: Tk.s3),
-                    TextField(
+                    LabeledField(label: l.serverTwoStepCode, child: TextField(
                       controller: _code,
                       autofocus: true,
                       enabled: !_busy,
                       keyboardType: TextInputType.number,
                       autofillHints: const <String>[AutofillHints.oneTimeCode],
                       decoration: InputDecoration(
-                        labelText: l.serverTwoStepCode,
                         hintText: '123456',
                       ),
                       onSubmitted: (_) => unawaited(_confirm()),
-                    ),
+                    )),
                     if (_error != null) ...<Widget>[
                       const SizedBox(height: Tk.s3),
                       Text(

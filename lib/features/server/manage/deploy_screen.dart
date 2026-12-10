@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
@@ -16,6 +16,8 @@ import '../../files/downloads.dart' show formatBytes;
 import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
 /// the button that brings them up), and the deploy keys scripts use to add
@@ -52,13 +54,8 @@ class _DeployScreenState extends State<DeployScreen>
           ) as Map;
         }) &&
         mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l.deployUpdateSent((sent?['sent'] as num?)?.toInt() ?? 0),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .toast(l.deployUpdateSent((sent?['sent'] as num?)?.toInt() ?? 0));
       await reload();
     }
   }
@@ -95,19 +92,20 @@ class _DeployScreenState extends State<DeployScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageDeploy),
+      body: AdaptivePage(
+        header: PageHeader(title: l.manageDeploy, intro: l.deployIntro),
+        children: data == null
+            ? <Widget>[
+                FullWidth(
+                  child: LoadState(
+                    error: loadError,
+                    padded: false,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ),
+              ]
+            : _groups(l),
       ),
-      body: data == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(
-              intro: Text(
-                l.deployIntro,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              children: _groups(l),
-            ),
     );
   }
 
@@ -361,7 +359,7 @@ class _NewKeyState extends State<_NewKey> {
     final l = context.l10n;
     final made = _made;
     return AlertDialog(
-      title: Text(made == null ? l.deployKeyNew : l.deployKeyReady),
+      title: DialogTitle(made == null ? l.deployKeyNew : l.deployKeyReady),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -369,51 +367,54 @@ class _NewKeyState extends State<_NewKey> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               if (made == null) ...<Widget>[
-                TextField(
-                  controller: _name,
-                  autofocus: true,
-                  maxLength: 60,
-                  decoration: InputDecoration(labelText: l.deployKeyName),
-                ),
-                TextField(
-                  controller: _group,
-                  maxLength: 40,
-                  decoration: InputDecoration(labelText: l.deployKeyGroup),
-                ),
-                const SizedBox(height: Tk.s2),
-                SegmentedButton<String>(
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'unattended',
-                      label: Text(l.deviceAccessNow),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'ask',
-                      label: Text(l.deviceAccessAsk),
-                    ),
-                  ],
-                  selected: <String>{_access},
-                  onSelectionChanged: (v) => setState(() => _access = v.first),
-                ),
-                const SizedBox(height: Tk.s3),
-                TextField(
-                  controller: _uses,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: l.deployKeyMaxUses,
-                    hintText: l.shareLinkAnyNumber,
+                LabeledField(
+                  label: l.deployKeyName,
+                  child: TextField(
+                    controller: _name,
+                    autofocus: true,
+                    maxLength: 60,
+                    decoration: InputDecoration(),
                   ),
                 ),
-                PsSelect<int>(
-                  value: _days ?? 0,
-                  decoration: InputDecoration(labelText: l.deployKeyWorksFor),
-                  options: <(int, String)>[
-                    (1, l.deployKeyDaysOption(1)),
-                    (7, l.deployKeyDaysOption(7)),
-                    (30, l.deployKeyDaysOption(30)),
-                    (0, l.deployKeyUntilOff),
+                LabeledField(
+                  label: l.deployKeyGroup,
+                  child: TextField(
+                    controller: _group,
+                    maxLength: 40,
+                    decoration: InputDecoration(),
+                  ),
+                ),
+                const SizedBox(height: Tk.s2),
+                PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('unattended', l.deviceAccessNow),
+                    PillOption<String>('ask', l.deviceAccessAsk),
                   ],
-                  onChanged: (v) => setState(() => _days = v == 0 ? null : v),
+                  value: _access,
+                  onChanged: (v) => setState(() => _access = v),
+                ),
+                const SizedBox(height: Tk.s3),
+                LabeledField(
+                  label: l.deployKeyMaxUses,
+                  child: TextField(
+                    controller: _uses,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(hintText: l.shareLinkAnyNumber),
+                  ),
+                ),
+                LabeledField(
+                  label: l.deployKeyWorksFor,
+                  child: PsSelect<int>(
+                    value: _days ?? 0,
+                    decoration: InputDecoration(),
+                    options: <(int, String)>[
+                      (1, l.deployKeyDaysOption(1)),
+                      (7, l.deployKeyDaysOption(7)),
+                      (30, l.deployKeyDaysOption(30)),
+                      (0, l.deployKeyUntilOff),
+                    ],
+                    onChanged: (v) => setState(() => _days = v == 0 ? null : v),
+                  ),
                 ),
               ] else ...<Widget>[
                 Text(

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../server/manage/manage_common.dart';
@@ -166,20 +167,32 @@ class _SessionsOverviewState extends State<SessionsOverview> {
     };
 
     final page = AdaptivePage(
+      header: widget.title
+          ? PageHeader(
+              title: l.navSessions,
+              intro: server == null
+                  ? null
+                  : admin
+                  ? l.sessionsIntroAdmin
+                  : l.sessionsIntroMember,
+            )
+          : null,
       children: <Widget>[
         SettingsGroup(
           title: l.sessionsYours,
-          children: <Widget>[
-            if (mine.isEmpty)
-              SettingsRow(
-                icon: PsIcons.stack,
-                title: l.sessionsNothingOpen,
-                subtitle: l.sessionsNothingOpenBody,
-                trailing: TextButton(
-                  onPressed: widget.onShowHosts,
-                  child: Text(l.sessionsGoToHosts),
-                ),
+          empty: EmptyCard(
+            compact: true,
+            icon: PsIcons.stack,
+            title: l.sessionsNothingOpen,
+            body: l.sessionsNothingOpenBody,
+            actions: <Widget>[
+              FilledButton(
+                onPressed: widget.onShowHosts,
+                child: Text(l.sessionsGoToHosts),
               ),
+            ],
+          ),
+          children: <Widget>[
             for (final s in mine)
               SettingsRow(
                 icon: _icon(s.kind),
@@ -246,9 +259,6 @@ class _SessionsOverviewState extends State<SessionsOverview> {
       ],
     );
     if (!widget.title) return Material(color: c.canvas, child: page);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.navSessions)),
-      body: page,
-    );
+    return Scaffold(body: page);
   }
 }

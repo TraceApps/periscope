@@ -15,6 +15,7 @@ import '../server/manage/agent_logs.dart';
 import '../server/manage/log_screen.dart';
 import '../server/manage/manage_common.dart';
 import '../settings/settings_screen.dart';
+import '../../core/widgets/toast.dart';
 
 /// Keeps the Rust core's detail level in step with the setting.
 void applyDiagnosticLogging(bool on) {
@@ -184,6 +185,6 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     if (!go || !mounted) return;
     Diagnostics.instance.clear();
     setState(() {});
-    messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsCleared)));
+    messenger.toast(l.diagnosticsCleared);
   }
 }

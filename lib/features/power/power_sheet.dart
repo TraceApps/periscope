@@ -20,6 +20,8 @@ import '../wake/wake_job.dart' show computerWakeAddress;
 import 'power.dart';
 import '../hosts/model/same_machine.dart';
 import '../server/same_computer.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -119,9 +121,7 @@ Future<PowerAction?> showPower(
   if (running == null) return null;
   final tried = await running;
   if (tried.failure case final failure? when stable.mounted) {
-    ScaffoldMessenger.of(stable)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(failure)));
+    ScaffoldMessenger.of(stable).toast(failure, error: true);
   }
   return tried.done ? attempt.action : null;
 }
@@ -615,11 +615,9 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(
-        a == PowerAction.restart
+      title: DialogTitle(a == PowerAction.restart
             ? l.powerRestartTitle(host.label)
-            : l.powerShutDownTitle(host.label),
-      ),
+            : l.powerShutDownTitle(host.label)),
       content: Text(l.powerConfirmBody),
       actions: <Widget>[
         TextButton(
@@ -652,9 +650,7 @@ Future<_Tried> _run(BuildContext context, Host host, PowerAction a, TrustedKey k
   final route = powerRouteFor(scope.hosts.hosts, host, key: key);
   if (route == null) return backedOut;
 
-  void finish(String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void finish(String message) => messenger.toast(message);
 
   final client = await openSshClient(context, route);
   if (client == null) {
@@ -772,9 +768,7 @@ Future<_Tried> _runThroughAgent(
   final l = context.l10n;
   final server = scope.server;
   if (server == null) return (done: false, failure: null);
-  void finish(String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void finish(String message) => messenger.toast(message);
   final Object? answer;
   try {
     answer = await server.api(

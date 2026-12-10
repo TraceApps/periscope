@@ -8,6 +8,7 @@ import '../features/help/get_help_screen.dart';
 
 import '../core/theme/tokens.dart';
 import '../core/widgets/adaptive.dart';
+import '../core/widgets/page_parts.dart';
 import '../core/widgets/settings_widgets.dart';
 import '../features/server/server_settings.dart';
 import '../l10n/l10n.dart';
@@ -34,43 +35,47 @@ class YouScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
     final server = AppScope.of(context).server;
     final signedIn = server?.signedIn ?? false;
     final name = signedIn
         ? (server!.accountName ?? server.username ?? '')
         : l.navYou;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.navYou)),
-      body: AdaptivePage(
-        children: <Widget>[
-          if (signedIn)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s4),
-              child: Row(
-                children: <Widget>[
-                  PersonAvatar(
-                    name: name,
-                    id: server?.accountId,
-                    picture: server?.accountPicture,
-                    radius: 24,
+    // Who you are, as the web console's You: your photo, your name as the
+    // page's title and your role under it.
+    final header = signedIn
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: Tk.s5),
+            child: Row(
+              children: <Widget>[
+                PersonAvatar(
+                  name: name,
+                  id: server?.accountId,
+                  picture: server?.accountPicture,
+                  radius: 28,
+                ),
+                const SizedBox(width: Tk.s4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(name, style: TypeRoles.page.style(c.textPrimary)),
+                      Text(
+                        server!.role == 'admin'
+                            ? l.peopleRoleAdmin
+                            : l.peopleRoleMember,
+                        style: TypeRoles.body.style(c.textSecondary),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: Tk.s3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(name, style: t.titleLarge),
-                        Text(
-                          server!.title,
-                          style: t.bodyMedium?.copyWith(color: c.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+          )
+        : PageHeader(title: l.navYou);
+    return Scaffold(
+      body: AdaptivePage(
+        header: header,
+        children: <Widget>[
           SettingsGroup(
             children: <Widget>[
               SettingsLink(

@@ -14,6 +14,8 @@ import '../server/manage/ping_view.dart';
 import 'wake_and_wait.dart';
 import 'wake_job.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Wakes [host] and waits for it, showing progress, to connect once it's
 /// up.
@@ -80,7 +82,9 @@ Future<bool> confirmWake(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(thenConnect ? l.hostsWakeAndConnectTitle : l.hostsWakeTitle),
+      title: DialogTitle(
+        thenConnect ? l.hostsWakeAndConnectTitle : l.hostsWakeTitle,
+      ),
       content: Text(
         thenConnect ? l.hostsWakeAndConnectBody(label) : l.hostsWakeBody(label),
       ),
@@ -411,9 +415,7 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
                     await Clipboard.setData(
                       ClipboardData(text: '${lines.join('\n')}\n'),
                     );
-                    messenger?.showSnackBar(
-                      SnackBar(content: Text(l.wakeDetailsCopied)),
-                    );
+                    messenger?.toast(l.wakeDetailsCopied);
                   },
                   icon: const Icon(PsIcons.copy, size: 16),
                   label: Text(l.wakeDetailsCopy),

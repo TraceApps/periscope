@@ -1,6 +1,7 @@
 <!-- What happened on the server (admins): newest first, a day at a time,
      narrowed to one kind of thing or to a name. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import { clock, span, dayHeading } from '../lib/time.js';
@@ -129,10 +130,7 @@
   });
 </script>
 
-<div class="head">
-  <h1>{t('manageActivity')}</h1>
-  <p class="muted">{t('activityIntro')}</p>
-</div>
+<PageHead title={t('manageActivity')} intro={t('activityIntro')} />
 
 <div class="tools">
   <label class="search">
@@ -158,6 +156,9 @@
 {:else if events && !events.length}
   <Empty compact icon={query || filter !== 'all' ? 'magnifying-glass' : 'clock-counter-clockwise'} title={query || filter !== 'all' ? t('activityNoMatchTitle') : t('activityEmptyTitle')}>
     {query || filter !== 'all' ? t('activityNoMatchBody') : t('activityEmptyBody')}
+    {#snippet action()}
+      {#if query || filter !== 'all'}<button class="button" type="button" onclick={() => { query = ''; filter = 'all'; }}>{t('hostsClearFilters')}</button>{/if}
+    {/snippet}
   </Empty>
 {/if}
 
@@ -202,7 +203,6 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .refetch { height: 2px; margin: -16px 0 var(--s4); border-radius: 2px; overflow: hidden;
     background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .refetch::after { content: ''; display: block; height: 100%; width: 40%; border-radius: 2px;

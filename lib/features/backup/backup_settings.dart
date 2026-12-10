@@ -28,6 +28,8 @@ import 'sync_service.dart';
 import 'host_mirror.dart';
 import 'mirror_history.dart';
 import 'recovery_key.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -88,7 +90,7 @@ Future<void> offerServerRestore(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
-      title: Text(l.syncOfferTitle),
+      title: DialogTitle(l.syncOfferTitle),
       content: Text(
         l.syncOfferBody(
           latest.device,
@@ -135,7 +137,7 @@ Future<void> offerWebHosts(BuildContext context) async {
   final yes = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.syncWebOfferTitle),
+      title: DialogTitle(l.syncWebOfferTitle),
       content: Text(l.syncWebOfferBody),
       actions: <Widget>[
         TextButton(
@@ -391,7 +393,7 @@ class BackupSettings extends StatelessWidget {
       return codec.encode(backup, choice.password);
     });
     if (bytes == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
+      messenger.toast(l.backupFailed, error: true);
       return;
     }
 
@@ -406,9 +408,9 @@ class BackupSettings extends StatelessWidget {
         extension: 'periscope',
       );
       if (saved == null) return;
-      messenger.showSnackBar(SnackBar(content: Text(l.backupSaved(saved))));
+      messenger.toast(l.backupSaved(saved));
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
+      messenger.toast(l.backupFailed, error: true);
     }
   }
 
@@ -431,15 +433,9 @@ class BackupSettings extends StatelessWidget {
     if (sync != null && scope.settings.syncAuto) {
       await sync.syncNow();
       final why = sync.error;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            why != null
+      messenger.toast(why != null
                 ? l.syncStatusFailed(why)
-                : l.syncBackedUp(scope.settings.syncVersion),
-          ),
-        ),
-      );
+                : l.syncBackedUp(scope.settings.syncVersion), error: why != null);
       return;
     }
     final remembered = await scope.vault.secret(_syncSecret);
@@ -447,11 +443,11 @@ class BackupSettings extends StatelessWidget {
     try {
       status = await server.syncStatus();
     } on ServerException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.toast(e.message, error: true);
       return;
     }
     if (status == null) {
-      messenger.showSnackBar(SnackBar(content: Text(l.syncOff)));
+      messenger.toast(l.syncOff);
       return;
     }
     if (!context.mounted) return;
@@ -485,11 +481,11 @@ class BackupSettings extends StatelessWidget {
         if (e.problem == BackupProblem.wrongPassword) {
           await _explain(context, l.syncBackUp, l.syncBackUpNotOpened);
         } else {
-          messenger.showSnackBar(SnackBar(content: Text(l.syncDamaged)));
+          messenger.toast(l.syncDamaged, error: true);
         }
         return;
       } on ServerException catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        messenger.toast(e.message, error: true);
         return;
       }
       if (!context.mounted) return;
@@ -520,7 +516,7 @@ class BackupSettings extends StatelessWidget {
       );
     });
     if (sealed == null || !context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
+      messenger.toast(l.backupFailed, error: true);
       return;
     }
     var base = latest?.version ?? 0;
@@ -539,9 +535,7 @@ class BackupSettings extends StatelessWidget {
         await sync?.rememberPushed(sealed, version, status);
         await scope.hosts.forgetRemoved(removedHere);
         if (sync == null) await scope.settings.setSyncVersion(version);
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.syncBackedUp(version))),
-        );
+        messenger.toast(l.syncBackedUp(version));
         return;
       } on SyncConflict catch (c) {
         if (!context.mounted) return;
@@ -549,7 +543,7 @@ class BackupSettings extends StatelessWidget {
         final overwrite = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(l.syncConflictTitle),
+            title: DialogTitle(l.syncConflictTitle),
             content: Text(
               l.syncConflictBody(
                 latest?.device ?? '',
@@ -575,12 +569,10 @@ class BackupSettings extends StatelessWidget {
         // the kept versions).
         base = latest?.version ?? 0;
       } on SyncDeletedElsewhere {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.syncDeletedElsewhere)),
-        );
+        messenger.toast(l.syncDeletedElsewhere);
         return;
       } on ServerException catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        messenger.toast(e.message, error: true);
         return;
       }
     }
@@ -618,13 +610,7 @@ class BackupSettings extends StatelessWidget {
         }
       },
     );
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          failed == null ? l.syncPassphraseChangedHere : '$failed',
-        ),
-      ),
-    );
+    messenger.toast(failed == null ? l.syncPassphraseChangedHere : '$failed', error: failed != null);
   }
 
   Future<void> _serverAuto(BuildContext context, bool on) =>
@@ -642,7 +628,7 @@ class BackupSettings extends StatelessWidget {
     try {
       status = await server.syncStatus();
     } on ServerException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.toast(e.message, error: true);
       return;
     }
     if (!context.mounted) return;
@@ -659,7 +645,7 @@ class BackupSettings extends StatelessWidget {
     try {
       data = await server.syncPull(version.version);
     } on ServerException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.toast(e.message, error: true);
       return;
     }
     if (!context.mounted) return;
@@ -698,13 +684,7 @@ class BackupSettings extends StatelessWidget {
       await scope.settings.setSyncVersion(version.version);
       return true;
     });
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          done == true ? l.backupRestored(backup.hosts.length) : l.backupFailed,
-        ),
-      ),
-    );
+    messenger.toast(done == true ? l.backupRestored(backup.hosts.length) : l.backupFailed, error: done != true);
   }
 
   Future<void> _serverDelete(
@@ -717,7 +697,7 @@ class BackupSettings extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.syncDelete),
+        title: DialogTitle(l.syncDelete),
         content: Text(l.syncDeleteSure),
         actions: <Widget>[
           TextButton(
@@ -741,9 +721,9 @@ class BackupSettings extends StatelessWidget {
       await scope.settings.setSyncVersion(0);
       await scope.settings.setSyncMark(mark);
       await scope.vault.setSecret(_syncSecret, null);
-      messenger.showSnackBar(SnackBar(content: Text(l.syncDeleted)));
+      messenger.toast(l.syncDeleted);
     } on ServerException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.toast(e.message, error: true);
     }
   }
 
@@ -786,13 +766,7 @@ class BackupSettings extends StatelessWidget {
       );
       return true;
     });
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          done == true ? l.backupRestored(backup.hosts.length) : l.backupFailed,
-        ),
-      ),
-    );
+    messenger.toast(done == true ? l.backupRestored(backup.hosts.length) : l.backupFailed, error: done != true);
   }
 
   Future<void> _explain(BuildContext context, String title, String body) =>
@@ -928,7 +902,7 @@ class _BackupDialogState extends State<_BackupDialog> {
         _confirm.text.isNotEmpty && _password.text != _confirm.text;
     return AlertDialog(
       icon: const Icon(PsIcons.archive),
-      title: Text(widget.title ?? l.backupCreate),
+      title: DialogTitle(widget.title ?? l.backupCreate),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1077,7 +1051,7 @@ class _ChangePassphraseDialogState extends State<_ChangePassphraseDialog> {
     final mismatch = _confirm.text.isNotEmpty && _next.text != _confirm.text;
     return AlertDialog(
       icon: const Icon(PsIcons.keyhole),
-      title: Text(l.syncChangePassphrase),
+      title: DialogTitle(l.syncChangePassphrase),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1217,7 +1191,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
               );
               if (saved != null && context.mounted) {
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(l.bkSaved(saved))));
+                    .toast(l.bkSaved(saved));
               }
             },
             child: Text(l.syncKeySave),
@@ -1227,7 +1201,7 @@ class _SyncKeyDialogState extends State<_SyncKeyDialog> {
               await Clipboard.setData(ClipboardData(text: key));
               if (context.mounted) {
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(l.syncKeyCopied)));
+                    .toast(l.syncKeyCopied);
               }
             },
             child: Text(l.syncKeyCopy),
@@ -1304,7 +1278,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     final l = context.l10n;
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
-      title: Text(l.backupOpenTitle),
+      title: DialogTitle(l.backupOpenTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1386,7 +1360,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     ];
     return AlertDialog(
       icon: const Icon(PsIcons.boxArrowUp),
-      title: Text(l.backupRestore),
+      title: DialogTitle(l.backupRestore),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -1476,7 +1450,7 @@ class _VersionsDialogState extends State<_VersionsDialog> {
     final when = DateFormat.yMMMd().add_jm();
     return AlertDialog(
       icon: const Icon(PsIcons.cloudArrowDown),
-      title: Text(l.syncRestore),
+      title: DialogTitle(l.syncRestore),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: RadioGroup<int>(

@@ -12,9 +12,11 @@ import '../../../core/format.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../../../core/widgets/toast.dart';
 import '../server_settings.dart' show showServerSignIn;
 
 /// Runs [action] and says what happened: [done] as a note when it worked, the
@@ -28,11 +30,11 @@ Future<bool> attempt(
   try {
     await action();
     if (done != null) {
-      messenger?.showSnackBar(SnackBar(content: Text(done)));
+      messenger?.toast(done);
     }
     return true;
   } on ServerException catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+    messenger?.toast(e.message, error: true);
     return false;
   }
 }
@@ -111,7 +113,7 @@ class _AskTextState extends State<_AskText> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -121,17 +123,17 @@ class _AskTextState extends State<_AskText> {
               Text(widget.body!),
               const SizedBox(height: Tk.s4),
             ],
-            TextField(
+            LabeledField(label: widget.label, child: TextField(
               controller: _text,
               autofocus: true,
               autocorrect: false,
               maxLength: widget.maxLength,
               maxLines: widget.maxLines,
               keyboardType: widget.keyboard,
-              decoration: InputDecoration(labelText: widget.label),
+              decoration: InputDecoration(),
               onChanged: (_) => setState(() {}),
               onSubmitted: widget.maxLines == 1 ? (_) => _submit() : null,
-            ),
+            )),
           ],
         ),
       ),
@@ -196,7 +198,7 @@ class _AskPasswordState extends State<_AskPassword> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.title),
+      title: DialogTitle(widget.title),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -242,7 +244,7 @@ Future<bool> confirmAction(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: DialogTitle(title),
       content: Text(body),
       actions: <Widget>[
         TextButton(
@@ -265,7 +267,7 @@ Future<void> copyText(BuildContext context, String text) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (context.mounted) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.l10n.manageCopied)));
+        .toast(context.l10n.manageCopied);
   }
 }
 
@@ -311,45 +313,33 @@ String clockText(BuildContext context, int unix) =>
     DateFormat.jm(Localizations.localeOf(context).toString())
         .format(DateTime.fromMillisecondsSinceEpoch(unix * 1000));
 
-/// A list's state while it loads: a spinner, or the reason it didn't with a
-/// way to try again.
+/// A list's state while it loads: "Loading…" with a spinner, or a banner
+/// with why it didn't and Try Again, where the content goes: at the top,
+/// under the page's header and filters, which stay (as the web console's),
+/// so nothing jumps when it arrives. [padded]: on a page of its own, with a
+/// page's margins; false inside a page that has them.
 class LoadState extends StatelessWidget {
-  const LoadState({required this.error, required this.onRetry, super.key});
+  const LoadState({
+    required this.error,
+    required this.onRetry,
+    this.padded = true,
+    super.key,
+  });
   final String? error;
   final VoidCallback onRetry;
+  final bool padded;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    if (error == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    // The session is over: a way to sign in again, not just to retry.
-    final server = AppScope.of(context).server;
-    final again = server != null && server.needsSignIn ? server : null;
-    return Center(
+    final state = error == null
+        ? const PageLoading()
+        : LoadErrorBanner(error: error!, onRetry: onRetry);
+    if (!padded) return state;
+    return Align(
+      alignment: Alignment.topLeft,
       child: Padding(
-        padding: const EdgeInsets.all(Tk.s5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              l.manageLoadFailed(error!),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            const SizedBox(height: Tk.s3),
-            if (again != null)
-              FilledButton(
-                onPressed: () async {
-                  if (await showServerSignIn(context, again)) onRetry();
-                },
-                child: Text(l.serverSignInAgain),
-              )
-            else
-              OutlinedButton(onPressed: onRetry, child: Text(l.manageTryAgain)),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s5, 0),
+        child: state,
       ),
     );
   }
@@ -385,24 +375,17 @@ class LoadErrorBanner extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(Tk.radius),
         ),
-        child: Wrap(
-          spacing: Tk.s3,
-          runSpacing: Tk.s2,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        child: Row(
           children: <Widget>[
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(PsIcons.warningCircle, size: 20, color: c.danger),
-                const SizedBox(width: Tk.s3),
-                Flexible(
-                  child: Text(
-                    l.manageLoadFailed(error),
-                    style: TextStyle(color: c.danger),
-                  ),
-                ),
-              ],
+            Icon(PsIcons.warningCircle, size: 20, color: c.danger),
+            const SizedBox(width: Tk.s3),
+            Expanded(
+              child: Text(
+                l.manageLoadFailed(error),
+                style: TypeRoles.body.style(c.danger),
+              ),
             ),
+            const SizedBox(width: Tk.s3),
             if (again != null)
               FilledButton(
                 onPressed: () async {

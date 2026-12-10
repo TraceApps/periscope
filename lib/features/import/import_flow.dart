@@ -17,6 +17,8 @@ import '../vault/vault.dart';
 import '../keys/key_store.dart';
 import '../lock/app_lock.dart';
 import 'importers.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Picks `.rdp` files, Remmina profiles, an aRDP export or a Periscope host
 /// list, and offers what they hold for import.
@@ -120,9 +122,7 @@ Future<void> importFromSshConfig(BuildContext context) async {
   try {
     text = decodeText(await file.readAsBytes());
   } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(l.importCouldntRead(file.path, '$e'))),
-    );
+    messenger.toast(l.importCouldntRead(file.path, '$e'), error: true);
     return;
   }
   final skipped = <String>[];
@@ -132,9 +132,7 @@ Future<void> importFromSshConfig(BuildContext context) async {
   );
   if (!context.mounted) return;
   if (skipped.isNotEmpty) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(l.importSkippedFiles(skipped.join(', ')))),
-    );
+    messenger.toast(l.importSkippedFiles(skipped.join(', ')));
   }
   if (hosts.isEmpty) {
     await importFromBytes(context, const <(String, Uint8List)>[]);
@@ -420,15 +418,11 @@ Future<void> showImportPreview(
         scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
     await scope.hosts.update(latest.copyWith(wakeViaId: waker.id));
   }
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(
-        unkept == 0
-            ? l.importDone(chosen.length)
-            : '${l.importDone(chosen.length)}\n'
-                  '${l.importPasswordsNotKept(unkept, l.keychainUnavailableWhy)}',
-      ),
-    ),
+  messenger.toast(
+    unkept == 0
+        ? l.importDone(chosen.length)
+        : '${l.importDone(chosen.length)}\n'
+              '${l.importPasswordsNotKept(unkept, l.keychainUnavailableWhy)}',
   );
 }
 
@@ -497,7 +491,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     final passwords = widget.found.any((h) => h.password != null);
     return AlertDialog(
       icon: const Icon(PsIcons.trayArrowDown),
-      title: Text(l.importTitle),
+      title: DialogTitle(l.importTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -12,6 +12,7 @@ import '../../core/widgets/periscope_mark.dart';
 import '../files/downloads.dart' show formatBytes;
 import '../../l10n/l10n.dart';
 import 'help_session.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Opens Get Help: this phone shared with someone helping. [link]: from a
 /// server's /help page (periscope://help?link=...), straight to who it's from.
@@ -146,7 +147,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
         builder: (ctx) {
           _askContext = ctx;
           return AlertDialog(
-            title: Text(l.getHelpAskTitle(by)),
+            title: DialogTitle(l.getHelpAskTitle(by)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,23 +256,23 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     return <Widget>[
       Text(l.getHelpIntro, style: t.bodyLarge?.copyWith(color: c.textSecondary)),
       const SizedBox(height: Tk.s5),
-      TextField(
+      LabeledField(label: l.helpCodeField, child: TextField(
         controller: _code,
         keyboardType: TextInputType.number,
         autofocus: true,
         inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')), LengthLimitingTextInputFormatter(11)],
         style: monoStyle(context, size: 22).copyWith(letterSpacing: 3),
-        decoration: InputDecoration(labelText: l.helpCodeField, hintText: '000 000 000'),
+        decoration: InputDecoration(hintText: '000 000 000'),
         textInputAction: TextInputAction.next,
-      ),
+      )),
       const SizedBox(height: Tk.s3),
-      TextField(
+      LabeledField(label: l.getHelpServer, child: TextField(
         controller: _server,
         keyboardType: TextInputType.url,
         autocorrect: false,
-        decoration: InputDecoration(labelText: l.getHelpServer, hintText: l.getHelpServerHint),
+        decoration: InputDecoration(hintText: l.getHelpServerHint),
         onSubmitted: (_) => go(),
-      ),
+      )),
       _error(context),
       const SizedBox(height: Tk.s4),
       Align(

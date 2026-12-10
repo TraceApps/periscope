@@ -31,6 +31,8 @@ import '../../../core/widgets/ps_select.dart';
 import '../../server/manage/computer_bulk.dart';
 import '../../server/manage/manage_common.dart' show confirmAction;
 import '../../vault/vault.dart';
+import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -288,7 +290,7 @@ class _HostEditorState extends State<_HostEditor> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(l.editorDiscardTitle),
+          title: DialogTitle(l.editorDiscardTitle),
           content: Text(l.editorDiscardBody),
           actions: <Widget>[
             TextButton(
@@ -538,11 +540,7 @@ class _HostEditorState extends State<_HostEditor> {
       await keep(() => scope.vault.setGatewayPassword(id, _gatewayPassword.text));
     }
     if (lost) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l.savedWithoutPassword(label, l.keychainUnavailableWhy)),
-        ),
-      );
+      messenger.toast(l.savedWithoutPassword(label, l.keychainUnavailableWhy), error: true);
     }
 
     if (mounted) Navigator.of(context).pop(true);
@@ -746,24 +744,23 @@ class _HostEditorState extends State<_HostEditor> {
           ),
 
       _Section(title: l.editorSectionConnection),
-      TextFormField(
+      LabeledField(label: l.editorName, child: TextFormField(
         controller: _label,
         autofocus: !_isEdit && widget.template == null,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         decoration: InputDecoration(
-          labelText: l.editorName,
           hintText: l.editorNameHint,
         ),
         validator: required,
-      ),
+      )),
       const SizedBox(height: Tk.s3),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
             flex: 3,
-            child: TextFormField(
+            child: LabeledField(label: l.editorAddress, child: TextFormField(
               controller: _address,
               focusNode: _addressFocus,
               // Pasted whole ("jay@desk.lan:2222", "ssh://desk.lan"): into
@@ -778,15 +775,14 @@ class _HostEditorState extends State<_HostEditor> {
               autocorrect: false,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: l.editorAddress,
                 hintText: '192.168.1.20',
               ),
               validator: required,
-            ),
+            )),
           ),
           const SizedBox(width: Tk.s2),
           Expanded(
-            child: TextFormField(
+            child: LabeledField(label: l.editorPort, child: TextFormField(
               controller: _port,
               onChanged: (_) => _portTouched = true,
               keyboardType: TextInputType.number,
@@ -795,7 +791,7 @@ class _HostEditorState extends State<_HostEditor> {
                 FilteringTextInputFormatter.digitsOnly,
               ],
               style: mono,
-              decoration: InputDecoration(labelText: l.editorPort),
+              decoration: InputDecoration(),
               validator: (v) {
                 final n = int.tryParse(v ?? '');
                 if (n == null || n < 1 || n > 65535) {
@@ -803,7 +799,7 @@ class _HostEditorState extends State<_HostEditor> {
                 }
                 return null;
               },
-            ),
+            )),
           ),
         ],
       ),
@@ -811,19 +807,18 @@ class _HostEditorState extends State<_HostEditor> {
       // a username, and the field says so.
       if (!agent) ...<Widget>[
         const SizedBox(height: Tk.s3),
-        TextFormField(
+        LabeledField(label: _protocol == Protocol.vnc
+                ? l.editorVncUsername
+                : l.editorUsername, child: TextFormField(
           controller: _username,
           autocorrect: false,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
-            labelText: _protocol == Protocol.vnc
-                ? l.editorVncUsername
-                : l.editorUsername,
             helperText: _protocol == Protocol.vnc
                 ? l.editorVncUsernameHelper
                 : null,
           ),
-        ),
+        )),
         const SizedBox(height: Tk.s3),
         PasswordField(
           controller: _password,
@@ -885,10 +880,9 @@ class _HostEditorState extends State<_HostEditor> {
       ],
       if (rdp) ...<Widget>[
         const SizedBox(height: Tk.s4),
-        PsSelect<AuthMode>(
+        LabeledField(label: l.editorAuth, child: PsSelect<AuthMode>(
           value: _authMode,
           decoration: InputDecoration(
-            labelText: l.editorAuth,
             helperText: l.editorAuthHelp,
             helperMaxLines: 3,
           ),
@@ -896,15 +890,14 @@ class _HostEditorState extends State<_HostEditor> {
             for (final m in AuthMode.values) (m, authModeLabel(m, l)),
           ],
           onChanged: (m) => setState(() => _authMode = m),
-        ),
+        )),
       ],
 
       if (!ssh) _Section(title: l.editorSectionDisplay),
       if (!ssh && !agent) ...<Widget>[
-        PsSelect<Resolution?>(
+        LabeledField(label: l.editorResolution, child: PsSelect<Resolution?>(
           value: rdp && _resolution == Resolution.server ? null : _resolution,
           decoration: InputDecoration(
-            labelText: l.editorResolution,
             helperText: _resolution == null
                 ? (rdp
                       ? l.editorResolutionMatchBody
@@ -927,7 +920,7 @@ class _HostEditorState extends State<_HostEditor> {
               (r, r.label),
           ],
           onChanged: (r) => setState(() => _resolution = r),
-        ),
+        )),
       ],
       // Only where this computer can: Windows, KDE Plasma, X11.
       if (rdp)
@@ -980,12 +973,11 @@ class _HostEditorState extends State<_HostEditor> {
         ),
         const SizedBox(height: Tk.s3),
       ],
-      TextFormField(
+      LabeledField(label: l.editorMac, child: TextFormField(
         controller: _mac,
         style: mono,
         autocorrect: false,
         decoration: InputDecoration(
-          labelText: l.editorMac,
           hintText: '00:11:22:33:44:55',
           helperText: l.editorMacHelp,
           helperMaxLines: 2,
@@ -994,7 +986,7 @@ class _HostEditorState extends State<_HostEditor> {
           if (v == null || v.trim().isEmpty) return null;
           return normalizeMac(v) == null ? l.editorMacInvalid : null;
         },
-      ),
+      )),
       const SizedBox(height: Tk.s3),
       WakeViaPicker(
         value: _wakeViaId,
@@ -1012,31 +1004,29 @@ class _HostEditorState extends State<_HostEditor> {
         _Section(title: l.editorSectionGateway),
         Text(l.editorGatewayBody, style: small),
         const SizedBox(height: Tk.s3),
-        TextFormField(
+        LabeledField(label: l.editorGateway, child: TextFormField(
           controller: _gateway,
           style: mono,
           autocorrect: false,
           keyboardType: TextInputType.url,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: l.editorGateway,
             hintText: l.editorGatewayHint,
             prefixIcon: const Icon(PsIcons.bridge, size: 20),
           ),
           validator: (v) => (v ?? '').trim().isNotEmpty && _jumpHostId != null
               ? l.editorGatewayWithJump
               : null,
-        ),
+        )),
         if (_gateway.text.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: Tk.s3),
-          TextFormField(
+          LabeledField(label: l.editorGatewayUsername, child: TextFormField(
             controller: _gatewayUser,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: l.editorGatewayUsername,
               helperText: l.editorGatewayUsernameHelp,
             ),
-          ),
+          )),
           const SizedBox(height: Tk.s3),
           PasswordField(
             controller: _gatewayPassword,
@@ -1547,10 +1537,9 @@ class _Override<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return PsSelect<T?>(
+    return LabeledField(label: label, child: PsSelect<T?>(
       value: value,
       decoration: InputDecoration(
-        labelText: label,
         prefixIcon: Icon(icon, size: 20),
       ),
       options: <(T?, String)>[
@@ -1558,7 +1547,7 @@ class _Override<T extends Object> extends StatelessWidget {
         for (final e in options.entries) (e.key, e.value),
       ],
       onChanged: onChanged,
-    );
+    ));
   }
 }
 
@@ -1580,9 +1569,9 @@ class _DesktopEffects extends StatelessWidget {
     final l = context.l10n;
     final small = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: PsColors.of(context).textSecondary);
-    return InputDecorator(
+    return LabeledField(label: l.editorDesktopEffects, child: InputDecorator(
       // No icon: beside four rows it would float in the middle.
-      decoration: InputDecoration(labelText: l.editorDesktopEffects),
+      decoration: InputDecoration(),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -1604,7 +1593,7 @@ class _DesktopEffects extends StatelessWidget {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -1626,11 +1615,10 @@ class _GroupField extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            TextFormField(
+            LabeledField(label: l.editorGroup, child: TextFormField(
               controller: controller,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
-                labelText: l.editorGroup,
                 hintText: l.editorGroupHint,
                 helperText: l.editorGroupHelp,
                 prefixIcon: const Icon(PsIcons.squaresFour, size: 19),
@@ -1642,7 +1630,7 @@ class _GroupField extends StatelessWidget {
                         onPressed: controller.clear,
                       ),
               ),
-            ),
+            )),
             if (offered.isNotEmpty) ...<Widget>[
               const SizedBox(height: Tk.s2),
               Wrap(
@@ -1740,12 +1728,11 @@ class _TagEditorState extends State<_TagEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        TextField(
+        LabeledField(label: l.editorTags, child: TextField(
           controller: _input,
           focusNode: _focus,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
-            labelText: l.editorTags,
             hintText: l.editorTagsHint,
             prefixIcon: const Icon(PsIcons.tag, size: 20),
             errorText: _full ? l.hostTagsTooMany(maxTags) : null,
@@ -1757,7 +1744,7 @@ class _TagEditorState extends State<_TagEditor> {
             _add(v);
             _focus.requestFocus();
           },
-        ),
+        )),
         if (widget.tags.isNotEmpty) ...<Widget>[
           const SizedBox(height: Tk.s2),
           Wrap(
@@ -1819,10 +1806,9 @@ class _KeyPicker extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            PsSelect<String?>(
+            LabeledField(label: l.editorKey, child: PsSelect<String?>(
               value: current,
               decoration: InputDecoration(
-                labelText: l.editorKey,
                 prefixIcon: const Icon(PsIcons.key, size: 20),
               ),
               options: <(String?, String)>[
@@ -1830,7 +1816,7 @@ class _KeyPicker extends StatelessWidget {
                 for (final k in keys) (k.id, k.label),
               ],
               onChanged: onChanged,
-            ),
+            )),
             const SizedBox(height: Tk.s1),
             Row(
               children: <Widget>[
@@ -1886,10 +1872,9 @@ class _JumpPicker extends StatelessWidget {
         .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
         .toList();
     final current = ssh.any((h) => h.id == value) ? value : null;
-    return PsSelect<String?>(
+    return LabeledField(label: l.editorThrough, child: PsSelect<String?>(
       value: current,
       decoration: InputDecoration(
-        labelText: l.editorThrough,
         prefixIcon: const Icon(PsIcons.arrowsSplit, size: 20),
         helperText: throughHelp(l, hasSsh: ssh.isNotEmpty, through: current),
         helperMaxLines: 3,
@@ -1899,7 +1884,7 @@ class _JumpPicker extends StatelessWidget {
         for (final h in ssh) (h.id, l.editorThroughItem(h.label)),
       ],
       onChanged: onChanged,
-    );
+    ));
   }
 }
 

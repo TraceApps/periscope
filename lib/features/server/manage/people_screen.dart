@@ -5,16 +5,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'manage_common.dart';
 import 'person_screen.dart';
 import '../../../core/widgets/person_avatar.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 class _People {
   const _People(this.people, this.invites);
@@ -80,45 +81,51 @@ class _PeopleScreenState extends State<PeopleScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     final p = data;
+    final header = PageHeader(
+      title: l.managePeople,
+      // "3 people, 1 admin", then invites waiting, then everyone: the web
+      // console's order.
+      intro: p == null
+          ? null
+          : l.peopleSummary(
+              l.healthPeople(p.people.length),
+              l.peopleAdminsCount(
+                p.people.where((x) => x['role'] == 'admin').length,
+              ),
+            ),
+      actions: <PageAction>[
+        PageAction(
+          icon: PsIcons.userPlus,
+          label: l.peopleInvite,
+          primary: true,
+          onPressed: () => unawaited(_invite()),
+        ),
+      ],
+    );
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.managePeople),
-        actions: <Widget>[
-          IconButton(
-            tooltip: l.peopleInvite,
-            icon: const Icon(PsIcons.userPlus),
-            onPressed: () => unawaited(_invite()),
-          ),
+      body: AdaptivePage(
+        header: header,
+        children: <Widget>[
+          if (p == null)
+            FullWidth(
+              child: LoadState(
+                error: loadError,
+                padded: false,
+                onRetry: () => unawaited(reload()),
+              ),
+            )
+          else ...<Widget>[
+            if (p.invites.isNotEmpty)
+              SettingsGroup(
+                title: l.peopleInvites,
+                children: <Widget>[for (final i in p.invites) _inviteRow(l, i)],
+              ),
+            SettingsGroup(
+              children: <Widget>[for (final x in p.people) _row(l, x)],
+            ),
+          ],
         ],
       ),
-      body: p == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(
-              // "3 people, 1 admin", then invites waiting, then everyone:
-              // the web console's order.
-              intro: Text(
-                l.peopleSummary(
-                  l.healthPeople(p.people.length),
-                  l.peopleAdminsCount(
-                    p.people.where((x) => x['role'] == 'admin').length,
-                  ),
-                ),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              children: <Widget>[
-                if (p.invites.isNotEmpty)
-                  SettingsGroup(
-                    title: l.peopleInvites,
-                    children: <Widget>[
-                      for (final i in p.invites) _inviteRow(l, i),
-                    ],
-                  ),
-                SettingsGroup(
-                  children: <Widget>[for (final x in p.people) _row(l, x)],
-                ),
-              ],
-            ),
     );
   }
 
@@ -292,7 +299,7 @@ class _InviteDialogState extends State<_InviteDialog> {
     final l = context.l10n;
     final made = _made;
     return AlertDialog(
-      title: Text(l.peopleInvite),
+      title: DialogTitle(l.peopleInvite),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
@@ -302,19 +309,13 @@ class _InviteDialogState extends State<_InviteDialog> {
               Text(l.peopleInviteBody),
               const SizedBox(height: Tk.s4),
               if (made == null) ...<Widget>[
-                SegmentedButton<String>(
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'member',
-                      label: Text(l.peopleRoleMember),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'admin',
-                      label: Text(l.peopleRoleAdmin),
-                    ),
+                PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('member', l.peopleRoleMember),
+                    PillOption<String>('admin', l.peopleRoleAdmin),
                   ],
-                  selected: <String>{_role},
-                  onSelectionChanged: (v) => setState(() => _role = v.first),
+                  value: _role,
+                  onChanged: (v) => setState(() => _role = v),
                 ),
                 const SizedBox(height: Tk.s2),
                 Text(
@@ -325,12 +326,14 @@ class _InviteDialogState extends State<_InviteDialog> {
                 ),
                 if (_canEmail) ...<Widget>[
                   const SizedBox(height: Tk.s3),
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      labelText: l.peopleInviteEmail,
-                      helperText: l.peopleInviteEmailHint,
+                  LabeledField(
+                    label: l.peopleInviteEmail,
+                    child: TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        helperText: l.peopleInviteEmailHint,
+                      ),
                     ),
                   ),
                 ],

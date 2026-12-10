@@ -17,6 +17,8 @@ import 'events.dart';
 import 'manage_common.dart';
 import 'removal.dart';
 import '../../../core/widgets/person_avatar.dart';
+import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 class _Person {
   const _Person(
@@ -135,10 +137,7 @@ class _PersonScreenState extends State<PersonScreen>
     )) {
       // Stepping down applies at once, with a way back.
       if (admin && mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(l.peopleMadeMember(name)),
-            action: SnackBarAction(
+        messenger.toast(l.peopleMadeMember(name), action: SnackBarAction(
               label: l.activityUndo,
               onPressed: () => unawaited(
                 server
@@ -160,9 +159,7 @@ class _PersonScreenState extends State<PersonScreen>
                       );
                     }),
               ),
-            ),
-          ),
-        );
+            ));
       }
       await reload();
     }
@@ -181,7 +178,7 @@ class _PersonScreenState extends State<PersonScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.peopleResetTitle),
+        title: DialogTitle(l.peopleResetTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,13 +270,7 @@ class _PersonScreenState extends State<PersonScreen>
           gone = await _server.api('DELETE', '/people/${widget.id}') as Map;
         }) &&
         mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l.peopleRemoved((gone?['moved'] as num?)?.toInt() ?? 0),
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context).toast(l.peopleRemoved((gone?['moved'] as num?)?.toInt() ?? 0));
       Navigator.of(context).pop(true);
     }
   }

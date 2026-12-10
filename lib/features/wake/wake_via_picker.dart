@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../../core/widgets/ps_select.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Picks the SSH host that sends a machine's magic packet (its Wake
 /// Through), or the choice made without one: a saved host's in its editor,
@@ -39,20 +40,22 @@ class WakeViaPicker extends StatelessWidget {
     final l = context.l10n;
     final known = hosts.any((h) => h.id == value);
     final gone = !known && value != null && stale != null;
-    return PsSelect<String?>(
-      value: known || gone ? value : null,
-      decoration: InputDecoration(
-        labelText: l.editorWakeThrough,
-        prefixIcon: const Icon(PsIcons.cellTower, size: 20),
-        helperText: helper,
-        helperMaxLines: 4,
+    return LabeledField(
+      label: l.editorWakeThrough,
+      child: PsSelect<String?>(
+        value: known || gone ? value : null,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(PsIcons.cellTower, size: 20),
+          helperText: helper,
+          helperMaxLines: 4,
+        ),
+        options: <(String?, String)>[
+          (null, none),
+          for (final h in hosts) (h.id, l.editorThroughItem(h.label)),
+          if (gone) (value, stale!),
+        ],
+        onChanged: onChanged,
       ),
-      options: <(String?, String)>[
-        (null, none),
-        for (final h in hosts) (h.id, l.editorThroughItem(h.label)),
-        if (gone) (value, stale!),
-      ],
-      onChanged: onChanged,
     );
   }
 }

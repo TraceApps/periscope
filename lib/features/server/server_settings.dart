@@ -25,6 +25,8 @@ import 'plain_http.dart';
 import 'manage/backups_screen.dart' show askBackupPassphrase;
 import '../lock/app_lock.dart' show leavingBriefly;
 import 'sso_flow.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
@@ -72,7 +74,7 @@ Future<void> confirmServerSignOut(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.serverSignOutTitle),
+      title: DialogTitle(l.serverSignOutTitle),
       content: Text(l.serverSignOutBody(server.title)),
       actions: <Widget>[
         TextButton(
@@ -334,7 +336,7 @@ class _SignInDialogState extends State<_SignInDialog> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(l.serverForgotTitle),
+          title: DialogTitle(l.serverForgotTitle),
           content: DialogWidth(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -431,25 +433,27 @@ class _SignInDialogState extends State<_SignInDialog> {
   List<Widget> _codeStep(AppLocalizations l) => <Widget>[
     Text(_recovery ? l.serverTwoStepRecoveryBody : l.serverTwoStepBody),
     const SizedBox(height: Tk.s4),
-    TextField(
-      key: ValueKey<bool>(_recovery),
-      controller: _code,
-      focusNode: _codeFocus,
-      autofocus: true,
-      autocorrect: false,
-      enabled: !_busy,
-      keyboardType: _recovery ? TextInputType.text : TextInputType.number,
-      textCapitalization: _recovery
-          ? TextCapitalization.characters
-          : TextCapitalization.none,
-      autofillHints: _recovery
-          ? null
-          : const <String>[AutofillHints.oneTimeCode],
-      decoration: InputDecoration(
-        labelText: _recovery ? l.serverRecoveryCode : l.serverTwoStepCode,
-        hintText: _recovery ? 'XXXXX-XXXXX' : '123456',
+    LabeledField(
+      label: _recovery ? l.serverRecoveryCode : l.serverTwoStepCode,
+      child: TextField(
+        key: ValueKey<bool>(_recovery),
+        controller: _code,
+        focusNode: _codeFocus,
+        autofocus: true,
+        autocorrect: false,
+        enabled: !_busy,
+        keyboardType: _recovery ? TextInputType.text : TextInputType.number,
+        textCapitalization: _recovery
+            ? TextCapitalization.characters
+            : TextCapitalization.none,
+        autofillHints: _recovery
+            ? null
+            : const <String>[AutofillHints.oneTimeCode],
+        decoration: InputDecoration(
+          hintText: _recovery ? 'XXXXX-XXXXX' : '123456',
+        ),
+        onSubmitted: (_) => unawaited(_submit()),
       ),
-      onSubmitted: (_) => unawaited(_submit()),
     ),
     Align(
       alignment: AlignmentDirectional.centerStart,
@@ -473,7 +477,7 @@ class _SignInDialogState extends State<_SignInDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
+      title: DialogTitle(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
       // Scrolls on a short screen (a phone on its side, a small window).
       content: DialogWidth(
         child: AutofillGroup(
@@ -487,20 +491,22 @@ class _SignInDialogState extends State<_SignInDialog> {
                 else ...<Widget>[
                   Text(l.serverSignInBody),
                   const SizedBox(height: Tk.s4),
-                  TextField(
-                    controller: _address,
-                    autofocus: _split(_address.text).address.isEmpty,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    enabled: !_busy,
-                    decoration: InputDecoration(
-                      labelText: l.serverAddress,
-                      hintText: 'remote.example.com',
+                  LabeledField(
+                    label: l.serverAddress,
+                    child: TextField(
+                      controller: _address,
+                      autofocus: _split(_address.text).address.isEmpty,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      enabled: !_busy,
+                      decoration: InputDecoration(
+                        hintText: 'remote.example.com',
+                      ),
+                      onChanged: (_) {
+                        setState(() {});
+                        _askOptions();
+                      },
                     ),
-                    onChanged: (_) {
-                      setState(() {});
-                      _askOptions();
-                    },
                   ),
                   PlainHttpNote(_split(_address.text).address),
                   if (_options case final options?
@@ -530,16 +536,19 @@ class _SignInDialogState extends State<_SignInDialog> {
                   ],
                   if (_passwordForm) ...<Widget>[
                     const SizedBox(height: Tk.s3),
-                    TextField(
-                      controller: _user,
-                      autofocus:
-                          _split(_address.text).address.isNotEmpty &&
-                          _user.text.isEmpty,
-                      autocorrect: false,
-                      enabled: !_busy,
-                      autofillHints: const <String>[AutofillHints.username],
-                      decoration: InputDecoration(labelText: l.serverUsername),
-                      onChanged: (_) => setState(() {}),
+                    LabeledField(
+                      label: l.serverUsername,
+                      child: TextField(
+                        controller: _user,
+                        autofocus:
+                            _split(_address.text).address.isNotEmpty &&
+                            _user.text.isEmpty,
+                        autocorrect: false,
+                        enabled: !_busy,
+                        autofillHints: const <String>[AutofillHints.username],
+                        decoration: InputDecoration(),
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ),
                     const SizedBox(height: Tk.s3),
                     PasswordField(
@@ -768,8 +777,7 @@ class _JoinDialogState extends State<_JoinDialog> {
       // The password is set, and the server wants it signed in with (two-
       // step verification): not an error. Said, and the dialog closes.
       if (e.data?['sign_in'] == true) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context).toast(e.message, error: true);
         Navigator.of(context).pop(false);
         return;
       }
@@ -821,8 +829,7 @@ class _JoinDialogState extends State<_JoinDialog> {
       final back = await widget.server.answersAgain(widget.address!);
       if (!mounted) return;
       if (back) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.bkRestored)));
+        ScaffoldMessenger.of(context).toast(l.bkRestored);
         Navigator.of(context).pop(false);
         return;
       }
@@ -866,13 +873,16 @@ class _JoinDialogState extends State<_JoinDialog> {
     padding: const EdgeInsets.only(top: Tk.s3),
     child: secret
         ? PasswordField(controller: c, labelText: label)
-        : TextField(
-            controller: c,
-            autofocus: autofocus,
-            autocorrect: false,
-            enabled: !_busy,
-            keyboardType: type,
-            decoration: InputDecoration(labelText: label),
+        : LabeledField(
+            label: label,
+            child: TextField(
+              controller: c,
+              autofocus: autofocus,
+              autocorrect: false,
+              enabled: !_busy,
+              keyboardType: type,
+              decoration: InputDecoration(),
+            ),
           ),
   );
 
@@ -881,7 +891,7 @@ class _JoinDialogState extends State<_JoinDialog> {
     final l = context.l10n;
     final asking = !_setup && _found == null;
     return AlertDialog(
-      title: Text(
+      title: DialogTitle(
         _setup
             ? l.serverSetupTitle
             : _reset
@@ -935,16 +945,18 @@ class _JoinDialogState extends State<_JoinDialog> {
                 else if (_setup)
                   Padding(
                     padding: const EdgeInsets.only(top: Tk.s3),
-                    child: TextField(
-                      controller: _code,
-                      autofocus: true,
-                      autocorrect: false,
-                      enabled: !_busy,
-                      decoration: InputDecoration(
-                        labelText: l.serverSetupCode,
-                        // Where it is, as the web's setup page says it.
-                        helperText: l.setupCodeHint('docker logs periscope'),
-                        helperMaxLines: 4,
+                    child: LabeledField(
+                      label: l.serverSetupCode,
+                      child: TextField(
+                        controller: _code,
+                        autofocus: true,
+                        autocorrect: false,
+                        enabled: !_busy,
+                        decoration: InputDecoration(
+                          // Where it is, as the web's setup page says it.
+                          helperText: l.setupCodeHint('docker logs periscope'),
+                          helperMaxLines: 4,
+                        ),
                       ),
                     ),
                   ),
@@ -1119,7 +1131,7 @@ class _ForgotDialogState extends State<_ForgotDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.serverForgotTitle),
+      title: DialogTitle(l.serverForgotTitle),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1127,15 +1139,18 @@ class _ForgotDialogState extends State<_ForgotDialog> {
           children: <Widget>[
             Text(l.serverForgotBody),
             const SizedBox(height: Tk.s4),
-            TextField(
-              controller: _who,
-              autofocus: true,
-              autocorrect: false,
-              enabled: !_busy,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: l.serverForgotWho),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => unawaited(_send()),
+            LabeledField(
+              label: l.serverForgotWho,
+              child: TextField(
+                controller: _who,
+                autofocus: true,
+                autocorrect: false,
+                enabled: !_busy,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => unawaited(_send()),
+              ),
             ),
             if (_error != null) ...<Widget>[
               const SizedBox(height: Tk.s3),

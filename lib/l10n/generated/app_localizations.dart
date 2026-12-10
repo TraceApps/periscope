@@ -580,6 +580,12 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get commonClose;
 
+  /// No description provided for @commonLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get commonLoading;
+
   /// No description provided for @sessionsGoToHosts.
   ///
   /// In en, this message translates to:
@@ -16490,6 +16496,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How Periscope looks and works in this browser.'**
   String get settingsWebIntro;
+
+  /// No description provided for @settingsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How Periscope looks and works on this device.'**
+  String get settingsIntro;
 
   /// No description provided for @settingsLicensesIntro.
   ///

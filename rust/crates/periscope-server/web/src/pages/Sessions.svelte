@@ -4,6 +4,8 @@
      computers for anyone else. Ending someone's session lets the viewer go
      (they can connect again; this isn't a ban). -->
 <script>
+  import Empty from '../lib/Empty.svelte';
+  import PageHead from '../lib/PageHead.svelte';
   import { t } from '../lib/i18n.js';
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
@@ -15,7 +17,7 @@
   import DisconnectConfirm from '../lib/DisconnectConfirm.svelte';
   import { confirmDisconnect } from '../lib/session-prefs.js';
 
-  let { user } = $props();
+  let { user, onShowComputers = () => {} } = $props();
   const admin = $derived(user.role === 'admin');
 
   let sessions = $state(null);
@@ -107,10 +109,7 @@
   }
 </script>
 
-<div class="head">
-  <h1>{t('navSessions')}</h1>
-  <p class="muted">{admin ? t('sessionsIntroAdmin') : t('sessionsIntroMember')}</p>
-</div>
+<PageHead title={t('navSessions')} intro={admin ? t('sessionsIntroAdmin') : t('sessionsIntroMember')} />
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -131,7 +130,10 @@
       {/each}
     </ul>
   {:else}
-    <p class="none"><strong>{t('sessionsNothingOpen')}</strong> {t('sessionsNothingOpenBody')}</p>
+    <Empty compact icon="stack" title={t('sessionsNothingOpen')}>
+      {t('sessionsNothingOpenBody')}
+      {#snippet action()}<button class="button primary" type="button" onclick={onShowComputers}>{t('sessionsGoToHosts')}</button>{/snippet}
+    </Empty>
   {/if}
 </section>
 
@@ -177,7 +179,6 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   section { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 760px; }
   h2 { font-size: var(--fs-body); font-weight: 700; margin: 0 2px; }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
@@ -190,6 +191,5 @@
   .time { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-body); white-space: nowrap; }
   .none { margin: 0; padding: var(--s4) 18px; border: 1px dashed var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-body); }
   /* Its title on a line of its own, then the sentence, as the app's row. */
-  .none strong { display: block; margin-bottom: 2px; color: var(--text); }
   @media (max-width: 520px) { li { flex-wrap: wrap; } .time { margin-left: auto; } }
 </style>

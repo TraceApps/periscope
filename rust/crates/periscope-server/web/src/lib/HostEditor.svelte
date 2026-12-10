@@ -220,9 +220,12 @@
 </script>
 
 <Modal title={editing.id ? t('editorEditTitle') : router ? t('wakeRouterAddTitle') : t('editorAddTitle')} onClose={() => onClose(editing.id && !host.id ? editing.id : null)}
-  {held} onHeld={() => (discarding = true)}>
+  {held} onHeld={() => (discarding = true)} phoneFull>
+  {#snippet headAction()}
+    <button class="button primary small" form="host-editor-form" disabled={busy}>{editing.id ? t('editorSave') : t('editorAdd')}</button>
+  {/snippet}
   {#snippet children(close)}
-    <form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
+    <form class="form" id="host-editor-form" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <!-- As the app's editor, in its order: Protocol, Connection, Display,
            Network, Group and Tags, Notes. Sharing is from its menu, as the app's. -->
       <h3>{t('editorSectionProtocol')}</h3>
@@ -320,9 +323,9 @@
         {#if editing.id && editing.mine && !router && onDelete}
           <button class="button text danger-text delete" type="button" disabled={busy} onclick={() => onDelete(host)}><Icon name="trash" size={18} />{t('editorDeleteHost')}</button>
         {/if}
-        <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+        <button class="button text wide-only" type="button" onclick={close}>{t('commonCancel')}</button>
         {#if !editing.id && !router}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>{t('quickTitle')}</button>{/if}
-        <button class="button primary" disabled={busy}>{editing.id ? t('editorSave') : t('editorAdd')}</button>
+        <button class="button primary wide-only" disabled={busy}>{editing.id ? t('editorSave') : t('editorAdd')}</button>
       </div>
     </form>
     {#if discarding}
@@ -368,4 +371,7 @@
   .tile[aria-checked='true'] :global(svg) { color: var(--accent); }
   .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (max-width: 420px) { .tiles { grid-template-columns: 1fr; } }
+  /* A phone: Save is at the top right and the X cancels, as the app's
+     full-screen editor. */
+  @media (max-width: 760px) { .wide-only { display: none; } }
 </style>

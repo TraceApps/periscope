@@ -1,6 +1,7 @@
 <!-- Something on its way: the accent spinner and what it's waiting for. -->
 <script>
-  let { label = 'Loading…', small = false, center = false } = $props();
+  import { t } from './i18n.js';
+  let { label = t('commonLoading'), small = false, center = false } = $props();
 </script>
 
 <div class="loading" class:center role="status">

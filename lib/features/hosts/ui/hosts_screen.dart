@@ -25,6 +25,7 @@ import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../data/reachability_probe.dart';
 import '../data/host_query.dart';
 import '../data/tags.dart';
@@ -56,6 +57,8 @@ import '../../backup/shared_hosts.dart';
 import '../../import/import_flow.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../model/same_machine.dart';
+import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -352,7 +355,7 @@ class _HostsScreenState extends State<HostsScreen>
       if (host == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.shortcutHostGone)));
+        ).toast(context.l10n.shortcutHostGone, error: true);
         continue;
       }
       switch (kind) {
@@ -375,7 +378,7 @@ class _HostsScreenState extends State<HostsScreen>
     debugPrint('LINK $link -> ${target ?? 'unreadable'}');
     if (parsed == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.linkUnreadable)));
+          .toast(context.l10n.linkUnreadable, error: true);
       return;
     }
     final protocol = parsed.protocol;
@@ -443,9 +446,7 @@ class _HostsScreenState extends State<HostsScreen>
       if (host.canWake || !mounted) continue;
       final learned = await learnMacQuietly(scope, host);
       if (learned == null || !mounted) continue;
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.wakeLearnedMac(learned.label))),
-      );
+      messenger.toast(l.wakeLearnedMac(learned.label));
     }
   }
 
@@ -513,16 +514,19 @@ class _HostsScreenState extends State<HostsScreen>
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       state == Reachability.reachable
-          ? SnackBar(
-              content: Text(l.hostsAwake(host.label)),
+          ? toastBar(
+              messenger.context,
+              l.hostsAwake(host.label),
               action: SnackBarAction(
                 label: l.commonConnect,
                 onPressed: () => _connect(host),
               ),
             )
-          : SnackBar(
+          : toastBar(
+              messenger.context,
+              l.hostsNotAwake(host.label),
+              error: true,
               duration: const Duration(seconds: 10),
-              content: Text(l.hostsNotAwake(host.label)),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => _wakeAny(host),
@@ -569,15 +573,15 @@ class _HostsScreenState extends State<HostsScreen>
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       late.isEmpty
-          ? SnackBar(content: Text(l.bulkWakeAwake(mine.length)))
-          : SnackBar(
-              duration: const Duration(seconds: 10),
-              content: Text(
-                l.bulkWakeLate(
-                  andList(late.map((h) => h.label).toList()),
-                  late.length,
-                ),
+          ? toastBar(messenger.context, l.bulkWakeAwake(mine.length))
+          : toastBar(
+              messenger.context,
+              l.bulkWakeLate(
+                andList(late.map((h) => h.label).toList()),
+                late.length,
               ),
+              error: true,
+              duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => unawaited(
@@ -654,11 +658,7 @@ class _HostsScreenState extends State<HostsScreen>
   Future<void> _connect(Host host) async {
     if (host.protocol.overSsh &&
         (host.username == null || host.username!.isEmpty)) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.hostsNeedsUsername)),
-        );
+      ScaffoldMessenger.of(context).toast(context.l10n.hostsNeedsUsername, error: true);
       return;
     }
 
@@ -1049,7 +1049,7 @@ class _HostsScreenState extends State<HostsScreen>
     final choice = await showDialog<(bool, String?)>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text(title),
+        title: DialogTitle(title),
         children: <Widget>[
           for (final g in _allGroups())
             _GroupOption(
@@ -1198,29 +1198,23 @@ class _HostsScreenState extends State<HostsScreen>
   /// Hosts from another app, or everything from a Periscope backup.
   Future<void> _import() async {
     final l = context.l10n;
-    final choice = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              leading: const Icon(PsIcons.trayArrowDown),
-              title: Text(l.importFiles),
-              subtitle: Text(l.importFilesBody),
-              onTap: () => Navigator.of(ctx).pop(0),
-            ),
-            ListTile(
-              leading: const Icon(PsIcons.boxArrowUp),
-              title: Text(l.backupRestore),
-              subtitle: Text(l.backupRestoreBody),
-              onTap: () => Navigator.of(ctx).pop(1),
-            ),
-            const SizedBox(height: Tk.s3),
-          ],
+    final choice = await showChooser<int>(
+      context,
+      title: l.importTitle,
+      options: <ChooserOption<int>>[
+        ChooserOption<int>(
+          icon: PsIcons.trayArrowDown,
+          title: l.importFiles,
+          body: l.importFilesBody,
+          value: 0,
         ),
-      ),
+        ChooserOption<int>(
+          icon: PsIcons.boxArrowUp,
+          title: l.backupRestore,
+          body: l.backupRestoreBody,
+          value: 1,
+        ),
+      ],
     );
     if (!mounted || choice == null) return;
     if (choice == 0) {
@@ -1297,40 +1291,18 @@ class _HostsScreenState extends State<HostsScreen>
   }
 
   Future<void> _add() async {
-    final l = context.l10n;
-    final choices = _addChoices();
-    final pick = await showModalBottomSheet<VoidCallback>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Tk.s5, 0, Tk.s5, Tk.s2),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l.hostsAddChoose,
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                ),
-              ),
-              for (final c in choices)
-                ListTile(
-                  leading: Icon(c.icon),
-                  title: Text(c.title),
-                  subtitle: Text(c.body),
-                  onTap: () => Navigator.of(ctx).pop(c.go),
-                ),
-              const SizedBox(height: Tk.s3),
-            ],
+    final pick = await showChooser<VoidCallback>(
+      context,
+      title: context.l10n.hostsAddChoose,
+      options: <ChooserOption<VoidCallback>>[
+        for (final c in _addChoices())
+          ChooserOption<VoidCallback>(
+            icon: c.icon,
+            title: c.title,
+            body: c.body,
+            value: c.go,
           ),
-        );
-      },
+      ],
     );
     pick?.call();
   }
@@ -1416,7 +1388,7 @@ class _HostsScreenState extends State<HostsScreen>
       unawaited(server.refresh());
     } else {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(moved)));
+          .toast(moved);
     }
     return true;
   }
@@ -1503,7 +1475,7 @@ class _HostsScreenState extends State<HostsScreen>
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bulkDeleteTitle(_what(0, own.length))),
+        title: DialogTitle(l.bulkDeleteTitle(_what(0, own.length))),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1666,7 +1638,7 @@ class _HostsScreenState extends State<HostsScreen>
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: c.textFaint),
                   onPressed: () => ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(l.bulkMixedRemove))),
+                      .toast(l.bulkMixedRemove, error: true),
                   icon: const Icon(PsIcons.minusCircle, size: 18),
                   label: Text(l.bulkRemove),
                 )
@@ -1725,7 +1697,7 @@ class _HostsScreenState extends State<HostsScreen>
             : await showDialog<Host>(
                 context: context,
                 builder: (ctx) => SimpleDialog(
-                  title: Text(context.l10n.hostAlsoSaved),
+                  title: DialogTitle(context.l10n.hostAlsoSaved),
                   children: <Widget>[
                     for (final h in local)
                       SimpleDialogOption(
@@ -1788,19 +1760,12 @@ class _HostsScreenState extends State<HostsScreen>
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
           // Said, with Edit for the copy, as the web console says it.
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(context.l10n.computersDuplicated(copy.label)),
-                action: SnackBarAction(
+          ScaffoldMessenger.of(context).toast(context.l10n.computersDuplicated(copy.label), action: SnackBarAction(
                   label: context.l10n.commonEdit,
                   onPressed: () => unawaited(
                     _act(copy, HostAction.edit),
                   ),
-                ),
-              ),
-            );
+                ));
         }
       case HostAction.power:
         // A server's computer through its own agent, or over a saved SSH
@@ -1820,7 +1785,7 @@ class _HostsScreenState extends State<HostsScreen>
         final messenger = ScaffoldMessenger.of(context);
         final failed = context.l10n.hostAddToHomeFailed;
         if (!await LauncherShortcuts.pin(host, context.l10n)) {
-          messenger.showSnackBar(SnackBar(content: Text(failed)));
+          messenger.toast(failed, error: true);
         }
       case HostAction.share when host.fromServer:
         final server = scope.server;
@@ -1854,11 +1819,7 @@ class _HostsScreenState extends State<HostsScreen>
         });
         await scope.hosts.restore(<Host>[copy]);
         if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text(context.l10n.hostSavedCopy(host.label))),
-          );
+        ScaffoldMessenger.of(context).toast(context.l10n.hostSavedCopy(host.label));
       case HostAction.select:
         _toggle(host);
       case HostAction.updateAgent:
@@ -2535,18 +2496,13 @@ class _HostsScreenState extends State<HostsScreen>
           if (MediaQuery.sizeOf(context).width >= 600)
             Padding(
               padding: const EdgeInsets.only(right: Tk.s2),
-              child: SegmentedButton<_Show>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: <ButtonSegment<_Show>>[
+              child: PillChoice<_Show>(
+                options: <PillOption<_Show>>[
                   for (final v in _Show.values)
-                    ButtonSegment<_Show>(
-                      value: v,
-                      label: Text(v.label(context)),
-                    ),
+                    PillOption<_Show>(v, v.label(context)),
                 ],
-                selected: <_Show>{_show},
-                onSelectionChanged: (v) => setState(() => _show = v.first),
+                value: _show,
+                onChanged: (v) => setState(() => _show = v),
               ),
             )
           else
@@ -2666,7 +2622,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
     final l = context.l10n;
     final online = hosts
         .where((h) => status[h.id] == Reachability.reachable)
@@ -2686,86 +2641,46 @@ class _Header extends StatelessWidget {
             if (!probing && inUse > 0) context.l10n.hostsInUseCount(inUse),
           ].join(', ');
 
-    // The page's own name, as every page has: Periscope's is in the
-    // sidebar (or a phone's drawer), and the title bar when that's slim.
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                l.navHosts,
-                style: (wide ? t.headlineMedium : t.headlineSmall),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                summary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ],
-          ),
-        ),
+    // The page's own name, as every page has: the shared page header, its
+    // actions labeled on a wide page and icons on a phone.
+    return PageHeader(
+      title: l.navHosts,
+      introWidget: Text(
+        summary,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TypeRoles.body.style(c.textSecondary),
+      ),
+      actions: <PageAction>[
         // With no hosts yet, the page itself offers finding, adding and
         // importing them, and there's nothing to wake or check.
         if (hosts.isNotEmpty)
-          IconButton(
-            tooltip: l.wakeScreenTitle,
+          PageAction(
+            icon: PsIcons.lightning,
+            label: l.wakeScreenTitle,
             onPressed: onWake,
-            icon: const Icon(PsIcons.lightning),
           ),
         // A wide window rechecks with a button; a phone, with a pull.
         if (wide && hosts.isNotEmpty)
-          IconButton(
-            tooltip: l.hostsRecheckAll,
+          PageAction(
+            icon: PsIcons.arrowClockwise,
+            label: l.hostsRecheckAll,
+            busy: probing,
             onPressed: probing ? null : onRefresh,
-            icon: probing
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: c.textSecondary,
-                    ),
-                  )
-                : const Icon(PsIcons.arrowClockwise),
           ),
-        if (onHelp case final help?) ...<Widget>[
-          const SizedBox(width: Tk.s2),
-          if (wide)
-            OutlinedButton.icon(
-              onPressed: help,
-              icon: const Icon(PsIcons.headset, size: 18),
-              label: Text(l.serverHelpSomeone),
-            )
-          else
-            IconButton(
-              tooltip: l.serverHelpSomeone,
-              onPressed: help,
-              icon: const Icon(PsIcons.headset),
-            ),
-        ],
-        if (onAdd case final add?) ...<Widget>[
-          const SizedBox(width: Tk.s2),
-          if (wide)
-            FilledButton.icon(
-              onPressed: add,
-              icon: const Icon(PsIcons.plus, size: 18),
-              label: Text(context.l10n.hostsAddChoose),
-            )
-          else
-            IconButton.filled(
-              tooltip: context.l10n.hostsAddChoose,
-              onPressed: add,
-              style: IconButton.styleFrom(
-                backgroundColor: c.accentFill,
-                foregroundColor: c.onAccent,
-              ),
-              icon: const Icon(PsIcons.plus),
-            ),
-        ],
+        if (onHelp case final help?)
+          PageAction(
+            icon: PsIcons.headset,
+            label: l.serverHelpSomeone,
+            onPressed: help,
+          ),
+        if (onAdd case final add?)
+          PageAction(
+            icon: PsIcons.plus,
+            label: l.hostsAddChoose,
+            primary: true,
+            onPressed: add,
+          ),
       ],
     );
   }
@@ -3528,16 +3443,16 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
+      title: DialogTitle(widget.title),
+      content: LabeledField(label: l.hostsGroupName, child: TextField(
         controller: _name,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         // As a computer's group (the web console's field too).
         maxLength: 40,
-        decoration: InputDecoration(labelText: l.hostsGroupName),
+        decoration: InputDecoration(),
         onSubmitted: (v) => Navigator.of(context).pop(v),
-      ),
+      )),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

@@ -26,6 +26,7 @@ import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'field_finder.dart';
 
 /// A keychain that won't be read ([reads] false) or written: Linux with no
 /// Secret Service, or a locked one.
@@ -175,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder field(String label) => find.widgetWithText(TextFormField, label);
+  Finder field(String label) => fieldNamed(label, TextFormField);
 
   testWidgets('nothing changed: the X, Escape and a click beside it close at '
       'once', (tester) async {
@@ -274,11 +275,11 @@ void main() {
     tester,
   ) async {
     await open(tester, _nas);
-    final tagField = find.widgetWithText(TextField, 'Add a Tag');
+    final tagField = fieldNamed('Add a Tag');
     final list = tester.widget(
       find
           .ancestor(
-            of: find.widgetWithText(TextFormField, 'Address'),
+            of: fieldNamed('Address', TextFormField),
             matching: find.byType(Scrollable),
           )
           .first,

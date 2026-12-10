@@ -19,6 +19,8 @@ import '../terminal/ssh_connect_flow.dart';
 import '../vault/vault.dart';
 import 'key_store.dart';
 import '../lock/app_lock.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
 class KeysScreen extends StatelessWidget {
@@ -75,13 +77,9 @@ class KeysScreen extends StatelessWidget {
     if (label == null) return;
     try {
       final key = await store.generate(label);
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysCreated(key.label))),
-      );
+      messenger.toast(tr.keysCreated(key.label));
     } on VaultUnavailable {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
-      );
+      messenger.toast(tr.keysCouldntSave(tr.keychainUnavailableWhy), error: true);
     }
   }
 
@@ -99,19 +97,15 @@ class KeysScreen extends StatelessWidget {
     while (true) {
       try {
         final key = await store.import(label, pem, passphrase: passphrase);
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr.keysImported(key.label))),
-        );
+        messenger.toast(tr.keysImported(key.label));
         return;
       } on VaultUnavailable {
-        messenger.showSnackBar(
-          SnackBar(content: Text(tr.keysCouldntSave(tr.keychainUnavailableWhy))),
-        );
+        messenger.toast(tr.keysCouldntSave(tr.keychainUnavailableWhy), error: true);
         return;
       } on KeyImportException catch (e) {
         if (!context.mounted) return;
         if (!e.needsPassphrase) {
-          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+          messenger.toast(e.message, error: true);
           return;
         }
         passphrase = await promptPassword(
@@ -146,13 +140,13 @@ Future<String?> _askLabel(
         }
 
         return AlertDialog(
-          title: Text(title),
-          content: TextField(
+          title: DialogTitle(title),
+          content: LabeledField(label: context.l10n.keysName, child: TextField(
             controller: controller,
             autofocus: true,
-            decoration: InputDecoration(labelText: context.l10n.keysName),
+            decoration: InputDecoration(),
             onSubmitted: (_) => submit(),
-          ),
+          )),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -254,7 +248,7 @@ class _KeyCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     sshKey.type,
-                    style: monoStyle(context, size: 12, color: c.textSecondary),
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: Tk.s1),
                   SelectableText(
@@ -302,7 +296,7 @@ class _KeyCard extends StatelessWidget {
     switch (action) {
       case _KeyAction.copy:
         await Clipboard.setData(ClipboardData(text: sshKey.publicKey));
-        messenger.showSnackBar(SnackBar(content: Text(tr.keysCopied)));
+        messenger.toast(tr.keysCopied);
       case _KeyAction.install:
         await _install(context);
       case _KeyAction.rename:
@@ -320,7 +314,7 @@ class _KeyCard extends StatelessWidget {
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(context.l10n.keysDeleteTitle),
+            title: DialogTitle(context.l10n.keysDeleteTitle),
             content: Text(
               users.isEmpty
                   ? context.l10n.keysDeleteBody
@@ -356,9 +350,7 @@ class _KeyCard extends StatelessWidget {
         .toList();
     final messenger = ScaffoldMessenger.of(context);
     if (hosts.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.keysInstallNoHosts)),
-      );
+      messenger.toast(context.l10n.keysInstallNoHosts, error: true);
       return;
     }
     final host = await showModalBottomSheet<Host>(
@@ -381,7 +373,7 @@ class _KeyCard extends StatelessWidget {
                 title: Text(h.label),
                 subtitle: Text(
                   '${h.username ?? '?'}@${h.endpoint}',
-                  style: monoStyle(ctx, size: 12.5),
+                  style: monoStyle(ctx),
                 ),
                 onTap: () => Navigator.of(ctx).pop(h),
               ),
@@ -392,9 +384,7 @@ class _KeyCard extends StatelessWidget {
     if (host == null || !context.mounted) return;
     final username = host.username;
     if (username == null || username.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.l10n.keysInstallNoUser)),
-      );
+      messenger.toast(context.l10n.keysInstallNoUser, error: true);
       return;
     }
 
@@ -411,17 +401,13 @@ class _KeyCard extends StatelessWidget {
     final problem = await ssh.installKey(client, sshKey.publicKey);
     client.close();
     if (problem != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr.keysInstallFailed(problem))),
-      );
+      messenger.toast(tr.keysInstallFailed(problem), error: true);
       return;
     }
     if (host.sshKeyId != sshKey.id) {
       await scope.hosts.update(host.copyWith(sshKeyId: sshKey.id));
     }
-    messenger.showSnackBar(
-      SnackBar(content: Text(tr.keysInstalled(host.label))),
-    );
+    messenger.toast(tr.keysInstalled(host.label));
   }
 }
 
@@ -459,20 +445,20 @@ class _ImportDialogState extends State<_ImportDialog> {
   Widget build(BuildContext context) {
     final ready = _pem.text.trim().isNotEmpty && _label.text.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(context.l10n.keysImportKey),
+      title: DialogTitle(context.l10n.keysImportKey),
       content: DialogWidth(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              TextField(
+              LabeledField(label: context.l10n.keysName, child: TextField(
                 controller: _label,
-                decoration: InputDecoration(labelText: context.l10n.keysName),
+                decoration: InputDecoration(),
                 onChanged: (_) => setState(() {}),
-              ),
+              )),
               const SizedBox(height: Tk.s3),
-              TextField(
+              LabeledField(label: context.l10n.keysPrivateKey, child: TextField(
                 controller: _pem,
                 minLines: 6,
                 maxLines: 10,
@@ -480,12 +466,11 @@ class _ImportDialogState extends State<_ImportDialog> {
                 enableSuggestions: false,
                 style: monoStyle(context, size: 12),
                 decoration: InputDecoration(
-                  labelText: context.l10n.keysPrivateKey,
                   hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
                   alignLabelWithHint: true,
                 ),
                 onChanged: (_) => setState(() {}),
-              ),
+              )),
               const SizedBox(height: Tk.s2),
               TextButton.icon(
                 onPressed: _pick,

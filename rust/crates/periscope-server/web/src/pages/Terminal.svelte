@@ -3,6 +3,7 @@
      this page's memory (gone when it's left) so another session to that host
      opens without asking again. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import { untrack, tick } from 'svelte';
   import { transfersGoing, mayLeave } from '../lib/uploads.js';
   import { claimArrival, arrival } from '../lib/lens.svelte.js';
@@ -77,10 +78,10 @@
   const arriving = claimArrival();
 </script>
 
-<header class="head">
-  <button class="link tall-hit" type="button" onclick={onBack}>&larr; {t('navHosts')}</button>
-  <h1>{t('settingsTerminal')}</h1>
-</header>
+<!-- The way back above the title, as every sub-page's. -->
+<div class="head">
+  <PageHead title={t('settingsTerminal')} back={t('navHosts')} backHref="/devices" {onBack} />
+</div>
 
 <div class="strip">
 <!-- On a phone, the page's one bar: back, the sessions, and +. -->
@@ -129,9 +130,7 @@
 {/if}
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: var(--s3); }
-  h1 { margin: 0; font-size: var(--fs-title); }
-  .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+  .head :global(.page-head) { margin-bottom: var(--s3); }
   .strip { display: flex; align-items: flex-end; gap: var(--s2); margin-bottom: 14px; border-bottom: 1px solid var(--border); position: relative; }
   .tabs { display: flex; align-items: stretch; gap: var(--s1); overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
   .tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--r-sm) 8px 0 0; border: 1px solid transparent; border-bottom: 0; }

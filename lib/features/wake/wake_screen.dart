@@ -145,7 +145,7 @@ class _WakeScreenState extends State<WakeScreen> {
             child: Text(
               relay == null ? mac : '$mac  ·  ${l.wakeVia(relay.label)}',
               overflow: TextOverflow.ellipsis,
-              style: monoStyle(context, size: 12.5, color: c.textFaint),
+              style: monoStyle(context, color: c.textFaint),
             ),
           ),
         ],

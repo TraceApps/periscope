@@ -34,6 +34,9 @@ import 'manage_common.dart';
 import 'computer_bulk.dart';
 import 'share_folder.dart';
 import '../../../core/widgets/ps_select.dart';
+import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -260,19 +263,23 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (!mounted) return;
     setState(() => _waking = false);
     await reload();
+    if (!mounted) return;
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       up
-          ? SnackBar(
-              content: Text(l.hostsAwake(name)),
+          ? toastBar(
+              context,
+              l.hostsAwake(name),
               action: SnackBarAction(
                 label: l.commonConnect,
                 onPressed: () => unawaited(_connect()),
               ),
             )
-          : SnackBar(
+          : toastBar(
+              context,
+              l.hostsNotAwake(name),
+              error: true,
               duration: const Duration(seconds: 10),
-              content: Text(l.hostsNotAwake(name)),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
                 onPressed: () => unawaited(_wake()),
@@ -899,26 +906,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ),
                   _ => l.deviceDiagBody,
                 },
-                below: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'off',
-                      label: Text(l.deviceDiagOff),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'hour',
-                      label: Text(l.deviceDiagOn),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'keep',
-                      label: Text(l.deviceDiagKeep),
-                    ),
+                below: PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('off', l.deviceDiagOff),
+                    PillOption<String>('hour', l.deviceDiagOn),
+                    PillOption<String>('keep', l.deviceDiagKeep),
                   ],
-                  selected: <String>{diagnostics},
-                  onSelectionChanged: _busy
+                  value: diagnostics,
+                  onChanged: _busy
                       ? null
-                      : (v) => unawaited(_diagnostics(v.first)),
+                      : (v) => unawaited(_diagnostics(v)),
                 ),
               ),
               // Logs, with Get Logs, as the web's page has it.
@@ -1336,7 +1333,7 @@ Future<bool> removeComputer(
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l.deviceRemoveTitle(name)),
+      title: DialogTitle(l.deviceRemoveTitle(name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1485,7 +1482,7 @@ class _ShareDialogState extends State<_ShareDialog> {
     final l = context.l10n;
     final people = _people;
     return AlertDialog(
-      title: Text(l.shareTitle(widget.device['name'] as String)),
+      title: DialogTitle(l.shareTitle(widget.device['name'] as String)),
       content: DialogWidth(
         child: people == null
             ? Padding(
@@ -1613,12 +1610,12 @@ class _ShareLinksState extends State<_ShareLinks> {
       await Clipboard.setData(ClipboardData(text: url));
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.shareLinkCopied)));
+          .toast(context.l10n.shareLinkCopied);
       await _load();
     } on ServerException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
   }
@@ -1627,15 +1624,13 @@ class _ShareLinksState extends State<_ShareLinks> {
     try {
       await widget.server.api('DELETE', '/share-links/$token');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.shareLinkTurnedOff)),
-        );
+        ScaffoldMessenger.of(context).toast(context.l10n.shareLinkTurnedOff);
       }
       await _load();
     } on ServerException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
   }
@@ -1679,7 +1674,8 @@ class _ShareLinksState extends State<_ShareLinks> {
               if (x['ask'] == false) l.shareLinkNoAsk,
               l.shareLinkMadeBy('${x['by']}'),
             ].join(', '),
-            trailing: TextButton(
+            // A change of state, so a button (outlined), not a link.
+            trailing: OutlinedButton(
               onPressed: () => unawaited(_off('${x['token']}')),
               child: Text(l.shareLinkOff),
             ),
@@ -1735,7 +1731,7 @@ class _LinkDialogState extends State<_LinkDialog> {
       10080: l.shareFor7d,
     };
     return AlertDialog(
-      title: Text(l.shareLinkMake),
+      title: DialogTitle(l.shareLinkMake),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1743,17 +1739,17 @@ class _LinkDialogState extends State<_LinkDialog> {
           children: <Widget>[
             Text(l.shareLinkDialogBody),
             const SizedBox(height: Tk.s4),
-            PsSelect<int>(
+            LabeledField(label: l.shareLinkWorksFor, child: PsSelect<int>(
               value: _minutes,
-              decoration: InputDecoration(labelText: l.shareLinkWorksFor),
+              decoration: InputDecoration(),
               options: <(int, String)>[
                 for (final e in options.entries) (e.key, e.value),
               ],
               onChanged: (v) => setState(() => _minutes = v),
-            ),
+            )),
             const SizedBox(height: Tk.s3),
             // As the web console's: how many times it may open, or any.
-            TextField(
+            LabeledField(label: l.shareLinkOpens, child: TextField(
               controller: _uses,
               keyboardType: TextInputType.number,
               inputFormatters: <TextInputFormatter>[
@@ -1761,10 +1757,9 @@ class _LinkDialogState extends State<_LinkDialog> {
                 LengthLimitingTextInputFormatter(4),
               ],
               decoration: InputDecoration(
-                labelText: l.shareLinkOpens,
                 hintText: l.shareLinkAnyNumber,
               ),
-            ),
+            )),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.shareLinkAsk),

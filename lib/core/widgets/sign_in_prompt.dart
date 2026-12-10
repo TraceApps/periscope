@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
+import 'page_parts.dart';
 
 /// Whether [prompt] asks for a one-time code (an authenticator app, Duo, a
 /// text message) rather than a password: those get a number pad and the
@@ -64,7 +65,7 @@ class _SignInDialogState extends State<_SignInDialog> {
     final name = r.name.trim();
     final instruction = r.instruction.trim();
     return AlertDialog(
-      title: Text(name.isEmpty ? l.sshSignInTo(widget.host) : name),
+      title: DialogTitle(name.isEmpty ? l.sshSignInTo(widget.host) : name),
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -76,50 +77,51 @@ class _SignInDialogState extends State<_SignInDialog> {
             ],
             for (final (i, p) in r.prompts.indexed) ...<Widget>[
               if (i > 0) const SizedBox(height: 12),
-              TextField(
-                controller: _fields[i],
-                autofocus: i == 0,
-                obscureText:
-                    !p.echo &&
-                    !isCodePrompt(p.promptText) &&
-                    !_shown.contains(i),
-                autocorrect: false,
-                enableSuggestions: false,
-                keyboardType: isCodePrompt(p.promptText)
-                    ? TextInputType.number
-                    : TextInputType.visiblePassword,
-                autofillHints: isCodePrompt(p.promptText)
-                    ? const <String>[AutofillHints.oneTimeCode]
-                    : null,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
-                ],
-                textInputAction: i == r.prompts.length - 1
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                onSubmitted: (_) {
-                  if (i == r.prompts.length - 1) _submit();
-                },
-                decoration: InputDecoration(
-                  labelText: p.promptText.trim().replaceFirst(
-                    RegExp(r':\s*$'),
-                    '',
-                  ),
-                  // An answer that is hidden can be shown, as every password.
-                  suffixIcon: !p.echo && !isCodePrompt(p.promptText)
-                      ? IconButton(
-                          tooltip: _shown.contains(i)
-                              ? l.passwordHide
-                              : l.passwordShow,
-                          icon: Icon(
-                            _shown.contains(i) ? PsIcons.eyeSlash : PsIcons.eye,
-                            size: 18,
-                          ),
-                          onPressed: () => setState(() {
-                            if (!_shown.remove(i)) _shown.add(i);
-                          }),
-                        )
+              LabeledField(
+                label: p.promptText.trim().replaceFirst(RegExp(r':\s*$'), ''),
+                child: TextField(
+                  controller: _fields[i],
+                  autofocus: i == 0,
+                  obscureText:
+                      !p.echo &&
+                      !isCodePrompt(p.promptText) &&
+                      !_shown.contains(i),
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  keyboardType: isCodePrompt(p.promptText)
+                      ? TextInputType.number
+                      : TextInputType.visiblePassword,
+                  autofillHints: isCodePrompt(p.promptText)
+                      ? const <String>[AutofillHints.oneTimeCode]
                       : null,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                  ],
+                  textInputAction: i == r.prompts.length - 1
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  onSubmitted: (_) {
+                    if (i == r.prompts.length - 1) _submit();
+                  },
+                  decoration: InputDecoration(
+                    // An answer that is hidden can be shown, as every password.
+                    suffixIcon: !p.echo && !isCodePrompt(p.promptText)
+                        ? IconButton(
+                            tooltip: _shown.contains(i)
+                                ? l.passwordHide
+                                : l.passwordShow,
+                            icon: Icon(
+                              _shown.contains(i)
+                                  ? PsIcons.eyeSlash
+                                  : PsIcons.eye,
+                              size: 18,
+                            ),
+                            onPressed: () => setState(() {
+                              if (!_shown.remove(i)) _shown.add(i);
+                            }),
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ],

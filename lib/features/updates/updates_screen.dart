@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/settings/settings_store.dart';
-import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/adaptive.dart';
@@ -12,6 +11,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'app_updates.dart';
 import 'update_controller.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Updates on a page of its own, where the update banner leads.
 class UpdatesScreen extends StatelessWidget {
@@ -58,7 +58,7 @@ class UpdatesPanel extends StatelessWidget {
                 title: l.updateCurrentVersion,
                 trailing: Text(
                   updates.displayVersion ?? '…',
-                  style: monoStyle(context, size: 13),
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ),
@@ -327,7 +327,7 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.updateTokenTitle),
+        title: DialogTitle(l.updateTokenTitle),
         content: DialogWidth(
           child: Column(
             mainAxisSize: MainAxisSize.min,

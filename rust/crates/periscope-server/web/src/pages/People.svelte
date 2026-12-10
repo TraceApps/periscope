@@ -1,6 +1,7 @@
 <!-- Who can sign in (admins): their roles, invites still waiting, and
      password resets. Nobody here ever sees or sets a password. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import Avatar from '../lib/Avatar.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
@@ -85,15 +86,14 @@
 
 </script>
 
-<div class="head">
-  <div class="title">
-    <h1>{t('managePeople')}</h1>
-    <p class="muted">{summary}</p>
-  </div>
-  <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; inviteEmail = ''; inviteError = ''; }}>
-    <Icon name="user-plus" size={18} />{t('peopleInvite')}
-  </button>
-</div>
+<PageHead title={t('managePeople')} intro={summary}>
+  {#snippet actions()}
+    <button class="button primary label-wide" type="button" aria-label={t('peopleInvite')} title={t('peopleInvite')}
+      onclick={() => { inviting = true; made = null; role = 'member'; inviteEmail = ''; inviteError = ''; }}>
+      <Icon name="user-plus" size={18} /><span class="label">{t('peopleInvite')}</span>
+    </button>
+  {/snippet}
+</PageHead>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if loadError}<LoadError error={loadError} onRetry={load} />{:else if !people}<Spinner />{/if}
@@ -191,8 +191,6 @@
 
 
 <style>
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); margin-bottom: var(--s5); flex-wrap: wrap; }
-  .title { display: flex; flex-direction: column; gap: 6px; }
   .error { margin-bottom: var(--s4); }
   .invites { display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--s5); padding: var(--s4) 20px;
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }

@@ -351,7 +351,7 @@
     {/snippet}
   </Modal>
 {:else if step === 'wait'}
-  <Modal title="" onClose={close}>
+  <Modal title="" onClose={close} closeX={false}>
     {#snippet children()}
       <div class="wake" style:--beacon={color}>
         <div class="beacon" class:active aria-hidden="true">

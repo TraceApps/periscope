@@ -18,6 +18,9 @@ import '../periscope_server.dart';
 import 'manage_common.dart';
 import '../strength_meter.dart';
 import '../../backup/recovery_key.dart';
+import '../../../core/widgets/pill_choice.dart';
+import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../lock/app_lock.dart' show leavingBriefly;
 import '../../../core/theme/theme.dart' show monoFont;
 
@@ -127,7 +130,7 @@ class _BackupsScreenState extends State<BackupsScreen>
           final short = pass.text.isNotEmpty && pass.text.characters.length < bkMinPassphrase;
           final ready = pass.text.isEmpty || (!short && pass.text == again.text);
           return AlertDialog(
-            title: Text(l.bkDownloadTitle),
+            title: DialogTitle(l.bkDownloadTitle),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -135,17 +138,16 @@ class _BackupsScreenState extends State<BackupsScreen>
                 children: <Widget>[
                   Text(l.bkDownloadBody),
                   const SizedBox(height: 12),
-                  TextField(
+                  LabeledField(label: l.bkPassphraseOptional, child: TextField(
                     controller: pass,
                     obscureText: generated == null || generated != pass.text,
                     autofocus: true,
                     decoration: InputDecoration(
-                      labelText: l.bkPassphraseOptional,
                       helperText: pass.text.isEmpty ? null : l.bkPassphraseShort(bkMinPassphrase),
                       helperMaxLines: 3,
                     ),
                     onChanged: (_) => setInner(() {}),
-                  ),
+                  )),
                   if (pass.text.isNotEmpty)
                     StrengthMeter(
                       password: pass,
@@ -170,15 +172,14 @@ class _BackupsScreenState extends State<BackupsScreen>
                   ],
                   if (pass.text.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 8),
-                    TextField(
+                    LabeledField(label: l.bkPassphraseAgain, child: TextField(
                       controller: again,
                       obscureText: true,
                       decoration: InputDecoration(
-                        labelText: l.bkPassphraseAgain,
                         errorText: mismatch ? l.bkPassphraseMismatch : null,
                       ),
                       onChanged: (_) => setInner(() {}),
-                    ),
+                    )),
                   ],
                 ],
               ),
@@ -216,7 +217,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     });
     if (!mounted || saved == null) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l.bkSaved(saved!))));
+        .toast(l.bkSaved(saved!));
   }
 
   Future<void> _delete(Map<String, Object?> b) async {
@@ -262,14 +263,12 @@ class _BackupsScreenState extends State<BackupsScreen>
       setState(() => _phase = l.bkRestarting);
       final back = await _whenBack();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(back ? l.bkRestored : l.bkNotBack)),
-      );
+      ScaffoldMessenger.of(context).toast(back ? l.bkRestored : l.bkNotBack);
       if (back) Navigator.of(context).pop();
     } on ServerException catch (e) {
       if (mounted && !(refused?.call(e) ?? false)) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+            .toast(e.message, error: true);
       }
     }
     if (mounted) setState(() => _phase = null);
@@ -379,7 +378,7 @@ class _BackupsScreenState extends State<BackupsScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bkPullMadeTitle),
+        title: DialogTitle(l.bkPullMadeTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,20 +462,17 @@ class _BackupsScreenState extends State<BackupsScreen>
           SettingsRow(
             icon: PsIcons.calendarDots,
             title: l.bkSchedule,
-            below: SegmentedButton<String>(
-              segments: <ButtonSegment<String>>[
-                ButtonSegment<String>(value: 'off', label: Text(l.bkOff)),
-                ButtonSegment<String>(value: 'daily', label: Text(l.bkDaily)),
-                ButtonSegment<String>(value: 'weekly', label: Text(l.bkWeekly)),
-                ButtonSegment<String>(
-                  value: 'monthly',
-                  label: Text(l.bkMonthly),
-                ),
+            below: PillChoice<String>(
+              options: <PillOption<String>>[
+                PillOption<String>('off', l.bkOff),
+                PillOption<String>('daily', l.bkDaily),
+                PillOption<String>('weekly', l.bkWeekly),
+                PillOption<String>('monthly', l.bkMonthly),
               ],
-              selected: <String>{schedule},
-              onSelectionChanged: locked
+              value: schedule,
+              onChanged: locked
                   ? null
-                  : (v) => unawaited(_save(schedule: v.first)),
+                  : (v) => unawaited(_save(schedule: v)),
             ),
           ),
           if (schedule != 'off') ...<Widget>[
@@ -644,23 +640,23 @@ Future<String?> askBackupPassphrase(BuildContext context, {String? why}) {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setInner) => AlertDialog(
-        title: Text(l.bkLockedTitle),
+        title: DialogTitle(l.bkLockedTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(l.bkLockedBody),
             const SizedBox(height: 12),
-            TextField(
+            LabeledField(label: l.bkPassphrase, child: TextField(
               controller: pass,
               obscureText: true,
               autofocus: true,
-              decoration: InputDecoration(labelText: l.bkPassphrase, errorText: why),
+              decoration: InputDecoration(errorText: why),
               onChanged: (_) => setInner(() {}),
               onSubmitted: (v) {
                 if (v.isNotEmpty) Navigator.pop(ctx, v);
               },
-            ),
+            )),
           ],
         ),
         actions: <Widget>[

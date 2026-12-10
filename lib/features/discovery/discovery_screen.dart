@@ -316,11 +316,7 @@ class _FoundTile extends StatelessWidget {
                             if (host.name != null) host.address,
                             ?host.mac,
                           ].join('  ·  '),
-                          style: monoStyle(
-                            context,
-                            size: 12.5,
-                            color: c.textFaint,
-                          ),
+                          style: monoStyle(context, color: c.textFaint),
                         ),
                       ],
                       if (savedAs != null) ...<Widget>[
@@ -581,11 +577,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                                     d.address,
                                     if (d.os.isNotEmpty) d.os,
                                   ].join('  ·  '),
-                                  style: monoStyle(
-                                    context,
-                                    size: 12.5,
-                                    color: c.textFaint,
-                                  ),
+                                  style: monoStyle(context, color: c.textFaint),
                                 ),
                                 // Saved under another name here: which.
                                 if (saved != null && saved.label != d.name)

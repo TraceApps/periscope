@@ -10,6 +10,7 @@ import 'mac_finder.dart';
 import 'mac_learning.dart';
 import 'wake_router.dart';
 import '../../core/widgets/ps_select.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -164,37 +165,41 @@ class _WakeSetupState extends State<_WakeSetup> {
               const SizedBox(height: Tk.s2),
               Text(l.wakeSetupIntro, style: t.bodyMedium),
               const SizedBox(height: Tk.s4),
-              TextFormField(
-                controller: _mac,
-                autocorrect: false,
-                style: monoStyle(context, size: 15, color: c.textPrimary),
-                decoration: InputDecoration(
-                  labelText: l.editorMac,
-                  hintText: '00:11:22:33:44:55',
-                  helperText: _finding
-                      ? l.wakeFinding
-                      : _findNote ?? l.editorMacHelp,
-                  helperMaxLines: 4,
-                  helperStyle: _findNote != null && !_finding
-                      ? t.bodySmall?.copyWith(
-                          color: _found ? c.reachable : c.textSecondary,
-                        )
-                      : null,
-                  prefixIcon: const Icon(PsIcons.circuitry, size: 20),
-                  suffixIcon: _finding
-                      ? const Padding(
-                          padding: EdgeInsets.all(14),
-                          child: SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : null,
+              LabeledField(
+                label: l.editorMac,
+                child: TextFormField(
+                  controller: _mac,
+                  autocorrect: false,
+                  style: monoStyle(context, size: 15, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: '00:11:22:33:44:55',
+                    helperText: _finding
+                        ? l.wakeFinding
+                        : _findNote ?? l.editorMacHelp,
+                    helperMaxLines: 4,
+                    helperStyle: _findNote != null && !_finding
+                        ? t.bodySmall?.copyWith(
+                            color: _found ? c.reachable : c.textSecondary,
+                          )
+                        : null,
+                    prefixIcon: const Icon(PsIcons.circuitry, size: 20),
+                    suffixIcon: _finding
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : null,
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return l.wakeSetupNeedsMac;
+                    }
+                    return normalizeMac(v) == null ? l.editorMacInvalid : null;
+                  },
                 ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return l.wakeSetupNeedsMac;
-                  return normalizeMac(v) == null ? l.editorMacInvalid : null;
-                },
               ),
               Wrap(
                 spacing: Tk.s2,
@@ -239,21 +244,24 @@ class _WakeSetupState extends State<_WakeSetup> {
                   ),
                 ),
               const SizedBox(height: Tk.s3),
-              PsSelect<String?>(
-                value: via,
-                decoration: InputDecoration(
-                  labelText: l.editorWakeThrough,
-                  prefixIcon: const Icon(PsIcons.cellTower, size: 20),
-                  helperText: relays.isEmpty
-                      ? l.wakeSetupNoRelays
-                      : l.editorWakeThroughHelp,
-                  helperMaxLines: 5,
+              LabeledField(
+                label: l.editorWakeThrough,
+                child: PsSelect<String?>(
+                  value: via,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(PsIcons.cellTower, size: 20),
+                    helperText: relays.isEmpty
+                        ? l.wakeSetupNoRelays
+                        : l.editorWakeThroughHelp,
+                    helperMaxLines: 5,
+                  ),
+                  options: <(String?, String)>[
+                    (null, l.editorWakeDirect),
+                    for (final h in relays)
+                      (h.id, l.editorThroughItem(h.label)),
+                  ],
+                  onChanged: (v) => setState(() => _via = v),
                 ),
-                options: <(String?, String)>[
-                  (null, l.editorWakeDirect),
-                  for (final h in relays) (h.id, l.editorThroughItem(h.label)),
-                ],
-                onChanged: (v) => setState(() => _via = v),
               ),
               // No way into this host's network yet: the router is the usual
               // one, and setting it up here saves hunting for how.

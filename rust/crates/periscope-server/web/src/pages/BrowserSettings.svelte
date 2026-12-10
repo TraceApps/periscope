@@ -3,6 +3,7 @@
      Settings end with them. Your account is under Account; the server's
      settings (admins) under Server. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import AppearanceCard from '../lib/AppearanceCard.svelte';
   import RemoteDesktopCard from '../lib/RemoteDesktopCard.svelte';
   import TerminalCard from '../lib/TerminalCard.svelte';
@@ -26,10 +27,7 @@
   ];
 </script>
 
-<div class="head">
-  <h1>{t('navSettings')}</h1>
-  <p class="muted">{t('settingsWebIntro')}</p>
-</div>
+<PageHead title={t('navSettings')} intro={t('settingsWebIntro')} />
 <!-- Side by side on a wide window, as the app's Settings (BalancedColumns). -->
 <div class="cards" use:balanced={{ gap: 20 }}>
   <AppearanceCard />
@@ -88,14 +86,13 @@
 {#if licenses}<LicensesDialog onClose={() => (licenses = false)} />{/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
   .card h2 { font-size: var(--fs-name); }
   .who, .lead { display: flex; align-items: flex-start; gap: var(--s4); }
   .who { align-items: center; }
   .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .name { font-size: var(--fs-title); font-weight: 700; }
-  .version { font-family: var(--mono); font-size: var(--fs-meta); color: var(--text-2); }
+  .version { font-size: var(--fs-meta); color: var(--text-2); }
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
   .maker { align-self: flex-start; font-size: var(--fs-meta); color: var(--text-2); text-decoration: none; }
   .maker:hover { text-decoration: underline; }

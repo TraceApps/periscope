@@ -92,9 +92,24 @@
   if (location.pathname === '/hosts') history.replaceState(null, '', '/devices');
 
   // Opened out, or slim: this browser's choice, kept.
+  // From 1100 wide it's opened out unless it's been closed (kept); under
+  // that, slim unless it's opened for now (not kept), as the app's.
   let wide = $state(true);
   try { wide = localStorage.getItem('periscope-sidebar') !== 'slim'; } catch {}
+  const roomyQuery = matchMedia('(min-width: 1100px)');
+  let roomy = $state(roomyQuery.matches);
+  let narrowOpen = $state(false);
+  $effect(() => {
+    const change = () => { roomy = roomyQuery.matches; narrowOpen = false; };
+    roomyQuery.addEventListener('change', change);
+    return () => roomyQuery.removeEventListener('change', change);
+  });
+  const open = $derived(roomy ? wide : narrowOpen);
   function toggle() {
+    if (!roomy) {
+      narrowOpen = !narrowOpen;
+      return;
+    }
     wide = !wide;
     try { localStorage.setItem('periscope-sidebar', wide ? 'wide' : 'slim'); } catch {}
   }
@@ -161,7 +176,7 @@
   }
   $effect(() => {
     current;
-    wide;
+    open;
     shown.length;
     itemsEl;
     // After the sidebar has laid out at its new width.
@@ -298,15 +313,15 @@
 <!-- A terminal on a phone is the whole page: no header, no bottom tabs. -->
 <div class="shell" class:immersive={!!terminalId}>
   <a class="skip" href="#main" onclick={(e) => { e.preventDefault(); mainEl?.focus(); }}>{t('navSkipToContent')}</a>
-  <nav aria-label={t('navMain')} class:slim={!wide}>
+  <nav aria-label={t('navMain')} class:slim={!open}>
     <!-- As the app's: its mark and name with the button that closes it at
          the end; slim, just the button. -->
     <div class="brand">
       <Logo />
       <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
-      <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? t('navCollapse') : t('navExpand')}
-        title="{wide ? t('navCollapse') : t('navExpand')} (Ctrl+B)" onclick={toggle}>
-        <Icon name={wide ? 'text-outdent' : 'list'} />
+      <button class="toggle" type="button" aria-expanded={open} aria-label={open ? t('navCollapse') : t('navExpand')}
+        title="{open ? t('navCollapse') : t('navExpand')} (Ctrl+B)" onclick={toggle}>
+        <Icon name={open ? 'text-outdent' : 'list'} />
       </button>
     </div>
     <div class="items" bind:this={itemsEl}>
@@ -317,7 +332,7 @@
           <div class="admin-head" role="presentation"><span class="label">{t('navAdmin')}</span></div>
         {/if}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
-          title={wide ? undefined : p.label} onclick={(e) => go(e, p.path)}>
+          title={open ? undefined : p.label} onclick={(e) => go(e, p.path)}>
           <Icon name={p === current ? filled(p.icon) : p.icon} /><span class="label long">{p.label}</span><span class="label brief">{p.short ?? p.label}</span>
         </a>
       {/each}
@@ -330,7 +345,7 @@
     </div>
     <div class="me" class:current={current === account || current === you}>
       <button class="mine" type="button" bind:this={mineBtn} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('navYouMenu', { name: user.name })}
-        title={wide ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
+        title={open ? undefined : user.name} onclick={() => (menuOpen = !menuOpen)}>
         <Avatar name={user.name} id={user.id} picture={user.picture} size={36} />
         <div class="who">
           <span class="name">{user.name}</span>
@@ -388,7 +403,7 @@
       <Computers {user} {gateway} {gatewayError} onRetryGateway={() => checkGateway()} onOpen={(id) => go(null, `/devices/${id}`)} onOpenFiles={(id) => go(null, `/devices/${id}/files`, '/devices')}
         onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`, '/devices')} />
     {:else if current.path === '/sessions'}
-      <Sessions {user} />
+      <Sessions {user} onShowComputers={() => go(null, '/devices')} />
     {:else if current.path === '/people' && personId}
       {#key personId}
         <Person id={personId} onBack={() => go(null, '/people')} onOpen={(id) => go(null, `/devices/${id}`)} />
@@ -508,13 +523,13 @@
     margin-bottom: var(--s4); }
   .to-you:hover { color: var(--accent); }
 
-  /* A phone: the brand and you along the top, the pages as tabs along the
-     bottom, in thumb's reach (a member, with one page, has none). */
+  /* A phone: the pages as tabs along the bottom, in thumb's reach (a
+     member, with one page, has none), and no bar along the top: each page's
+     own header names it, as the app's. */
   @media (max-width: 760px) {
     .shell { flex-direction: column; }
-    nav { width: auto; height: auto; position: sticky; top: 0; z-index: 2; flex-direction: row; align-items: center;
-      justify-content: space-between; padding: 10px var(--s4); border-right: 0; border-bottom: 1px solid var(--border); }
-    .brand { padding: 0; }
+    nav { width: auto; height: 0; min-height: 0; position: static; z-index: 2; padding: 0; border: 0; }
+    .brand { display: none; }
     .toggle { display: none; }
     .admin-head { display: none; }
     .long { display: none; }
@@ -525,13 +540,17 @@
       font-size: var(--fs-caption); min-width: 0; }
     .items a.current { background: transparent; }
     .items a.current :global(svg) { background: var(--accent-muted); border-radius: var(--r-md); padding: 3px 14px; box-sizing: content-box; }
+    /* You's photo sits on the same tinted pill when it's the tab you're on. */
+    .items a.you-tab.current::before { content: ''; position: absolute; top: 5px; left: 50%; width: 52px; height: 30px; transform: translateX(-50%);
+      border-radius: var(--r-md); background: var(--accent-muted); z-index: -1; }
+    .items a.you-tab { isolation: isolate; }
     /* Four tabs: the first three places and You; the admin places are on
        the You page. */
     .items a:nth-child(n + 4):not(.you-tab), .items .admin-head { display: none; }
     .you-tab { display: flex !important; }
     .to-you { display: inline-flex; }
     .me { display: none; }
-    main { padding: var(--s5) var(--s4) calc(96px + env(safe-area-inset-bottom)); }
+    main { padding: calc(var(--s5) + env(safe-area-inset-top)) var(--s4) calc(96px + env(safe-area-inset-bottom)); }
     .shell.immersive nav { display: none; }
     .shell.immersive main { padding: 0 0 env(safe-area-inset-bottom); }
   }

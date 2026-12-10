@@ -4,6 +4,7 @@ import '../../app/app_scope.dart';
 
 import '../hosts/model/host.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// What an open tab is showing.
 enum SessionKind { desktop, terminal, files }
@@ -230,7 +231,7 @@ Future<bool> confirmDisconnect(BuildContext context, String hostLabel) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(context.l10n.sessionsDisconnectTitle(hostLabel)),
+      title: DialogTitle(context.l10n.sessionsDisconnectTitle(hostLabel)),
       content: Text(context.l10n.sessionsDisconnectBody),
       actions: <Widget>[
         TextButton(

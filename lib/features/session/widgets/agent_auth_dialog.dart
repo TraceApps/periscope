@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../../core/widgets/page_parts.dart';
 
 /// Where Periscope's agent has got to in letting this device in, as the
 /// session hears it: "ask" with the ways it offers, "wait" while someone at
@@ -138,7 +139,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
           onTap: on,
         );
     return AlertDialog(
-      title: Text(l.agentAuthTitle(widget.host)),
+      title: DialogTitle(l.agentAuthTitle(widget.host)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -198,12 +199,12 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
         ? l.agentAuthWrongPairCode
         : l.agentAuthWrongCode;
     return AlertDialog(
-      title: Text(pair ? l.agentAuthPair : label),
+      title: DialogTitle(pair ? l.agentAuthPair : label),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          TextField(
+          LabeledField(label: label, child: TextField(
             controller: _text,
             autofocus: true,
             obscureText: password && !_reveal,
@@ -214,7 +215,6 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              labelText: label,
               helperText: pair ? l.agentAuthPairEnter : null,
               helperMaxLines: 3,
               errorText: wrong && !_sent ? error : null,
@@ -231,7 +231,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
                     )
                   : null,
             ),
-          ),
+          )),
           if (password)
             CheckboxListTile(
               value: _remember,
@@ -272,11 +272,9 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     // May do less there than they may: it waits for them to leave.
     final locked = said.contains('locked');
     return AlertDialog(
-      title: Text(
-        same && !locked
+      title: DialogTitle(same && !locked
             ? l.sessionOpenHereTitle(widget.host)
-            : l.sessionInUseTitle(widget.host),
-      ),
+            : l.sessionInUseTitle(widget.host)),
       content: Text(
         locked
             ? l.sessionInUseWait(who, widget.host)
@@ -312,7 +310,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     final l = context.l10n;
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text(l.agentAuthTitle(widget.host)),
+      title: DialogTitle(l.agentAuthTitle(widget.host)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[

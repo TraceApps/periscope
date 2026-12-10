@@ -1,6 +1,7 @@
 <!-- Your own account: how the page looks, your name, your password, and the
      routers your machines wake through. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import Avatar from '../lib/Avatar.svelte';
   import { balanced } from '../lib/balanced.js';
   import { t } from '../lib/i18n.js';
@@ -225,10 +226,7 @@
   }
 </script>
 
-<div class="head">
-  <h1>{t('manageAccount')}</h1>
-  <p class="muted">{user.role === 'admin' ? t('accountIntroAdmin', { username: user.username }) : t('accountIntroMember', { username: user.username })}</p>
-</div>
+<PageHead title={t('manageAccount')} intro={user.role === 'admin' ? t('accountIntroAdmin', { username: user.username }) : t('accountIntroMember', { username: user.username })} />
 
 <!-- Side by side on a wide window, as the app's Account (AdaptivePage). -->
 <div class="cards" use:balanced={{ gap: 20 }}>
@@ -411,7 +409,6 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s5); }
   .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
   .card h2 { font-size: var(--fs-name); }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }

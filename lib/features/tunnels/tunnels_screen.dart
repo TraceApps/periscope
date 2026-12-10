@@ -12,6 +12,9 @@ import '../../core/theme/tokens.dart';
 import '../files/downloads.dart';
 import '../hosts/model/host.dart';
 import 'port_forward.dart';
+import '../../core/widgets/pill_choice.dart';
+import '../../core/widgets/toast.dart';
+import '../../core/widgets/page_parts.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -88,7 +91,7 @@ Future<void> _edit(
   if (wasRunning && context.mounted) {
     final problem = await scope.tunnels.start(context, updated, result);
     if (problem != null) {
-      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      messenger.toast(problem, error: true);
     }
   }
 }
@@ -170,7 +173,7 @@ class _ForwardCardState extends State<_ForwardCard> {
     if (on) {
       final problem = await tunnels.start(context, widget.host, widget.forward);
       if (problem != null) {
-        messenger.showSnackBar(SnackBar(content: Text(problem)));
+        messenger.toast(problem, error: true);
       }
     } else {
       await tunnels.stop(widget.host, widget.forward);
@@ -202,7 +205,7 @@ class _ForwardCardState extends State<_ForwardCard> {
               ),
               child: Text(
                 f.kind.label,
-                style: monoStyle(context, size: 12, color: c.accent),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.accent),
               ),
             ),
             const SizedBox(width: Tk.s3),
@@ -368,11 +371,9 @@ class _ForwardDialogState extends State<_ForwardDialog> {
       ForwardKind.dynamic => context.l10n.tunnelsDynamicBody,
     };
     return AlertDialog(
-      title: Text(
-        widget.existing == null
+      title: DialogTitle(widget.existing == null
             ? context.l10n.tunnelsAdd
-            : context.l10n.tunnelsEditTitle,
-      ),
+            : context.l10n.tunnelsEditTitle),
       content: DialogWidth(
         child: Form(
           key: _form,
@@ -381,32 +382,27 @@ class _ForwardDialogState extends State<_ForwardDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SegmentedButton<ForwardKind>(
-                  segments: <ButtonSegment<ForwardKind>>[
+                PillChoice<ForwardKind>(
+                  options: <PillOption<ForwardKind>>[
                     for (final k in ForwardKind.values)
-                      ButtonSegment<ForwardKind>(
-                        value: k,
-                        label: Text(k.label),
-                      ),
+                      PillOption<ForwardKind>(k, k.label),
                   ],
-                  selected: <ForwardKind>{_kind},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() => _kind = s.first),
+                  value: _kind,
+                  onChanged: (s) => setState(() => _kind = s),
                 ),
                 const SizedBox(height: Tk.s2),
                 Text(help, style: t.bodySmall),
                 const SizedBox(height: Tk.s3),
-                TextFormField(
+                LabeledField(label: _kind == ForwardKind.remote
+                        ? context.l10n.tunnelsPortServer
+                        : context.l10n.tunnelsPortDevice, child: TextFormField(
                   controller: _listen,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: _kind == ForwardKind.remote
-                        ? context.l10n.tunnelsPortServer
-                        : context.l10n.tunnelsPortDevice,
                   ),
                   validator: _portValidator,
                   onChanged: (_) => setState(() => _duplicate = false),
-                ),
+                )),
                 // Listening here below 1024: said before it fails with
                 // "Permission denied".
                 if (_kind != ForwardKind.remote &&
@@ -417,23 +413,21 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                   ),
                 if (_kind != ForwardKind.dynamic) ...<Widget>[
                   const SizedBox(height: Tk.s3),
-                  TextFormField(
+                  LabeledField(label: context.l10n.tunnelsTargetHost, child: TextFormField(
                     controller: _host,
                     autocorrect: false,
                     decoration: InputDecoration(
-                      labelText: context.l10n.tunnelsTargetHost,
                     ),
                     validator: (v) => tunnelTargetProblem(v ?? '', context.l10n),
-                  ),
+                  )),
                   const SizedBox(height: Tk.s3),
-                  TextFormField(
+                  LabeledField(label: context.l10n.tunnelsTargetPort, child: TextFormField(
                     controller: _port,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: context.l10n.tunnelsTargetPort,
                     ),
                     validator: _portValidator,
-                  ),
+                  )),
                 ],
                 if (_duplicate)
                   Padding(

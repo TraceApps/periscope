@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format.dart';
 import '../../../core/theme/ps_icons.g.dart';
-import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
@@ -215,7 +214,7 @@ class ServerOverview extends StatelessWidget {
                     children: <Widget>[
                       Text(
                         l.settingsVersion('${h['version']}'),
-                        style: monoStyle(context, size: 12),
+                        style: t.bodySmall,
                       ),
                       Text(l.healthPeople(n(h['people'])), style: t.bodySmall),
                       Text(

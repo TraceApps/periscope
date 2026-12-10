@@ -204,7 +204,7 @@ class _StatsPanel extends StatelessWidget {
           ),
           const SizedBox(height: Tk.s3),
           if (s == null)
-            Text(context.l10n.pipelineWaiting, style: monoStyle(context))
+            Text(context.l10n.pipelineWaiting, style: Theme.of(context).textTheme.bodyMedium)
           else ...<Widget>[
             _Stat(
               label: context.l10n.pipelineProduced,

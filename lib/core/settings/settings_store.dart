@@ -189,7 +189,7 @@ class SettingsStore extends ChangeNotifier {
   /// The navigation opened out beside the app, with names, open sessions
   /// and favorites (a computer, an unfolded foldable), rather than the icon
   /// rail. Device-only: it's about this screen.
-  bool get sidebarExpanded => _get('sidebarExpanded', false);
+  bool get sidebarExpanded => _get('sidebarExpanded', true);
   Future<void> setSidebarExpanded(bool v) =>
       _set('sidebarExpanded', v, sidebarExpanded);
 
