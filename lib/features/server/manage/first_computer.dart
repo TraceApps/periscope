@@ -170,12 +170,30 @@ class FirstComputerState extends State<FirstComputer> {
     final body = TypeRoles.body.style(c.textSecondary);
     final children = joined != null
         ? <Widget>[
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.reachable.withValues(alpha: 0.18),
+            // Lit once as it appears: one ring of the online green out to
+            // 24 and gone (1.2 s, ease-out), as the web console's.
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 1200),
+              curve: Curves.easeOut,
+              builder: (context, t, child) => Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.reachable.withValues(alpha: 0.18),
+                  boxShadow: t >= 1
+                      ? null
+                      : <BoxShadow>[
+                          BoxShadow(
+                            color: c.reachable.withValues(alpha: 0.5 * (1 - t)),
+                            spreadRadius: 24 * t,
+                          ),
+                        ],
+                ),
+                child: child,
               ),
               child: Icon(PsIcons.checkCircle, size: 30, color: c.reachable),
             ),

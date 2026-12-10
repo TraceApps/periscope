@@ -203,7 +203,8 @@
   /* Grid: the lens. */
   .card { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .lens { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
-    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surround); color: var(--text-3); cursor: pointer; }
+    border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surround); color: var(--text-3); cursor: pointer;
+    transition: border-color var(--quick) var(--ease); }
   .lens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .lens:disabled { cursor: default; }
   .lens:not(:disabled):hover, .lens:focus-visible { border-color: var(--accent); outline: 0; }
@@ -237,13 +238,14 @@
   .hint span { padding: 6px var(--s3); border-radius: var(--r-md); background: var(--accent-fill); color: var(--on-accent); font-weight: 700; font-size: var(--fs-meta); }
   .lens.asleep .hint span { background: var(--asleep); color: var(--canvas); }
   .lens:not(:disabled):hover .hint, .lens:focus-visible .hint { opacity: 1; }
-  /* Woken or just joined: one ring of light, in the status's green. */
+  /* Woken or just joined: one ring of light, in the status's green, its
+     border holding the green until it's gone, as the app's. */
   .lens.ping, .thumb.ping { animation: ping 1.2s ease-out 1; }
   @keyframes ping {
     from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--online) 55%, transparent); border-color: var(--online); }
-    to { box-shadow: 0 0 0 18px transparent; }
+    to { box-shadow: 0 0 0 18px transparent; border-color: var(--online); }
   }
-  @media (prefers-reduced-motion: reduce) { .hint { transition: none; } .lens.ping, .thumb.ping { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .hint, .lens { transition: none; } .lens.ping, .thumb.ping { animation: none; } }
   /* Ticked from a corner: there on hover or focus, and while choosing. */
   .card .pickhit { position: absolute; top: 8px; left: 8px; z-index: 1; }
   .card .pick { opacity: 0; }
@@ -263,7 +265,8 @@
   /* A long one ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in
      "..." inside the card, as the app's does, rather than running on into
      the next card; all of it is in its tooltip. */
-  .st { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  .st { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); font-weight: 600; white-space: nowrap;
+    transition: color var(--move) var(--ease); }
   .st .word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .st.on { color: var(--online); }
   .st.sleep { color: var(--asleep); }
@@ -290,7 +293,12 @@
 
   /* List: the app's phone row. */
   .row { display: flex; align-items: center; gap: var(--s3); padding: 10px 6px; border-bottom: 1px solid var(--border); min-width: 0; }
+  /* Under the pointer a wash, picked the accent's, both over the move
+     token, as the app's rows. */
+  .row, .compact { transition: background-color var(--move) var(--ease); }
+  .row:hover, .compact:hover { background: var(--raised); }
   .row.picked { background: var(--accent-muted); }
+  @media (prefers-reduced-motion: reduce) { .row, .compact { transition: none; } }
   .thumb { position: relative; flex: none; display: grid; place-items: center; width: 92px; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
     border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surround); cursor: pointer; }
   .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

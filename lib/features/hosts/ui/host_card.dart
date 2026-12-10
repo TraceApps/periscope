@@ -18,7 +18,6 @@ import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 import 'os_badge.dart';
 import 'host_actions.dart';
-import '../../../core/widgets/spinner.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction {
@@ -117,8 +116,9 @@ bool canShareHost(BuildContext context, Host host) {
       (scope.shared?.isMirrored(host.id) ?? false);
 }
 
-/// In place of a status dot while a machine is being woken: a small
-/// spinner in the asleep color, until it answers.
+/// A status dot while a machine is being woken: the asleep dot, pulsing,
+/// until it answers, as the web console's card and the computer page.
+/// [color] is the asleep color the dot draws anyway.
 class WakingDot extends StatelessWidget {
   const WakingDot({required this.color, this.size = 8, super.key});
 
@@ -126,12 +126,13 @@ class WakingDot extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size + 2,
-    child: PsSpinner(
-      strokeWidth: 1.6,
-      color: color,
-      semanticsLabel: context.l10n.statusWaking,
+  Widget build(BuildContext context) => Semantics(
+    label: context.l10n.statusWaking,
+    child: StatusDot(
+      status: Reachability.sleeping,
+      size: size,
+      announce: false,
+      pulse: true,
     ),
   );
 }
