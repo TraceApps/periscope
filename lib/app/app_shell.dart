@@ -99,6 +99,14 @@ class _AppShellState extends State<AppShell> {
   /// screen, as the web console's does. A phone's open over everything.
   final GlobalKey<NavigatorState> _pagesKey = GlobalKey<NavigatorState>();
 
+  /// Lays the shell out again once the last page opened beside the sidebar
+  /// closes: on a narrow window it was shown over the tabs.
+  late final NavigatorObserver _pagesWatch = _PagesWatch(() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  });
+
   /// The sidebar opened out on a window too narrow for it to be by default
   /// (under [_roomyWidth]): for now, not kept.
   bool _narrowOpen = false;
@@ -598,6 +606,13 @@ class _AppShellState extends State<AppShell> {
         // Material's medium width: an unfolded foldable or a tablet held
         // upright gets the sidebar, not a phone's tabs.
         final wide = constraints.maxWidth >= 600;
+        // A page opened beside the sidebar, and the window narrowed past it
+        // (a foldable folded, a window made narrower): it stays open, over
+        // everything as a phone's page, until it's closed (_PagesWatch).
+        if (!wide && (_pagesKey.currentState?.canPop() ?? false)) {
+          toastStart.value = 0;
+          return Scaffold(body: _pages(body));
+        }
         if (!wide) {
           toastStart.value = 0;
           // A session on a phone gets the whole screen; its tab strip has the
@@ -693,6 +708,7 @@ extension on _AppShellState {
     onPopWithResult: (_) => _pagesKey.currentState?.maybePop(),
     child: Navigator(
       key: _pagesKey,
+      observers: <NavigatorObserver>[_pagesWatch],
       pages: <Page<Object?>>[
         MaterialPage<void>(key: const ValueKey<String>('places'), child: body),
       ],
@@ -903,4 +919,18 @@ class _HidingBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Says when a page closes in the shell's own navigator.
+class _PagesWatch extends NavigatorObserver {
+  _PagesWatch(this.onClosed);
+  final VoidCallback onClosed;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onClosed();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onClosed();
 }
