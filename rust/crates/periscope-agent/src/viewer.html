@@ -489,22 +489,68 @@
   .card .wait { display: flex; align-items: center; gap: var(--s3); color: var(--text); }
   /* Files: a panel at the side (the whole page on a phone), as the app's
      Files screen: the folder's steps, its entries, and transfers under. */
-  #chatPanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); display: flex; flex-direction: column;
-    background: var(--raised); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); z-index: 3; }
+  /* Chat: beside the picture on a wide window (340 wide; the picture and
+     what floats over it take the rest), a sheet lifted above the keyboard on
+     a phone, as the app's ChatPanel. */
+  #chatPanel { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; display: flex; flex-direction: column;
+    background: var(--surface); border-left: 1px solid var(--border); z-index: 3; }
   #chatPanel[hidden] { display: none; }
-  #chatPanel header { display: flex; align-items: center; padding: var(--s2) 6px var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
-  #chatPanel h2 { flex: 1; margin: 0; font-size: var(--fs-name); font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #chatList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); }
+  #chatPanel .grab { display: none; }
+  @media (min-width: 720px) {
+    body.chatDocked video { width: calc(100% - 340px); }
+    body.chatDocked #bar, body.chatDocked #tab, body.chatDocked #notice, body.chatDocked #chatPeek { left: calc(50% - 170px); }
+    body.chatDocked #bar { max-width: calc(100vw - 356px); }
+  }
+  @media (max-width: 719.98px) {
+    #chatPanel { top: auto; left: 0; width: auto; bottom: var(--kb, 0px); height: min(62dvh, calc(100dvh - var(--kb, 0px) - 48px));
+      border-left: 0; border-top: 1px solid var(--border-strong); border-radius: 20px 20px 0 0; box-shadow: var(--shadow-lg); }
+    #chatPanel .grab { display: block; flex: none; width: 36px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: var(--s2) auto 2px; }
+    #chatPanel header { padding-top: 0; }
+  }
+  #chatPanel header { display: flex; align-items: center; padding: var(--s2) var(--s1) var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
+  #chatPanel h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chatList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: var(--s3) var(--s3) var(--s2); }
   #chatList .empty { margin: auto; color: var(--text-2); text-align: center; font-size: var(--fs-body); padding: 0 var(--s4); }
-  .msg { max-width: 82%; padding: var(--s2) var(--s3); border-radius: var(--r-md); background: var(--high); align-self: flex-start;
-    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
-  .msg.mine { align-self: flex-end; background: var(--accent-muted); color: var(--text); }
-  .msg small { display: block; font-size: var(--fs-caption); color: var(--text-2); margin-bottom: 2px; }
-  .msg.pending { opacity: 0.6; }
-  #chatForm { display: flex; gap: 6px; align-items: flex-end; padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  .chatMeta, .chatState { font-size: 12px; line-height: 16px; color: var(--text-3); margin: var(--s3) var(--s1) var(--s1); align-self: flex-start; }
+  .chatMeta:first-child { margin-top: 0; }
+  .chatMeta.mine, .chatState { align-self: flex-end; }
+  .chatState { margin-top: var(--s1); margin-bottom: 0; }
+  .chatState.seen { color: var(--online); }
+  .msg { max-width: 82%; padding: var(--s2) var(--s3); border-radius: 16px 16px 16px 6px; background: var(--high); align-self: flex-start;
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; color: var(--text); margin-top: var(--s1); }
+  .chatMeta + .msg { margin-top: 0; }
+  .msg.mine { align-self: flex-end; background: var(--accent-muted); border-radius: 16px 16px 6px 16px; }
+  .msg a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .chatTyping { align-self: flex-start; display: flex; gap: 4px; padding: 12px 14px; margin-top: var(--s2); background: var(--high); border-radius: 16px 16px 16px 6px; }
+  .chatTyping i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: chatDot 1.2s infinite var(--ease); }
+  .chatTyping i:nth-child(2) { animation-delay: 0.15s; }
+  .chatTyping i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes chatDot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { .chatTyping i { animation: none; } }
+  #chatForm { display: flex; gap: var(--s2); align-items: flex-end; padding: 10px var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border); }
-  #chatInput { flex: 1; font: inherit; font-size: var(--fs-body); padding: 9px var(--s3); border-radius: var(--r-md); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); resize: none; min-height: 40px; max-height: 140px; }
+  #chatInput { flex: 1; min-width: 0; font: inherit; font-size: var(--fs-body); padding: 9px var(--s3); border-radius: var(--r-md); border: 1px solid var(--border-strong);
+    background: var(--field); color: var(--text); resize: none; min-height: 40px; max-height: 140px; box-sizing: border-box; }
+  #chatSend { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-fill); color: var(--on-accent); }
+  #chatSend:disabled { background: var(--high); color: var(--text-3); cursor: default; }
+  #chatSend svg { width: 18px; height: 18px; }
+  /* A message while chat's closed: under the toolbar, for 6 s, with Open. */
+  #chatPeek { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px));
+    box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px var(--s2) 10px var(--s3); border-radius: 14px; background: var(--surface);
+    border: 1px solid var(--border-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); z-index: 3; cursor: pointer; }
+  #chatPeek[hidden] { display: none; }
+  #chatPeek .av, #chatPanel .av { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-muted); color: var(--accent);
+    display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  #chatPeek .t { flex: 1; min-width: 0; }
+  #chatPeek b { display: block; font-size: 13px; line-height: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chatPeek .m { display: block; font-size: 13px; line-height: 18px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chatPeek button { flex: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: var(--s2) 10px; border-radius: var(--r-sm); cursor: pointer; }
+  #chatMenu { position: fixed; z-index: 4; padding: var(--s1); border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); }
+  #chatMenu[hidden] { display: none; }
+  #chatMenu button { display: flex; align-items: center; gap: var(--s3); font: inherit; font-size: var(--fs-body); color: var(--text); background: none; border: 0;
+    padding: var(--s2) var(--s3); border-radius: var(--r-sm); cursor: pointer; min-height: 40px; }
+  #chatMenu button:hover, #chatMenu button:focus-visible { background: var(--high); }
+  #chatMenu svg { width: 18px; height: 18px; }
   #chatBtn { position: relative; }
   #chatBtn[data-unread]::after { content: attr(data-unread); position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px;
     padding: 0 var(--s1); border-radius: var(--r-sm); background: var(--accent-fill); color: var(--on-accent); font-size: var(--fs-caption); font-weight: 700; line-height: 16px; }
@@ -844,14 +890,17 @@ function motionCurve(name) {
 </div>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <div id="chatPanel" hidden role="dialog" aria-labelledby="chatTitle">
+  <div class="grab" aria-hidden="true"></div>
   <header><h2 id="chatTitle">Chat</h2>
-    <button id="chatClose" class="icon" type="button" title="Close" aria-label="Close Chat"></button></header>
+    <button id="chatClose" class="icon" type="button" title="Close Chat" aria-label="Close Chat"></button></header>
   <div id="chatList" aria-live="polite"></div>
   <form id="chatForm">
     <textarea id="chatInput" rows="1" maxlength="2000" placeholder="Message" aria-label="Message"></textarea>
-    <button id="chatSend" class="icon" type="submit" title="Send" aria-label="Send"></button>
+    <button id="chatSend" class="icon" type="submit" title="Send" aria-label="Send" disabled></button>
   </form>
 </div>
+<div id="chatPeek" hidden role="status"><span class="av" aria-hidden="true"></span><span class="t"><b></b><span class="m"></span></span><button type="button">Open</button></div>
+<div id="chatMenu" hidden role="menu"><button type="button" role="menuitem" id="chatCopy">Copy Text</button></div>
 <div id="files" hidden role="dialog" aria-labelledby="filesTitle">
   <header><h2 id="filesTitle">Files</h2>
     <button id="filesUpload" class="icon" type="button" title="Upload Files" aria-label="Upload Files"></button>
@@ -3968,70 +4017,185 @@ function seenToSend(messages, lastSent) {
 }
 // </chat-logic>
 
-// Chat with whoever's at the computer: a panel beside the picture, from the
-// toolbar's Chat. Each message has an id and is sent again on a connection
-// made again until the computer says it got it ("c" and {"ack"}), which
-// takes each once. A message while the panel's closed is a notice, a count
-// on the button and a dot on the toolbar's tab. Nothing is kept after the
-// tab closes.
+// Chat with whoever's at the computer, as the app's (lib/features/chat):
+// beside the picture on a wide window, a sheet on a phone. Each message has
+// an id and is sent again on a connection made again until the computer
+// says it got it ("c" and {"ack"}), which takes each once. An agent whose
+// About says chat_live also says Seen and typing, and is told the same
+// from here (the <chat-logic> block above decides what's shown). A message
+// while chat's closed is a preview under the toolbar, a count on Chat and a
+// dot on the toolbar's tab; out of sight, a soft chime (not while muted).
+// Nothing is kept after the tab closes.
 function wireChat() {
   const panel = document.getElementById('chatPanel');
   const list = document.getElementById('chatList');
   const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSend');
   const button = document.getElementById('chatBtn');
+  const peek = document.getElementById('chatPeek');
+  const menu = document.getElementById('chatMenu');
   button.innerHTML = svg('chat-circle');
-  document.getElementById('chatSend').innerHTML = svg('paper-plane-right');
+  sendBtn.innerHTML = svg('paper-plane-right');
   document.getElementById('chatClose').innerHTML = svg('x');
+  document.getElementById('chatCopy').insertAdjacentHTML('afterbegin', svg('copy'));
   document.getElementById('chatTitle').textContent = `Chat with ${COMPUTER}`;
   const messages = [];
   const unacked = new Map();
-  let unread = 0;
+  let unread = 0, live = false, seenByThem = null, seenSaid = null, typingUntil = 0, typingTimer = 0;
+  let typing = { on: false, at: 0 }, peekTimer = 0, menuFor = null;
   const time = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const wide = () => innerWidth >= 720;
+  const say = obj => send(`c ${JSON.stringify(obj)}`);
+  const inSight = () => !panel.hidden && document.visibilityState === 'visible' && document.hasFocus();
   function badge() {
-    if (unread) button.dataset.unread = unread > 9 ? '9+' : String(unread);
+    const text = badgeText(unread);
+    if (text) button.dataset.unread = text;
     else delete button.dataset.unread;
     tab.classList.toggle('unread', unread > 0);
   }
+  // Seen: once for the newest of theirs, while it's in sight.
+  function saySeen() {
+    if (!live || !inSight()) return;
+    const id = seenToSend(messages, seenSaid);
+    if (id) { seenSaid = id; say({ seen: id }); }
+  }
+  function theirName() {
+    for (let i = messages.length - 1; i >= 0; i--) if (!messages[i].mine) return messages[i].from;
+    return COMPUTER;
+  }
+  function bubble(m) {
+    const el = Object.assign(document.createElement('div'), { className: `msg${m.mine ? ' mine' : ''}` });
+    el.dataset.id = m.id;
+    for (const [kind, text, href] of linkParts(m.text)) {
+      if (kind === 't') { el.append(text); continue; }
+      // The address in full, as written; opened in a new tab, never by itself.
+      el.append(Object.assign(document.createElement('a'), { href, textContent: text, title: href, target: '_blank', rel: 'noopener noreferrer' }));
+    }
+    return el;
+  }
   function render() {
-    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-    list.replaceChildren(...(messages.length ? messages.map(m => {
-      const el = Object.assign(document.createElement('div'), { className: `msg${m.mine ? ' mine' : ''}${m.pending ? ' pending' : ''}` });
-      el.append(Object.assign(document.createElement('small'), {
-        textContent: `${m.mine ? 'You' : m.from} · ${m.pending ? 'Sending…' : time(m.at)}`,
-      }), m.text);
-      return el;
-    }) : [Object.assign(document.createElement('p'), {
-      className: 'empty', textContent: `Messages go to whoever's at ${COMPUTER}, as a notification they can answer.`,
-    })]));
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+    const rows = [];
+    const lastMine = messages.findLastIndex(m => m.mine);
+    const state = deliveryState(messages, seenByThem, live);
+    messages.forEach((m, i) => {
+      const prev = messages[i - 1];
+      if (showMeta(prev, m)) {
+        rows.push(Object.assign(document.createElement('div'), { className: `chatMeta${m.mine ? ' mine' : ''}`, textContent: metaLine(m.mine ? 'You' : m.from, time(m.at)) }));
+      }
+      rows.push(bubble(m));
+      if (i === lastMine && state) {
+        rows.push(Object.assign(document.createElement('div'), {
+          className: `chatState${state === 'seen' ? ' seen' : ''}`,
+          textContent: { sending: 'Sending', sent: 'Sent', seen: 'Seen' }[state],
+        }));
+      }
+    });
+    if (live && typingShown(typingUntil, Date.now())) {
+      const dots = Object.assign(document.createElement('div'), { className: 'chatTyping', role: 'img', ariaLabel: `${theirName()} is typing` });
+      dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+      rows.push(dots);
+    }
+    if (!rows.length) rows.push(Object.assign(document.createElement('p'), { className: 'empty', textContent: `Messages go to whoever's at ${COMPUTER}.` }));
+    list.replaceChildren(...rows);
+    input.placeholder = `Message ${theirName()}`;
+    input.setAttribute('aria-label', input.placeholder);
     if (atEnd) list.scrollTop = list.scrollHeight;
   }
+  // A soft two-note chime (E5, then A5), quiet, as the app's.
+  let actx = null;
+  function chime() {
+    if (sound.muted) return;
+    try {
+      actx ??= new AudioContext();
+      const t0 = actx.currentTime;
+      for (const [start, len, hz] of [[0, 0.18, 659.25], [0.11, 0.3, 880]]) {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.frequency.value = hz;
+        g.gain.setValueAtTime(0, t0 + start);
+        g.gain.linearRampToValueAtTime(0.14, t0 + start + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
+        o.connect(g).connect(actx.destination);
+        o.start(t0 + start);
+        o.stop(t0 + start + len + 0.02);
+      }
+    } catch { /* no sound here */ }
+  }
+  function hidePeek() { clearTimeout(peekTimer); peek.hidden = true; }
+  function showPeek(m) {
+    peek.querySelector('.av').textContent = (m.from.trim()[0] || '?').toUpperCase();
+    peek.querySelector('b').textContent = m.from;
+    peek.querySelector('.m').textContent = m.text.replace(/\n/g, ' ');
+    peek.setAttribute('aria-label', `Message from ${m.from}`);
+    // In the notice's place: the message is what's new.
+    clearTimeout(noticeTimer);
+    noticeHide();
+    peek.hidden = false;
+    const ms = motionMs('move');
+    if (ms) peek.animate({ opacity: [0, 1], transform: ['translate(-50%, -8px)', 'translate(-50%, 0)'] }, { duration: ms, easing: motionCurve('ease') });
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(hidePeek, 6000);
+  }
   // Open or closed; while open, a phone's bar keeps Chat on it, as the app's.
+  // On a wide window the picture makes room for it.
   function setOpen(on) {
     panel.hidden = !on;
     button.toggleAttribute('data-open', on);
+    document.body.classList.toggle('chatDocked', on && wide());
+    dispatchEvent(new Event('resize'));
+    if (!on) closeMenu();
   }
   function open() {
     closeBar();
+    hidePeek();
     setOpen(true);
     unread = 0;
     badge();
     render();
     list.scrollTop = list.scrollHeight;
     input.focus();
+    saySeen();
+  }
+  function typed() {
+    const r = typingToSend(typing, input.value, Date.now());
+    typing = r.state;
+    if (live && r.send !== null) say({ typing: r.send });
+    sendBtn.disabled = !input.value.trim();
   }
   function submit() {
     const text = input.value.trim().slice(0, 2000);
     if (!text) return;
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    messages.push({ id, mine: true, text, at: Date.now() / 1000, pending: true });
+    messages.push({ id, mine: true, from: '', text, at: Date.now() / 1000, acked: false });
     unacked.set(id, text);
-    send(`c ${JSON.stringify({ id, text })}`);
+    say({ id, text });
     input.value = '';
     input.style.height = '';
+    typed();
     render();
     list.scrollTop = list.scrollHeight;
   }
+  function closeMenu() { menu.hidden = true; menuFor = null; }
+  // Copy Text: a right click, or a long press on a phone.
+  list.addEventListener('contextmenu', e => {
+    const el = e.target.closest('.msg');
+    if (!el || e.target.closest('a')) return;
+    e.preventDefault();
+    menuFor = messages.find(m => m.id === el.dataset.id) ?? null;
+    menu.hidden = false;
+    menu.style.left = `${Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8))}px`;
+    menu.querySelector('button').focus();
+  });
+  document.getElementById('chatCopy').addEventListener('click', () => {
+    const text = menuFor?.text;
+    closeMenu();
+    if (text != null) navigator.clipboard?.writeText(text).then(() => notice('Copied.'), () => {});
+  });
+  addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); }, true);
+  menu.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); input.focus(); } });
   button.addEventListener('click', () => (panel.hidden ? open() : setOpen(false)));
+  peek.addEventListener('click', open);
   document.getElementById('chatClose').addEventListener('click', () => setOpen(false));
   document.getElementById('chatForm').addEventListener('submit', e => { e.preventDefault(); submit(); input.focus(); });
   // Enter sends; Shift+Enter is a new line; Escape closes.
@@ -4039,26 +4203,64 @@ function wireChat() {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') { setOpen(false); }
   });
-  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; });
+  input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; typed(); });
+  // Back in front with chat open: what's there is Seen.
+  document.addEventListener('visibilitychange', saySeen);
+  addEventListener('focus', saySeen);
+  // Docked on a wide window, a sheet on a narrow one, as it's resized; the
+  // sheet rides above a phone's keyboard.
+  addEventListener('resize', () => {
+    const docked = !panel.hidden && wide();
+    if (docked !== document.body.classList.contains('chatDocked')) {
+      document.body.classList.toggle('chatDocked', docked);
+      dispatchEvent(new Event('resize'));
+    }
+  });
+  visualViewport?.addEventListener('resize', () => {
+    const kb = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+    panel.style.setProperty('--kb', `${Math.round(kb)}px`);
+  });
   return {
-    show(on) { button.hidden = !on; if (!on) setOpen(false); },
+    show(on, isLive) {
+      button.hidden = !on;
+      live = !!isLive;
+      if (!on) { setOpen(false); hidePeek(); }
+      render();
+      saySeen();
+    },
     heard(line) {
       let m;
       try { m = JSON.parse(line.slice(2)); } catch { return; }
-      if (m.ack) {
+      if (typeof m.ack === 'string') {
         unacked.delete(m.ack);
         const mine = messages.find(x => x.mine && x.id === m.ack);
-        if (mine) { mine.pending = false; render(); }
+        if (mine) { mine.acked = true; render(); }
         return;
       }
-      if (typeof m.text !== 'string' || messages.some(x => !x.mine && x.id === m.id)) return;
-      messages.push({ id: m.id, from: m.from || COMPUTER, text: m.text, at: m.at || Date.now() / 1000 });
+      if (typeof m.seen === 'string') { seenByThem = m.seen; render(); return; }
+      if (typeof m.typing === 'boolean') {
+        const now = Date.now();
+        typingUntil = typingAfter(typingUntil, m.typing ? 'on' : 'off', now);
+        clearTimeout(typingTimer);
+        if (m.typing) typingTimer = setTimeout(render, typingUntil - now);
+        render();
+        return;
+      }
+      if (typeof m.text !== 'string' || typeof m.id !== 'string') return;
+      // Got here (an agent that takes it says Sent).
+      if (live) say({ ack: m.id });
+      if (messages.some(x => !x.mine && x.id === m.id)) return;
+      const msg = { id: m.id, mine: false, from: m.from || COMPUTER, text: m.text, at: m.at || Date.now() / 1000, acked: true };
+      messages.push(msg);
+      typingUntil = typingAfter(typingUntil, 'message', Date.now());
       if (panel.hidden) {
         unread += 1;
         badge();
-        notice(`${m.from || COMPUTER}: ${m.text.length > 140 ? `${m.text.slice(0, 140)}…` : m.text}`);
+        showPeek(msg);
       }
+      if (!inSight()) chime();
       render();
+      saySeen();
     },
     resend(say) { for (const [id, text] of unacked) say(`c ${JSON.stringify({ id, text })}`); },
   };
@@ -5852,7 +6054,7 @@ async function open(ready, bridge = useBridge) {
         if (!bar.hidden) refreshBar();
         watchPointer();
         showMonitorsBtn();
-        chat.show(!!about.chat);
+        chat.show(!!about.chat, !!about.chat_live);
         if (about.files) files.attach(pc);
         if (about.moves && !c.moves) c.moves = pc.createDataChannel('moves', { ordered: false, maxRetransmits: 0 });
       }

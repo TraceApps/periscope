@@ -709,6 +709,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
     if (_chatShown) return;
     _chatPeekTimer?.cancel();
+    // In the notice's place: the message is what's new.
+    _notices.hideCurrentSnackBar();
     setState(() => _chatPeek = m);
     _chatPeekTimer = Timer(const Duration(seconds: 6), () {
       if (mounted) setState(() => _chatPeek = null);
