@@ -12,6 +12,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
+  import RowTile from '../lib/RowTile.svelte';
   import { updateStatus, controllerSupportStatus, displaySupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
@@ -558,7 +559,8 @@
     <section>
       <h2>{t('navSettings')}</h2>
       <div class="rows">
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="squares-four" />
           <span class="label">{t('deviceGroup')}</span>
           <span class="value">
             {#if editing === 'group'}
@@ -573,7 +575,8 @@
             {/if}
           </span>
         </div>
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="tag" />
           <span class="label">{t('deviceTags')}</span>
           <span class="value tags">
             {#each d.tags ?? [] as tg (tg)}
@@ -588,7 +591,8 @@
             {/if}
           </span>
         </div>
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="door-open" />
           <span class="label">{t('deviceConnecting')}</span>
           <span class="value">
             {#if d.manage}
@@ -601,14 +605,16 @@
           <span class="hint">{d.access === 'ask' ? t('deviceAccessAskBody') : t('deviceAccessNowBody')}</span>
         </div>
         {#if d.manage}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="bell-ringing" />
             <span class="label">{t('deviceWatch')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceWatch')}</span></label></span>
             <span class="hint">{d.watch ? (user.role === 'admin' ? t('deviceWatchBodyAdmin') : t('deviceWatchBody')) : t('deviceWatchOff')}</span>
           </div>
         {/if}
         {#if d.manage && d.about?.connection_notices != null}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="bell" />
             <span class="label">{t('deviceConnectionNotices')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
               onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceConnectionNotices')}</span></label></span>
@@ -620,7 +626,8 @@
           </div>
         {/if}
         {#if d.manage && d.about?.lock_on_disconnect != null}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="lock-key" />
             <span class="label">{t('sessionLockOnLeave')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.lock_on_disconnect} disabled={locking || !d.online}
               onchange={(e) => setLockOnLeave(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('sessionLockOnLeave')}</span></label></span>
@@ -641,7 +648,8 @@
           </div>
         {/if}
         {#if d.manage}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="chart-line" />
             <span class="label">{t('deviceDiag')}</span>
             <span class="value">
               <!-- All three at once, as the app's. -->
@@ -654,7 +662,8 @@
                 ? t('deviceDiagUntil', { when: until(d.diagnostics_until) })
                 : t('deviceDiagBody')}</span>
           </div>
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="scroll" />
             <span class="label">{t('deviceLogsLabel')}</span>
             <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />{t('deviceLog')}</button></span>
             <span class="hint">{d.online ? t('deviceLogBody') : t('deviceLogOffline')}</span>
@@ -896,6 +905,8 @@
     .doors > :global(*) { flex: 1 1 auto; justify-content: center; }
     .row { grid-template-columns: 1fr; }
     .row .value { justify-self: start; }
+    /* Stacked, the tile goes beside the row's name, as the app's. */
+    .row.tiled > :global(.row-tile) { top: var(--s3); transform: none; }
     .tags { justify-content: flex-start; }
     .history li { grid-template-columns: 20px 1fr; }
     .history time { grid-column: 2; }

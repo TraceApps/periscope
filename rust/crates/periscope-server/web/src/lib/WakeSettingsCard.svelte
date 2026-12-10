@@ -5,6 +5,7 @@
 <script>
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
+  import RowTile from './RowTile.svelte';
   import { appearance, save as saveLook, chose } from './appearance.svelte.js';
   import { goTo } from './wake-routers.js';
 
@@ -18,14 +19,15 @@
 
 <section class="card panel" aria-labelledby="wake-settings">
   <h2 id="wake-settings">{t('hostsPointWakeTitle')}</h2>
-  <label class="setting">
+  <label class="setting tiled">
+    <RowTile icon="hand" />
     <span class="what"><span class="label">{t('settingsConfirmWake')}</span>
       <span class="hint">{t('settingsConfirmWakeBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.confirmWake}
       onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
   </label>
   <a class="link-row" href="/account#wake-routers" onclick={routers}>
-    <span class="tile" aria-hidden="true"><Icon name="wifi-high" size={20} /></span>
+    <RowTile icon="wifi-high" />
     <span class="what"><span class="label">{t('settingsWakeRouters')}</span>
       <span class="hint">{t('settingsWakeRoutersInAccount')}</span></span>
     <span class="go" aria-hidden="true"><Icon name="caret-right" size={18} /></span>
@@ -48,7 +50,5 @@
     border-radius: var(--r-md); color: var(--text); text-decoration: none; }
   .link-row:hover { background: var(--high); }
   .link-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .tile { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none;
-    border-radius: var(--r-md); background: var(--high); color: var(--text-2); }
   .go { display: inline-flex; color: var(--text-3); }
 </style>

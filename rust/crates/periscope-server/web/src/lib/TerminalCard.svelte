@@ -3,6 +3,7 @@
      before a session too (terminal-prefs.svelte.js). -->
 <script>
   import Icon from './Icon.svelte';
+  import RowTile from './RowTile.svelte';
   import SnippetsDialog from './SnippetsDialog.svelte';
   import TerminalSample from './TerminalSample.svelte';
   import { t } from './i18n.js';
@@ -24,7 +25,8 @@
 <section class="card panel" aria-labelledby="terminal-settings">
   <h2 id="terminal-settings">{t('settingsTerminal')}</h2>
 
-  <button class="setting link" type="button" onclick={() => (managing = true)}>
+  <button class="setting link tiled" type="button" onclick={() => (managing = true)}>
+    <RowTile icon="notepad" />
     <span class="what"><span class="label">{t('settingsSnippets')}</span>
       <span class="hint">{t('settingsSnippetsBody')}</span></span>
     <span class="value">{snippets.list.length}</span>
@@ -43,7 +45,8 @@
   </div>
 
   <h3>{t('settingsText')}</h3>
-  <div class="setting">
+  <div class="setting tiled">
+    <RowTile icon="text-h" />
     <label class="label" for="terminal-font">{t('settingsFontSize')}</label>
     <div class="slider">
       <input id="terminal-font" type="range" min="8" max="24" step="1" value={terminalPrefs.font}
