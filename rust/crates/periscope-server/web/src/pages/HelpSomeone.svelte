@@ -96,7 +96,7 @@
         </div>
       {/if}
       <details>
-        <summary>{t('helpOrLink')}</summary>
+        <summary>{t('helpOrLink')}<span class="chev"><Icon name="caret-down" size={18} /></span></summary>
         <Copy label={t('helpLinkLabel')} value={link.url} />
         <Copy label={t('helpCommandLabel')} value={link.command} />
         <!-- Share, as the app's, where the browser can (most phones' and
@@ -106,7 +106,7 @@
         {/if}
       </details>
       <div class="waiting" role="status">
-        <span class="pulse"></span>{opened ? t('helpWaitingRun') : t('helpWaitingOpen')}
+        <span class="spinner small" aria-hidden="true"></span>{opened ? t('helpWaitingRun') : t('helpWaitingOpen')}
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {:else}
@@ -137,18 +137,25 @@
   .qr { flex: none; width: 112px; height: 112px; padding: var(--s1); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }
   .page { color: var(--text); overflow-wrap: anywhere; }
+  /* Grey, as the app's: a value to read out, not a box to type in. */
   .code { display: flex; justify-content: center; align-items: center; gap: 0; padding: 18px; border-radius: var(--r-md);
-    background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: clamp(26px, 7vw, 38px); font-weight: 700;
+    background: var(--canvas); border: 1px solid var(--border); font-family: var(--mono); font-size: clamp(26px, 7vw, 38px); font-weight: 700;
     letter-spacing: 4px; color: var(--accent); }
   .code span { width: 14px; }
   details { display: flex; flex-direction: column; gap: var(--s3); }
   details[open] { padding-bottom: var(--s1); }
-  summary { cursor: pointer; color: var(--text-2); font-weight: 500; font-size: var(--fs-body); margin-bottom: 10px; }
-  .waiting { display: flex; align-items: center; gap: 10px; padding: var(--s3) 14px; border-radius: var(--r-md);
-    background: var(--surface); color: var(--text-2); font-size: var(--fs-body); }
-  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.25; } }
-  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  /* Bold, with its chevron at the end, as the app's. */
+  summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--min-tap); list-style: none;
+    cursor: pointer; color: var(--text); font-weight: 600; font-size: var(--fs-body); }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+  .chev { display: inline-flex; color: var(--text-2); transition: transform var(--quick); }
+  details[open] .chev { transform: rotate(180deg); }
+  details[open] summary { margin-bottom: 10px; }
+  /* A grey pill with a spinner, as the app's. */
+  .waiting { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) 14px; border-radius: var(--r-md);
+    background: var(--canvas); color: var(--text-2); font-size: var(--fs-body); }
+  .waiting .spinner { flex: none; }
   .done { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: var(--s2) 0; text-align: center; }
   .tick { display: inline-flex; padding: var(--s3); border-radius: 50%; background: var(--accent-muted); color: var(--accent); }
 </style>
