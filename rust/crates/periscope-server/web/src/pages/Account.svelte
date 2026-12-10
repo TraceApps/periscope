@@ -352,26 +352,33 @@
   </form>
   {/if}
 
-  <section class="card panel">
-    <h2>{t('accountTwoStep')}</h2>
-    {#if twoStep}
-      <p class="muted">{t('accountTwoStepOn', { left: codesLeft })}</p>
-    {:else if !hasPassword}
-      <p class="muted">{t('accountTwoStepNoPassword')}</p>
-    {:else}
-      <p class="muted">{t('accountTwoStepOff')}</p>
-    {/if}
-    {#if twoStepError && !setup && !confirming}<p class="error" role="alert">{twoStepError}</p>{/if}
-    <div class="end">
-      {#if twoStep}
-        <!-- Both are confirmed with the password. Without one, it protects
-             nothing: no new codes, and off with a plain question. -->
-        {#if hasPassword}<button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>{/if}
-        <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
-      {:else if hasPassword}
-        <button class="button primary" type="button" onclick={startSetup}>{t('manageTurnOn')}</button>
-      {/if}
+  <!-- One row, as the app's: what it is and where it stands, its buttons
+       at the end. -->
+  <section class="card panel two-step">
+    <div class="row">
+      <span class="tile" aria-hidden="true"><Icon name="shield-check" size={20} /></span>
+      <div class="what">
+        <h2>{t('accountTwoStep')}</h2>
+        {#if twoStep}
+          <p class="muted">{t('accountTwoStepOn', { left: codesLeft })}</p>
+        {:else if !hasPassword}
+          <p class="muted">{t('accountTwoStepNoPassword')}</p>
+        {:else}
+          <p class="muted">{t('accountTwoStepOff')}</p>
+        {/if}
+      </div>
+      <div class="acts">
+        {#if twoStep}
+          <!-- Both are confirmed with the password. Without one, it protects
+               nothing: no new codes, and off with a plain question. -->
+          {#if hasPassword}<button class="button" type="button" onclick={() => { confirming = 'codes'; twoStepError = ''; }}>{t('accountRecoveryNew')}</button>{/if}
+          <button class="button" type="button" onclick={() => { confirming = 'off'; twoStepError = ''; }}>{t('manageTurnOff')}</button>
+        {:else if hasPassword}
+          <button class="button primary" type="button" onclick={startSetup}>{t('manageTurnOn')}</button>
+        {/if}
+      </div>
     </div>
+    {#if twoStepError && !setup && !confirming}<p class="error" role="alert">{twoStepError}</p>{/if}
   </section>
 
   <h2 class="section">{t('accountDevices')}</h2>
@@ -514,4 +521,13 @@
   .photo-do { display: flex; gap: var(--s2); flex-wrap: wrap; }
   /* Red, as the app's: it takes something away. */
   .photo-do .remove, .photo-do .remove:hover { color: var(--danger); }
+  .two-step { padding: var(--s3) var(--s4); gap: var(--s2); }
+  .two-step .row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+  .two-step .tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px;
+    border-radius: var(--r-sm); background: var(--high); color: var(--text-2); }
+  .two-step .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+  .two-step .what h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+  .two-step .what p { margin: 0; font-size: var(--fs-meta); }
+  .two-step .acts { display: flex; gap: var(--s2); flex-wrap: wrap; margin-left: auto; }
+  @media (max-width: 599px) { .two-step .acts { width: 100%; justify-content: flex-end; } }
 </style>

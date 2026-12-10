@@ -925,8 +925,9 @@ class _AccountScreenState extends State<AccountScreen>
           ],
         ],
       ),
+      // The row names it; no group title over it saying the same (as
+      // the web console's one row).
       SettingsGroup(
-        title: l.accountTwoStep,
         children: <Widget>[
           SettingsRow(
             icon: PsIcons.shieldCheck,

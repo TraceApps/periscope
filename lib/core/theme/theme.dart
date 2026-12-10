@@ -194,8 +194,10 @@ ThemeData buildTheme(
       style: FilledButton.styleFrom(
         backgroundColor: ps.accentFill,
         foregroundColor: ps.onAccent,
-        disabledBackgroundColor: ps.surfaceHigh,
-        disabledForegroundColor: ps.textFaint,
+        // Not ready yet: the same button at half strength, as the web
+        // console's (.button:disabled), so it still reads as the main one.
+        disabledBackgroundColor: ps.accentFill.withValues(alpha: 0.5),
+        disabledForegroundColor: ps.onAccent.withValues(alpha: 0.5),
         minimumSize: const Size(0, Tk.minTap),
         padding: const EdgeInsets.symmetric(horizontal: Tk.s5),
         shape: RoundedRectangleBorder(borderRadius: radius),
