@@ -2564,8 +2564,8 @@
   "bulkDelete": "Delete",
   "bulkDeleteTitle": "Delete {what}?",
   "@bulkDeleteTitle": {"placeholders": {"what": {"type": "String"}}},
-  "bulkDeleteBody": "This can't be undone.",
-  "bulkDeleteBodySynced": "They're deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "bulkDeleteBody": "Their trusted keys, notes and tags go with them. This can't be undone.",
+  "bulkDeleteBodySynced": "Their trusted keys, notes and tags go with them, and they're deleted from the Periscope app too, the next time it syncs. This can't be undone.",
   "bulkDeleteBodyApp": "Their saved passwords, previews and port forwards go with them, and they're deleted from the web console too. This can't be undone.",
   "bulkDeleteBodyLocal": "Their saved passwords, previews and port forwards go with them. This can't be undone.",
   "bulkMixedRemove": "Select only computers, or only hosts, to remove them.",
@@ -3826,7 +3826,16 @@
   "@bulkWorking": {"placeholders": {"what": {"type": "String"}}},
   "commandBarTitle": "Command Bar",
   "computersAdminCanUpdate": "An admin can update it.",
-  "computersDeleteHostBody": "It's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "computersDeleteHostBody": "Its trusted key, notes and tags go with it, and it's deleted from the Periscope app too, the next time it syncs. This can't be undone.",
+  "computersDeleteHostBodyLocal": "Its trusted key, notes and tags go with it. This can't be undone.",
+  "computersDeleteHostShared": "{count, plural, =1{It's shared with 1 person, who loses it too.} other{It's shared with {count} people, who lose it too.}}",
+  "@computersDeleteHostShared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "computersDuplicated": "Duplicated as {name}.",
   "@computersDuplicated": {"placeholders": {"name": {"type": "String"}}},
   "computersFavorite": "Favorite",

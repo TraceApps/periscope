@@ -825,8 +825,8 @@ fn check(h: &Host) -> ApiResult<()> {
     if a.is_empty() || a.len() > 253 || a.chars().any(|c| c.is_whitespace() || c.is_control() || c == '/') {
         return bad("That isn't a host name or address.");
     }
-    if !["ssh", "vnc", "rdp"].contains(&h.protocol.as_str()) {
-        return bad("That protocol isn't one of SSH, VNC or RDP.");
+    if !["ssh", "sftp", "vnc", "rdp"].contains(&h.protocol.as_str()) {
+        return bad("That protocol isn't one of SSH, SFTP, VNC or RDP.");
     }
     if !(1..=65535).contains(&h.port()) {
         return bad("The port is 1 to 65535.");
@@ -1328,7 +1328,8 @@ pub async fn terminal(
     let Some(row) = usable_host(&app, &user, id)? else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     };
-    if row.protocol != "ssh" {
+    // SFTP is SSH opened at its files: its terminal is the same sign-in.
+    if row.protocol != "ssh" && row.protocol != "sftp" {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That host is opened as a remote desktop."));
     }
     // A host shared with someone: its key is confirmed by each person, and kept
@@ -1648,7 +1649,7 @@ pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, header
     // A remote desktop host's files, as the app's Browse Files there: over
     // SSH on port 22 of the same machine. Its saved key is the desktop's
     // certificate, so the SSH key is confirmed each time instead of kept.
-    let desktop = row.protocol != "ssh";
+    let desktop = row.protocol != "ssh" && row.protocol != "sftp";
     let keeps = row.owner == user.id && !desktop;
     let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
     let (port, known) = if desktop { (22, None) } else { (row.port, row.host_key) };
@@ -2659,6 +2660,17 @@ mod hosts_bulk_tests {
         // Typed twice (or twice once cleaned) is one tag.
         let twice: Host = serde_json::from_value(json!({ "label": "Desk", "address": "192.0.2.4", "protocol": "ssh", "options": { "tags": (0..30).map(|i| if i % 2 == 0 { format!("t{:02}", i / 2) } else { format!("T{:02}", i / 2) }).collect::<Vec<_>>() } })).unwrap();
         assert!(check(&twice).is_ok());
+    }
+
+    #[test]
+    fn an_sftp_host_is_kept_as_the_apps_is() {
+        // SSH opened at its files: saved from the web's editor and mirrored
+        // from the app alike, on port 22 unless it says otherwise.
+        let host = |p: &str| -> Host { serde_json::from_value(json!({ "label": "Files", "address": "192.0.2.4", "protocol": p })).unwrap() };
+        assert!(check(&host("sftp")).is_ok());
+        assert_eq!(host("sftp").port(), 22);
+        let no = check(&host("ftp")).unwrap_err();
+        assert_eq!(no.1, "That protocol isn't one of SSH, SFTP, VNC or RDP.");
     }
 
     #[test]

@@ -5999,11 +5999,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bulkDeleteBody => 'This can\'t be undone.';
+  String get bulkDeleteBody =>
+      'Their trusted keys, notes and tags go with them. This can\'t be undone.';
 
   @override
   String get bulkDeleteBodySynced =>
-      'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+      'Their trusted keys, notes and tags go with them, and they\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
 
   @override
   String get bulkDeleteBodyApp =>
@@ -9873,7 +9874,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get computersDeleteHostBody =>
-      'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+      'Its trusted key, notes and tags go with it, and it\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.';
+
+  @override
+  String get computersDeleteHostBodyLocal =>
+      'Its trusted key, notes and tags go with it. This can\'t be undone.';
+
+  @override
+  String computersDeleteHostShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'It\'s shared with $count people, who lose it too.',
+      one: 'It\'s shared with 1 person, who loses it too.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String computersDuplicated(String name) {

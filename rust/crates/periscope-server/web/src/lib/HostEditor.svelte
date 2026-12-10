@@ -36,7 +36,9 @@
     try { localStorage.setItem(TIP_KEY, '1'); } catch { /* this visit only */ }
   }
 
-  const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
+  const defaults = { ssh: 22, sftp: 22, vnc: 5900, rdp: 3389 };
+  // SSH, or SSH opened at its files: the same sign-in and key.
+  const overSsh = (p) => p === 'ssh' || p === 'sftp';
   // A copy to edit, taken as it opens: what it was opened with stays put.
   let editing = $state(untrack(() => ({ ...host, options: { ...(host.options ?? {}) }, tagText: (host.options?.tags ?? []).join(', '), shared_with: [...(host.shared_with ?? [])] })));
   let error = $state('');
@@ -105,7 +107,7 @@
   const DESKTOP_ONLY = ['quality', 'size', 'scale', 'layout', 'wallpaper', 'animations', 'visual_styles', 'font_smoothing', 'gateway', 'gateway_user', 'sound', 'drive', 'view_only'];
   function cleanOptions() {
     const o = { ...(editing.options ?? {}) };
-    if (editing.protocol === 'ssh') for (const k of DESKTOP_ONLY) delete o[k];
+    if (overSsh(editing.protocol)) for (const k of DESKTOP_ONLY) delete o[k];
     if (editing.mine === false) return o;
     const mac = macOf(editing.options?.mac);
     if (mac) o.mac = mac; else { delete o.mac; delete o.wake_via; }
@@ -203,7 +205,8 @@
   // A certificate's hex fingerprint in pairs, as the app shows it.
 
   // The protocol tiles, and arrow keys between them as a radio group has.
-  const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['rdp', 'RDP', 'desktop-tower', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
+  // In the app's order, SFTP (SSH opened at its files) beside SSH.
+  const PROTOCOLS = [['ssh', 'SSH', 'terminal-window', t('editorProtocolSshBody')], ['sftp', 'SFTP', 'folders', t('editorProtocolSftpBody')], ['rdp', 'RDP', 'desktop-tower', t('editorProtocolRdpBody')], ['vnc', 'VNC', 'monitor-play', t('editorProtocolVncBody')]];
   function pickProtocol(value) {
     editing.protocol = value;
     protocolChanged();
@@ -235,7 +238,7 @@
           <button type="button" class="tile" role="radio" aria-checked={editing.protocol === value}
             tabindex={editing.protocol === value || !PROTOCOLS.some(([v]) => v === editing.protocol) && value === 'ssh' ? 0 : -1}
             onclick={() => pickProtocol(value)} onkeydown={(e) => protocolKey(e, value)}>
-            <Icon name={icon} size={22} /><b>{label}</b><span>{body}</span>
+            <span class="tile-top"><Icon name={icon} size={20} /><span class="tick"><Icon name="check" size={16} /></span></span><b>{label}</b><span>{body}</span>
           </button>
         {/each}
       </div>
@@ -255,7 +258,7 @@
         <span class="field-hint">{t('hostEditorAddressHint')}</span></div>
       <div class="two">
         <div class="field"><label for="h-port">{t('editorPort')}</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
-        <div class="field"><label for="h-user">{editing.protocol === 'ssh' ? t('editorUsername') : t('editorVncUsername')}</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
+        <div class="field"><label for="h-user">{overSsh(editing.protocol) ? t('editorUsername') : t('editorVncUsername')}</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
       </div>
       {#if editing.protocol === 'rdp'}
         <div class="field"><label for="h-auth">{t('editorAuth')}</label>
@@ -267,7 +270,7 @@
         <!-- The key this host showed and was trusted with, as the app's
              Trusted Servers: forgotten, the next connection asks again. -->
         <div class="trusted">
-          <span class="label">{editing.protocol === 'ssh' ? t('hostEditorTrustedKey') : t('hostEditorTrustedCertificate')}</span>
+          <span class="label">{overSsh(editing.protocol) ? t('hostEditorTrustedKey') : t('hostEditorTrustedCertificate')}</span>
           {#if editing.fingerprint}<code>{fingerprint(editing.fingerprint)}</code>{/if}
           {#if forgetting}
             <span class="field-hint">{t('hostEditorForgetAsk')}</span>
@@ -281,10 +284,8 @@
           {/if}
         </div>
       {/if}
-      {#if editing.protocol !== 'ssh'}
+      {#if !overSsh(editing.protocol)}
         <h3>{t('editorSectionDisplay')}</h3>
-      {/if}
-      {#if editing.protocol !== 'ssh'}
         <DisplayOptions bind:value={editing.options} rdp={editing.protocol === 'rdp'} />
       {/if}
       {#if editing.mine}
@@ -362,15 +363,20 @@
   h3 { margin: 10px 0 0; font-size: var(--fs-meta); font-weight: 700; color: var(--text-2); }
   h3:first-child { margin-top: 0; }
   /* The protocols as the app's tiles: a choice you see whole. */
-  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  /* Four across, as the app's; two by two on a phone. */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
   .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border);
     border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
   .tile :global(svg) { color: var(--text-2); }
-  .tile span { font-size: var(--fs-meta); color: var(--text-2); }
+  .tile-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: var(--s1); }
+  /* The chosen one's check, as the app's tile. */
+  .tick { display: flex; opacity: 0; transition: opacity var(--quick); }
+  .tile[aria-checked='true'] .tick { opacity: 1; }
+  .tile > span:last-child { font-size: var(--fs-meta); color: var(--text-2); }
   .tile[aria-checked='true'] { border-color: var(--accent); background: var(--accent-muted); }
   .tile[aria-checked='true'] :global(svg) { color: var(--accent); }
   .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  @media (max-width: 420px) { .tiles { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* A phone: Save is at the top right and the X cancels, as the app's
      full-screen editor. */
   @media (max-width: 760px) { .wide-only { display: none; } }

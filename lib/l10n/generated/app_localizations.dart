@@ -9691,13 +9691,13 @@ abstract class AppLocalizations {
   /// No description provided for @bulkDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This can\'t be undone.'**
+  /// **'Their trusted keys, notes and tags go with them. This can\'t be undone.'**
   String get bulkDeleteBody;
 
   /// No description provided for @bulkDeleteBodySynced.
   ///
   /// In en, this message translates to:
-  /// **'They\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
+  /// **'Their trusted keys, notes and tags go with them, and they\'re deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
   String get bulkDeleteBodySynced;
 
   /// No description provided for @bulkDeleteBodyApp.
@@ -15763,8 +15763,20 @@ abstract class AppLocalizations {
   /// No description provided for @computersDeleteHostBody.
   ///
   /// In en, this message translates to:
-  /// **'It\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
+  /// **'Its trusted key, notes and tags go with it, and it\'s deleted from the Periscope app too, the next time it syncs. This can\'t be undone.'**
   String get computersDeleteHostBody;
+
+  /// No description provided for @computersDeleteHostBodyLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Its trusted key, notes and tags go with it. This can\'t be undone.'**
+  String get computersDeleteHostBodyLocal;
+
+  /// No description provided for @computersDeleteHostShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It\'s shared with 1 person, who loses it too.} other{It\'s shared with {count} people, who lose it too.}}'**
+  String computersDeleteHostShared(int count);
 
   /// No description provided for @computersDuplicated.
   ///

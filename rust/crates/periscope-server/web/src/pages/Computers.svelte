@@ -1115,7 +1115,12 @@
     {#snippet children()}
       <!-- Said to go from the app only where the app keeps the list in step
            (as Delete for several says it). -->
-      <p class="muted">{synced ? t('computersDeleteHostBody') : t('bulkDeleteBody')}</p>
+      <!-- What goes with it, named, as the app's question names its saved
+           password, preview and port forwards. -->
+      <p class="muted">{synced ? t('computersDeleteHostBody') : t('computersDeleteHostBodyLocal')}</p>
+      {#if deleting.shared_with?.length}
+        <p class="muted">{t('computersDeleteHostShared', { count: deleting.shared_with.length })}</p>
+      {/if}
       {@const names = wakingThrough(deleting, hosts ?? [], devices ?? [])}
       {#if names.length}
         <p class="muted">{t('hostsDeleteWakeFor', { names: andList(names), count: names.length })}</p>
