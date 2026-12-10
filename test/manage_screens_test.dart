@@ -89,6 +89,9 @@ class _Fake {
   /// Paths the server refuses this time, each with its sentence (409).
   final Map<String, String> refusing = <String, String>{};
 
+  /// Paths whose changes the server refuses (reading them still works).
+  final Map<String, String> refusingWrites = <String, String>{};
+
   /// The computers the server lists, when not Desk and Laptop.
   List<Map<String, Object?>>? devices;
 
@@ -183,6 +186,13 @@ class _Fake {
         http.Response(jsonEncode(body), 200, headers: json);
     if (r.url.path.endsWith('/power')) {
       if (holdPower case final hold?) await hold.future;
+    }
+    if (r.method != 'GET' && refusingWrites[r.url.path] != null) {
+      return http.Response(
+        jsonEncode({'error': refusingWrites[r.url.path]}),
+        409,
+        headers: json,
+      );
     }
     if (refusing[r.url.path] case final why?) {
       return http.Response(jsonEncode({'error': why}), 409, headers: json);
@@ -1057,6 +1067,95 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  Future<(_Fake, PeriscopeServer)> openFirst(
+    WidgetTester tester, {
+    Widget screen = const HostsScreen(),
+  }) async {
+    final fake = await open(
+      tester,
+      screen,
+      settles: false,
+      before: (f) => f.devices = <Map<String, Object?>>[],
+    );
+    final server = AppScope.of(tester.element(find.byType(HostsScreen)))
+        .server!;
+    await tester.runAsync(server.refresh);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Add This Computer'), findsOneWidget);
+    return (fake, server);
+  }
+
+  int asked(_Fake fake) =>
+      fake.requests.where((r) => r.url.path == '/api/join-links/J1').length;
+
+  testWidgets('Computers: signed out, Add This Computer goes, and stops '
+      'asking after its link', (tester) async {
+    final (_, server) = await openFirst(tester);
+    await tester.runAsync(server.signOut);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Add This Computer'), findsNothing);
+    expect(find.textContaining('http://srv/join/J1'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Computers: Add This Computer waits quietly while the app is '
+      'in the background', (tester) async {
+    final (fake, _) = await openFirst(tester);
+    final before = asked(fake);
+    await tester.pump(const Duration(seconds: 4));
+    expect(asked(fake), greaterThan(before));
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    final away = asked(fake);
+    await tester.pump(const Duration(seconds: 10));
+    expect(asked(fake), away);
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump(const Duration(seconds: 3));
+    expect(asked(fake), greaterThan(away));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Computers: Add This Computer waits quietly under another '
+      'place', (tester) async {
+    final (fake, _) = await openFirst(
+      tester,
+      screen: const _TickerSwitch(child: HostsScreen()),
+    );
+    final hosts = tester.element(find.byType(HostsScreen));
+    // As FadeIndexedStack hides a place: its tickers off.
+    final under = tester.state<_TickerSwitchState>(
+      find.byType(_TickerSwitch),
+    );
+    under.set(false);
+    await tester.pump();
+    final away = asked(fake);
+    await tester.pump(const Duration(seconds: 10));
+    expect(asked(fake), away);
+    under.set(true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(asked(fake), greaterThan(away));
+    expect(hosts.mounted, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Computers: a server with none, and none saved here, is the '
       "empty page for a member", (tester) async {
     await open(
@@ -1685,6 +1784,49 @@ void main() {
     expect(
       fake.changes,
       contains(('POST', '/api/devices/1/lock-on-disconnect', '{"on":true}')),
+    );
+  });
+
+  testWidgets("a computer's notes that didn't save stay in their dialog, "
+      'with why', (tester) async {
+    final fake = await open(tester, const _Launcher(), phone: true);
+    await tester.tap(find.text('Desk Page'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Under the desk'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Under the desk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Notes'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Under the desk, left side',
+    );
+    fake.refusingWrites['/api/devices/1'] = 'database is locked';
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(find.text('Edit Notes'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('database is locked'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Under the desk, left side'), findsOneWidget);
+    // Saved the second time: closed, and said.
+    fake.refusingWrites.clear();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(find.text('Edit Notes'), findsNothing);
+    expect(
+      fake.changes.last,
+      ('PATCH', '/api/devices/1', '{"notes":"Under the desk, left side"}'),
     );
   });
 
@@ -3149,6 +3291,40 @@ void main() {
     expect(y('Your Data'), lessThan(y('Wake Routers')));
   });
 
+  testWidgets('account on a wide window: a reload keeps a name being typed',
+      (tester) async {
+    await open(tester, const _Launcher());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Jay'), 'Jo');
+    await tester.pump();
+    // Something else on the page reloads it (Try Again, another save).
+    final state = tester.state(find.byType(AccountScreen)) as dynamic;
+    await tester.runAsync(() => state.reload() as Future<void>);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Jo'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Jay'), findsNothing);
+    // The email, not touched, takes what the server says.
+    expect(find.widgetWithText(TextField, 'jay@example.com'), findsOneWidget);
+  });
+
+  testWidgets('account closed while it loads leaves its fields be', (
+    tester,
+  ) async {
+    await open(tester, const AccountScreen());
+    final state = tester.state(find.byType(AccountScreen)) as dynamic;
+    final loading = tester.runAsync(() => state.fetch() as Future<Object?>);
+    await tester.pumpWidget(const SizedBox());
+    Object? failed;
+    try {
+      await loading;
+    } on Object catch (e) {
+      failed = e;
+    }
+    expect(failed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('account on a phone: rows that open an editor, the name '
       'explained under it', (tester) async {
     await open(tester, const _Launcher(), phone: true);
@@ -3242,4 +3418,22 @@ class _Launcher extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns its child's tickers off and on, as a hidden place has them.
+class _TickerSwitch extends StatefulWidget {
+  const _TickerSwitch({required this.child});
+  final Widget child;
+
+  @override
+  State<_TickerSwitch> createState() => _TickerSwitchState();
+}
+
+class _TickerSwitchState extends State<_TickerSwitch> {
+  bool _on = true;
+  void set(bool on) => setState(() => _on = on);
+
+  @override
+  Widget build(BuildContext context) =>
+      TickerMode(enabled: _on, child: widget.child);
 }

@@ -13,6 +13,7 @@
   import Spinner from '../lib/Spinner.svelte';
   import SessionState from '../lib/SessionState.svelte';
   import { describeNetworkError } from '../lib/net-errors.js';
+  import { overSsh } from '../lib/kinds.js';
   import { secondPassword } from '../lib/second-password.js';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import SshSignIn from '../lib/SshSignIn.svelte';
@@ -106,7 +107,7 @@
         // Not reached: in plain words with the server's own behind Details,
         // on the page that says so, as the terminal's. Refused: the
         // sign-in, to change what was typed.
-        const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', host?.protocol === 'ssh' ? host.port : 22) : null;
+        const plain = m.network ? describeNetworkError(m.error, host?.address ?? '', overSsh(host) ? host.port : 22) : null;
         error = plain ?? m.error;
         technical = plain ? m.error : '';
         stage = m.network ? 'failed' : 'form';
@@ -163,8 +164,9 @@
 </header>
 
 {#if host && (stage === 'form' || stage === 'prompts')}
-  <!-- A remote desktop host's files come over SSH on port 22 of the same machine. -->
-  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.protocol === 'ssh' && host.port !== 22 ? `:${host.port}` : ''}{host.protocol !== 'ssh' ? ' · SSH' : ''}</p>
+  <!-- An SSH or SFTP host's files come over its own port; a remote desktop
+       host's over SSH on port 22 of the same machine. -->
+  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{overSsh(host) && host.port !== 22 ? `:${host.port}` : ''}{overSsh(host) ? '' : ' · SSH'}</p>
 {/if}
 {#if !host}
   {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}

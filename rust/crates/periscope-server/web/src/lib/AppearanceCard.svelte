@@ -4,6 +4,7 @@
   import CustomColorDialog from './CustomColorDialog.svelte';
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
+  import RowTile from './RowTile.svelte';
   import { ACCENTS, appearance, chose, resolvedTheme, save } from './appearance.svelte.js';
 
   const themes = [{ value: 'system', label: t('settingsThemeSystem') }, { value: 'light', label: t('settingsThemeLight') }, { value: 'dark', label: t('settingsThemeDark') }];
@@ -96,7 +97,8 @@
   </div>
 
   <!-- Pure Black under Theme, which it belongs to, as the app's. -->
-  <label class="setting">
+  <label class="setting tiled">
+    <RowTile icon="circle-half" />
     <span class="what"><span class="label">{t('settingsPureBlack')}</span>
       <span class="hint">{t('settingsPureBlackBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.black} disabled={!dark}
@@ -123,7 +125,8 @@
     <span class="hint">{t('settingsAccentFooter')}</span>
   </div>
 
-  <div class="setting">
+  <div class="setting tiled">
+    <RowTile icon="text-h" />
     <label class="label" for="text-size">{t('settingsTextSize')}</label>
     <div class="slider">
       <input id="text-size" type="range" min="0.85" max="1.3" step="0.05" value={appearance.scale}
@@ -132,13 +135,15 @@
     </div>
   </div>
 
-  <label class="setting">
+  <label class="setting tiled">
+    <RowTile icon="arrows-in-line-vertical" />
     <span class="what"><span class="label">{t('settingsCompact')}</span>
       <span class="hint">{t('settingsCompactBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.compact} onchange={(e) => set('compact', e.currentTarget.checked)}>
   </label>
 
-  <label class="setting">
+  <label class="setting tiled">
+    <RowTile icon="wave-sine" />
     <span class="what"><span class="label">{t('settingsReduceMotion')}</span>
       <span class="hint">{t('settingsReduceMotionBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={appearance.calm} onchange={(e) => set('calm', e.currentTarget.checked)}>

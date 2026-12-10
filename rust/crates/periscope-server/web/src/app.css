@@ -52,6 +52,15 @@ h2 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
    may mean something else, so this is its own class). */
 .panel { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); border: 1px solid var(--border); border-radius: var(--r-md);
   background: var(--surface); }
+/* A settings row led by its icon (RowTile.svelte), as the app's rows: the
+   tile at the row's start, centered on it, the row's own content beside it
+   in whatever layout that row has. */
+.row-tile { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none;
+  border-radius: var(--r-sm); background: var(--high); color: var(--text-2); }
+.tiled { position: relative; min-height: 30px; padding-left: calc(30px + var(--s3)) !important; }
+.tiled > .row-tile { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+/* A tall row (a control under its words): the tile beside its first line. */
+.tiled.top > .row-tile { top: var(--tile-top, 0); transform: none; }
 /* The smaller button beside a row's text; full height where it's tapped. */
 .button.small { height: 36px; padding: 0 14px; font-size: var(--fs-body); white-space: nowrap; }
 @media (pointer: coarse) { .button.small { height: var(--min-tap); } }

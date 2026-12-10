@@ -1,5 +1,5 @@
 {
-  "_doc": "How a folder's rows are ordered, what a file's icon is and how a path breaks into steps, one set of cases for all three file browsers: the app (lib/features/files/file_rows.dart, test/file_rows_test.dart), the web console (web/src/lib/file-rows.js) and the browser viewer (its <file-rows> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/file-rows.test.mjs. sort: folders always first; by name (capitals ignored), size or modified; a click on the column already sorted turns it around, a click on another starts it the way people look at it first (names A to Z, the biggest and the newest first). Ties go by name, A to Z. Entries: [name, dir, size, modified]. icons: [name, icon]. crumbs: [path, separator, [[label, opens], ...]].",
+  "_doc": "How a folder's rows are ordered, what a file's icon is and how a path breaks into steps, one set of cases for all three file browsers: the app (lib/features/files/file_rows.dart, test/file_rows_test.dart), the web console (web/src/lib/file-rows.js) and the browser viewer (its <file-rows> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/file-rows.test.mjs. sort: folders always first; by name (capitals ignored), size or modified; a click on the column already sorted turns it around, a click on another starts it the way people look at it first (names A to Z, the biggest and the newest first). Ties go by name, A to Z. Entries: [name, dir, size, modified]. icons: [name, icon]. crumbs: [path, separator, [[label, opens], ...]]; a path is a Windows computer's by its shape alone (a drive first, C:\\ or C:/, or a network share's \\\\), so a backslash in a Linux folder's name stays part of the name. join: [folder, name, path], in the folder's own spelling.",
   "entries": [
     ["Projects", true, null, 300],
     ["archive", true, null, 900],
@@ -50,6 +50,21 @@
     ["/home/jay/", "/", [["/", "/"], ["home", "/home"], ["jay", "/home/jay"]]],
     ["C:\\", "\\", [["C:", "C:\\"]]],
     ["C:\\Users\\jay", "\\", [["C:", "C:\\"], ["Users", "C:\\Users"], ["jay", "C:\\Users\\jay"]]],
-    ["/C:/Users", "/", [["/", "/"], ["C:", "/C:"], ["Users", "/C:/Users"]]]
+    ["/C:/Users", "/", [["/", "/"], ["C:", "/C:"], ["Users", "/C:/Users"]]],
+    ["/home/a\\b", "/", [["/", "/"], ["home", "/home"], ["a\\b", "/home/a\\b"]]],
+    ["/srv/x\\", "/", [["/", "/"], ["srv", "/srv"], ["x\\", "/srv/x\\"]]],
+    ["C:/Users/jay", "\\", [["C:", "C:\\"], ["Users", "C:\\Users"], ["jay", "C:\\Users\\jay"]]],
+    ["\\\\nas\\share\\docs", "\\", [["\\\\nas\\share", "\\\\nas\\share\\"], ["docs", "\\\\nas\\share\\docs"]]]
+  ],
+  "join": [
+    ["/home", "jay", "/home/jay"],
+    ["/", "home", "/home"],
+    ["/home/a\\b", "c", "/home/a\\b/c"],
+    ["/srv/x\\", "y", "/srv/x\\/y"],
+    ["C:\\Users", "jay", "C:\\Users\\jay"],
+    ["C:\\", "Users", "C:\\Users"],
+    ["C:/Users", "jay", "C:/Users/jay"],
+    ["/C:/Users", "jay", "/C:/Users/jay"],
+    ["\\\\nas\\share", "docs", "\\\\nas\\share\\docs"]
   ]
 }

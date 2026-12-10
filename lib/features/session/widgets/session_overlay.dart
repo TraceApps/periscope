@@ -983,6 +983,9 @@ class SessionNoticeView extends StatelessWidget {
       valueListenable: notices.current,
       builder: (context, bar, _) {
         final action = bar?.action;
+        // A notice that stays a long while can be put away (the viewer's
+        // handoff card has the same X).
+        final closable = bar?.showCloseIcon ?? false;
         return AnimatedSwitcher(
           duration: motion,
           switchInCurve: Tk.ease,
@@ -1002,7 +1005,7 @@ class SessionNoticeView extends StatelessWidget {
               : Center(
                   key: ObjectKey(bar),
                   child: IgnorePointer(
-                    ignoring: action == null,
+                    ignoring: action == null && !closable,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 440),
                       child: DecoratedBox(
@@ -1019,7 +1022,7 @@ class SessionNoticeView extends StatelessWidget {
                           padding: EdgeInsets.fromLTRB(
                             14,
                             Tk.s2,
-                            action == null ? 14 : Tk.s1,
+                            action == null && !closable ? 14 : Tk.s1,
                             Tk.s2,
                           ),
                           child: Semantics(
@@ -1048,6 +1051,19 @@ class SessionNoticeView extends StatelessWidget {
                                       action.onPressed();
                                     },
                                     child: Text(action.label),
+                                  ),
+                                ],
+                                if (closable) ...<Widget>[
+                                  const SizedBox(width: Tk.s1),
+                                  IconButton(
+                                    tooltip: context.l10n.toastDismiss,
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: notices.hideCurrentSnackBar,
+                                    icon: Icon(
+                                      PsIcons.x,
+                                      size: 18,
+                                      color: c.textSecondary,
+                                    ),
                                   ),
                                 ],
                               ],

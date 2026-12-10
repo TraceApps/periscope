@@ -21,6 +21,7 @@ import '../../files/files_host.dart';
 import '../os_detection.dart';
 import '../../../app/app_commands.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/widgets/route_front.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
@@ -139,7 +140,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   void _recheck({Duration after = Duration.zero}) {
     if (!mounted || !_inFront || !_shown || _probing) return;
     if (!AppScope.of(context).settings.probeOnLaunch) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!routeInFront(context)) return;
     final last = _checkedAt;
     if (last != null && clock.now().difference(last) < after) return;
     unawaited(_refresh(server: false));
@@ -1241,15 +1242,27 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   bool? _firstRun;
   bool _firstJoined = false;
   bool _firstAsking = false;
-  final GlobalKey<FirstComputerState> _firstKey =
-      GlobalKey<FirstComputerState>();
+  GlobalKey<FirstComputerState> _firstKey = GlobalKey<FirstComputerState>();
+
+  /// The account [_firstRun] was decided for: signing out, or into another
+  /// account or server, decides it again, with a page of its own.
+  String? _firstFor;
 
   /// Whether the first page stays: [nothing] listed yet, or the computer
   /// that came in is the one it waits on (shown as in, with Connect).
   bool _showFirst(PeriscopeServer? server, bool nothing, bool savedAny) {
+    final account = server == null || !server.signedIn
+        ? null
+        : '${server.url}|${server.username}';
+    if (account != _firstFor) {
+      _firstFor = account;
+      _firstRun = null;
+      _firstJoined = false;
+      _firstAsking = false;
+      _firstKey = GlobalKey<FirstComputerState>();
+    }
+    if (server == null || !server.signedIn) return false;
     if (_firstRun == null &&
-        server != null &&
-        server.signedIn &&
         server.loaded &&
         server.error == null &&
         server.role != null) {

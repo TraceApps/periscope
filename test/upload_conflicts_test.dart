@@ -35,7 +35,7 @@ void main() {
     for (final p in <String>[r'C:\Users\jo', 'C:/Users/jo', '/C:/Users/jo', '/c:/', r'\\nas\share']) {
       expect(SftpBrowser.isWindowsPath(p), isTrue, reason: p);
     }
-    for (final p in <String>['/home/jo', '/', '/Cellar/x', '', '/mnt/c:/x']) {
+    for (final p in <String>['/home/jo', '/', '/Cellar/x', '', '/mnt/c:/x', r'/home/a\b']) {
       expect(SftpBrowser.isWindowsPath(p), isFalse, reason: p);
     }
     final taken = FolderNames(<(String, bool)>[('Report.pdf', false)], caseless: SftpBrowser.isWindowsPath('/C:/Users/jo'));

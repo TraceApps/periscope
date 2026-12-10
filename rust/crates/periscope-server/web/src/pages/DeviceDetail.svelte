@@ -12,6 +12,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
+  import RowTile from '../lib/RowTile.svelte';
   import { updateStatus, controllerSupportStatus, displaySupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
@@ -107,9 +108,11 @@
     else el.value = value ?? '';
   }
 
-  // [el]: the control it came from, put back if the save fails.
-  async function save(field, value, el = null) {
+  // [el]: the control it came from, put back if the save fails. Whether it
+  // saved; [here]: why not is said by the caller (a dialog, in itself).
+  async function save(field, value, el = null, here = false) {
     saving = true;
+    let ok = false;
     try {
       await api('PATCH', `/devices/${id}`, { [field]: value });
       d[field] = value;
@@ -120,11 +123,21 @@
         toast(t('manageSaved'));
       }
       load();
+      ok = true;
     } catch (e) {
-      error = e.message;
+      if (here) notesError = e.message;
+      else error = e.message;
       undo(el, d[field]);
     }
     saving = false;
+    return ok;
+  }
+  // The phone's Notes dialog: closed once saved; one that didn't save stays
+  // open with why, the notes as typed.
+  let notesError = $state('');
+  async function saveNotes(close) {
+    notesError = '';
+    if (await save('notes', notesDraft, null, true)) close(true);
   }
 
   // Tags: chips to take off, and a box to put one on.
@@ -546,7 +559,8 @@
     <section>
       <h2>{t('navSettings')}</h2>
       <div class="rows">
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="squares-four" />
           <span class="label">{t('deviceGroup')}</span>
           <span class="value">
             {#if editing === 'group'}
@@ -561,7 +575,8 @@
             {/if}
           </span>
         </div>
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="tag" />
           <span class="label">{t('deviceTags')}</span>
           <span class="value tags">
             {#each d.tags ?? [] as tg (tg)}
@@ -576,7 +591,8 @@
             {/if}
           </span>
         </div>
-        <div class="row">
+        <div class="row tiled">
+          <RowTile icon="door-open" />
           <span class="label">{t('deviceConnecting')}</span>
           <span class="value">
             {#if d.manage}
@@ -589,14 +605,16 @@
           <span class="hint">{d.access === 'ask' ? t('deviceAccessAskBody') : t('deviceAccessNowBody')}</span>
         </div>
         {#if d.manage}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="bell-ringing" />
             <span class="label">{t('deviceWatch')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={!!d.watch} onchange={(e) => save('watch', e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceWatch')}</span></label></span>
             <span class="hint">{d.watch ? (user.role === 'admin' ? t('deviceWatchBodyAdmin') : t('deviceWatchBody')) : t('deviceWatchOff')}</span>
           </div>
         {/if}
         {#if d.manage && d.about?.connection_notices != null}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="bell" />
             <span class="label">{t('deviceConnectionNotices')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.connection_notices} disabled={noticing || !d.online}
               onchange={(e) => setConnectionNotices(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('deviceConnectionNotices')}</span></label></span>
@@ -608,7 +626,8 @@
           </div>
         {/if}
         {#if d.manage && d.about?.lock_on_disconnect != null}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="lock-key" />
             <span class="label">{t('sessionLockOnLeave')}</span>
             <span class="value"><label class="switch"><input type="checkbox" class="toggle" role="switch" checked={d.about.lock_on_disconnect} disabled={locking || !d.online}
               onchange={(e) => setLockOnLeave(e.currentTarget.checked, e.currentTarget)}><span class="visually-hidden">{t('sessionLockOnLeave')}</span></label></span>
@@ -629,7 +648,8 @@
           </div>
         {/if}
         {#if d.manage}
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="chart-line" />
             <span class="label">{t('deviceDiag')}</span>
             <span class="value">
               <!-- All three at once, as the app's. -->
@@ -642,7 +662,8 @@
                 ? t('deviceDiagUntil', { when: until(d.diagnostics_until) })
                 : t('deviceDiagBody')}</span>
           </div>
-          <div class="row">
+          <div class="row tiled">
+            <RowTile icon="scroll" />
             <span class="label">{t('deviceLogsLabel')}</span>
             <span class="value"><button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}><Icon name="scroll" size={16} />{t('deviceLog')}</button></span>
             <span class="hint">{d.online ? t('deviceLogBody') : t('deviceLogOffline')}</span>
@@ -650,7 +671,7 @@
         {/if}
         {#if d.manage && narrow}
           <!-- A phone: a row that opens them, as the app's. -->
-          <button class="row link-row" type="button" onclick={() => (notesDraft = d.notes ?? '')}>
+          <button class="row link-row" type="button" onclick={() => { notesError = ''; notesDraft = d.notes ?? ''; }}>
             <span class="label">{t('deviceNotes')}</span>
             <span class="value"><Icon name="caret-right" size={16} /></span>
             <span class="hint notes-line">{d.notes || t('deviceNotesNone')}</span>
@@ -731,13 +752,14 @@
   <Modal title={t('deviceNotesEdit')} onClose={() => (notesDraft = null)} phoneFull>
     {#snippet children()}
       <textarea aria-label={t('deviceNotes')} rows="6" maxlength="4000" placeholder={t('deviceNotesNone')} bind:value={notesDraft}></textarea>
+      {#if notesError}<p class="error" role="alert">{notesError}</p>{/if}
     {/snippet}
     {#snippet headAction(close)}
-      <button class="button primary small" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+      <button class="button primary small" type="button" disabled={saving} onclick={() => saveNotes(close)}>{t('manageSave')}</button>
     {/snippet}
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
-      <button class="button primary" type="button" disabled={saving} onclick={async () => { await save('notes', notesDraft); close(true); }}>{t('manageSave')}</button>
+      <button class="button primary" type="button" disabled={saving} onclick={() => saveNotes(close)}>{t('manageSave')}</button>
     {/snippet}
   </Modal>
 {/if}
@@ -883,6 +905,8 @@
     .doors > :global(*) { flex: 1 1 auto; justify-content: center; }
     .row { grid-template-columns: 1fr; }
     .row .value { justify-self: start; }
+    /* Stacked, the tile goes beside the row's name, as the app's. */
+    .row.tiled > :global(.row-tile) { top: var(--s3); transform: none; }
     .tags { justify-content: flex-start; }
     .history li { grid-template-columns: 20px 1fr; }
     .history time { grid-column: 2; }

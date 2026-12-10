@@ -104,6 +104,20 @@
   let busy = $state(false);
   let strongEnough = $state(true);
 
+  // A phone's editor (name, password) widened past 760: the form is in its
+  // card now, with what was typed, so the dialog goes (two would share the
+  // fields' ids and the strength meter).
+  $effect(() => { if (!narrow.on) editing = null; });
+  // Canceled on a phone: what was typed goes with it (on widening it moved
+  // to the card instead).
+  function endEditing() {
+    if (narrow.on) {
+      if (editing === 'name') name = user.name;
+      if (editing === 'password') { current = password = again = ''; passwordError = ''; }
+    }
+    editing = null;
+  }
+
   // Two-step verification: on or off, and the recovery codes left.
   // svelte-ignore state_referenced_locally
   let twoStep = $state(!!user.two_step);
@@ -390,7 +404,7 @@
 </div>
 
 {#if editing === 'name'}
-  <Modal title={t('accountNameTitle')} onClose={() => (editing = null)}>
+  <Modal title={t('accountNameTitle')} onClose={endEditing}>
     {#snippet children()}
       <form id="name-edit" class="stack" onsubmit={saveName}>
         {@render nameForm('my-name-edit')}
@@ -405,7 +419,7 @@
 {/if}
 
 {#if editing === 'password'}
-  <Modal title={hasPassword ? t('accountPasswordChange') : t('accountPasswordSetTitle')} onClose={() => (editing = null)}>
+  <Modal title={hasPassword ? t('accountPasswordChange') : t('accountPasswordSetTitle')} onClose={endEditing}>
     {#snippet children()}
       <form id="password-edit" class="stack" onsubmit={hasPassword ? savePassword : setFirstPassword}>
         {@render passwordFields()}

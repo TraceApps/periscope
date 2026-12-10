@@ -16,7 +16,7 @@ export const overLimit = (size, most) => most != null && most > 0 && size > most
 // /C:/Users as Windows OpenSSH's SFTP spells it) or a network share. Names
 // there are one whatever their capitals (the app's SftpBrowser.isWindowsPath;
 // the same cases in both tests).
-export const isWindowsPath = (path) => /^\/?[A-Za-z]:|\\/.test(path ?? '');
+export const isWindowsPath = (path) => /^([A-Za-z]:|\\\\)|^\/[A-Za-z]:(\/|$)/.test(path ?? '');
 
 // The names in a folder a file is about to be sent to, and whether each is
 // a folder (the app's FolderNames, lib/features/files/upload_conflicts.dart;

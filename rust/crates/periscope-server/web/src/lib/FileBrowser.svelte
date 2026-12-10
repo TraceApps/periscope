@@ -6,7 +6,7 @@
   import { t } from './i18n.js';
   import { ago } from './time.js';
   import { bytes } from './health.js';
-  import { sortRows, nextSort, parseSort, fileIcon, crumbsOf, rowMeta } from './file-rows.js';
+  import { sortRows, nextSort, parseSort, fileIcon, crumbsOf, rowMeta, joinPath } from './file-rows.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
   import MenuButton from './MenuButton.svelte';
@@ -38,15 +38,17 @@
   let confirming = $state(null);
   let fileInput = $state(null);
 
-  // A path written the Windows way (C:\Users): joined with backslashes.
-  // Whether names ignore capitals is isWindowsPath's (uploads.js), which
-  // also knows /C:/Users, as Windows OpenSSH's SFTP gives it.
-  const windows = $derived(/^[A-Za-z]:|\\/.test(path));
+  // A path written the Windows way (C:\Users), told by its shape alone
+  // (file-rows.js crumbsOf): joined with backslashes; a backslash in a
+  // Linux folder's name is part of the name. Whether names ignore capitals
+  // is isWindowsPath's (uploads.js), which also knows /C:/Users, as
+  // Windows OpenSSH's SFTP gives it.
+  const windows = $derived(crumbsOf(path).sep === '\\');
   const sep = $derived(windows ? '\\' : '/');
-  const join = (dir, leaf) => (dir.endsWith(sep) ? dir + leaf : dir + sep + leaf);
+  const join = joinPath;
   const parent = $derived.by(() => {
-    const trimmed = path.length > 1 ? path.replace(/[\\/]+$/, '') : path;
-    const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+    const trimmed = path.length > 1 ? path.replace(windows ? /[\\/]+$/ : /\/+$/, '') : path;
+    const cut = windows ? Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) : trimmed.lastIndexOf('/');
     if (cut < 0) return null;
     if (cut === 0) return trimmed.length > 1 ? '/' : null;
     if (windows && cut === 2 && trimmed[1] === ':') return trimmed.slice(0, 3);

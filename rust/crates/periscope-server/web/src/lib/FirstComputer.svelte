@@ -72,6 +72,8 @@
     if (!link || joined) return;
     const expires = link.expires;
     const every = setInterval(() => {
+      // Not while nobody can see it (a hidden tab); again once back.
+      if (document.hidden) return;
       if (Date.now() / 1000 > expires) { start(); return; }
       check();
     }, 2000);

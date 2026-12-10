@@ -1057,9 +1057,12 @@ let cardUp = () => false;
     const at = all.indexOf(document.activeElement);
     all[at < 0 ? 0 : (at + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus();
   }, true);
-  document.getElementById('info').addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.getElementById('info').hidden = true; }
-  });
+  // Session Info and Power close on Escape from inside them too.
+  for (const id of ['info', 'powerAsk']) {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.getElementById(id).hidden = true; }
+    });
+  }
 }
 
 // A menu under its button: rows of the app's icons and names, '-' between
@@ -3328,8 +3331,8 @@ function wireMore(send, pcNow, files) {
     } },
     '-',
     // Sleep, Restart, Shut Down, through the computer's own agent, as the
-    // app's and the web console's (signed in on the server, not a guest).
-    ...(signedIn && CONFIG.device && !GUEST ? [{ label: 'Power', icon: 'plug-charging', act: () => openPower() }, '-'] : []),
+    // app's and the web console's (for whoever manages it: mayPower).
+    ...(mayPower ? [{ label: 'Power', icon: 'plug-charging', act: () => openPower() }, '-'] : []),
     { label: 'Disconnect', icon: 'plugs', act: async () => { if (await askLeave()) disconnect({ home: true }); } },
   ]));
   // The tab closed: gone, too, but maybe only reloading (a pagehide can't
@@ -3358,8 +3361,13 @@ const POWER = {
   restart: { title: 'Restart', icon: 'repeat', tint: 'accent' },
   shutdown: { title: 'Shut Down', icon: 'power', tint: 'danger' },
 };
+// Each opening of Power: an answer for an earlier one is dropped.
+let powerOpening = 0;
 async function openPower() {
   const box = document.getElementById('powerAsk');
+  const opening = ++powerOpening;
+  // Still this opening, with the panel up (not closed meanwhile).
+  const current = () => opening === powerOpening && !box.hidden;
   const card = document.getElementById('powerCard');
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const icon = name => { const t = document.createElement('template'); t.innerHTML = svg(name); return t.content.firstChild; };
@@ -3372,7 +3380,7 @@ async function openPower() {
   const wait = text => show(title(`Power: ${COMPUTER}`), el('p', { className: 'wait' }, el('span', { className: 'spin' }), el('span', { textContent: text })));
   wait(`Asking ${COMPUTER}…`);
   const d = await fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-  if (box.hidden) return;
+  if (!current()) return;
   const can = d?.power === true ? ['sleep', 'restart', 'shutdown'] : d?.runs_as === 'service' ? ['restart'] : [];
   if (!can.length) {
     show(title(`Power: ${COMPUTER}`), note(d ? `${COMPUTER}'s agent is too old for Power. Update the agent, then try again.` : "Couldn't reach the server. Try again."),
@@ -3387,11 +3395,14 @@ async function openPower() {
     const r = await fetch(`/api/devices/${CONFIG.device}/power`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: a }) })
       .then(async x => ({ ok: x.ok, body: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, body: {} }));
     if (!r.ok) {
-      show(title(`Power: ${COMPUTER}`), el('p', { className: 'error', textContent: r.body?.error || `${COMPUTER} didn't accept the request.` }),
+      const why = r.body?.error || `${COMPUTER} didn't accept the request.`;
+      // Closed while it was asked: said, rather than opened again.
+      if (!current()) { if (opening === powerOpening) notice(why); return; }
+      show(title(`Power: ${COMPUTER}`), el('p', { className: 'error', textContent: why }),
         actions(button('Close', '', close), button('Try Again', 'primary', () => go(a))));
       return;
     }
-    close();
+    if (opening === powerOpening) close();
     const asked = { sleep: `Sleep was asked; ${COMPUTER} went offline before answering.`, restart: `Restart was asked; ${COMPUTER} went offline before answering.`,
       shutdown: `Shut Down was asked; ${COMPUTER} went offline before answering.` };
     const done = { sleep: `${COMPUTER} is going to sleep.`, restart: `${COMPUTER} is restarting.`, shutdown: `${COMPUTER} is shutting down.` };
@@ -3541,9 +3552,14 @@ function fileIcon(name) {
   return FILE_KINDS.find(([exts]) => exts.includes(ext))?.[1] ?? 'file';
 }
 function crumbsOf(path) {
-  const windows = /^[A-Za-z]:|\\/.test(path);
+  // A Windows computer's by its shape alone (a drive first, or a network
+  // share's \\): a backslash in a Linux folder's name is part of the name.
+  const share = path.startsWith('\\\\');
+  const windows = share || /^[A-Za-z]:/.test(path);
   const sep = windows ? '\\' : '/';
-  const parts = path.split(/[\\/]+/).filter(Boolean);
+  const parts = path.split(windows ? /[\\/]+/ : /\/+/).filter(Boolean);
+  // A share's first step is the server and the share together.
+  if (share && parts.length) parts.unshift(`\\\\${parts.splice(0, 2).join('\\')}`);
   const crumbs = windows ? [] : [{ label: '/', to: '/' }];
   let at = windows ? '' : '/';
   for (const [i, p] of parts.entries()) {
@@ -3572,7 +3588,13 @@ function agoText(at, now = Date.now()) {
 // A Windows computer's paths (C:\Users) joined and walked up the Windows
 // way, as the web console's: Up One Level from C:\Users\jay is C:\Users,
 // not /.
-function joinPath(dir, name) { return /[\\/]$/.test(dir) ? dir + name : dir + crumbsOf(dir).sep + name; }
+function joinPath(dir, name) {
+  if (crumbsOf(dir).sep === '\\' || /^\/[A-Za-z]:(\/|$)/.test(dir)) {
+    if (/[\\/]$/.test(dir)) return dir + name;
+    return dir + (dir.includes('\\') ? '\\' : '/') + name;
+  }
+  return dir.endsWith('/') ? dir + name : `${dir}/${name}`;
+}
 function parentPath(p) { const c = crumbsOf(p).crumbs; return c.length > 1 ? c[c.length - 2].to : p; }
 // </file-rows>
 
@@ -4492,7 +4514,7 @@ function wireFiles() {
   // <upload-conflicts> The web console's folderNames and uploadConflicts
   // (web/src/lib/uploads.js), word for word in what they decide: its test
   // runs these too.
-  const isWindowsPath = path => /^\/?[A-Za-z]:|\\/.test(path ?? '');
+  const isWindowsPath = path => /^([A-Za-z]:|\\\\)|^\/[A-Za-z]:(\/|$)/.test(path ?? '');
   function folderNames(entries, caseless = false) {
     const key = name => (caseless ? name.toLowerCase() : name);
     const names = new Map();
@@ -6000,6 +6022,14 @@ const tabs = (() => {
 // The state page's parts.
 const stateEl = document.getElementById('ended');
 const signedIn = !!CONFIG.offer?.startsWith('/api/devices/');
+// Power is for whoever manages the computer, never a help session's (the
+// server's rule, as the web console's page and the app's menus show it):
+// learned once, so More offers it only where it works.
+let mayPower = false;
+if (signedIn && CONFIG.device && !GUEST) {
+  fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null))
+    .then(d => { mayPower = !!(d?.manage && !d.temporary); }).catch(() => {});
+}
 const stateParts = id => document.getElementById(id);
 let stateSlow = null;
 // The last picture, where the server keeps them and this is one's own.

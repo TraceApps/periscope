@@ -43,7 +43,7 @@ for (const [side, { folderNames, uploadConflicts, isWindowsPath }] of both) {
 test(`${side}: a Windows computer's folder, however its path is spelled, ignores capitals`, () => {
   // /C:/Users/jo is how Windows OpenSSH's SFTP gives it.
   for (const p of ['C:\\Users\\jo', 'C:/Users/jo', '/C:/Users/jo', '/c:/', '\\\\nas\\share']) assert.equal(isWindowsPath(p), true, p);
-  for (const p of ['/home/jo', '/', '/Cellar/x', '', null, '/mnt/c:/x']) assert.equal(isWindowsPath(p), false, String(p));
+  for (const p of ['/home/jo', '/', '/Cellar/x', '', null, '/mnt/c:/x', '/home/a\\b']) assert.equal(isWindowsPath(p), false, String(p));
   const taken = folderNames([{ name: 'Report.pdf' }], isWindowsPath('/C:/Users/jo'));
   assert.equal(taken.has('report.pdf'), true);
   assert.equal(taken.free('report.pdf'), 'report (2).pdf');

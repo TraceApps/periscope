@@ -9,6 +9,7 @@
   import { t } from './i18n.js';
   import Icon from './Icon.svelte';
   import { matchCommand, parseCommand, looksLikeAddress, fold } from './command.js';
+  import { KIND_ICONS } from './kinds.js';
 
   // pages: [{ path, label, icon }] the places this person has. gateway:
   // saved hosts are on. onGo(path): a place. onIntent(intent): a computer's
@@ -54,7 +55,7 @@
         canConnect: true, canWake: h.mine && !!h.options?.mac && reach[h.id] !== true,
         // Any saved host's files, a desktop's over SSH, as its menu and the app's.
         canFiles: true, hasPage: false, canShare: h.mine, lastUsed: h.last_used ?? 0,
-        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: h.protocol === 'ssh' ? 'terminal-window' : h.protocol === 'vnc' ? 'monitor-play' : 'desktop-tower',
+        sub: `${h.username ? `${h.username}@` : ''}${h.address}${port}`, icon: KIND_ICONS[h.protocol] ?? 'desktop-tower',
       };
     }),
   ]);

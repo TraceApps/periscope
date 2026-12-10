@@ -82,6 +82,16 @@ void main() {
     }
   });
 
+  test('a name joins its folder in the folder\'s own spelling', () {
+    for (final c in (cases['join']! as List).cast<List<Object?>>()) {
+      expect(
+        SftpBrowser.join(c[0]! as String, c[1]! as String),
+        c[2],
+        reason: '${c[0]} + ${c[1]}',
+      );
+    }
+  });
+
   test('a row says its size and age, a folder its age alone', () {
     String bytes(int n) => '$n B';
     String ago(DateTime d) => 'then';

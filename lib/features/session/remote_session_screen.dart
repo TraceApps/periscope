@@ -73,6 +73,7 @@ import '../files/files_host.dart';
 import '../files/files_screen.dart';
 import '../hosts/model/host_os.dart';
 import '../hosts/os_detection.dart';
+import '../hosts/ui/host_card.dart' show serverPower;
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import 'first_picture_watch.dart';
@@ -120,6 +121,18 @@ bool releaseNotHeld(
   Map<PhysicalKeyboardKey, LogicalKeyboardKey> held,
   KeyEvent event,
 ) => event is KeyUpEvent && !held.containsKey(event.physicalKey);
+
+/// A key event of one of the session's own shortcuts (Ctrl+Alt+End's End,
+/// [swallow]: their keys still down): its repeats and its release stay in
+/// the app, never the remote's, as the browser viewer keeps such keys
+/// (pageKeys). The release takes it off the list.
+@visibleForTesting
+bool shortcutKeyEvent(Set<PhysicalKeyboardKey> swallow, KeyEvent event) =>
+    switch (event) {
+      KeyRepeatEvent() => swallow.contains(event.physicalKey),
+      KeyUpEvent() => swallow.remove(event.physicalKey),
+      _ => false,
+    };
 
 /// Dark around the remote picture whatever the app's theme, as MSRDC,
 /// Parsec and the browser viewer are: a light bar glares over a desktop.
@@ -3347,7 +3360,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
     // A shortcut's own key let go: never the computer's, session or not
     // (a release key pressed with the session gone is let go after it).
-    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
+    if (shortcutKeyEvent(_swallowUp, event)) {
       return KeyEventResult.handled;
     }
     final input = _input;
@@ -5281,7 +5294,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   l.sessionVideo(VideoPref.parse(settings.videoCodec).label(l)),
                 ),
             ],
-          if (!_host.id.startsWith('quick:'))
+          // A server computer's only for whoever manages it, never a help
+          // session's (the server's rule), as the card's menu.
+          if (!_host.id.startsWith('quick:') &&
+              (!_host.fromServer || serverPower(context, _host)))
             <_MoreRow>[
               item(_SessionAction.power, PsIcons.plugCharging, l.powerMenu),
             ],

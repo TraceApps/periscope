@@ -34,6 +34,9 @@ for (const [side, rows] of sides) {
       assert.deepEqual(got.crumbs.map((c) => [c.label, c.to]), want, path);
     }
   });
+  test(`${side}: a name joins its folder in the folder's own spelling`, () => {
+    for (const [dir, name, want] of cases.join) assert.equal(rows.joinPath(dir, name), want, `${dir} + ${name}`);
+  });
   test(`${side}: a row says its size and age, a folder its age alone`, () => {
     const say = { bytes: (n) => `${n} B`, ago: () => 'then' };
     assert.equal(rows.rowMeta(entries[2], say), '3 B · then');

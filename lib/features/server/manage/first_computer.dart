@@ -112,12 +112,27 @@ class FirstComputerState extends State<FirstComputer> {
     if (!mounted) return;
     setState(() => _link = link);
     _poll = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_inSight) return;
       if (_now > ((link['expires'] as num?) ?? 0)) {
         unawaited(_start());
       } else {
         unawaited(check());
       }
     });
+  }
+
+  /// Whether anyone can see the page, so asking is worth it: not with the
+  /// app in the background, nor under another place (its tickers off).
+  /// A window that merely lost focus still counts: the command is being
+  /// run in a terminal beside it.
+  bool get _inSight {
+    if (!mounted) return false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final front =
+        state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    return front && TickerMode.valuesOf(context).enabled;
   }
 
   /// Whether its computer has checked in, asked now.
