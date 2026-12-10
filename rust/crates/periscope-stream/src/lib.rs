@@ -838,6 +838,8 @@ fn session(
                                 chat.retain(|(sent, _)| *sent != id);
                                 on_update(StreamUpdate::ChatAck(id));
                             }
+                            // Not surfaced yet.
+                            wire::AgentMessage::ChatSeen(_) | wire::AgentMessage::ChatTyping(_) => {}
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));

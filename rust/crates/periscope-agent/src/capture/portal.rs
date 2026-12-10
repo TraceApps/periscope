@@ -483,6 +483,9 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::Leaving(_)
                 | InputEvent::LockOnLeave(_)
                 | InputEvent::Chat { .. }
+                | InputEvent::ChatAck(_)
+                | InputEvent::ChatSeen(_)
+                | InputEvent::ChatTyping(_)
                 | InputEvent::GameMode(_)
                 | InputEvent::CodecPref(_)
                 | InputEvent::Recording(_)

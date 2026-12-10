@@ -100,6 +100,14 @@ pub enum InputEvent {
     /// its id ("c" and {"ack"}); one sent again after a reconnect has the
     /// same id.
     Chat { id: String, text: String },
+    /// The viewer got a chat message from here (its id: "c" and {"ack"}),
+    /// so the computer side can say Sent.
+    ChatAck(String),
+    /// The viewer showed the chat message [id], and every one before it, to
+    /// its person ("c" and {"seen"}).
+    ChatSeen(String),
+    /// The viewer's person is typing, or stopped ("c" and {"typing"}).
+    ChatTyping(bool),
     /// A phone or tablet's own buttons, for one being helped (`n back`,
     /// `n home`, `n recents`, `n notifications`): what its screen has no
     /// key for. A computer ignores it.
@@ -303,13 +311,17 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         return Some(InputEvent::Point { x: x.clamp(0.0, 1.0), y: y.clamp(0.0, 1.0) });
     }
     if kind == "c" {
-        #[derive(serde::Deserialize)]
-        struct In {
-            id: String,
-            text: String,
+        let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
+        if let Some(id) = v["ack"].as_str() {
+            return Some(InputEvent::ChatAck(id.to_owned()));
         }
-        let m: In = serde_json::from_str(msg.get(2..)?).ok()?;
-        return Some(InputEvent::Chat { id: m.id, text: m.text });
+        if let Some(id) = v["seen"].as_str() {
+            return Some(InputEvent::ChatSeen(id.to_owned()));
+        }
+        if let Some(on) = v["typing"].as_bool() {
+            return Some(InputEvent::ChatTyping(on));
+        }
+        return Some(InputEvent::Chat { id: v["id"].as_str()?.to_owned(), text: v["text"].as_str()?.to_owned() });
     }
     if kind == "V" {
         if a == "0" {
@@ -467,6 +479,11 @@ pub enum AgentMessage {
     Chat(ChatMessage),
     /// A chat message from the viewer got there (its id).
     ChatAck(String),
+    /// Whoever's at the computer was shown the viewer's chat message [id],
+    /// and every one before it ("c" and {"seen"}).
+    ChatSeen(String),
+    /// Whoever's at the computer is typing, or stopped ("c" and {"typing"}).
+    ChatTyping(bool),
     /// The sign-in screen, the lock screen or an admin prompt is up (or
     /// gone again), and this agent can't show it: it runs for one person,
     /// and only the service reaches those ("k 1", "k 0").
@@ -518,9 +535,22 @@ pub fn chat_message(m: &ChatMessage) -> String {
     format!("c {}", serde_json::to_string(m).unwrap_or_default())
 }
 
-/// A chat message from the viewer got here.
+/// A chat message got here (either way: the viewer's to the agent, the
+/// agent's to the viewer).
 pub fn chat_ack(id: &str) -> String {
     format!("c {}", serde_json::json!({ "ack": id }))
+}
+
+/// The chat message [id], and every one before it, was shown to a person
+/// (either way). Peers from before chat_live drop it.
+pub fn chat_seen(id: &str) -> String {
+    format!("c {}", serde_json::json!({ "seen": id }))
+}
+
+/// This side's person is typing, or stopped (either way): sent at most
+/// every 3 s while typing; a receiver hides it 6 s after the last.
+pub fn chat_typing(on: bool) -> String {
+    format!("c {}", serde_json::json!({ "typing": on }))
 }
 
 /// A chat message from the viewer ([id] made by the viewer, the same when
@@ -622,6 +652,9 @@ pub struct About {
     pub virtual_display: bool,
     /// Chat with whoever's at the computer ("c").
     pub chat: bool,
+    /// Chat says Sent, Seen and typing both ways ("c" with {"ack"} from
+    /// the viewer, {"seen"} and {"typing"}): a viewer shows them only then.
+    pub chat_live: bool,
     /// Pointer moves taken on a "moves" channel of their own, unordered
     /// and never resent, each numbered ("m x y n"): a lost one is replaced
     /// by the next instead of holding up the input behind it.
@@ -705,9 +738,14 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
         },
         "c" => {
             let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
-            match v["ack"].as_str() {
-                Some(id) => Some(AgentMessage::ChatAck(id.to_owned())),
-                None => serde_json::from_value(v).ok().map(AgentMessage::Chat),
+            if let Some(id) = v["ack"].as_str() {
+                Some(AgentMessage::ChatAck(id.to_owned()))
+            } else if let Some(id) = v["seen"].as_str() {
+                Some(AgentMessage::ChatSeen(id.to_owned()))
+            } else if let Some(on) = v["typing"].as_bool() {
+                Some(AgentMessage::ChatTyping(on))
+            } else {
+                serde_json::from_value(v).ok().map(AgentMessage::Chat)
             }
         }
         "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
@@ -972,6 +1010,11 @@ mod tests {
             parse(&chat_from_viewer("a1", "hello\nthere")),
             Some(InputEvent::Chat { id: "a1".into(), text: "hello\nthere".into() })
         );
+        assert_eq!(parse(&chat_ack("h1")), Some(InputEvent::ChatAck("h1".into())));
+        assert_eq!(parse(&chat_seen("h2")), Some(InputEvent::ChatSeen("h2".into())));
+        assert_eq!(parse(&chat_typing(true)), Some(InputEvent::ChatTyping(true)));
+        // Something else in a "c" is nothing (a peer from later).
+        assert_eq!(parse(r#"c {"reaction":"x"}"#), None);
         assert_eq!(parse("V 2400"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
@@ -1076,6 +1119,9 @@ mod tests {
         let m = ChatMessage { id: "b2".into(), from: "Ann".into(), text: "hi\nyou".into(), at: 5 };
         assert_eq!(parse_agent(&chat_message(&m)), Some(AgentMessage::Chat(m)));
         assert_eq!(parse_agent(&chat_ack("a1")), Some(AgentMessage::ChatAck("a1".into())));
+        assert_eq!(parse_agent(&chat_seen("b2")), Some(AgentMessage::ChatSeen("b2".into())));
+        assert_eq!(parse_agent(&chat_typing(true)), Some(AgentMessage::ChatTyping(true)));
+        assert_eq!(parse_agent(&chat_typing(false)), Some(AgentMessage::ChatTyping(false)));
         assert_eq!(parse_agent("p x 1"), None);
         let monitors = vec![
             MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
