@@ -338,8 +338,18 @@ class _WaitingState extends State<_Waiting>
           children: <Widget>[
             FadeTransition(
               opacity: TweenSequence<double>(<TweenSequenceItem<double>>[
-                TweenSequenceItem(tween: Tween(begin: 1, end: 0.25), weight: 1),
-                TweenSequenceItem(tween: Tween(begin: 0.25, end: 1), weight: 1),
+                // Each half on CSS's ease-in-out, as the web console's
+                // keyframes (Curves.easeInOut is the same cubic).
+                TweenSequenceItem(
+                  tween: Tween<double>(begin: 1, end: 0.25)
+                      .chain(CurveTween(curve: Curves.easeInOut)),
+                  weight: 1,
+                ),
+                TweenSequenceItem(
+                  tween: Tween<double>(begin: 0.25, end: 1)
+                      .chain(CurveTween(curve: Curves.easeInOut)),
+                  weight: 1,
+                ),
               ]).animate(_pulse),
               child: Container(
                 width: 8,

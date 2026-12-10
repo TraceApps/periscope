@@ -158,6 +158,7 @@ class _StrengthMeterState extends State<StrengthMeter> {
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : Tk.quick,
+                      curve: Tk.ease,
                       height: 5,
                       decoration: BoxDecoration(
                         color: r != null && score >= i

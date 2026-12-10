@@ -1842,7 +1842,10 @@ class _ThemeTile extends StatelessWidget {
         child: Column(
           children: <Widget>[
             AnimatedContainer(
-              duration: Tk.quick,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Tk.quick,
+              curve: Tk.ease,
               height: 96,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(Tk.radius),
@@ -1999,7 +2002,10 @@ class _SwatchState extends State<_Swatch> {
           height: Tk.minTap,
           child: Center(
             child: AnimatedContainer(
-              duration: Tk.quick,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Tk.quick,
+              curve: Tk.ease,
               width: 38,
               height: 38,
               padding: const EdgeInsets.all(3),

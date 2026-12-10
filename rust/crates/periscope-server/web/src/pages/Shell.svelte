@@ -276,6 +276,24 @@
   });
   // A sidebar place (Computers, Sessions, Settings ...), or a page opened
   // from one; the session pages have the lens instead.
+  // On a phone, scrolling a page down puts the tab bar away and scrolling
+  // up (or back to the top) brings it back, as the app's: not at the very
+  // end, where there's nothing more to make room for.
+  let barAway = $state(false);
+  $effect(() => {
+    let lastY = scrollY;
+    const onScroll = () => {
+      const y = scrollY;
+      const end = document.documentElement.scrollHeight - innerHeight;
+      if (!phone || y <= 0) barAway = false;
+      else if (y > lastY + 1 && y < end - 1) barAway = true;
+      else if (y < lastY - 1) barAway = false;
+      lastY = y;
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  });
+  $effect(() => { path; barAway = false; });
   const isPlace = (p) => mine.some((m) => m.path === p) || shown.some((x) => x.path === p);
   const sessionPath = (p) => /^\/hosts\/\d+\/(screen|terminal)$/.test(p);
 
@@ -326,7 +344,7 @@
         <Icon name={open ? 'text-outdent' : 'list'} />
       </button>
     </div>
-    <div class="items" bind:this={itemsEl}>
+    <div class="items" class:away={barAway} bind:this={itemsEl}>
       {#if pill}<span class="pill" class:ready={pillReady} aria-hidden="true"
         style:transform="translate({pill.left}px, {pill.top}px)" style:width="{pill.width}px" style:height="{pill.height}px"></span>{/if}
       {#each shown as p, i (p.path)}
@@ -449,7 +467,7 @@
      than wrapped, so they show as it widens. */
   nav { width: 248px; flex-shrink: 0; padding: var(--s5) var(--s4); background: var(--surface); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; gap: var(--s1); position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
-    overflow: hidden; transition: width var(--move) cubic-bezier(0.33, 1, 0.68, 1);
+    overflow: hidden; transition: width var(--move) var(--ease);
     /* Above the page: sticky, it's a layer of its own, and the menu that
        opens beside it when it's slim would go under the cards. */
     z-index: 5; }
@@ -492,8 +510,11 @@
   :global(:root[data-calm]) .pill.ready { transition: none; }
   .items a { display: flex; align-items: center; gap: var(--s3); height: 44px; padding: 0 var(--s3); border-radius: var(--r-md);
     color: var(--text-2); text-decoration: none; font-weight: 500; }
-  .items a:hover { background: var(--raised); color: var(--text); }
-  .items a { position: relative; transition: color var(--quick) var(--ease); }
+  /* Under the pointer: a faint wash of the text color and the words
+     lighting, together over the quick token, as the app's sidebar. */
+  .items a:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+  .items a { position: relative; transition: color var(--quick) var(--ease), background-color var(--quick) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .items, .items a { transition: none; } }
   .items a.current { color: var(--accent); font-weight: 600; }
   .items a.current:hover { background: transparent; }
   .me { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--border); }
@@ -538,7 +559,9 @@
     .long { display: none; }
     .brief { display: inline; }
     .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
-      padding: 6px var(--s1) calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+      padding: 6px var(--s1) calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border);
+      transition: transform var(--move) var(--ease); }
+    .items.away { transform: translateY(100%); }
     .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;
       font-size: var(--fs-caption); min-width: 0; }
     .items a.current { background: transparent; }

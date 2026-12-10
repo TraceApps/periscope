@@ -295,6 +295,13 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                   data: Theme.of(context)
                       .copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
+                    // Opening and closing over the quick token on its ease, as the web
+                    // console's <details>.
+                    expansionAnimationStyle: AnimationStyle(
+                      duration: Tk.quick,
+                      curve: Tk.ease,
+                      reverseCurve: Tk.exitReverse,
+                    ),
                     tilePadding: EdgeInsets.zero,
                     childrenPadding: EdgeInsets.zero,
                     // With no code (an older server), the link is the way.

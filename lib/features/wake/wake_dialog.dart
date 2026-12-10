@@ -302,15 +302,20 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
                       burst: _burst.isAnimating ? _burst.value : null,
                     ),
                     child: Center(
+                      // A cross-fade on the move token, as the web console's.
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : Tk.move,
+                        switchInCurve: Tk.ease,
+                        switchOutCurve: Tk.exitReverse,
                         child: Icon(
                           done
                               ? PsIcons.checkCircle
                               : stopped
                               ? PsIcons.warningCircle
                               : PsIcons.lightning,
-                          key: ValueKey<bool>(done || stopped),
+                          key: ValueKey<int>(done ? 1 : stopped ? 2 : 0),
                           size: 36,
                           color: beaconColor,
                         ),
@@ -384,7 +389,10 @@ class _WakeDialogState extends State<WakeDialog> with TickerProviderStateMixin {
                 iconAlignment: IconAlignment.end,
                 icon: AnimatedRotation(
                   turns: _showDetails ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : Tk.quick,
+                  curve: Tk.ease,
                   child: const Icon(PsIcons.caretDown, size: 18),
                 ),
                 label: Text(_showDetails ? l.wakeHideDetails : l.wakeDetails),

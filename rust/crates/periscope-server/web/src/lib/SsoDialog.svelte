@@ -160,6 +160,13 @@
   .row { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; align-items: flex-start; cursor: pointer; font-size: var(--fs-body); }
   .row .toggle { margin-top: 2px; }
   details { border-top: 1px solid var(--border); padding-top: var(--s3); }
+  /* Opening, its content grows over the quick token on its ease; closing,
+     it folds away on exit, as the app's ExpansionTile. (Browsers without
+     ::details-content open it at once.) */
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size var(--quick) var(--exit), content-visibility var(--quick) allow-discrete; }
+  details[open]::details-content { block-size: auto; transition-timing-function: var(--ease); }
+  @media (prefers-reduced-motion: reduce) { details::details-content { transition: none; } }
   summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); color: var(--text-2); }
   .more { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }

@@ -143,6 +143,13 @@
     letter-spacing: 4px; color: var(--accent); }
   .code span { width: 14px; }
   details { display: flex; flex-direction: column; gap: var(--s3); }
+  /* Opening, its content grows over the quick token on its ease; closing,
+     it folds away on exit, as the app's ExpansionTile. (Browsers without
+     ::details-content open it at once.) */
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size var(--quick) var(--exit), content-visibility var(--quick) allow-discrete; }
+  details[open]::details-content { block-size: auto; transition-timing-function: var(--ease); }
+  @media (prefers-reduced-motion: reduce) { details::details-content { transition: none; } }
   details[open] { padding-bottom: var(--s1); }
   /* Bold, with its chevron at the end, as the app's. */
   summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--min-tap); list-style: none;
@@ -150,7 +157,7 @@
   summary::-webkit-details-marker { display: none; }
   summary::before { content: none; }
   summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
-  .chev { display: inline-flex; color: var(--text-2); transition: transform var(--quick); }
+  .chev { display: inline-flex; color: var(--text-2); transition: transform var(--quick) var(--ease); }
   details[open] .chev { transform: rotate(180deg); }
   details[open] summary { margin-bottom: 10px; }
   /* A grey pill with a spinner, as the app's. */

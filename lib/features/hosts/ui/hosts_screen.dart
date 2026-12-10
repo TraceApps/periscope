@@ -3454,6 +3454,7 @@ class _GroupHeader extends StatelessWidget {
       onAcceptWithDetails: (d) => drop(d.data),
       builder: (context, candidates, _) => AnimatedContainer(
         duration: motion ? Tk.quick : Duration.zero,
+        curve: Tk.ease,
         decoration: BoxDecoration(
           color: candidates.isEmpty ? Colors.transparent : c.accentMuted,
           borderRadius: BorderRadius.circular(Tk.radius),
@@ -3486,7 +3487,8 @@ class _GroupHeader extends StatelessWidget {
               children: <Widget>[
                 AnimatedRotation(
                   turns: collapsed ? -0.25 : 0,
-                  duration: motion ? Tk.move : Duration.zero,
+                  // The quick token, as the web console's caret.
+                  duration: motion ? Tk.quick : Duration.zero,
                   curve: Tk.ease,
                   child: Icon(
                     PsIcons.caretDown,

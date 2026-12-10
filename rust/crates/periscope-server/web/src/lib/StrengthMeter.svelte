@@ -61,7 +61,7 @@
 <style>
   .meter { display: flex; flex-direction: column; gap: 6px; }
   .bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s1); }
-  .bars span { height: 5px; border-radius: 3px; transition: background var(--quick) ease; }
+  .bars span { height: 5px; border-radius: 3px; transition: background var(--quick) var(--ease); }
   .line { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-meta); }
   .label { font-weight: 600; }
   .need { color: var(--danger); }

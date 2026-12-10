@@ -635,6 +635,8 @@ class _AppShellState extends State<AppShell> {
                     hidden: _barHidden,
                     duration: motion,
                     child: NavigationBar(
+                      // Its pill moves at once, as the web console's.
+                      animationDuration: Duration.zero,
                       selectedIndex: tab,
                       onDestinationSelected: (i) => _go(tabs[i]),
                       destinations: <Widget>[

@@ -366,11 +366,13 @@
   /* Four across, as the app's; two by two on a phone. */
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
   .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border);
-    border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+    border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0;
+    transition: background var(--quick) var(--ease), border-color var(--quick) var(--ease), border-width var(--quick) var(--ease); }
   .tile :global(svg) { color: var(--text-2); }
   .tile-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: var(--s1); }
   /* The chosen one's check, as the app's tile. */
-  .tick { display: flex; opacity: 0; transition: opacity var(--quick); }
+  .tick { display: flex; opacity: 0; transition: opacity var(--quick) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .tile, .tick { transition: none; } }
   .tile[aria-checked='true'] .tick { opacity: 1; }
   .tile > span:last-child { font-size: var(--fs-meta); color: var(--text-2); }
   .tile[aria-checked='true'] { border-color: var(--accent); background: var(--accent-muted); }

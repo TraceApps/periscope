@@ -27,7 +27,8 @@
   legend { margin-bottom: var(--s2); padding: 0; font-size: var(--fs-meta); font-weight: 600; }
   .card { position: relative; display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) 14px var(--s3) var(--s3);
     border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer;
-    transition: background var(--quick), border-color var(--quick); }
+    transition: background var(--quick) var(--ease), border-color var(--quick) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
   .card:hover:not(.on) { border-color: var(--border-hover); }
   .card input { position: absolute; opacity: 0; pointer-events: none; }
   .card.on { border-color: var(--accent); background: var(--accent-muted); }

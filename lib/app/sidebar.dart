@@ -12,9 +12,10 @@ import '../core/widgets/settings_widgets.dart';
 const double sidebarSlimWidth = 76;
 const double sidebarWideWidth = 248;
 
-/// How the sidebar opens and closes: quick, and easing to a stop.
-const Duration sidebarDuration = Duration(milliseconds: 240);
-const Curve sidebarCurve = Curves.easeOutCubic;
+/// How the sidebar opens and closes: the move token on its ease, as the web
+/// console's.
+const Duration sidebarDuration = Tk.move;
+const Curve sidebarCurve = Tk.ease;
 
 /// One of the app's places, as the sidebar shows it.
 class SidebarPlace {
@@ -375,7 +376,7 @@ class _NavTileState extends State<_NavTile> {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final selected = widget.selected;
-    final fg = selected
+    final fgTo = selected
         ? c.accent
         : _hover
         ? c.textPrimary
@@ -387,61 +388,75 @@ class _NavTileState extends State<_NavTile> {
         ? c.textPrimary.withValues(alpha: 0.06)
         : Colors.transparent;
     final height = widget.small ? 38.0 : 44.0;
-    final tile = MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: widget.label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            height: height,
-            margin: const EdgeInsets.only(bottom: 4),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(Tk.radius),
-            ),
-            child: widget.expanded
-                ? Row(
-                    children: <Widget>[
-                      SizedBox(width: widget.small ? 22 : 16),
-                      IconTheme.merge(
-                        data: IconThemeData(color: fg, size: 22),
-                        child: widget.icon,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.clip,
-                          style: (widget.small ? t.bodyMedium : t.titleSmall)
-                              ?.copyWith(
-                                color: fg,
-                                fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
+    final quick = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.quick;
+    // Under the pointer, its wash and its words light together over the
+    // quick token, as the web console's.
+    final tile = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: fgTo),
+      duration: quick,
+      curve: Tk.ease,
+      builder: (context, fgNow, _) {
+        final fg = fgNow ?? fgTo;
+        return MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            label: widget.label,
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap,
+              child: AnimatedContainer(
+                duration: quick,
+                curve: Tk.ease,
+                height: height,
+                margin: const EdgeInsets.only(bottom: 4),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(Tk.radius),
+                ),
+                child: widget.expanded
+                    ? Row(
+                        children: <Widget>[
+                          SizedBox(width: widget.small ? 22 : 16),
+                          IconTheme.merge(
+                            data: IconThemeData(color: fg, size: 22),
+                            child: widget.icon,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              style:
+                                  (widget.small ? t.bodyMedium : t.titleSmall)
+                                      ?.copyWith(
+                                        color: fg,
+                                        fontWeight: selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                      ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Center(
+                        child: IconTheme.merge(
+                          data: IconThemeData(color: fg, size: 22),
+                          child: widget.icon,
                         ),
                       ),
-                    ],
-                  )
-                : Center(
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: fg, size: 22),
-                      child: widget.icon,
-                    ),
-                  ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     // Slim, the name shows on hover; opened out, it's already there.
     final tip = widget.tooltip ?? (widget.expanded ? null : widget.label);

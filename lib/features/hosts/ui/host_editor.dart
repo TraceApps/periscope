@@ -1469,7 +1469,10 @@ class _ProtocolCard extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: AnimatedContainer(
-            duration: Tk.quick,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Tk.quick,
+            curve: Tk.ease,
             padding: const EdgeInsets.all(Tk.s3),
             decoration: BoxDecoration(
               borderRadius: radius,
@@ -1490,7 +1493,10 @@ class _ProtocolCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     AnimatedOpacity(
-                      duration: Tk.quick,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : Tk.quick,
+                      curve: Tk.ease,
                       opacity: selected ? 1 : 0,
                       child: Icon(PsIcons.check, size: 16, color: c.accent),
                     ),

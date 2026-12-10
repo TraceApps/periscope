@@ -1898,6 +1898,13 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                 (v) => setState(() => _autoRegister = v),
               ),
               ExpansionTile(
+                // Opening and closing over the quick token on its ease, as the web
+                // console's <details>.
+                expansionAnimationStyle: AnimationStyle(
+                  duration: Tk.quick,
+                  curve: Tk.ease,
+                  reverseCurve: Tk.exitReverse,
+                ),
                 title: Text(l.commonMore),
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: EdgeInsets.zero,

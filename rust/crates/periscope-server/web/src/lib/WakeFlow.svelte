@@ -18,6 +18,7 @@
   import { t, andList } from './i18n.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
+  import { fadeIn, fadeOut } from './motion.js';
   import SshSignIn from './SshSignIn.svelte';
   import ProbeDialog from './ProbeDialog.svelte';
   import { toast } from './toast.svelte.js';
@@ -312,6 +313,7 @@
         : caveat ? t('wakeTimedOutArp') : t('wakeTimedOutFirmware')
       : failure,
   );
+  const glyph = $derived(phase === 'up' ? 'check-circle' : phase === 'timedout' || phase === 'failed' ? 'warning-circle' : 'lightning');
 </script>
 
 <!-- This wake's own lines, behind Details (the app's waking dialog has the same). -->
@@ -359,7 +361,9 @@
           {#if active}<span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>{:else}<span class="still"></span>{/if}
           <!-- The moment it answers: one ring goes out, as the app's beacon. -->
           {#if phase === 'up'}<span class="burst"></span>{/if}
-          <span class="glyph"><Icon name={phase === 'up' ? 'check-circle' : phase === 'timedout' || phase === 'failed' ? 'warning-circle' : 'lightning'} size={36} /></span>
+          <!-- The bolt giving way to the check or the warning: a cross-fade
+               (move: in on ease, out on exit), as the app's switcher. -->
+          <span class="glyph">{#key glyph}<span in:fadeIn out:fadeOut><Icon name={glyph} size={36} /></span>{/key}</span>
         </div>
         <h3>{title}</h3>
         <p class="muted" aria-live="polite">{body}</p>
@@ -401,28 +405,33 @@
   .beacon > span { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
   .core { width: 60px; height: 60px; background: color-mix(in srgb, var(--beacon) 14%, transparent); }
   .still { width: 60px; height: 60px; border: 1.5px solid color-mix(in srgb, var(--beacon) 60%, transparent); }
-  .ring { width: 60px; height: 60px; border: 1.5px solid var(--beacon); opacity: 0; animation: ping 1.8s cubic-bezier(0, 0, 0.58, 1) infinite; }
+  /* As the app's beacon: each ring grows on ease-out while it fades on a
+     straight line, a third of the way apart. */
+  .ring { width: 60px; height: 60px; border: 1.5px solid var(--beacon); opacity: 0;
+    animation: ping-grow 1.8s cubic-bezier(0, 0, 0.58, 1) infinite, ping-fade 1.8s linear infinite; }
   .r2 { animation-delay: -0.6s; }
   .r3 { animation-delay: -1.2s; }
-  .glyph { display: inline-flex; transition: color var(--move); }
-  @keyframes ping {
-    from { width: 60px; height: 60px; opacity: 0.55; }
-    to { width: 120px; height: 120px; opacity: 0; }
-  }
-  .burst { width: 60px; height: 60px; border: 3.5px solid var(--beacon); opacity: 0; animation: burst var(--ping) var(--ease) 1; }
-  @keyframes burst {
-    from { width: 60px; height: 60px; opacity: 0.7; border-width: 3.5px; }
-    to { width: 120px; height: 120px; opacity: 0; border-width: 1px; }
-  }
+  .glyph { display: inline-grid; }
+  .glyph > span { grid-area: 1 / 1; display: inline-flex; }
+  @keyframes ping-grow { from { width: 60px; height: 60px; } to { width: 120px; height: 120px; } }
+  @keyframes ping-fade { from { opacity: 0.55; } to { opacity: 0; } }
+  /* The answer: one ring out over the ping token, growing on ease-out, its
+     light and line thinning on a straight line, as the app's. */
+  .burst { width: 60px; height: 60px; border: 3.5px solid var(--beacon); opacity: 0;
+    animation: burst-grow var(--ping) cubic-bezier(0, 0, 0.58, 1) 1, burst-fade var(--ping) linear 1; }
+  @keyframes burst-grow { from { width: 60px; height: 60px; } to { width: 120px; height: 120px; } }
+  @keyframes burst-fade { from { opacity: 0.7; border-width: 3.5px; } to { opacity: 0; border-width: 1px; } }
   @media (prefers-reduced-motion: reduce) {
     .ring { animation: none; opacity: 0.3; }
     .r2, .r3, .burst { display: none; }
   }
-  :global([data-calm]) .burst { display: none; }
+  /* Settings' Reduce Motion: the same still ring, not none at all. */
+  :global([data-calm]) .ring { opacity: 0.3; }
+  :global([data-calm]) :is(.r2, .r3), :global([data-calm]) .burst { display: none; }
   .actions { display: flex; justify-content: center; gap: var(--s2); flex-wrap: wrap; width: 100%; }
   .details-block { display: flex; flex-direction: column; align-items: center; align-self: stretch; text-align: center; }
   .details-toggle { margin-top: var(--s3); height: 36px; font-size: var(--fs-meta); }
-  .chev { display: inline-flex; transition: transform var(--quick); }
+  .chev { display: inline-flex; transition: transform var(--quick) var(--ease); }
   .chev.open { transform: rotate(180deg); }
   .details { align-self: stretch; margin: var(--s1) 0 0; max-height: 200px; overflow: auto; padding: 10px var(--s3); text-align: left;
     border: 1px solid var(--border); border-radius: var(--r-md); background: var(--raised); color: var(--text-2);

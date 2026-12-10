@@ -165,7 +165,8 @@
     color: var(--text-2); font: inherit; font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
   .theme.on { color: var(--accent); }
   .frame { position: relative; display: block; height: 96px; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden;
-    transition: border-color var(--quick); }
+    transition: border-color var(--quick) var(--ease), border-width var(--quick) var(--ease); }
+  @media (prefers-reduced-motion: reduce) { .frame, .swatch { transition: none; } }
   .theme:hover .frame { border-color: var(--border-hover); }
   .theme.on .frame { border: 2px solid var(--accent); }
   .theme:focus-visible { outline: none; }
@@ -186,7 +187,7 @@
   .swatches { display: flex; flex-wrap: wrap; gap: var(--s3); }
   .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
     border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);
-    cursor: pointer; transition: border-color var(--quick); }
+    cursor: pointer; transition: border-color var(--quick) var(--ease); }
   /* Full height where it's tapped, as the app's swatches (after the rule
      above, or it's undone). */
   @media (pointer: coarse) { .swatch { width: var(--min-tap); height: var(--min-tap); padding: 6px; } }
