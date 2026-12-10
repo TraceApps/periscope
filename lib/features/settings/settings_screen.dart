@@ -903,7 +903,11 @@ class _SectionBody extends StatelessWidget {
           title: context.l10n.settingsPureBlack,
           subtitle: context.l10n.settingsPureBlackBody,
           value: s.amoled,
-          onChanged: s.setAmoled,
+          // Only while it's dark (chosen, or the system's), as the web
+          // console's: black is a dark theme's.
+          onChanged: Theme.of(context).brightness == Brightness.dark
+              ? s.setAmoled
+              : null,
         ),
       ],
     ),
