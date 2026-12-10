@@ -10729,14 +10729,8 @@ abstract class AppLocalizations {
   /// No description provided for @deviceWakeThroughAutomatic.
   ///
   /// In en, this message translates to:
-  /// **'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)'**
+  /// **'Automatic'**
   String get deviceWakeThroughAutomatic;
-
-  /// No description provided for @deviceWakeThroughHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'A router or another SSH host on its network wakes it (the same setting as in the web console).'**
-  String get deviceWakeThroughHelp;
 
   /// No description provided for @deviceWakeThroughGone.
   ///
@@ -16219,7 +16213,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceWakeThroughHint.
   ///
   /// In en, this message translates to:
-  /// **'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.'**
+  /// **'Automatic wakes it through a Periscope agent computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.'**
   String get deviceWakeThroughHint;
 
   /// No description provided for @deviceWatchBodyAdmin.

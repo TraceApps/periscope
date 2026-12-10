@@ -11,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/theme/tokens.dart';
+import 'package:periscope/core/widgets/page_parts.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/core/widgets/settings_widgets.dart' show SettingsGroup, SettingsRow;
@@ -1684,13 +1685,11 @@ void main() {
     expect(find.text('periscope-agent install-service'), findsOneWidget);
     expect(find.text('Upgrade to Full Access'), findsNothing);
     expect(find.text('Vic'), findsOneWidget);
-    await tester.tap(find.text('Add a Tag'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'laptop');
-    await tester.pump();
-    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
-    await tester.tap(find.text('Save'));
+    // Typed in place, Enter adds it (no dialog).
+    final tagField = find.widgetWithText(TextField, 'Add');
+    await tester.ensureVisible(tagField);
+    await tester.enterText(tagField, 'laptop');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(fake.changes.last, (
       'PATCH',
@@ -1740,8 +1739,16 @@ void main() {
     );
     await settle(tester);
     expect(find.text("Couldn't load this: database is locked"), findsNothing);
-    // Gone from sight: no more asking.
-    await tester.pageBack();
+    // Gone from sight: no more asking. Back is the page's own link.
+    final back = find.descendant(
+      of: find.byType(BackLink),
+      matching: find.text('Computers'),
+    );
+    await tester.ensureVisible(back);
+    await tester.pump();
+    await tester.tap(back);
+    await settle(tester);
+    expect(find.text('Desk Page'), findsOneWidget);
     await settle(tester);
     final gone = asked();
     await tester.pump(const Duration(seconds: 10));

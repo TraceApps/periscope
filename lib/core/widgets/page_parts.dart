@@ -105,10 +105,18 @@ class PageHeader extends StatelessWidget {
     this.back,
     this.trailing,
     this.below,
+    this.leading,
+    this.titleTrailing,
     super.key,
   });
 
   final String title;
+
+  /// Before the title and its line (a computer's system badge).
+  final Widget? leading;
+
+  /// Right after the title, on its line (a computer's Rename).
+  final Widget? titleTrailing;
 
   /// The muted line under the title.
   final String? intro;
@@ -157,6 +165,10 @@ class PageHeader extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
+                  if (leading case final leading?) ...<Widget>[
+                    leading,
+                    const SizedBox(width: Tk.s4),
+                  ],
                   Expanded(
                     // A phone: the title takes what the icons leave, so
                     // "Computers" isn't broken over two lines.
@@ -164,12 +176,19 @@ class PageHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: TypeRoles.page.style(c.textPrimary),
-                          ),
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: TypeRoles.page.style(c.textPrimary),
+                                ),
+                              ),
+                            ),
+                            ?titleTrailing,
+                          ],
                         ),
                         if (line != null) ...<Widget>[
                           const SizedBox(height: 6),

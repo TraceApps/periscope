@@ -174,20 +174,6 @@ class _ComputerScreenState extends State<ComputerScreen>
   List<String> get _tags =>
       (data!['tags'] as List? ?? const <Object?>[]).cast<String>();
 
-  Future<void> _addTag() async {
-    final l = context.l10n;
-    final tag = await askText(
-      context,
-      title: l.deviceTagAdd,
-      label: l.deviceTagLabel,
-      maxLength: 24,
-    );
-    if (tag == null) return;
-    await _patch({
-      'tags': <String>[..._tags, tag],
-    });
-  }
-
   Future<void> _dropTag(String tag) =>
       _patch({'tags': _tags.where((t) => t != tag).toList()});
 
@@ -504,21 +490,76 @@ class _ComputerScreenState extends State<ComputerScreen>
     final l = context.l10n;
     final d = data;
     return Scaffold(
-      appBar: AppBar(),
-      body: d == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(
-              children: <Widget>[
-                // A reload that failed: said over what it last showed, as
-                // the web's page.
-                if (loadError case final error?)
-                  LoadErrorBanner(
-                    error: error,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final pad = pagePadding(context, box.maxWidth);
+          if (d == null) {
+            // Loading or failed: the way back stays, as the web's page.
+            return Padding(
+              padding: pad,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  BackLink(
+                    label: l.navHosts,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(height: Tk.s4),
+                  LoadState(
+                    error: loadError,
+                    padded: false,
                     onRetry: () => unawaited(reload()),
                   ),
-                ..._groups(context, l, d),
+                ],
+              ),
+            );
+          }
+          Widget? head;
+          final about = <Widget>[];
+          final settings = <Widget>[];
+          for (final w in _groups(context, l, d)) {
+            switch ((w.key as ValueKey<String>?)?.value) {
+              case 'head':
+                head = w;
+              case final String k when k.startsWith('about:'):
+                about.add(w);
+              default:
+                settings.add(w);
+            }
+          }
+          // A reload that failed: said over what it last showed, as the
+          // web's page.
+          final failed = loadError == null
+              ? null
+              : LoadErrorBanner(
+                  error: loadError!,
+                  onRetry: () => unawaited(reload()),
+                );
+          // Wide: Settings on the left, what it is on the right. A phone:
+          // what it is first, then its settings.
+          final wide = box.maxWidth >= 1000;
+          return SingleChildScrollView(
+            padding: pad,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ?head,
+                ?failed,
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: Column(children: settings)),
+                      const SizedBox(width: Tk.s5),
+                      Expanded(child: Column(children: about)),
+                    ],
+                  )
+                else ...<Widget>[...about, ...settings],
               ],
             ),
+          );
+        },
+      ),
     );
   }
 
@@ -590,162 +631,144 @@ class _ComputerScreenState extends State<ComputerScreen>
     final canWake = !online && d['can_wake'] == true && manage;
 
     return <Widget>[
-      // Its name and how it's doing, then the ways in, as the web's page.
-      Padding(
-        padding: const EdgeInsets.only(bottom: Tk.s4),
-        child: Row(
-          children: <Widget>[
-            if (host?.os case final os?)
-              OsBadge(os: os, size: 56)
-            else
+      // Its name and how it's doing, then the ways in, as the web's page:
+      // the page header every page has, its way back above it.
+      KeyedSubtree(
+        key: const ValueKey<String>('head'),
+        child: PageHeader(
+          back: BackLink(
+            label: l.navHosts,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+          leading: host?.os != null
+              ? OsBadge(os: host!.os!, size: 56)
               // A computer with the agent, of no known system: its kind.
-              PeriscopeMark(size: 40, color: colors.textSecondary),
-            const SizedBox(width: Tk.s4),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          d['name'] as String,
-                          style: t.headlineSmall,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (manage && !temporary)
-                        // Rename, as the web's page says it (its name for a
-                        // screen reader).
-                        Semantics(
-                          label: l.deviceRenameNamed(d['name'] as String),
-                          excludeSemantics: true,
-                          button: true,
-                          child: IconButton(
-                            tooltip: l.commonRename,
-                            icon: const Icon(PsIcons.pencilSimple, size: 18),
-                            onPressed: () => unawaited(_rename()),
-                          ),
-                        ),
-                    ],
+              : PeriscopeMark(size: 40, color: colors.textSecondary),
+          title: d['name'] as String,
+          titleTrailing: manage && !temporary
+              // Rename, as the web's page says it (its name for a screen
+              // reader).
+              ? Semantics(
+                  label: l.deviceRenameNamed(d['name'] as String),
+                  excludeSemantics: true,
+                  button: true,
+                  child: IconButton(
+                    tooltip: l.commonRename,
+                    icon: const Icon(PsIcons.pencilSimple, size: 18),
+                    onPressed: () => unawaited(_rename()),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: <Widget>[
-                      // In Use's ring, and breathing while it's woken, as
-                      // the web's page.
-                      StatusDot(
-                        status: online
-                            ? Reachability.reachable
-                            : _waking || d['can_wake'] == true
-                            ? Reachability.sleeping
-                            : Reachability.unreachable,
-                        size: 9,
-                        announce: false,
-                        inUse: online && viewer != null,
-                        pulse: !online && _waking,
-                      ),
-                      const SizedBox(width: Tk.s2),
-                      Flexible(
-                        child: Text(
-                          status,
-                          style: t.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: online
-                                ? colors.reachable
-                                : _waking || d['can_wake'] == true
-                                ? colors.sleeping
-                                : colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      // As the web's page marks it.
-                      if (temporary) ...<Widget>[
-                        const SizedBox(width: Tk.s2),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Tk.s2,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accentMuted,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            l.computerHelpSession,
-                            style: t.labelSmall?.copyWith(
-                              color: colors.accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+                )
+              : null,
+          introWidget: Row(
+            children: <Widget>[
+              // In Use's ring, and breathing while it's woken, as
+              // the web's page.
+              StatusDot(
+                status: online
+                    ? Reachability.reachable
+                    : _waking || d['can_wake'] == true
+                    ? Reachability.sleeping
+                    : Reachability.unreachable,
+                size: 9,
+                announce: false,
+                inUse: online && viewer != null,
+                pulse: !online && _waking,
               ),
-            ),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: Tk.s5),
-        child: Wrap(
-          spacing: Tk.s2,
-          runSpacing: Tk.s2,
-          children: <Widget>[
-            if (online)
-              FilledButton.icon(
-                onPressed: () => unawaited(_connect()),
-                icon: const Icon(PsIcons.plugsConnected, size: 18),
-                label: Text(l.commonConnect),
-              )
-            else if (canWake)
-              FilledButton.icon(
-                onPressed: _busy || _waking
-                    ? null
-                    : () => unawaited(_wake(connect: true)),
-                icon: const Icon(PsIcons.lightning, size: 18),
-                label: Text(l.hostsWakeAndConnect),
-              )
-            else ...<Widget>[
-              FilledButton.icon(
-                onPressed: null,
-                icon: const Icon(PsIcons.plugsConnected, size: 18),
-                label: Text(l.commonConnect),
-              ),
-              // Asleep, but not this person's to wake (only its owner or an
-              // admin may): said, as the web's page says it.
-              if (d['can_wake'] == true && !manage)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Tk.s2),
-                  child: Text(
-                    switch ('${d['owner'] ?? ''}'.trim()) {
-                      '' => l.computerWakeByOwnerNoName,
-                      final owner => l.computerWakeByOwner(owner),
-                    },
-                    style: t.bodySmall?.copyWith(color: colors.textSecondary),
+              const SizedBox(width: Tk.s2),
+              Flexible(
+                child: Text(
+                  status,
+                  style: t.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: online
+                        ? colors.reachable
+                        : _waking || d['can_wake'] == true
+                        ? colors.sleeping
+                        : colors.textSecondary,
                   ),
                 ),
+              ),
+              // As the web's page marks it.
+              if (temporary) ...<Widget>[
+                const SizedBox(width: Tk.s2),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Tk.s2,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.accentMuted,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l.computerHelpSession,
+                    style: t.labelSmall?.copyWith(
+                      color: colors.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ],
-            if (files)
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_openFiles()),
-                icon: const Icon(PsIcons.folderOpen, size: 18),
-                label: Text(l.navFiles),
-              ),
-            if (manage && !temporary)
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_share()),
-                icon: const Icon(PsIcons.shareNetwork, size: 18),
-                label: Text(l.commonShare),
-              ),
-          ],
+          ),
+          below: Wrap(
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              if (online)
+                FilledButton.icon(
+                  onPressed: () => unawaited(_connect()),
+                  icon: const Icon(PsIcons.plugsConnected, size: 18),
+                  label: Text(l.commonConnect),
+                )
+              else if (canWake)
+                FilledButton.icon(
+                  onPressed: _busy || _waking
+                      ? null
+                      : () => unawaited(_wake(connect: true)),
+                  icon: const Icon(PsIcons.lightning, size: 18),
+                  label: Text(l.hostsWakeAndConnect),
+                )
+              else ...<Widget>[
+                FilledButton.icon(
+                  onPressed: null,
+                  icon: const Icon(PsIcons.plugsConnected, size: 18),
+                  label: Text(l.commonConnect),
+                ),
+                // Asleep, but not this person's to wake (only its owner or an
+                // admin may): said, as the web's page says it.
+                if (d['can_wake'] == true && !manage)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Tk.s2),
+                    child: Text(
+                      switch ('${d['owner'] ?? ''}'.trim()) {
+                        '' => l.computerWakeByOwnerNoName,
+                        final owner => l.computerWakeByOwner(owner),
+                      },
+                      style: t.bodySmall?.copyWith(color: colors.textSecondary),
+                    ),
+                  ),
+              ],
+              if (files)
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_openFiles()),
+                  icon: const Icon(PsIcons.folderOpen, size: 18),
+                  label: Text(l.navFiles),
+                ),
+              if (manage && !temporary)
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_share()),
+                  icon: const Icon(PsIcons.shareNetwork, size: 18),
+                  label: Text(l.commonShare),
+                ),
+            ],
+          ),
         ),
       ),
       // What it is, in titled groups, two columns where there's room, as
       // the web's page (about_facts.dart and web/src/lib/facts.js).
       SettingsGroup(
+        key: const ValueKey<String>('about:facts'),
         title: l.computerAbout,
         children: <Widget>[
           AboutSheet(
@@ -806,11 +829,20 @@ class _ComputerScreenState extends State<ComputerScreen>
                       label: Text(t),
                       onDeleted: manage ? () => unawaited(_dropTag(t)) : null,
                     ),
+                  // Typed in place and added with Enter, as the web's
+                  // page (faster than a dialog for each).
                   if (manage)
-                    ActionChip(
-                      avatar: const Icon(PsIcons.plus, size: 16),
-                      label: Text(l.deviceTagAdd),
-                      onPressed: () => unawaited(_addTag()),
+                    _TagAdd(
+                      hint: tags.isEmpty
+                          ? l.deviceTagAddPlaceholder
+                          : l.manageAdd,
+                      label: l.deviceTagAdd,
+                      enabled: !_busy,
+                      onAdd: (tag) => tags.contains(tag)
+                          ? Future<void>.value()
+                          : _patch({
+                              'tags': <String>[...tags, tag],
+                            }),
                     ),
                 ],
               ),
@@ -889,7 +921,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                   value: wakeVia,
                   hosts: viaHosts,
                   none: l.deviceWakeThroughAutomatic,
-                  helper: l.deviceWakeThroughHelp,
+                  helper: l.deviceWakeThroughHint,
                   stale: l.deviceWakeThroughGone,
                   onChanged: _busy ? null : (v) => unawaited(_setWakeVia(v)),
                 ),
@@ -932,7 +964,23 @@ class _ComputerScreenState extends State<ComputerScreen>
             ],
             // Only where there's something to read or a way to write it,
             // as the web's page.
-            if (manage || (d['notes'] as String?)?.isNotEmpty == true)
+            // A wide window: the field itself, with Save once it's changed,
+            // as the web's page; a phone: a row that opens it.
+            if (manage && MediaQuery.sizeOf(context).width >= 1000)
+              Padding(
+                padding: const EdgeInsets.all(Tk.s4),
+                child: LabeledField(
+                  label: l.deviceNotes,
+                  child: _NotesField(
+                    key: ValueKey<String>('notes|${d['notes'] ?? ''}'),
+                    initial: d['notes'] as String? ?? '',
+                    hint: l.deviceNotesNone,
+                    busy: _busy,
+                    onSave: (v) => _patch({'notes': v}),
+                  ),
+                ),
+              )
+            else if (manage || (d['notes'] as String?)?.isNotEmpty == true)
               SettingsLink(
                 icon: PsIcons.note,
                 title: l.deviceNotes,
@@ -947,6 +995,7 @@ class _ComputerScreenState extends State<ComputerScreen>
         _ShareLinks(server: _server, id: widget.id, name: '${d['name']}'),
       // A help session's too, as the web shows it (what runs there).
       SettingsGroup(
+        key: const ValueKey<String>('about:agent'),
         title: l.deviceAgent,
         children: <Widget>[
           if (d['agent_version'] != null)
@@ -1964,6 +2013,156 @@ class FactSheet extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+
+/// A tag typed in place and added with Enter, as the web console's page.
+class _TagAdd extends StatefulWidget {
+  const _TagAdd({
+    required this.hint,
+    required this.label,
+    required this.onAdd,
+    this.enabled = true,
+  });
+
+  final String hint;
+  final String label;
+  final Future<void> Function(String tag) onAdd;
+  final bool enabled;
+
+  @override
+  State<_TagAdd> createState() => _TagAddState();
+}
+
+class _TagAddState extends State<_TagAdd> {
+  final TextEditingController _text = TextEditingController();
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(String value) async {
+    final tag = value.trim();
+    if (tag.isEmpty) return;
+    _text.clear();
+    await widget.onAdd(tag);
+    if (mounted) _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return SizedBox(
+      width: 200,
+      height: 32,
+      child: TextField(
+        controller: _text,
+        focusNode: _focus,
+        enabled: widget.enabled,
+        maxLength: 24,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (v) => unawaited(_submit(v)),
+        style: TypeRoles.meta.style(c.textPrimary),
+        decoration: InputDecoration(
+          isDense: true,
+          counterText: '',
+          hintText: widget.hint,
+          semanticCounterText: '',
+          labelText: null,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 8,
+          ),
+          prefixIcon: Icon(PsIcons.plus, size: 14, color: c.textFaint),
+          prefixIconConstraints: const BoxConstraints(minWidth: 28),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
+            borderSide: BorderSide(color: c.borderStrong),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Tk.radiusSm),
+            borderSide: BorderSide(color: c.accent),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// A computer's notes in place, with Cancel and Save once they're changed,
+/// as the web console's page has them on a wide window.
+class _NotesField extends StatefulWidget {
+  const _NotesField({
+    required this.initial,
+    required this.hint,
+    required this.onSave,
+    this.busy = false,
+    super.key,
+  });
+
+  final String initial;
+  final String hint;
+  final Future<void> Function(String notes) onSave;
+  final bool busy;
+
+  @override
+  State<_NotesField> createState() => _NotesFieldState();
+}
+
+class _NotesFieldState extends State<_NotesField> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  bool get _dirty => _text.text != widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _text,
+          minLines: 3,
+          maxLines: 8,
+          maxLength: 4000,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(hintText: widget.hint, counterText: ''),
+        ),
+        if (_dirty) ...<Widget>[
+          const SizedBox(height: Tk.s2),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              TextButton(
+                onPressed: () => setState(() => _text.text = widget.initial),
+                child: Text(l.commonCancel),
+              ),
+              const SizedBox(width: Tk.s2),
+              FilledButton(
+                onPressed: widget.busy
+                    ? null
+                    : () => unawaited(widget.onSave(_text.text)),
+                child: Text(l.manageSave),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

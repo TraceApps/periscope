@@ -6647,12 +6647,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareViewOnly => 'View Only';
 
   @override
-  String get deviceWakeThroughAutomatic =>
-      'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)';
-
-  @override
-  String get deviceWakeThroughHelp =>
-      'A router or another SSH host on its network wakes it (the same setting as in the web console).';
+  String get deviceWakeThroughAutomatic => 'Automatic';
 
   @override
   String get deviceWakeThroughGone => 'A host that is no longer here';
@@ -10186,7 +10181,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceWakeThroughHint =>
-      'A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.';
+      'Automatic wakes it through a Periscope agent computer on its network, this server, or your Wake Routers. A router or another SSH host on its network can wake it instead: you type that host\'s sign-in when you press Wake; it isn\'t saved.';
 
   @override
   String get deviceWatchBodyAdmin =>
