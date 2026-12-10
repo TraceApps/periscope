@@ -2,7 +2,7 @@
 // the web console and the app.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceName, deviceLines, deviceIcon } from '../src/lib/signed-in.js';
+import { deviceName, deviceLines, deviceIcon, shownSignIns } from '../src/lib/signed-in.js';
 
 const now = Date.UTC(2026, 11, 2, 12, 0, 0);
 const at = (secondsAgo) => Math.floor(now / 1000) - secondsAgo;
@@ -31,4 +31,15 @@ test('a browser, a phone and a computer each have their picture', () => {
   assert.equal(deviceIcon({ app: true, system: 'Android' }), 'device-mobile');
   assert.equal(deviceIcon({ app: true, system: 'iOS' }), 'device-mobile');
   assert.equal(deviceIcon({ app: true, system: 'Linux' }), 'laptop');
+});
+
+test('this device first, then the five most recently used, unless all', () => {
+  const list = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ id: i, used: at(i * 60) })),
+    { id: 9, used: at(9000), current: true },
+    { id: 10, used: null, created: at(30) },
+  ];
+  assert.deepEqual(shownSignIns(list).map((s) => s.id), [9, 10, 1, 2, 3]);
+  assert.deepEqual(shownSignIns(list, true).map((s) => s.id), [9, 10, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(shownSignIns([{ id: 1 }]).length, 1);
 });

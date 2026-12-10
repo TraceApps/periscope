@@ -53,3 +53,23 @@ IconData signedInIcon(Map<String, Object?> s) {
       ? PsIcons.deviceMobile
       : PsIcons.laptop;
 }
+
+/// How many sign-ins Signed-In Devices shows before Show All.
+const int signInsShown = 5;
+
+/// Signed-In Devices in the order it shows them: this device first, then
+/// the most recently used; the first [signInsShown] of them unless [all].
+/// The web console's shownSignIns, rule for rule.
+List<Map<String, Object?>> shownSignIns(
+  List<Map<String, Object?>> list, {
+  bool all = false,
+}) {
+  num last(Map<String, Object?> s) =>
+      (s['used'] as num?) ?? (s['created'] as num?) ?? 0;
+  final sorted = <Map<String, Object?>>[...list]
+    ..sort((a, b) {
+      final here = (b['current'] == true ? 1 : 0) - (a['current'] == true ? 1 : 0);
+      return here != 0 ? here : last(b).compareTo(last(a));
+    });
+  return all ? sorted : sorted.take(signInsShown).toList();
+}
