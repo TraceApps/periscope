@@ -109,7 +109,9 @@ ThemeData buildTheme(
     primaryTextTheme: text,
     scaffoldBackgroundColor: ps.canvas,
     canvasColor: ps.canvas,
-    splashFactory: InkSparkle.splashFactory,
+    // A press tints the control (its words' color at 10%), with no ripple:
+    // the same on the web console (:active), which can't draw one.
+    splashFactory: NoSplash.splashFactory,
     visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     extensions: <ThemeExtension<dynamic>>[ps],
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -192,28 +194,43 @@ ThemeData buildTheme(
       focusedErrorBorder: field(ps.danger, 1.5),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: ps.accentFill,
-        foregroundColor: ps.onAccent,
-        // Not ready yet: the same button at half strength, as the web
-        // console's (.button:disabled), so it still reads as the main one.
-        disabledBackgroundColor: ps.accentFill.withValues(alpha: 0.5),
-        disabledForegroundColor: ps.onAccent.withValues(alpha: 0.5),
-        minimumSize: const Size(0, Tk.minTap),
-        padding: const EdgeInsets.symmetric(horizontal: Tk.s5),
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: t(14, FontWeight.w600, ps.onAccent),
-      ),
+      style:
+          FilledButton.styleFrom(
+            backgroundColor: ps.accentFill,
+            foregroundColor: ps.onAccent,
+            // Not ready yet: the same button at half strength, as the web
+            // console's (.button:disabled), so it still reads as the main one.
+            disabledBackgroundColor: ps.accentFill.withValues(alpha: 0.5),
+            disabledForegroundColor: ps.onAccent.withValues(alpha: 0.5),
+            minimumSize: const Size(0, Tk.minTap),
+            padding: const EdgeInsets.symmetric(horizontal: Tk.s5),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            textStyle: t(14, FontWeight.w600, ps.onAccent),
+            animationDuration: Tk.quick,
+          ).merge(
+            buttonStates(
+              fill: ps.accentFill,
+              fillHover: ps.accentHover,
+              words: ps.onAccent,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: ps.textPrimary,
-        side: BorderSide(color: ps.borderStrong),
-        minimumSize: const Size(0, Tk.minTap),
-        padding: const EdgeInsets.symmetric(horizontal: Tk.s4),
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: t(14, FontWeight.w600, ps.textPrimary),
-      ),
+      style:
+          OutlinedButton.styleFrom(
+            foregroundColor: ps.textPrimary,
+            minimumSize: const Size(0, Tk.minTap),
+            padding: const EdgeInsets.symmetric(horizontal: Tk.s4),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            textStyle: t(14, FontWeight.w600, ps.textPrimary),
+            animationDuration: Tk.quick,
+          ).merge(
+            buttonStates(
+              words: ps.textPrimary,
+              edge: ps.borderStrong,
+              edgeHover: ps.borderHover,
+            ),
+          ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
@@ -222,17 +239,17 @@ ThemeData buildTheme(
         padding: const EdgeInsets.symmetric(horizontal: Tk.s3),
         shape: RoundedRectangleBorder(borderRadius: radius),
         textStyle: t(14, FontWeight.w600, ps.accent),
-      ),
+        animationDuration: Tk.quick,
+      ).merge(buttonStates(words: ps.accent, hover: ps.surfaceHigh)),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
         foregroundColor: ps.textSecondary,
-        hoverColor: ps.surfaceHigh,
-        highlightColor: ps.surfaceHigh,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Tk.radiusSm),
         ),
-      ),
+        animationDuration: Tk.quick,
+      ).merge(buttonStates(words: ps.textSecondary, hover: ps.surfaceHigh)),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: ps.accentFill,
@@ -264,16 +281,19 @@ ThemeData buildTheme(
             s.contains(WidgetState.selected) ? ps.onAccent : ps.textSecondary,
       ),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? ps.accentFill : ps.surfaceHigh,
+        (s) =>
+            s.contains(WidgetState.selected) ? ps.accentFill : ps.surfaceHigh,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? ps.accentFill : ps.borderStrong,
+        (s) =>
+            s.contains(WidgetState.selected) ? ps.accentFill : ps.borderStrong,
       ),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (s) =>
-            s.contains(WidgetState.selected) ? ps.accentFill : Colors.transparent,
+        (s) => s.contains(WidgetState.selected)
+            ? ps.accentFill
+            : Colors.transparent,
       ),
       checkColor: WidgetStatePropertyAll<Color>(ps.onAccent),
       side: BorderSide(color: ps.borderStrong, width: 1.5),
@@ -481,9 +501,62 @@ ThemeData buildTheme(
 /// either theme.
 ButtonStyle dangerButtonStyle(BuildContext context) {
   final c = PsColors.of(context);
-  return FilledButton.styleFrom(
-    backgroundColor: c.danger,
-    foregroundColor: c.onDanger,
+  return FilledButton.styleFrom(foregroundColor: c.onDanger).merge(
+    buttonStates(
+      fill: c.danger,
+      // .button.danger:hover: 14% of the way to the words' color.
+      fillHover: Color.lerp(c.danger, c.textPrimary, 0.14),
+      words: c.onDanger,
+    ),
+  );
+}
+
+/// A button's hover and press, as the web console's .button: hovered, a
+/// filled one turns [fillHover], an outlined one's edge [edgeHover], a
+/// quiet one gets a [hover] backdrop (none of Material's 8% tint); pressed,
+/// its [words]' color at 10% over it (.button:active). Changes over
+/// Tk.quick, as the web's transition. Keyboard focus keeps Material's tint.
+ButtonStyle buttonStates({
+  required Color words,
+  Color? fill,
+  Color? fillHover,
+  Color? edge,
+  Color? edgeHover,
+  Color? hover,
+}) {
+  bool on(Set<WidgetState> s, WidgetState w) =>
+      s.contains(w) && !s.contains(WidgetState.disabled);
+  return ButtonStyle(
+    backgroundColor: fill == null
+        ? null
+        : WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled)
+                ? fill.withValues(alpha: 0.5)
+                : on(s, WidgetState.hovered) && fillHover != null
+                ? fillHover
+                : fill,
+          ),
+    side: edge == null
+        ? null
+        : WidgetStateProperty.resolveWith(
+            (s) => BorderSide(
+              color: on(s, WidgetState.hovered) && edgeHover != null
+                  ? edgeHover
+                  : edge,
+            ),
+          ),
+    overlayColor: WidgetStateProperty.resolveWith(
+      (s) => on(s, WidgetState.pressed)
+          ? Color.alphaBlend(
+              words.withValues(alpha: 0.1),
+              hover ?? Colors.transparent,
+            )
+          : on(s, WidgetState.hovered)
+          ? (hover ?? Colors.transparent)
+          : on(s, WidgetState.focused)
+          ? words.withValues(alpha: 0.1)
+          : null,
+    ),
   );
 }
 
