@@ -531,6 +531,8 @@
     border-top: 1px solid var(--border); }
   #chatInput { flex: 1; min-width: 0; font: inherit; font-size: var(--fs-body); padding: 9px var(--s3); border-radius: var(--r-md); border: 1px solid var(--border-strong);
     background: var(--field); color: var(--text); resize: none; min-height: 40px; max-height: 140px; box-sizing: border-box; }
+  /* Focused as every field is (the app's, the console's, the computer's card): its border goes accent. */
+  #chatInput:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   #chatSend { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-fill); color: var(--on-accent); }
   #chatSend:disabled { background: var(--high); color: var(--text-3); cursor: default; }
   #chatSend svg { width: 18px; height: 18px; }

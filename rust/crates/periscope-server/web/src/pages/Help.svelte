@@ -604,6 +604,7 @@
   .say { display: flex; gap: var(--s2); align-items: flex-end; padding: 10px var(--s3) var(--s3); border-top: 1px solid var(--border); }
   .say textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 140px; field-sizing: content; resize: none; box-sizing: border-box; padding: 9px var(--s3);
     border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-body); }
+  .say textarea:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .say .send { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
   .say .send:disabled { background: var(--high); border-color: var(--high); color: var(--text-3); }
   .menuShade { position: fixed; inset: 0; z-index: 9; }
