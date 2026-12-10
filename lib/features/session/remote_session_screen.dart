@@ -2830,7 +2830,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   void _edgeFollow(Offset local) {
-    if (!_viewport.overflows || _monitorShown != null) {
+    // A monitor shown scrolls too, zoomed in past it (within it: _edgeWithin).
+    if (!_viewport.overflows) {
       _edgeAt = null;
       return;
     }
@@ -2842,6 +2843,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _edgeFrame = WidgetsBinding.instance.scheduleFrameCallback(_edgeStep);
   }
 
+  /// One monitor framed of a desktop that spans several (RDP, VNC): the
+  /// edge scroll keeps to it. The agent sends only the monitor shown, so
+  /// all of its picture is that monitor.
+  Rect? get _edgeWithin {
+    final shown = _monitorShown;
+    if (_isAgent || shown == null || shown >= _monitors.length) return null;
+    return _monitors[shown];
+  }
+
+  /// What the shown monitor was last framed for (area, desktop, monitor):
+  /// framed again only when one changes, so a zoom or an edge scroll inside
+  /// it stays.
+  (Size, Size, Rect)? _framedFor;
+
   void _edgeStep(Duration _) {
     _edgeFrame = null;
     final at = _edgeAt;
@@ -2850,7 +2865,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _edgeClock
       ..reset()
       ..start();
-    final moved = _viewport.edgeScroll(at, dt);
+    final moved = _viewport.edgeScroll(at, dt, within: _edgeWithin);
     // Away from the edges, or at the desktop's own: nothing until the mouse
     // moves again. (A frame straight after the move, the clock not yet on,
     // tries again.)
@@ -5758,11 +5773,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           );
         }
         _areaPortrait = portrait;
-        final shown = _monitorShown;
-        // Keep the chosen monitor framed as the window changes size.
-        if (shown != null && shown < _monitors.length) {
-          _viewport.showRegion(_monitors[shown]);
-        }
+        // Keep the chosen monitor framed as the window changes size (the
+        // agent's picture is the monitor itself: nothing to frame).
+        final region = _edgeWithin;
+        final frame = region == null
+            ? null
+            : (_viewport.area, _viewport.remote, region);
+        if (frame != null && frame != _framedFor) _viewport.showRegion(region!);
+        _framedFor = frame;
         final rect = _viewport.contentRect;
         final showCursor =
             _hasFrame &&

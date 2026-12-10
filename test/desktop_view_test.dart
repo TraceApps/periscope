@@ -207,6 +207,85 @@ void main() {
     });
   });
 
+  group('a monitor shown, zoomed in, scrolls under a mouse', () {
+    // Two 1920x1080 monitors side by side (RDP, VNC: one picture).
+    const right = Rect.fromLTWH(1920, 0, 1920, 1080);
+    DesktopView framed() => DesktopView(
+      remote: const Size(3840, 1080),
+      area: const Size(1600, 900),
+    )..showRegion(right);
+
+    test('just framed, its edges do nothing: the next monitor stays away', () {
+      final v = framed();
+      final before = v.origin;
+      expect(v.edgeScroll(const Offset(0, 450), 0.016, within: right), isFalse);
+      expect(v.edgeScroll(const Offset(1599, 899), 0.016, within: right), isFalse);
+      expect(v.origin, before);
+    });
+
+    test('pinched in on a laptop trackpad, it scrolls as far as the monitor', () {
+      final v = framed()..zoomAt(2, const Offset(800, 450));
+      final left = v.toRemote(const Offset(0, 450)).dx;
+      expect(v.edgeScroll(const Offset(0, 450), 0.016, within: right), isTrue);
+      expect(v.toRemote(const Offset(0, 450)).dx, lessThan(left));
+      // Pushed on and on, it stops at the monitor's own left edge.
+      for (var i = 0; i < 400; i++) {
+        v.edgeScroll(const Offset(0, 450), 0.05, within: right);
+      }
+      expect(v.toRemote(Offset.zero).dx, closeTo(1920, 0.5));
+      expect(v.edgeScroll(const Offset(0, 450), 0.05, within: right), isFalse);
+      // Up and down, as far as its top and bottom.
+      for (var i = 0; i < 400; i++) {
+        v.edgeScroll(const Offset(800, 899), 0.05, within: right);
+      }
+      expect(v.toRemote(const Offset(800, 899)).dy, closeTo(1079, 1));
+    });
+
+    test("the agent's monitor is its whole picture: Fill, Actual Size and "
+        'a pinch all scroll', () {
+      // The agent sends just the monitor shown.
+      for (final zoom in <void Function(DesktopView)>[
+        (v) => v.setZoom(v.coverZoom),
+        (v) => v
+          ..setMinZoom(v.actualSizeZoom(1))
+          ..setZoom(v.actualSizeZoom(1)),
+        (v) => v.zoomAt(2, const Offset(206, 400)),
+      ]) {
+        final v = DesktopView(
+          remote: const Size(1920, 1080),
+          area: const Size(412, 800),
+        );
+        zoom(v);
+        expect(v.overflows, isTrue);
+        expect(v.edgeScroll(const Offset(411, 400), 0.016), isTrue);
+      }
+    });
+
+    test('the session screen lets a shown monitor scroll, and frames it '
+        'again only when the window, desktop or monitor changes', () {
+      final src = File(
+        'lib/features/session/remote_session_screen.dart',
+      ).readAsStringSync();
+      final follow = src.substring(
+        src.indexOf('void _edgeFollow('),
+        src.indexOf('_edgeAt = local;'),
+      );
+      expect(follow, isNot(contains('_monitorShown')));
+      expect(src, contains('_viewport.edgeScroll(at, dt, within: _edgeWithin)'));
+      expect(
+        src,
+        contains(
+          'if (frame != null && frame != _framedFor) _viewport.showRegion(region!);',
+        ),
+      );
+      expect(
+        RegExp(r'showRegion\(').allMatches(src).length,
+        2,
+        reason: 'the monitor menu and the reframe only',
+      );
+    });
+  });
+
   test(
     'a wide desktop on an upright phone wastes the screen; fill fixes it',
     () {

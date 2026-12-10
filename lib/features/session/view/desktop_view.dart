@@ -197,10 +197,29 @@ class DesktopView {
   /// zooming in is for), and scrolls only while the pointer pushes against
   /// an edge, as Microsoft's Remote Desktop does. Whether the view moved,
   /// which puts the pointer over another part of the desktop.
-  bool edgeScroll(Offset pointer, double dt) {
+  ///
+  /// [within] (remote pixels) keeps it to one monitor framed with
+  /// [showRegion]: zoomed in past the frame it scrolls as far as the
+  /// monitor's edges, never on into the next monitor; along a side where
+  /// the monitor fits the area it stays as framed.
+  bool edgeScroll(Offset pointer, double dt, {Rect? within}) {
     if (!overflows) return false;
     final before = _origin;
     panBy(edgePush(pointer, _area, dt));
+    if (within != null) {
+      final s = scale;
+      double axis(double now, double was, double lo, double hi, double len) {
+        if ((hi - lo) * s <= len + 0.5) return was;
+        // Never further out than it was (a frame that started outside).
+        final from = len - hi * s, to = -lo * s;
+        return now.clamp(math.min(from, was), math.max(to, was));
+      }
+
+      _origin = Offset(
+        axis(_origin.dx, before.dx, within.left, within.right, _area.width),
+        axis(_origin.dy, before.dy, within.top, within.bottom, _area.height),
+      );
+    }
     return _origin != before;
   }
 

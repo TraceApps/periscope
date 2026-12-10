@@ -54,7 +54,8 @@ mouse left the pointer, when you use a finger again.
 Zoomed in, the picture stays still while the mouse moves over it, so zooming
 in makes the mouse more precise. To see more of the desktop, push the pointer
 against an edge of the screen: the picture scrolls that way, faster the
-closer to the edge. Where the desktop doesn't reach the window's edge (the tab
+closer to the edge. With one monitor of several shown, zoomed in past it, it
+scrolls as far as that monitor's edges. Where the desktop doesn't reach the window's edge (the tab
 strip and sidebar on a tablet, a desktop app in a window), pushing on past it
 keeps scrolling at full speed until the pointer comes back over the desktop,
 you click something out there, or it leaves the window. The same goes for the
