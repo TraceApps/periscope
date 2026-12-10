@@ -890,7 +890,10 @@ screen or one window, and the page waits for you. When you connect, they're
 asked first, with the same check code on both screens. You see what they
 share in your usual session, in the app or the browser, as a help session
 you can only watch: a click or tap on the picture **points** (a ring shows
-on their page where you clicked), and chat works both ways. **Pop Out**
+on their page where you clicked), and chat works both ways, as a session's
+chat does (names and times, links, Sent and Seen, typing dots; see
+[Chat](browser.md#chat)). A message they write before you're in waits, said
+as "Waiting for someone to join", and goes when you connect. **Pop Out**
 (Chrome and Edge) puts the page in a small window over their other apps, so
 they see your pointing, your messages and the question while they work.
 **Stop Sharing**, or the browser's own stop button, ends the help session
@@ -951,6 +954,12 @@ Without it you can only watch, and your session says so; then a click or
 tap on the picture **points**: a ring shows on their screen for a moment,
 where to tap, and nothing is pressed. Pointing needs control on, or
 **Display Over Other Apps** allowed (the app offers it).
+
+The chat on the phone is the same as a session's: names and times, links,
+messages of several lines. What they write before you're in, or while
+you're gone after a drop, waits ("Waiting for someone to join", or "Waiting
+for" you), and goes when you're in. Sent, Seen and typing dots aren't on
+the phone's side yet.
 
 Back on the phone (theirs or yours) puts Periscope behind and the session
 carries on; **Cancel** or **Stop Sharing** ends it. If your connection

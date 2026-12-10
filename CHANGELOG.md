@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Chat in the app and the browser viewer is one design, and says Sent, Seen and typing:** on a wide window it sits beside the picture and the picture makes room for it instead of being covered; on a phone it's a sheet above the keyboard, the same in both. Each run of messages has its name and time over it ("Sam, 4:42 PM"), your last message says Sending, Sent and then Seen once the computer has shown it, and three dots show while they type, both ways (with an agent from this release; an older one shows Sending alone, as before). Web addresses are links, shown in full and opened in the browser only when clicked; a right click or long press copies a message. A message while chat is closed slides down under the toolbar for 6 seconds with Open instead of a pop-up, the Chat count stops at 9+, and a soft chime plays while chat is closed or the window is behind (not with the sound off). On Android a message while Periscope is in the background is a notification you can reply from. Get Help on Android and the web console's Share My Screen use the same bubbles, names, times, links and several-line messages, and Share My Screen says Sent, Seen and typing too.
+
+### Fixed
+
+- **A message written in Get Help on Android or Share My Screen with nobody watching is no longer lost:** it waits, said as "Waiting for someone to join" (or for the helper who dropped), and goes when they're in. Before, there was nowhere to write until someone watched, and a message sent just as the helper dropped vanished without a word.
+- **The browser docs describe chat as it is:** they said each message reaches the computer as a notification; Chat now says where it shows, what Sent and Seen mean and what's kept.
+
 ## [1.0.0-dev17] - 2026-12-10
 
 ### Security
