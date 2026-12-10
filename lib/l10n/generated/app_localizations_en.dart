@@ -1665,6 +1665,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesName => 'Name';
 
   @override
+  String get filesSize => 'Size';
+
+  @override
+  String get filesModified => 'Modified';
+
+  @override
   String get filesNewFolder => 'New Folder';
 
   @override
@@ -8547,9 +8553,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get filesHomeServerBody => 'Opens its files over a session with it';
-
-  @override
   String get hostAlsoSaved => 'Also Saved on This Device';
 
   @override
@@ -9685,11 +9688,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String sessionPasteNotShared(String host) {
     return 'This browser didn\'t share what you copied, so $host pastes what it had. Type Clipboard Text (in More) types it instead.';
-  }
-
-  @override
-  String sessionSendingFile(String name, String done, String total) {
-    return 'Sending $name: $done of $total';
   }
 
   @override

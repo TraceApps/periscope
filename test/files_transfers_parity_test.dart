@@ -27,9 +27,11 @@ void main() {
 
   test('queued uploads keep the folder they were picked in, listed with Cancel', () {
     expect(files, contains('_queue.add((transfer, file, SftpBrowser.join(folder, name)));'));
-    expect(files, contains('context.l10n.filesWaiting'));
+    expect(files, contains('TransferState.waiting'));
+    expect(File('lib/features/files/transfer_row.dart').readAsStringSync(), contains('l.filesWaiting'));
     expect(browser, contains('sendOne(row, row.folder)'));
-    expect(browser, contains("t('filesWaiting')"));
+    expect(browser, contains('<TransferRow name={x.name}'));
+    expect(File('$web/lib/TransferRow.svelte').readAsStringSync(), contains("t('filesWaiting')"));
     expect(viewer, contains('function upload(files, dir)'));
     expect(viewer, contains('queue(f, name, dir)'));
     // Each says Waiting until its turn, the viewer too.
@@ -56,18 +58,19 @@ void main() {
     expect(screen, contains('picked.slice(i + 1).some((f) => taken.has(f.name))'));
     expect(shared, contains('l.filesSkipped(conflicts.skipped)'));
     expect(screen, contains("say(t('filesSkipped', { count: conflicts.skipped }))"));
-    expect(shared, contains('l.sessionSendingFile('));
-    expect(screen, contains("t('sessionSendingFile', { name: sending.name"));
-    expect(shared, contains("'\${s.name}: \${l.filesWaiting}'"));
-    expect(screen, contains("{sendNames.get(f) ?? f.name}: {t('filesWaiting')}"));
-    expect(shared, contains('semanticsLabel: l.filesCancelTransfer(s.name)'));
+    // Each in the file browser's transfer row: icon, bar, X.
+    expect(shared, contains('TransferRow('));
+    expect(shared, contains('? TransferState.going'));
+    expect(shared, contains(': TransferState.waiting'));
+    expect(screen, contains('<TransferRow name={sending.name} state="going"'));
+    expect(screen, contains('state="waiting" total={f.size} onCancel={() => unqueue(f)}'));
     expect(shared, contains('l.sessionFilesSentToDrive(sent)'));
     expect(screen, contains("say(t('sessionFilesSentToDrive', { count: done }))"));
     expect(shared, contains('SnackBar(content: Text(l.filesCanceled))'));
     expect(screen, contains("say(t('filesCanceled'))"));
     // The web console's Send Files lists what waits, each cancellable.
     expect(screen, contains('{#each sendQueue as f'));
-    expect(screen, contains('onclick={() => unqueue(f)}'));
+    expect(screen, contains('onCancel={() => unqueue(f)}'));
   });
 
   test('a file that would replace one is asked about on every side, never replaced unasked', () {

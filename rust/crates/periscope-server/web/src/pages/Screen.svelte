@@ -40,6 +40,9 @@
   import { toast } from '../lib/toast.svelte.js';
   import { sessionDark } from '../lib/appearance.svelte.js';
   import { menuKeys } from '../lib/menu-keys.js';
+  import TransferRow from '../lib/TransferRow.svelte';
+  import { fileIcon, rowMeta } from '../lib/file-rows.js';
+  import { ago } from '../lib/time.js';
   import { toolbarChord, cadChord, barStep } from '../lib/bar-keys.js';
   import { throughServer, rttText, rttLevel } from '../lib/round-trip.js';
   import * as sessionPrefs from '../lib/session-prefs.js';
@@ -897,8 +900,12 @@
     xhr.send(file);
   }
   let sendingStop = null;
-  async function removeFile(name) {
-    try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { driveError = e.message; }
+  // Delete asks first, as every other Delete of a file (the app's Shared
+  // Files too), and says why when it can't.
+  let deleting = $state(null);
+  async function removeFile(name, close) {
+    close();
+    try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { driveError = t('filesDeleteFailed', { error: e.message }); }
     loadFiles();
   }
 
@@ -1884,7 +1891,7 @@
       {/snippet}
       {#snippet footer()}
         <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'skip')}>{t('filesSkip')}</button>
-        <button class="button" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
+        <button class="button text" type="button" onclick={() => answerConflict(conflict.n, 'keepBoth')}>{t('filesKeepBoth')}</button>
         {#if conflict.canReplace}<button class="button danger" type="button" onclick={() => answerConflict(conflict.n, 'replace')}>{t('filesReplace')}</button>{/if}
       {/snippet}
     </Modal>
@@ -2174,24 +2181,45 @@
     {/if}
 {#if filesOpen}
   <aside class="files" aria-label={t('sessionSharedFiles')}>
-    <div class="files-head">
-      <b>{t('sessionSharedFiles')}</b>
-      <span class="muted small">{t('sessionSharedFilesBody')}</span>
+    <div class="files-top">
+      <div class="files-head">
+        <b>{t('sessionSharedFiles')}</b>
+        <span class="muted small">{t('sessionSharedFilesBody')}</span>
+      </div>
+      <button class="icon" type="button" title={t('sharedRefresh')} aria-label={t('sharedRefresh')} onclick={loadFiles}><Icon name="arrow-clockwise" size={18} /></button>
     </div>
-    <label class="button small">{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
-    {#if sending}<span class="small sending">{t('sessionSendingFile', { name: sending.name, done: bytes(sending.done), total: bytes(sending.total) })}
-      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sending.name })} onclick={() => sendingStop?.()}>{t('commonCancel')}</button></span>{/if}
-    {#each sendQueue as f, i (i)}<span class="small sending muted">{sendNames.get(f) ?? f.name}: {t('filesWaiting')}
-      <button class="button small text" type="button" aria-label={t('filesCancelTransfer', { name: sendNames.get(f) ?? f.name })} onclick={() => unqueue(f)}>{t('commonCancel')}</button></span>{/each}
+    <label class="button small send"><Icon name="upload-simple" size={16} />{t('fileClipSendFiles')}<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
+    {#if sending || sendQueue.length}
+      <div class="sends">
+        {#if sending}<TransferRow name={sending.name} state="going" done={sending.done} total={sending.total} onCancel={() => sendingStop?.()} />{/if}
+        {#each sendQueue as f, i (i)}<TransferRow name={sendNames.get(f) ?? f.name} state="waiting" total={f.size} onCancel={() => unqueue(f)} />{/each}
+      </div>
+    {/if}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
       {#each files as f (f.name)}
-        <li><a href="/api/screen-drive/{drive}/file?name={encodeURIComponent(f.name)}" download={f.name}>{f.name}</a><span class="muted small">{bytes(f.size)}</span><button class="button small" type="button" onclick={() => removeFile(f.name)}>{t('commonDelete')}</button></li>
+        <li>
+          <Icon name={fileIcon(f.name)} size={20} />
+          <span class="shared-name"><span class="shared-title">{f.name}</span><span class="muted small">{rowMeta(f, { bytes, ago: (at) => (at ? ago(at, false) : '') })}</span></span>
+          <a class="icon" href="/api/screen-drive/{drive}/file?name={encodeURIComponent(f.name)}" download={f.name} title={t('sharedSave')} aria-label={t('sharedSave')}><Icon name="download-simple" size={18} /></a>
+          <button class="icon" type="button" title={t('commonDelete')} aria-label={t('commonDelete')} onclick={() => (deleting = f.name)}><Icon name="trash" size={18} /></button>
+        </li>
       {:else}
-        <li class="muted">{t('sessionSharedFilesEmpty')}</li>
+        <li class="muted empty">{t('sessionSharedFilesEmpty')}</li>
       {/each}
     </ul>
   </aside>
+{/if}
+{#if deleting}
+  <Modal title={t('filesDeleteFileTitle')} onClose={() => (deleting = null)}>
+    {#snippet children()}
+      <p class="muted">{t('filesDeleteFileBody', { name: deleting, host: t('sessionSharedFiles') })}</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button danger" type="button" onclick={() => removeFile(deleting, close)}>{t('commonDelete')}</button>
+    {/snippet}
+  </Modal>
 {/if}
   {/if}
 </div>
@@ -2378,12 +2406,19 @@
   .files { position: absolute; top: 68px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
     display: flex; flex-direction: column; gap: 10px; padding: 14px var(--s4); border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--raised); color: var(--text);
     box-shadow: var(--shadow-md); }
-  .files-head { display: flex; flex-direction: column; gap: 2px; }
-  .files ul { margin: 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--r-md); }
-  .files li { display: flex; gap: var(--s3); align-items: center; padding: 6px var(--s3); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .files-top { display: flex; align-items: flex-start; gap: var(--s2); }
+  .files-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .files .send { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--s2); }
+  .files .sends { display: flex; flex-direction: column; gap: var(--s1); }
+  .files ul { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--r-md); }
+  .files li { display: flex; gap: var(--s3); align-items: center; min-height: 52px; padding: 4px var(--s1) 4px var(--s3); border-bottom: 1px solid var(--border); color: var(--text-2); }
   .files li:last-child { border-bottom: 0; }
-  .files li a { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
-  .files li a:hover { color: var(--accent); }
+  .files li.empty { justify-content: center; padding: var(--s4); }
+  .files .shared-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .files .shared-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .files .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
+  .files .icon:hover { background: var(--high); color: var(--text); }
+  @media (pointer: coarse) { .files .icon { width: var(--min-tap); height: var(--min-tap); } }
   .files :global(.muted) { color: var(--text-2); }
   .rest { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--fs-body); cursor: pointer; }
 </style>

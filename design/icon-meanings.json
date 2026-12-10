@@ -628,7 +628,10 @@
   },
   {
    "meaning": "Sort",
-   "glyph": "sort-ascending"
+   "glyph": "sort-ascending",
+   "states": [
+    "sort-descending"
+   ]
   },
   {
    "meaning": "Filter by kind",

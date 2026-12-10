@@ -115,8 +115,10 @@ deleted.
 
 ## File browser
 
-The **Files** tab lists every machine you can browse, once each, with the
-file browsers you have open at the top. **Browse Files** is also in every
+The **Files** tab lists every machine you can browse, once each, in one
+list (the server's computers, then your saved hosts), with the file browsers
+you have open at the top. Each says how it's reached, or why it can't be
+opened (**Offline**, or a computer that asks someone first). **Browse Files** is also in every
 host's menu, in the RDP and VNC session menu, and on the terminal's toolbar. It connects over SFTP (part of SSH), so the
 machine needs SSH turned on:
 
@@ -148,6 +150,16 @@ On a phone or tablet, "this device" is Periscope's own folder; use
 **+** to bring files in and **Save to Downloads** to take them out.
 
 Opened from a terminal, the browser starts in the folder the terminal is in.
+
+The path along the top opens any folder on the way to this one (on a
+Windows computer, starting from its drive). Where there's room, the list has
+**Name**, **Size** and **Modified** columns: click one to sort by it, again
+to turn it around; folders always come first. On a phone each row shows its
+size and age under its name, and **Sort** is next to the path. The sort is
+kept for next time. A linked folder (a shortcut to a folder elsewhere) has
+its own folder icon, and each file the icon of its kind. Uploading, a
+folder that's still loading keeps its list with a bar at the top, and
+files dragged over the list show a dashed outline where they'll drop.
 
 Renaming something, or making a folder, with a name that's already taken
 is refused with "Something by that name is already there.", in the app,
@@ -196,9 +208,13 @@ from this device to a Windows remote as a drive: it appears under This PC as
 *Periscope on (your device)*, and at `\\tsclient\Periscope`. Files go in and
 out through **Shared Files** in the session menu: **Add Files** puts them in
 one at a time with how far along and **Cancel** (a canceled one leaves
-nothing behind), the rest **Waiting** with their own Cancel, as the web
-console's Send Files. Adding a file whose name is already there asks first
-(**Skip**, **Keep Both** or **Replace**). On a computer the folder
+nothing behind), the rest **Waiting** with their own Cancel, in the same
+rows as the file browser's Transfers, as the web console's Send Files.
+Adding a file whose name is already there asks first (**Skip**, **Keep
+Both** or **Replace**). Each file has **Save a Copy** and **Delete**, which
+asks first (**Delete File?**) and says why if it can't; **Refresh** looks
+again for files the computer saved there. The web console's Shared Files
+works the same way. On a computer the folder
 is Periscope's folder in Downloads unless you choose another. The Windows
 app can't share a folder with a remote desktop, so it doesn't offer Share a
 Folder or Shared Files (Settings says why); send files with Periscope Agent

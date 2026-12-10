@@ -124,71 +124,125 @@ class _FilesHomeState extends State<FilesHome> {
               ],
             );
           }
-          // Machines in columns on a wide window, each heading across them.
-          return AdaptivePage(
-            header: header,
-            minColumnWidth: 360,
-            footer: Text(
-              l.filesHomeFooter,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: PsColors.of(context).textFaint),
-            ),
-            children: <Widget>[
-              if (open.isNotEmpty) ...<Widget>[
-                FullWidth(child: _Header(l.filesHomeOpen)),
-                for (final s in open)
-                  _MachineTile(
-                    host: s.host,
-                    subtitle: '${s.host.username ?? ''}@${s.host.endpoint}',
-                    trailing: const Icon(PsIcons.arrowRight),
-                    // open() brings the existing tab forward, and the view with it.
-                    onTap: () => scope.sessions.open(s.host, SessionKind.files),
-                  ),
-              ],
-              if (computers.isNotEmpty) ...<Widget>[
-                FullWidth(
-                  child: _Header(l.filesHomeServer(scope.server!.title)),
-                ),
-                for (final h in computers)
-                  if (server!.deviceFor(h) case final d?)
-                    _MachineTile(
-                      host: h,
-                      status: server.statusOf(h),
-                      // Why it can't be opened, if it can't.
-                      subtitle: !d.online
-                          ? l.statusOffline
-                          : d.access != 'unattended'
-                          ? l.filesAsksFirst
-                          : l.filesHomeServerBody,
-                      onTap: d.online && d.access == 'unattended'
-                          ? () => scope.sessions.open(
-                              h,
-                              SessionKind.desktop,
-                              filesFirst: true,
-                            )
-                          : null,
+          // One readable list, as the web console's Files: groups one
+          // under another, no wider than reads well, the footer under them.
+          return LayoutBuilder(
+            builder: (context, box) => ListView(
+              padding: pagePadding(context, box.maxWidth),
+              children: <Widget>[
+                header,
+                Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _readable),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (open.isNotEmpty)
+                          _Group(l.filesHomeOpen, <Widget>[
+                            for (final s in open)
+                              _MachineTile(
+                                host: s.host,
+                                subtitle:
+                                    '${s.host.username ?? ''}@${s.host.endpoint}',
+                                trailing: const Icon(PsIcons.arrowRight),
+                                // open() brings the existing tab forward, and the view with it.
+                                onTap: () => scope.sessions.open(
+                                  s.host,
+                                  SessionKind.files,
+                                ),
+                              ),
+                          ]),
+                        if (computers.isNotEmpty)
+                          _Group(
+                            l.filesHomeServer(scope.server!.title),
+                            <Widget>[
+                              for (final h in computers)
+                                if (server!.deviceFor(h) case final d?)
+                                  _MachineTile(
+                                    host: h,
+                                    status: server.statusOf(h),
+                                    // Why it can't be opened, if it can't;
+                                    // otherwise its system, as the web says.
+                                    subtitle: !d.online
+                                        ? l.statusOffline
+                                        : d.access != 'unattended'
+                                        ? l.filesAsksFirst
+                                        : h.os?.name ?? l.sessionInfoComputer,
+                                    onTap: d.online && d.access == 'unattended'
+                                        ? () => scope.sessions.open(
+                                            h,
+                                            SessionKind.desktop,
+                                            filesFirst: true,
+                                          )
+                                        : null,
+                                  ),
+                            ],
+                          ),
+                        if (list.isNotEmpty)
+                          _Group(l.filesHomeMachines, <Widget>[
+                            for (final h in list)
+                              _MachineTile(
+                                host: h,
+                                status: _status[h.id],
+                                subtitle: h.protocol.overSsh
+                                    ? '${h.username ?? ''}@${h.endpoint}'
+                                    : l.filesHomeOverSsh(h.address),
+                                onTap: () async {
+                                  final key = await trustedKeys();
+                                  scope.sessions.open(
+                                    filesHostFor(hosts, h, key: key),
+                                    SessionKind.files,
+                                  );
+                                },
+                              ),
+                          ]),
+                        if (list.isNotEmpty)
+                          Text(
+                            l.filesHomeFooter,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: PsColors.of(context).textFaint,
+                                ),
+                          ),
+                      ],
                     ),
-              ],
-              if (list.isNotEmpty)
-                FullWidth(child: _Header(l.filesHomeMachines)),
-              for (final h in list)
-                _MachineTile(
-                  host: h,
-                  status: _status[h.id],
-                  subtitle: h.protocol.overSsh
-                      ? '${h.username ?? ''}@${h.endpoint}'
-                      : l.filesHomeOverSsh(h.address),
-                  onTap: () async {
-                    final key = await trustedKeys();
-                    scope.sessions.open(
-                      filesHostFor(hosts, h, key: key),
-                      SessionKind.files,
-                    );
-                  },
+                  ),
                 ),
-            ],
+              ],
+            ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// As wide as the list reads well, as the web console's (760 px).
+const double _readable = 760;
+
+/// A heading, then its rows between lines.
+class _Group extends StatelessWidget {
+  const _Group(this.title, this.rows);
+  final String title;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Divider(
+      height: 1,
+      thickness: 1,
+      color: PsColors.of(context).border,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _Header(title),
+          line,
+          for (final r in rows) ...<Widget>[r, line],
+        ],
       ),
     );
   }
@@ -200,7 +254,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s1),
+    padding: const EdgeInsets.fromLTRB(0, Tk.s3, 0, Tk.s2),
     child: Text(text, style: sectionHeadingStyle(context)),
   );
 }
@@ -228,34 +282,56 @@ class _MachineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final os = host.os;
+    final t = Theme.of(context).textTheme;
     return ListTile(
+      minTileHeight: 64,
+      contentPadding: const EdgeInsets.symmetric(horizontal: Tk.s2),
       leading: os != null
           ? OsBadge(os: os, size: 36)
           : CircleAvatar(
               radius: 18,
               backgroundColor: c.surface,
-              child: kindIcon(host.protocol, color: c.accent, size: 20),
+              child: kindIcon(host.protocol, color: c.textSecondary, size: 18),
             ),
-      title: Text(host.label, overflow: TextOverflow.ellipsis),
-      subtitle: Row(
-        children: <Widget>[
-          if (status case final s?) ...<Widget>[
-            StatusDot(status: s, size: 7),
-            const SizedBox(width: Tk.s2),
+      title: Text(
+        host.label,
+        overflow: TextOverflow.ellipsis,
+        style: t.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: onTap == null ? c.textSecondary : null,
+        ),
+      ),
+      // Said whole, in the normal font: it wraps rather than stop mid-way.
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (status case final s?) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: StatusDot(status: s, size: 8),
+              ),
+              const SizedBox(width: Tk.s2),
+            ],
+            Flexible(
+              child: Text(
+                subtitle,
+                style: t.bodySmall?.copyWith(
+                  color: c.textSecondary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
           ],
-          Flexible(
-            child: Text(
-              [subtitle, ?os?.name].join(', '),
-              overflow: TextOverflow.ellipsis,
-              style: TypeRoles.meta.style(c.textSecondary),
-            ),
-          ),
-        ],
+        ),
       ),
       enabled: onTap != null,
       trailing: onTap == null
           ? null
-          : trailing ?? const Icon(PsIcons.caretRight),
+          : trailing ?? Icon(PsIcons.caretRight, color: c.textFaint),
       onTap: onTap,
     );
   }

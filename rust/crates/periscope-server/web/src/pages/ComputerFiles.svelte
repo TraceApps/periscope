@@ -36,7 +36,7 @@
 {:else if !device.online}
   <p class="muted">{t('filesComputerOffline', { name: device.name })}</p>
 {:else}
-  <FileBrowser id={device.id} name={device.name} openNow />
+  <FileBrowser id={device.id} name={device.name} openNow page />
 {/if}
 
 <style>

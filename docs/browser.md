@@ -191,7 +191,11 @@ computer's own monitors are all you need.
 ## Files
 
 - **Browse Files** opens the computer's folders beside the picture:
-  download, upload, new folder, rename and delete.
+  download, upload, new folder, rename and delete. As in the app and the web
+  console, the path along the top opens any folder on the way, and the list
+  sorts by **Name**, **Size** or **Modified** (its column headers, or **Sort**
+  when the panel is narrow); a folder that won't open says why, with **Try
+  Again**.
 - **Send Files** sends files to the computer's Downloads folder, or to the
   folder chosen with **Send Files Here by Default** (the Files panel's
   **⋮** menu, in the folder you want).
