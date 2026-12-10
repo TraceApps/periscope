@@ -47,6 +47,7 @@ import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
+import 'package:periscope/core/widgets/spinner.dart';
 import 'field_finder.dart';
 
 /// A server as the real one answers (shapes from its API), recording what
@@ -988,7 +989,7 @@ void main() {
       before: (f) => f.holdDevices = Completer<void>(),
     );
     expect(find.text('Nothing Here Yet'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(PsSpinner), findsOneWidget);
     // The list arrives: its computers, and no spinner.
     fake.holdDevices!.complete();
     await tester.runAsync(
@@ -997,7 +998,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(PsSpinner), findsNothing);
     expect(find.text('Desk'), findsOneWidget);
   });
 
@@ -1170,7 +1171,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add This Computer'), findsNothing);
     expect(find.text('Nothing Here Yet'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(PsSpinner), findsNothing);
     expect(find.textContaining('Couldn\'t load this'), findsNothing);
   });
 

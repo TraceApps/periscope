@@ -14,6 +14,7 @@ import '../../wake/wake_sender.dart' show routerOutput;
 import '../periscope_server.dart';
 import 'about_facts.dart';
 import 'ping_output.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// A computer's response times, the last hour (one per server ping), as a
 /// line; a ping never answered is a mark in the danger color at the foot.
@@ -174,7 +175,7 @@ class _PingDialogState extends State<_PingDialog> {
                 children: <Widget>[
                   const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: PsSpinner(strokeWidth: 2),
                   ),
                   const SizedBox(width: Tk.s2),
                   Text(l.pingRunning),
@@ -408,7 +409,7 @@ class _ProbeDialogState extends State<_ProbeDialog> {
                 children: <Widget>[
                   const SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: PsSpinner(strokeWidth: 2),
                   ),
                   const SizedBox(width: Tk.s2),
                   Text(l.probeRunning),

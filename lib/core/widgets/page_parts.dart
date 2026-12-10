@@ -5,6 +5,7 @@ import '../../app/place_back.dart';
 import '../../l10n/l10n.dart';
 import '../theme/ps_icons.g.dart';
 import '../theme/tokens.dart';
+import 'spinner.dart';
 
 /// The parts every page is made of, the same on every page and the same as
 /// the web console's (PageHead.svelte, LoadError.svelte, Empty.svelte,
@@ -244,7 +245,7 @@ class PageHeader extends StatelessWidget {
         ? SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(
+            child: PsSpinner(
               strokeWidth: 2,
               color: a.primary ? c.onAccent : c.textSecondary,
             ),
@@ -314,7 +315,7 @@ class PageLoading extends StatelessWidget {
             const SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
+              child: PsSpinner(strokeWidth: 2.5),
             ),
             const SizedBox(width: 10),
             Flexible(

@@ -13,6 +13,7 @@ import '../files/downloads.dart' show formatBytes;
 import '../../l10n/l10n.dart';
 import 'help_session.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Opens Get Help: this phone shared with someone helping. [link]: from a
 /// server's /help page (periscope://help?link=...), straight to who it's from.
@@ -246,7 +247,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     );
   }
 
-  Widget _busyLabel(String label) => _session.busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(label);
+  Widget _busyLabel(String label) => _session.busy ? const SizedBox.square(dimension: 18, child: PsSpinner(strokeWidth: 2)) : Text(label);
 
   List<Widget> _start(BuildContext context) {
     final l = context.l10n;

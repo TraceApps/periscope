@@ -28,6 +28,7 @@ import '../../settings/settings_screen.dart' show WakeRouterList;
 import 'manage_common.dart';
 import 'signed_in.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/spinner.dart';
 
 class _Account {
   const _Account(this.me, this.sso, this.sessions);
@@ -707,7 +708,7 @@ class _AccountScreenState extends State<AccountScreen>
                         child: const Center(
                           child: SizedBox.square(
                             dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: PsSpinner(strokeWidth: 2),
                           ),
                         ),
                       ),
@@ -1398,7 +1399,7 @@ class _TwoStepSetupState extends State<_TwoStepSetup> {
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),
                 child: _error == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(child: PsSpinner())
                     : Text(
                         _error!,
                         style: TextStyle(

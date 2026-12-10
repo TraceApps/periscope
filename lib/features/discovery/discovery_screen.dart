@@ -17,6 +17,7 @@ import '../shortcuts/launcher_shortcuts.dart';
 import 'network_scan.dart';
 import 'tailscale.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Finds hosts to add: on this network, and on the tailnet.
 class DiscoveryScreen extends StatelessWidget {
@@ -476,7 +477,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
     super.build(context);
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const Center(child: PsSpinner());
 
     final devices = _devices;
     if (devices == null) {

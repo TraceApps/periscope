@@ -14,6 +14,7 @@ import 'manage_common.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// Add Computer: an install link to run on it, and a wait for it to join.
 Future<void> showAddComputer(BuildContext context, PeriscopeServer server) =>
@@ -351,7 +352,7 @@ class _AddComputerState extends State<_AddComputer> {
                     if (_joined == null && !_expired)
                       const SizedBox.square(
                         dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: PsSpinner(strokeWidth: 2),
                       )
                     else
                       Icon(

@@ -33,6 +33,7 @@ import 'file_rows.dart';
 import 'upload_conflicts.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Browses an SSH host's files over SFTP.
 ///
@@ -1808,7 +1809,7 @@ class _Pane extends StatelessWidget {
     }
     // Opening: a spinner until there's a folder to show.
     if (!ready || (loading && entries.isEmpty)) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: PsSpinner());
     }
     final touch = Platform.isAndroid || Platform.isIOS;
     final rows = sortRows(entries, sort);

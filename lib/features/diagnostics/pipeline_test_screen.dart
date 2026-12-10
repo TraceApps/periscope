@@ -9,6 +9,7 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/texture.dart' as rust;
+import '../../core/widgets/spinner.dart';
 
 /// Measures the frame pipeline that VNC and RDP will use.
 ///
@@ -151,7 +152,7 @@ class _PipelineTestScreenState extends State<PipelineTestScreen> {
                     aspectRatio: _width / _height,
                     child: Texture(textureId: id),
                   ),
-                  _ => const Center(child: CircularProgressIndicator()),
+                  _ => const Center(child: PsSpinner()),
                 },
               ),
             ),

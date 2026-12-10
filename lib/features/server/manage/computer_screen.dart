@@ -38,6 +38,7 @@ import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -1554,7 +1555,7 @@ class _ShareDialogState extends State<_ShareDialog> {
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),
                 child: _error == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(child: PsSpinner())
                     : Text(
                         _error!,
                         style: TextStyle(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// Where Periscope's agent has got to in letting this device in, as the
 /// session hears it: "ask" with the ways it offers, "wait" while someone at
@@ -318,7 +319,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
             children: <Widget>[
               const SizedBox.square(
                 dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
+                child: PsSpinner(strokeWidth: 2.5),
               ),
               const SizedBox(width: Tk.s3),
               Expanded(child: Text(l.agentAuthWaiting)),

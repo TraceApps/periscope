@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Periscope's agent on this computer: letting the user's other devices
 /// connect here. The agent comes inside the app (the AppImage carries it);
@@ -211,7 +212,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
                 trailing: const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: PsSpinner(strokeWidth: 2),
                 ),
               )
             else

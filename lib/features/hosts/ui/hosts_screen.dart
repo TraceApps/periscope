@@ -62,6 +62,7 @@ import '../../../core/widgets/adaptive.dart';
 import '../model/same_machine.dart';
 import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/spinner.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({this.onShowDeploy, super.key});
@@ -2702,7 +2703,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: PsSpinner(strokeWidth: 2),
                 )
               : const Icon(PsIcons.arrowClockwise, size: 18),
         ),

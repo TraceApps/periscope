@@ -14,6 +14,7 @@ import '../../../core/widgets/periscope_mark.dart';
 import '../../hosts/model/host_os.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../../l10n/l10n.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// Where a session is, for everything before the first picture and after
 /// the last.
@@ -344,12 +345,9 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: c.accentFill,
-                ),
+              const SizedBox.square(
+                dimension: 16,
+                child: PsSpinner(strokeWidth: 2),
               ),
               const SizedBox(width: Tk.s2),
               Flexible(
@@ -869,12 +867,9 @@ class ReconnectingCard extends StatelessWidget {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      SizedBox.square(
+                      const SizedBox.square(
                         dimension: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.accentFill,
-                        ),
+                        child: PsSpinner(strokeWidth: 2),
                       ),
                       const SizedBox(width: Tk.s3),
                       Expanded(

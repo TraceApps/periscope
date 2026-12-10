@@ -26,6 +26,7 @@ import 'sso.dart';
 import '../../../core/widgets/choice_cards.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// From this page width on, Server shows its sections as tabs across the
 /// top (as the web console's); narrower, a list of pages.
@@ -1486,7 +1487,7 @@ class _EmailDialogState extends State<_EmailDialog> {
       child: _busy && _action == 'save'
           ? const SizedBox.square(
               dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: PsSpinner(strokeWidth: 2),
             )
           : Text(l.manageSave),
     );
@@ -1620,7 +1621,7 @@ class _EmailDialogState extends State<_EmailDialog> {
               child: _busy && _action == 'test'
                   ? const SizedBox.square(
                       dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: PsSpinner(strokeWidth: 2),
                     )
                   : Text(l.adminEmailTest),
             ),
@@ -1951,7 +1952,7 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                   children: <Widget>[
                     const SizedBox.square(
                       dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: PsSpinner(strokeWidth: 2),
                     ),
                     const SizedBox(width: Tk.s2),
                     Text(l.adminSsoChecking),

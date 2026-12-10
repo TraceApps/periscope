@@ -12,6 +12,7 @@ import '../terminal/ssh_connect_flow.dart';
 import 'router_networks.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// The routers machines wake through, with their saved hosts, in order (the
 /// first is the default). Routers whose host has been deleted are left out.
@@ -117,7 +118,7 @@ Future<void> detectRouterNetworks(BuildContext context, Host router) async {
     duration: const Duration(minutes: 1),
     leading: const SizedBox.square(
       dimension: 16,
-      child: CircularProgressIndicator(strokeWidth: 2),
+      child: PsSpinner(strokeWidth: 2),
     ),
   );
   List<RouterInterface> interfaces;

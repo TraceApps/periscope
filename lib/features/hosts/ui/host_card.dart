@@ -18,6 +18,7 @@ import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 import 'os_badge.dart';
 import 'host_actions.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction {
@@ -127,7 +128,7 @@ class WakingDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size + 2,
-    child: CircularProgressIndicator(
+    child: PsSpinner(
       strokeWidth: 1.6,
       color: color,
       semanticsLabel: context.l10n.statusWaking,

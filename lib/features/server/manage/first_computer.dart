@@ -9,6 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// A new server's first page for its admin, as the web console's
 /// (FirstComputer.svelte): add the computer this is open on. The install
@@ -240,7 +241,7 @@ class FirstComputerState extends State<FirstComputer> {
                 label: l.addComputerMaking,
                 child: const SizedBox.square(
                   dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                  child: PsSpinner(strokeWidth: 2.5),
                 ),
               ),
             const SizedBox(height: Tk.s4),

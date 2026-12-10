@@ -15,6 +15,7 @@ import 'port_forward.dart';
 import '../../core/widgets/pill_choice.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Saved port forwards on one SSH host, each started and stopped here.
 class TunnelsScreen extends StatelessWidget {
@@ -244,7 +245,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: PsSpinner(strokeWidth: 2),
                     ),
                   )
                 : Switch(value: running != null, onChanged: _toggle),

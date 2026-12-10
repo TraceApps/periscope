@@ -18,6 +18,7 @@ import 'manage/manage_common.dart' show untilText;
 import 'periscope_server.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Helping someone who isn't on the server, as the web console does it: a
 /// code to read out (they type it at the server's help page), or a link to
@@ -328,12 +329,9 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                   ),
                   child: Row(
                     children: <Widget>[
-                      SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.accentFill,
-                        ),
+                      const SizedBox.square(
+                        dimension: 16,
+                        child: PsSpinner(strokeWidth: 2),
                       ),
                       const SizedBox(width: Tk.s3),
                       Expanded(

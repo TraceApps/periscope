@@ -26,6 +26,7 @@ import '../lock/app_lock.dart' show leavingBriefly;
 import 'sso_flow.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Account, signed out: signing in to a Periscope Server.
 class ServerSettings extends StatelessWidget {
@@ -440,7 +441,7 @@ class _SignInDialogState extends State<_SignInDialog> {
         if (_busy) ...<Widget>[
           const SizedBox.square(
             dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: PsSpinner(strokeWidth: 2),
           ),
           const SizedBox(width: Tk.s2),
         ],
@@ -1093,7 +1094,7 @@ class _JoinDialogState extends State<_JoinDialog> {
                   children: <Widget>[
                     const SizedBox.square(
                       dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: PsSpinner(strokeWidth: 2),
                     ),
                     const SizedBox(width: Tk.s2),
                     Expanded(
@@ -1134,7 +1135,7 @@ class _JoinDialogState extends State<_JoinDialog> {
           child: _busy && _restoring == null
               ? const SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: PsSpinner(strokeWidth: 2),
                 )
               : Text(
                   asking

@@ -30,6 +30,7 @@ import 'mirror_history.dart';
 import 'recovery_key.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -895,7 +896,7 @@ class BackupSettings extends StatelessWidget {
             children: <Widget>[
               const SizedBox.square(
                 dimension: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
+                child: PsSpinner(strokeWidth: 2.5),
               ),
               const SizedBox(width: Tk.s4),
               Expanded(child: Text(message)),
@@ -1404,7 +1405,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           child: _busy
               ? const SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: PsSpinner(strokeWidth: 2),
                 )
               : Text(l.backupOpen),
         ),

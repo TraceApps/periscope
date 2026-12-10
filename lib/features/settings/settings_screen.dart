@@ -46,6 +46,7 @@ import 'support_screen.dart';
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
 import '../../core/widgets/toast.dart';
+import '../../core/widgets/spinner.dart';
 
 /// The version shown before the running one has been read.
 const String _fallbackVersion = '1.0.0';
@@ -2324,7 +2325,7 @@ class _EngineStatusState extends State<EngineStatus> {
                   : const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: PsSpinner(strokeWidth: 2),
                     ),
             ),
             if (support != null)

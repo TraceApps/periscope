@@ -22,6 +22,7 @@ import '../hosts/model/same_machine.dart';
 import '../server/same_computer.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// Sleep, Restart or Shut Down for [host]'s machine: picks the action in a
 /// panel, then carries it out. One of the server's computers ([device], or
@@ -264,7 +265,7 @@ class _PowerSheetState extends State<_PowerSheet> {
             const SizedBox(
               width: 28,
               height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3),
+              child: PsSpinner(strokeWidth: 3),
             ),
             const SizedBox(height: Tk.s3),
             Text(

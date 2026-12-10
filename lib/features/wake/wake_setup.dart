@@ -11,6 +11,7 @@ import 'mac_learning.dart';
 import 'wake_router.dart';
 import '../../core/widgets/ps_select.dart';
 import '../../core/widgets/page_parts.dart';
+import '../../core/widgets/spinner.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -188,7 +189,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                             padding: EdgeInsets.all(14),
                             child: SizedBox.square(
                               dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: PsSpinner(strokeWidth: 2),
                             ),
                           )
                         : null,

@@ -17,6 +17,7 @@ import '../periscope_server.dart';
 import 'admin_words.dart';
 import 'events.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// What happened on the server, newest first, narrowed to a kind of thing or
 /// to a name. Admins only. The same entries, worded the same, as the web
@@ -390,13 +391,26 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         onPressed: _loading
                             ? null
                             : () => unawaited(_load(append: true)),
-                        child: _loading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Text(l.activityMore),
+                        // Working: a spinner beside the words, in the
+                        // button's own color, as the web console's.
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            if (_loading) ...<Widget>[
+                              Builder(
+                                builder: (context) => SizedBox.square(
+                                  dimension: 16,
+                                  child: PsSpinner(
+                                    strokeWidth: 2,
+                                    color: IconTheme.of(context).color,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: Tk.s2),
+                            ],
+                            Text(l.activityMore),
+                          ],
+                        ),
                       ),
                     ),
                   ),

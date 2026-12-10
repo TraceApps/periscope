@@ -12,6 +12,7 @@ import '../../hosts/model/host.dart';
 import '../periscope_server.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/spinner.dart';
 
 /// Who a folder of this person's hosts is shared with on the server's web
 /// console: everyone, or chosen people. They open every host in it, now or
@@ -168,7 +169,7 @@ class _ShareDialogState extends State<_ShareDialog> {
             ? Padding(
                 padding: const EdgeInsets.all(Tk.s5),
                 child: _error == null
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(child: PsSpinner())
                     : Text(_error!, style: TextStyle(color: error)),
               )
             : SingleChildScrollView(

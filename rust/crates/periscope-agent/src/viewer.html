@@ -369,9 +369,14 @@
     padding: var(--s5) var(--s4); box-sizing: border-box; text-align: center; }
   #ended h2 { margin: var(--s4) 0 0; font-size: var(--fs-title); font-weight: 650; overflow-wrap: anywhere; }
   #ended .line { display: flex; align-items: center; gap: var(--s2); margin: 10px 0 0; font-size: var(--fs-body); }
-  #ended .line .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
-    border-top-color: var(--accent-fill); animation: spin 0.8s linear infinite; flex: none; }
+  /* Working on it: the console's .spinner.small and the app's PsSpinner,
+     half a ring in the accent turning every 800 ms; with less motion, a
+     still ring with its left quarter open. */
+  .spin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent;
+    border-top-color: var(--accent); border-right-color: var(--accent); animation: spin 0.8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; border-color: var(--accent); border-left-color: transparent; } }
+  :root[data-calm] .spin { border-color: var(--accent); border-left-color: transparent; }
   #ended .detail, #ended .hint { margin: var(--s1) 0 0; font-size: var(--fs-body); color: var(--text-2); user-select: text; }
   /* The protocol's own words, behind Details / Hide Details, as the app's
      and the web console's. */
@@ -426,7 +431,7 @@
   #ended .broken { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-muted); color: var(--danger); }
   #ended .broken svg { width: 30px; height: 30px; }
   #ended [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { #ended .sweep .arc, #stateMark .layer, #ended .line .spin, .card .wait .spin { animation: none; } #stateMark .ping { animation-duration: 6s; } #stateMark .ping.p2 { animation-delay: -2s; } #stateMark .ping.p3 { animation-delay: -4s; } }
+  @media (prefers-reduced-motion: reduce) { #ended .sweep .arc, #stateMark .layer { animation: none; } #stateMark .ping { animation-duration: 6s; } #stateMark .ping.p2 { animation-delay: -2s; } #stateMark .ping.p3 { animation-delay: -4s; } }
   @media (max-width: 400px) { #ended.done .actions { flex-direction: column-reverse; align-items: stretch; width: 100%; } }
   /* A dropped connection being made again, as the app's note: over the
      picture as it was, grayed. */
@@ -435,8 +440,6 @@
     background: color-mix(in srgb, var(--raised) 94%, transparent); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
   #retry[hidden] { display: none; }
   #retry p { display: flex; align-items: center; gap: var(--s3); margin: 0; padding-right: var(--s2); font-size: var(--fs-body); }
-  #retry .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
-    border-top-color: var(--accent-fill); animation: spin 0.8s linear infinite; flex: none; }
   #retry .actions { display: flex; justify-content: flex-end; gap: var(--s1); }
   #retry button { font: inherit; font-size: var(--fs-body); font-weight: 600; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent); cursor: pointer; }
   #retry button[hidden] { display: none; }
@@ -473,8 +476,6 @@
   .card .actions button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
   .card .code { font-size: 32px; font-weight: 650; letter-spacing: 3px; font-variant-numeric: tabular-nums; margin: 6px 0 14px; }
   .card .wait { display: flex; align-items: center; gap: var(--s3); color: var(--text); }
-  .card .wait .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent-fill) 25%, transparent);
-    border-top-color: var(--accent-fill); animation: spin 0.8s linear infinite; flex: none; }
   /* Files: a panel at the side (the whole page on a phone), as the app's
      Files screen: the folder's steps, its entries, and transfers under. */
   #chatPanel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); display: flex; flex-direction: column;
