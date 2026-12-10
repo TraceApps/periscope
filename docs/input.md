@@ -135,7 +135,11 @@ What Periscope supports today, and where it stops:
   the system's own size) and in the web console (on top of the browser's
   zoom, which works too).
 - **Reduce motion.** **Settings > Appearance > Reduce Motion** in the app and
-  the web console, and both follow the system's own reduce-motion setting.
+  the web console, and both follow the system's own reduce-motion setting, as
+  the browser viewer does. With it on, pages, dialogs, sheets, menus and
+  messages appear and go at once, nothing slides or flashes, and anything
+  that says it's working holds still (a still ring, a full loading bar, the
+  connecting periscope pinging slowly).
 - **Color and contrast.** Text meets WCAG AA contrast in both themes, the
   status of a computer is shown by a shape as well as a color, and the
   accent color can be any you pick.
