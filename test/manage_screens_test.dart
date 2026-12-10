@@ -1917,13 +1917,13 @@ void main() {
     expect(find.text('Invite for a member'), findsOneWidget);
     // No email set up on the server: no address to type, as on the web.
     canEmail = false;
-    await tester.tap(find.byTooltip('Invite Person'));
+    await tester.tap(find.text('Invite Person'));
     await settle(tester);
     expect(find.text('Email (Optional)'), findsNothing);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     canEmail = true;
-    await tester.tap(find.byTooltip('Invite Person'));
+    await tester.tap(find.text('Invite Person'));
     await settle(tester);
     expect(find.byType(TextField), findsOneWidget);
     // As the web's: what happens with the link before it's made, the
@@ -1939,7 +1939,13 @@ void main() {
       find.text('Emails them the link if the server can send email'),
       findsOneWidget,
     );
-    expect(find.widgetWithIcon(FilledButton, PsIcons.userPlus), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithIcon(FilledButton, PsIcons.userPlus),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Make Invite Link'));
     await settle(tester);
     expect(fake.changes.last.$2, '/api/invites');

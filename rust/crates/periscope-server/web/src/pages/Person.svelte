@@ -237,7 +237,10 @@
 {/if}
 
 <style>
-  .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--s4); padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+  /* The way back, above the title, as every sub-page's (PageHead). */
+  .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--s3); padding: 0; border: 0; background: none; color: var(--text-2);
+    font: inherit; font-weight: 500; cursor: pointer; }
+  .back:hover { color: var(--accent); }
   .hero { display: flex; align-items: center; gap: var(--s4); margin-bottom: 20px; max-width: 720px; }
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   h1 { margin: 0; font-size: var(--fs-page); overflow-wrap: anywhere; }

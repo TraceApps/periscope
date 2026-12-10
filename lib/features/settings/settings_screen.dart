@@ -20,6 +20,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
@@ -168,33 +169,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final c = PsColors.of(context);
         return Scaffold(
           body: SafeArea(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                SizedBox(
-                  // Ending on a foldable's hinge, where it has one.
-                  width: listPaneWidth(context, constraints.maxWidth),
-                  child: _SectionList(
-                    selected: _selected,
-                    onOpen: (s, [h]) => setState(() {
-                      _selected = s;
-                      _highlight = h;
-                      _shown++;
-                    }),
-                    embedded: true,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Tk.s6, Tk.s5, Tk.s6, 0),
+                  child: PageHeader(
+                    title: context.l10n.navSettings,
+                    intro: context.l10n.settingsIntro,
                   ),
                 ),
-                VerticalDivider(width: 1, color: c.border),
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: Tk.move,
-                    child: _Pane(
-                      key: ValueKey<String>('$_selected $_shown'),
-                      child: _SectionBody(
-                        section: _selected,
-                        showTitle: true,
-                        highlight: _highlight,
+                  child: Row(
+                    children: <Widget>[
+                      SizedBox(
+                        // Ending on a foldable's hinge, where it has one.
+                        width: listPaneWidth(context, constraints.maxWidth),
+                        child: _SectionList(
+                          selected: _selected,
+                          onOpen: (s, [h]) => setState(() {
+                            _selected = s;
+                            _highlight = h;
+                            _shown++;
+                          }),
+                          embedded: true,
+                        ),
                       ),
-                    ),
+                      VerticalDivider(width: 1, color: c.border),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: Tk.move,
+                          child: _Pane(
+                            key: ValueKey<String>('$_selected $_shown'),
+                            child: _SectionBody(
+                              section: _selected,
+                              showTitle: true,
+                              highlight: _highlight,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -607,22 +622,17 @@ class _SectionListState extends State<_SectionList> {
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s4, Tk.s3, Tk.s6),
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
-          child: Row(
-            children: <Widget>[
-              // On a phone, opened from You: the way back to it.
-              if (PlaceBack.of(context) case final back? when !embedded) ...[
-                BackButton(onPressed: back),
-                const SizedBox(width: Tk.s1),
-              ],
-              Text(
-                l.navSettings,
-                style: embedded ? t.headlineSmall : t.headlineMedium,
-              ),
-            ],
+        // Its header, on a phone (beside the pane, it's across the top).
+        if (!embedded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              Tk.s1,
+              MediaQuery.paddingOf(context).top,
+              Tk.s1,
+              0,
+            ),
+            child: PageHeader(title: l.navSettings, intro: l.settingsIntro),
           ),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s3),
           child: TextField(
@@ -1555,7 +1565,7 @@ class _SectionBody extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         context.l10n.settingsVersion(appVersion),
-                        style: monoStyle(context, size: 12),
+                        style: t.bodySmall,
                       ),
                       const SizedBox(height: Tk.s1),
                       Text(

@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
@@ -16,6 +16,7 @@ import '../../files/downloads.dart' show formatBytes;
 import '../periscope_server.dart';
 import 'install_command.dart';
 import 'manage_common.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
 /// the button that brings them up), and the deploy keys scripts use to add
@@ -95,19 +96,20 @@ class _DeployScreenState extends State<DeployScreen>
   Widget build(BuildContext context) {
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageDeploy),
+      body: AdaptivePage(
+        header: PageHeader(title: l.manageDeploy, intro: l.deployIntro),
+        children: data == null
+            ? <Widget>[
+                FullWidth(
+                  child: LoadState(
+                    error: loadError,
+                    padded: false,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ),
+              ]
+            : _groups(l),
       ),
-      body: data == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(
-              intro: Text(
-                l.deployIntro,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              children: _groups(l),
-            ),
     );
   }
 
@@ -381,19 +383,13 @@ class _NewKeyState extends State<_NewKey> {
                   decoration: InputDecoration(labelText: l.deployKeyGroup),
                 ),
                 const SizedBox(height: Tk.s2),
-                SegmentedButton<String>(
-                  segments: <ButtonSegment<String>>[
-                    ButtonSegment<String>(
-                      value: 'unattended',
-                      label: Text(l.deviceAccessNow),
-                    ),
-                    ButtonSegment<String>(
-                      value: 'ask',
-                      label: Text(l.deviceAccessAsk),
-                    ),
+                PillChoice<String>(
+                  options: <PillOption<String>>[
+                    PillOption<String>('unattended', l.deviceAccessNow),
+                    PillOption<String>('ask', l.deviceAccessAsk),
                   ],
-                  selected: <String>{_access},
-                  onSelectionChanged: (v) => setState(() => _access = v.first),
+                  value: _access,
+                  onChanged: (v) => setState(() => _access = v),
                 ),
                 const SizedBox(height: Tk.s3),
                 TextField(

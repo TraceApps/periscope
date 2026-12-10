@@ -10,10 +10,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/person_avatar.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -632,21 +632,26 @@ class _AccountScreenState extends State<AccountScreen>
     // You on this server: its groups first (they need nothing loaded), then
     // your profile and sign-in, then Sign Out.
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageAccount),
-      ),
       body: server == null
           ? const SizedBox.shrink()
           : ListenableBuilder(
               listenable: server,
               builder: (context, _) => AdaptivePage(
+                header: PageHeader(
+                  title: l.manageAccount,
+                  intro: server.role == 'admin'
+                      ? l.accountIntroAdmin(server.username ?? '')
+                      : l.accountIntroMember(server.username ?? ''),
+                ),
                 children: <Widget>[
                   ...serverAccountGroups(context, server),
                   if (a == null)
-                    LoadState(
-                      error: loadError,
-                      onRetry: () => unawaited(reload()),
+                    FullWidth(
+                      child: LoadState(
+                        error: loadError,
+                        padded: false,
+                        onRetry: () => unawaited(reload()),
+                      ),
                     )
                   else
                     ..._groups(l, a),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 import '../hosts/ui/host_card.dart' show kindIcon;
 import '../../core/widgets/adaptive.dart';
-import '../../core/theme/theme.dart';
+import '../../core/widgets/page_parts.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
@@ -79,8 +79,8 @@ class _FilesHomeState extends State<FilesHome> {
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
     final l = context.l10n;
+    final header = PageHeader(title: l.navFiles, intro: l.filesIntro);
     return Scaffold(
-      appBar: AppBar(title: Text(l.navFiles)),
       body: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[
           scope.hosts,
@@ -110,9 +110,23 @@ class _FilesHomeState extends State<FilesHome> {
             if (ao != bo) return ao ? -1 : 1;
             return a.label.toLowerCase().compareTo(b.label.toLowerCase());
           });
-          if (list.isEmpty && computers.isEmpty) return const _Empty();
+          if (list.isEmpty && computers.isEmpty) {
+            return AdaptivePage(
+              header: header,
+              children: <Widget>[
+                FullWidth(
+                  child: EmptyCard(
+                    icon: PsIcons.folderOpen,
+                    title: l.filesEmptyTitle,
+                    body: l.filesEmptyBody,
+                  ),
+                ),
+              ],
+            );
+          }
           // Machines in columns on a wide window, each heading across them.
           return AdaptivePage(
+            header: header,
             minColumnWidth: 360,
             footer: Text(
               l.filesHomeFooter,
@@ -233,7 +247,7 @@ class _MachineTile extends StatelessWidget {
             child: Text(
               [subtitle, ?os?.name].join(', '),
               overflow: TextOverflow.ellipsis,
-              style: monoStyle(context, size: 12, color: c.textSecondary),
+              style: TypeRoles.meta.style(c.textSecondary),
             ),
           ),
         ],
@@ -243,36 +257,6 @@ class _MachineTile extends StatelessWidget {
           ? null
           : trailing ?? const Icon(PsIcons.caretRight),
       onTap: onTap,
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final t = Theme.of(context).textTheme;
-    final c = PsColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Tk.s6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(PsIcons.folderOpen, size: 48, color: c.textFaint),
-            const SizedBox(height: Tk.s3),
-            Text(l.filesEmptyTitle, style: t.titleMedium),
-            const SizedBox(height: Tk.s2),
-            Text(
-              l.filesEmptyBody,
-              textAlign: TextAlign.center,
-              style: t.bodyMedium?.copyWith(color: c.textSecondary),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

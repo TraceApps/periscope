@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/format.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
@@ -244,149 +245,129 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final events = _events;
+    final filters = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _query,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(PsIcons.magnifyingGlass),
+            hintText: l.activitySearch,
+          ),
+          onChanged: (_) {
+            _typing?.cancel();
+            _typing = Timer(
+              const Duration(milliseconds: 400),
+              () => unawaited(_load()),
+            );
+          },
+        ),
+        if (_person != null) ...<Widget>[
+          const SizedBox(height: Tk.s3),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InputChip(
+              avatar: const Icon(PsIcons.user, size: 18),
+              label: Text(l.activityOnlyPerson(widget.personName ?? '')),
+              onDeleted: () {
+                setState(() => _person = null);
+                unawaited(_load());
+              },
+            ),
+          ),
+        ],
+        const SizedBox(height: Tk.s3),
+        PillChoice<String>(
+          label: l.manageActivity,
+          options: <PillOption<String>>[
+            for (final key in _filters.keys)
+              PillOption<String>(key, _label(l, key)),
+          ],
+          value: _filter,
+          onChanged: (key) {
+            setState(() => _filter = key);
+            unawaited(_load());
+          },
+        ),
+      ],
+    );
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageActivity),
-        bottom: _loading && events != null
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
-      ),
-      body: events == null
-          ? LoadState(error: _error, onRetry: () => unawaited(_load()))
-          : AdaptivePage(
-              intro: Padding(
-                padding: const EdgeInsets.only(bottom: Tk.s4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text(
-                      l.activityIntro,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: PsColors.of(context).textSecondary),
-                    ),
-                    const SizedBox(height: Tk.s3),
-                    TextField(
-                      controller: _query,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(PsIcons.magnifyingGlass),
-                        hintText: l.activitySearch,
-                      ),
-                      onChanged: (_) {
-                        _typing?.cancel();
-                        _typing = Timer(
-                          const Duration(milliseconds: 400),
-                          () => unawaited(_load()),
-                        );
-                      },
-                    ),
-                    if (_person != null) ...<Widget>[
-                      const SizedBox(height: Tk.s3),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: InputChip(
-                          avatar: const Icon(PsIcons.user, size: 18),
-                          label: Text(
-                            l.activityOnlyPerson(widget.personName ?? ''),
-                          ),
-                          onDeleted: () {
-                            setState(() => _person = null);
-                            unawaited(_load());
-                          },
-                        ),
+      body: Stack(
+        children: <Widget>[
+          AdaptivePage(
+            header: PageHeader(
+              title: l.manageActivity,
+              intro: l.activityIntro,
+              below: filters,
+            ),
+            children: <Widget>[
+              if (events == null)
+                FullWidth(
+                  child: LoadState(
+                    error: _error,
+                    padded: false,
+                    onRetry: () => unawaited(_load()),
+                  ),
+                )
+              else if (events.isEmpty)
+                FullWidth(child: _empty(context, l))
+              else ...<Widget>[
+                // By day, as the web console's: Today, Yesterday, then the
+                // date; a run of the same thing is one row with a count.
+                for (final d in _days(context, l, events))
+                  SettingsGroup(
+                    title: d.day,
+                    children: <Widget>[
+                      for (final r in d.rows)
+                        _row(context, l, r.e, count: r.count, oldest: r.oldest),
+                    ],
+                  ),
+                if (_more)
+                  SettingsGroup(
+                    children: <Widget>[
+                      SettingsLink(
+                        icon: PsIcons.caretDoubleDown,
+                        title: l.activityMore,
+                        onTap: _loading
+                            ? null
+                            : () => unawaited(_load(append: true)),
                       ),
                     ],
-                    const SizedBox(height: Tk.s3),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: <Widget>[
-                          for (final key in _filters.keys)
-                            Padding(
-                              padding: const EdgeInsets.only(right: Tk.s2),
-                              child: ChoiceChip(
-                                label: Text(_label(l, key)),
-                                selected: _filter == key,
-                                onSelected: (_) {
-                                  setState(() => _filter = key);
-                                  unawaited(_load());
-                                },
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              children: <Widget>[
-                if (events.isEmpty)
-                  _empty(context, l)
-                else ...<Widget>[
-                  // By day, as the web console's: Today, Yesterday, then the
-                  // date; a run of the same thing is one row with a count.
-                  for (final d in _days(context, l, events))
-                    SettingsGroup(
-                      title: d.day,
-                      children: <Widget>[
-                        for (final r in d.rows)
-                          _row(
-                            context,
-                            l,
-                            r.e,
-                            count: r.count,
-                            oldest: r.oldest,
-                          ),
-                      ],
-                    ),
-                  if (_more)
-                    SettingsGroup(
-                      children: <Widget>[
-                        SettingsLink(
-                          icon: PsIcons.caretDoubleDown,
-                          title: l.activityMore,
-                          onTap: _loading
-                              ? null
-                              : () => unawaited(_load(append: true)),
-                        ),
-                      ],
-                    ),
-                ],
+                  ),
               ],
+            ],
+          ),
+          // Fetching again over what's shown: a thin bar along the top.
+          if (_loading && events != null)
+            const Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: LinearProgressIndicator(minHeight: 2),
             ),
+        ],
+      ),
     );
   }
 
   /// Nothing yet, or nothing for this search or filter, as the web says.
   Widget _empty(BuildContext context, AppLocalizations l) {
     final filtered = _filter != 'all' || _query.text.trim().isNotEmpty;
-    final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Tk.s6),
-      child: Column(
-        children: <Widget>[
-          Icon(
-            filtered ? PsIcons.magnifyingGlass : PsIcons.clockCounterClockwise,
-            size: 40,
-            color: c.textFaint,
+    return EmptyCard(
+      icon: filtered ? PsIcons.magnifyingGlass : PsIcons.clockCounterClockwise,
+      title: filtered ? l.activityNoMatchTitle : l.activityEmptyTitle,
+      body: filtered ? l.activityNoMatchBody : l.activityEmptyBody,
+      actions: <Widget>[
+        if (filtered)
+          OutlinedButton(
+            onPressed: () {
+              _query.clear();
+              setState(() => _filter = 'all');
+              unawaited(_load());
+            },
+            child: Text(l.hostsClearFilters),
           ),
-          const SizedBox(height: Tk.s3),
-          Text(
-            filtered ? l.activityNoMatchTitle : l.activityEmptyTitle,
-            style: t.titleMedium,
-          ),
-          const SizedBox(height: Tk.s1),
-          Text(
-            filtered ? l.activityNoMatchBody : l.activityEmptyBody,
-            style: t.bodyMedium?.copyWith(color: c.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+      ],
     );
   }
 

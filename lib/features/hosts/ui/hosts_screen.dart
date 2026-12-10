@@ -25,6 +25,7 @@ import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../data/reachability_probe.dart';
 import '../data/host_query.dart';
 import '../data/tags.dart';
@@ -56,6 +57,7 @@ import '../../backup/shared_hosts.dart';
 import '../../import/import_flow.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../model/same_machine.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -1198,29 +1200,23 @@ class _HostsScreenState extends State<HostsScreen>
   /// Hosts from another app, or everything from a Periscope backup.
   Future<void> _import() async {
     final l = context.l10n;
-    final choice = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              leading: const Icon(PsIcons.trayArrowDown),
-              title: Text(l.importFiles),
-              subtitle: Text(l.importFilesBody),
-              onTap: () => Navigator.of(ctx).pop(0),
-            ),
-            ListTile(
-              leading: const Icon(PsIcons.boxArrowUp),
-              title: Text(l.backupRestore),
-              subtitle: Text(l.backupRestoreBody),
-              onTap: () => Navigator.of(ctx).pop(1),
-            ),
-            const SizedBox(height: Tk.s3),
-          ],
+    final choice = await showChooser<int>(
+      context,
+      title: l.importTitle,
+      options: <ChooserOption<int>>[
+        ChooserOption<int>(
+          icon: PsIcons.trayArrowDown,
+          title: l.importFiles,
+          body: l.importFilesBody,
+          value: 0,
         ),
-      ),
+        ChooserOption<int>(
+          icon: PsIcons.boxArrowUp,
+          title: l.backupRestore,
+          body: l.backupRestoreBody,
+          value: 1,
+        ),
+      ],
     );
     if (!mounted || choice == null) return;
     if (choice == 0) {
@@ -1297,40 +1293,18 @@ class _HostsScreenState extends State<HostsScreen>
   }
 
   Future<void> _add() async {
-    final l = context.l10n;
-    final choices = _addChoices();
-    final pick = await showModalBottomSheet<VoidCallback>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Tk.s5, 0, Tk.s5, Tk.s2),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l.hostsAddChoose,
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                ),
-              ),
-              for (final c in choices)
-                ListTile(
-                  leading: Icon(c.icon),
-                  title: Text(c.title),
-                  subtitle: Text(c.body),
-                  onTap: () => Navigator.of(ctx).pop(c.go),
-                ),
-              const SizedBox(height: Tk.s3),
-            ],
+    final pick = await showChooser<VoidCallback>(
+      context,
+      title: context.l10n.hostsAddChoose,
+      options: <ChooserOption<VoidCallback>>[
+        for (final c in _addChoices())
+          ChooserOption<VoidCallback>(
+            icon: c.icon,
+            title: c.title,
+            body: c.body,
+            value: c.go,
           ),
-        );
-      },
+      ],
     );
     pick?.call();
   }
@@ -2535,18 +2509,13 @@ class _HostsScreenState extends State<HostsScreen>
           if (MediaQuery.sizeOf(context).width >= 600)
             Padding(
               padding: const EdgeInsets.only(right: Tk.s2),
-              child: SegmentedButton<_Show>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: <ButtonSegment<_Show>>[
+              child: PillChoice<_Show>(
+                options: <PillOption<_Show>>[
                   for (final v in _Show.values)
-                    ButtonSegment<_Show>(
-                      value: v,
-                      label: Text(v.label(context)),
-                    ),
+                    PillOption<_Show>(v, v.label(context)),
                 ],
-                selected: <_Show>{_show},
-                onSelectionChanged: (v) => setState(() => _show = v.first),
+                value: _show,
+                onChanged: (v) => setState(() => _show = v),
               ),
             )
           else
@@ -2666,7 +2635,6 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
     final l = context.l10n;
     final online = hosts
         .where((h) => status[h.id] == Reachability.reachable)
@@ -2686,86 +2654,46 @@ class _Header extends StatelessWidget {
             if (!probing && inUse > 0) context.l10n.hostsInUseCount(inUse),
           ].join(', ');
 
-    // The page's own name, as every page has: Periscope's is in the
-    // sidebar (or a phone's drawer), and the title bar when that's slim.
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                l.navHosts,
-                style: (wide ? t.headlineMedium : t.headlineSmall),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                summary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ],
-          ),
-        ),
+    // The page's own name, as every page has: the shared page header, its
+    // actions labeled on a wide page and icons on a phone.
+    return PageHeader(
+      title: l.navHosts,
+      introWidget: Text(
+        summary,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TypeRoles.body.style(c.textSecondary),
+      ),
+      actions: <PageAction>[
         // With no hosts yet, the page itself offers finding, adding and
         // importing them, and there's nothing to wake or check.
         if (hosts.isNotEmpty)
-          IconButton(
-            tooltip: l.wakeScreenTitle,
+          PageAction(
+            icon: PsIcons.lightning,
+            label: l.wakeScreenTitle,
             onPressed: onWake,
-            icon: const Icon(PsIcons.lightning),
           ),
         // A wide window rechecks with a button; a phone, with a pull.
         if (wide && hosts.isNotEmpty)
-          IconButton(
-            tooltip: l.hostsRecheckAll,
+          PageAction(
+            icon: PsIcons.arrowClockwise,
+            label: l.hostsRecheckAll,
+            busy: probing,
             onPressed: probing ? null : onRefresh,
-            icon: probing
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: c.textSecondary,
-                    ),
-                  )
-                : const Icon(PsIcons.arrowClockwise),
           ),
-        if (onHelp case final help?) ...<Widget>[
-          const SizedBox(width: Tk.s2),
-          if (wide)
-            OutlinedButton.icon(
-              onPressed: help,
-              icon: const Icon(PsIcons.headset, size: 18),
-              label: Text(l.serverHelpSomeone),
-            )
-          else
-            IconButton(
-              tooltip: l.serverHelpSomeone,
-              onPressed: help,
-              icon: const Icon(PsIcons.headset),
-            ),
-        ],
-        if (onAdd case final add?) ...<Widget>[
-          const SizedBox(width: Tk.s2),
-          if (wide)
-            FilledButton.icon(
-              onPressed: add,
-              icon: const Icon(PsIcons.plus, size: 18),
-              label: Text(context.l10n.hostsAddChoose),
-            )
-          else
-            IconButton.filled(
-              tooltip: context.l10n.hostsAddChoose,
-              onPressed: add,
-              style: IconButton.styleFrom(
-                backgroundColor: c.accentFill,
-                foregroundColor: c.onAccent,
-              ),
-              icon: const Icon(PsIcons.plus),
-            ),
-        ],
+        if (onHelp case final help?)
+          PageAction(
+            icon: PsIcons.headset,
+            label: l.serverHelpSomeone,
+            onPressed: help,
+          ),
+        if (onAdd case final add?)
+          PageAction(
+            icon: PsIcons.plus,
+            label: l.hostsAddChoose,
+            primary: true,
+            onPressed: add,
+          ),
       ],
     );
   }

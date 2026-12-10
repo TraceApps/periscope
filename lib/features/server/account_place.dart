@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
-import '../../app/place_back.dart';
 import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/page_parts.dart';
 import '../../l10n/l10n.dart';
 import 'manage/account_screen.dart';
 import 'server_settings.dart';
@@ -22,11 +22,10 @@ class AccountPlace extends StatelessWidget {
       builder: (context, _) => server.signedIn
           ? const AccountScreen()
           : Scaffold(
-              appBar: AppBar(
-                leading: placeBackButton(context),
-                title: Text(context.l10n.manageAccount),
+              body: AdaptivePage(
+                header: PageHeader(title: context.l10n.manageAccount),
+                children: const <Widget>[ServerSettings()],
               ),
-              body: const AdaptivePage(children: <Widget>[ServerSettings()]),
             ),
     );
   }

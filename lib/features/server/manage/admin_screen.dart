@@ -5,10 +5,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../app/place_back.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
@@ -22,6 +22,7 @@ import 'overview.dart';
 import 'people_screen.dart';
 import 'server_log_screen.dart';
 import 'sso.dart';
+import '../../../core/widgets/pill_choice.dart';
 
 class _Admin {
   const _Admin(this.settings, this.email, this.sso, this.alerts, this.health);
@@ -252,13 +253,20 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     final l = context.l10n;
     final a = data;
     return Scaffold(
-      appBar: AppBar(
-        leading: placeBackButton(context),
-        title: Text(l.manageServerSettings),
+      body: AdaptivePage(
+        header: PageHeader(title: l.manageServerSettings, intro: l.serverIntro),
+        children: a == null
+            ? <Widget>[
+                FullWidth(
+                  child: LoadState(
+                    error: loadError,
+                    padded: false,
+                    onRetry: () => unawaited(reload()),
+                  ),
+                ),
+              ]
+            : _groups(l, a),
       ),
-      body: a == null
-          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
-          : AdaptivePage(children: _groups(l, a)),
     );
   }
 
@@ -459,20 +467,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               subtitle: policy == 'strong'
                   ? l.adminPolicyStrongBody
                   : l.adminPolicyStandardBody,
-              below: SegmentedButton<String>(
-                segments: <ButtonSegment<String>>[
-                  ButtonSegment<String>(
-                    value: 'standard',
-                    label: Text(l.adminPolicyStandard),
-                  ),
-                  ButtonSegment<String>(
-                    value: 'strong',
-                    label: Text(l.adminPolicyStrong),
-                  ),
+              below: PillChoice<String>(
+                options: <PillOption<String>>[
+                  PillOption<String>('standard', l.adminPolicyStandard),
+                  PillOption<String>('strong', l.adminPolicyStrong),
                 ],
-                selected: <String>{policy},
-                onSelectionChanged: (v) =>
-                    unawaited(_put({'password_policy': v.first})),
+                value: policy,
+                onChanged: (v) => unawaited(_put({'password_policy': v})),
               ),
             ),
           ],

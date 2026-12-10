@@ -1,6 +1,7 @@
 <!-- The server's settings (admins): its name, and how it's set up, which
      its environment decides and this shows. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import { t } from '../lib/i18n.js';
   import { bytes } from '../lib/health.js';
   import { api } from '../lib/api.js';
@@ -167,10 +168,7 @@
   });
 </script>
 
-<div class="head">
-  <h1>{t('manageServerSettings')}</h1>
-  <p class="muted">{t('serverIntro')}</p>
-</div>
+<PageHead title={t('manageServerSettings')} intro={t('serverIntro')} />
 
 <div class="tabs" class:more={moreTabs} role="tablist" aria-label={t('manageServerSettings')} bind:this={tabsEl} onscroll={measureTabs} onkeydown={tabKey}>
   {#each tabs as tb (tb.key)}
@@ -281,7 +279,6 @@
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s4); }
   .tabs { display: flex; gap: var(--s1); margin-bottom: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
   .tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
   .tab { flex: none; height: 42px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2);

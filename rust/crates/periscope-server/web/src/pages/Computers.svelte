@@ -7,6 +7,7 @@
      Computers refresh every few seconds while the page is in sight; saved
      hosts every minute. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import { untrack } from 'svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
   import { t, andList } from '../lib/i18n.js';
@@ -848,21 +849,17 @@
   {/if}
 {/snippet}
 
-<div class="head">
-  <div class="title">
-    <h1>{t('navHosts')}</h1>
-    <p class="muted">{summary}</p>
-  </div>
-  <div class="head-actions">
+<PageHead title={t('navHosts')} intro={summary}>
+  {#snippet actions()}
     {#if wakeReady.length || wakeNotSetUp.length}
       <button class="button wake-button" type="button" title={t('wakeScreenTitle')} aria-label={t('wakeScreenTitle')} onclick={() => (wakeOpen = true)}><Icon name="lightning" size={18} /></button>
     {/if}
-    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="headset" size={18} />{t('serverHelpSomeone')}</button>
+    <button class="button label-wide" type="button" aria-label={t('serverHelpSomeone')} title={t('serverHelpSomeone')} onclick={() => (helping = true)}><Icon name="headset" size={18} /><span class="label">{t('serverHelpSomeone')}</span></button>
     {#if !nothing}
-      <button class="button primary" type="button" onclick={() => (choosing = true)}><Icon name="plus" size={18} />{t('hostsAddChoose')}</button>
+      <button class="button primary label-wide" type="button" aria-label={t('hostsAddChoose')} title={t('hostsAddChoose')} onclick={() => (choosing = true)}><Icon name="plus" size={18} /><span class="label">{t('hostsAddChoose')}</span></button>
     {/if}
-  </div>
-</div>
+  {/snippet}
+</PageHead>
 
 {#if error && devices}<LoadError {error} onRetry={loadDevices} />{/if}
 {#if hostError}<LoadError error={hostError} onRetry={loadHosts} />
@@ -1147,9 +1144,6 @@
   <PowerDialog host={powering} device={poweringDevice} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); loadDevices(); }} />
 {/if}
 <style>
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s5); margin-bottom: var(--s5); flex-wrap: wrap; }
-  .title { display: flex; flex-direction: column; gap: 6px; }
-  .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   /* Wake-on-LAN: square, as the app's header button. */
   .wake-button { width: 44px; padding: 0; }
   .tools { display: flex; align-items: center; gap: 10px var(--s3); margin-bottom: 14px; flex-wrap: wrap; }

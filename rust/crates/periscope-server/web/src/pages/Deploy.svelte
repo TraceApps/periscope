@@ -1,6 +1,7 @@
 <!-- Deploying (admins): deploy keys that add many computers from one
      command, and every computer's agent kept on this server's build. -->
 <script>
+  import PageHead from '../lib/PageHead.svelte';
   import Select from '../lib/Select.svelte';
   import { t } from '../lib/i18n.js';
   import { bytes } from '../lib/health.js';
@@ -139,10 +140,7 @@
   };
 </script>
 
-<div class="head">
-  <h1>{t('manageDeploy')}</h1>
-  <p class="muted">{t('deployIntro')}</p>
-</div>
+<PageHead title={t('manageDeploy')} intro={t('deployIntro')} />
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if loadError}<LoadError error={loadError} onRetry={load} />{:else if !data}<Spinner />{/if}
@@ -310,7 +308,6 @@
   </Modal>
 {/if}
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
   section { margin-bottom: 40px; }
   .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s4); flex-wrap: wrap; }
   .section-head h2 { margin-bottom: var(--s1); }
