@@ -67,6 +67,9 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   /// The Android update is already downloaded (the install screen was left
   /// and reopened, say), so installing only opens the installer again.
   bool get updateStaged => _staged;
+  /// The update channel in effect: chosen, or by this build's kind.
+  UpdateChannel get channel => settings.updateChannelFor(_currentVersion);
+
   double get progress => _progress;
   String? get installError => _installError;
 
@@ -145,7 +148,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       _latest = await fetch(
-        includePrereleases: settings.updateChannel == UpdateChannel.dev,
+        includePrereleases: channel == UpdateChannel.dev,
         token: await vault.secret(updateTokenSecret),
       );
       _state = UpdateCheckState.done;

@@ -13129,7 +13129,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAutoBody.
   ///
   /// In en, this message translates to:
-  /// **'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.'**
+  /// **'Merge changes with the server after you make them, when the app opens and every few minutes. A host changed on two devices keeps the server\'s version until you choose.'**
   String get syncAutoBody;
 
   /// No description provided for @syncStatusAt.

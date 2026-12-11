@@ -601,8 +601,22 @@ class SettingsStore extends ChangeNotifier {
 
   UpdateChannel get updateChannel =>
       _enum('updateChannel', UpdateChannel.values, UpdateChannel.stable);
-  Future<void> setUpdateChannel(UpdateChannel v) =>
-      _set('updateChannel', v.name, updateChannel.name);
+  Future<void> setUpdateChannel(UpdateChannel v) => _set(
+    'updateChannel',
+    v.name,
+    _values.containsKey('updateChannel') ? updateChannel.name : null,
+  );
+
+  /// The channel in effect for an app running [running]: the one chosen, or,
+  /// until one is, Dev for a pre-release build (`1.0.0-dev17`) and Stable
+  /// otherwise. A dev build left on Stable would never be offered anything
+  /// while every release is a pre-release.
+  UpdateChannel updateChannelFor(String? running) {
+    if (_values.containsKey('updateChannel')) return updateChannel;
+    return running != null && running.contains('-')
+        ? UpdateChannel.dev
+        : UpdateChannel.stable;
+  }
 
   /// Look for updates on their own, as often as [updateFrequency] says.
   bool get updateAutoCheck => _get('updateAutoCheck', true);

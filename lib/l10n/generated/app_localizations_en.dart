@@ -8172,7 +8172,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncAutoBody =>
-      'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.';
+      'Merge changes with the server after you make them, when the app opens and every few minutes. A host changed on two devices keeps the server\'s version until you choose.';
 
   @override
   String syncStatusAt(String when) {

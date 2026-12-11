@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A fresh install of a dev build is offered the next dev build:** Update Channel started on Stable, and with every release so far a pre-release, Check for Updates never found anything. A dev build now follows Dev until you choose a channel; choosing Stable sticks.
+- **A sign-in provider that doesn't answer now says where to fix it:** "An admin can check its address in Server > Sign-In", not "in Settings", where it isn't.
+- **Sync's description says what happens to a host changed on two devices:** the server's version stays until you choose, as Changes to Review shows, instead of "both are kept".
+
 ## [1.0.0-dev17] - 2026-12-11
 
 ### Security

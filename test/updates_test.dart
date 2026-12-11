@@ -189,6 +189,28 @@ void main() {
       expect(c.updateAvailable, isTrue, reason: 'the dot stays');
     });
 
+    test('a dev build follows Dev until a channel is chosen', () async {
+      final seen = <String>[];
+      final c = controller('1.0.0-dev02', seen);
+      expect(c.channel, UpdateChannel.dev);
+      await c.check();
+      expect(seen, <String>['dev']);
+      expect(c.updateAvailable, isTrue, reason: 'a fresh dev install is offered the next dev build');
+
+      await settings.setUpdateChannel(UpdateChannel.stable);
+      expect(c.channel, UpdateChannel.stable, reason: 'choosing Stable sticks, though it was the default');
+      await c.check();
+      expect(seen, <String>['dev', 'stable']);
+
+      final release = controller('1.0.0', <String>[]);
+      await settings.setUpdateChannel(UpdateChannel.dev);
+      expect(release.channel, UpdateChannel.dev);
+    });
+
+    test('a release build starts on Stable', () async {
+      expect(controller('1.0.0', <String>[]).channel, UpdateChannel.stable);
+    });
+
     test('the same version is not an update', () async {
       final c = controller('1.0.0-dev03', <String>[]);
       await c.check();
