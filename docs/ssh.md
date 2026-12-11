@@ -1,4 +1,4 @@
-# SSH terminal
+# SSH Terminal
 
 SSH hosts open a full terminal: colors, mouse support for programs like
 `htop` and `vim`, 8,000 lines of scrollback, and text you can pinch to
