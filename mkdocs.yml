@@ -69,15 +69,15 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Start Here: start-here.md
-  - Getting started:
+  - Getting Started:
       - Install: install.md
-      - Adding hosts: hosts.md
+      - Adding Hosts: hosts.md
       - Updates: updates.md
   - Connecting:
       - Remote Desktop (RDP): rdp.md
       - VNC and Macs: vnc.md
-      - SSH terminal: ssh.md
-      - Touch, keyboard and mouse: input.md
+      - SSH Terminal: ssh.md
+      - Touch, Keyboard and Mouse: input.md
   - Periscope Agent and Server:
       - Periscope Agent: agent.md
       - Periscope Server: server.md
@@ -85,6 +85,6 @@ nav:
   - Features:
       - Files: files.md
       - Wake-on-LAN: wake.md
-      - Security and backups: security.md
+      - Security and Backups: security.md
   - Help:
       - Troubleshooting: troubleshooting.md

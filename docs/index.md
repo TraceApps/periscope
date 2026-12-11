@@ -24,17 +24,17 @@ someone else's router or when you want more than a protocol gives you:
 
 - :material-flag-checkered: **[Start Here](start-here.md)**: from nothing to your first session, in five steps.
 - :material-download: **[Install](install.md)**: Android, Linux (AppImage) and Windows.
-- :material-server-plus: **[Adding hosts](hosts.md)**: add, find, import or quickly connect.
+- :material-server-plus: **[Adding Hosts](hosts.md)**: add, find, import or quickly connect.
 - :material-monitor: **[Remote Desktop](rdp.md)**: Windows and Linux desktops, with sound, files and more.
 - :material-apple: **[VNC and Macs](vnc.md)**: Screen Sharing and every other VNC server.
-- :material-console: **[SSH terminal](ssh.md)**: keys, snippets and port forwards.
+- :material-console: **[SSH Terminal](ssh.md)**: keys, snippets and port forwards.
 - :material-monitor-dashboard: **[Periscope Agent](agent.md)**: fast, sharp remote access to your own computers.
 - :material-server: **[Periscope Server](server.md)**: your own hub: people, computers, install links, a relay.
 - :material-web: **[In a Browser](browser.md)**: any computer with the agent, from any browser.
-- :material-gesture-tap: **[Touch, keyboard and mouse](input.md)**: trackpad mode, the key bar, hardware keyboards and system keys.
+- :material-gesture-tap: **[Touch, Keyboard and Mouse](input.md)**: trackpad mode, the key bar, hardware keyboards and system keys.
 - :material-folder-sync: **[Files](files.md)**: two panes, drag and drop, copy and paste.
 - :material-power: **[Wake-on-LAN](wake.md)**: wake machines that are asleep.
-- :material-shield-lock: **[Security and backups](security.md)**: what's kept where, the app lock, sync and backups.
+- :material-shield-lock: **[Security and Backups](security.md)**: what's kept where, the app lock, sync and backups.
 - :material-update: **[Updates](updates.md)**: how the app keeps itself current.
 - :material-lifebuoy: **[Troubleshooting](troubleshooting.md)**: what to try, and how to send a log.
 

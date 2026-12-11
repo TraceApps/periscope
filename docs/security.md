@@ -1,4 +1,4 @@
-# Security and backups
+# Security and Backups
 
 ## What Periscope keeps, and where
 

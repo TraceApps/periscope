@@ -63,5 +63,5 @@ there, and you can add RDP, VNC and SSH hosts beside them. See
 
 - Let other people in: [People](server.md#people).
 - Help someone who has nothing installed: [Help Someone](server.md#help-someone).
-- Keep the server safe and backed up: [Security and backups](security.md).
+- Keep the server safe and backed up: [Security and Backups](security.md).
 - Something not working: [Troubleshooting](troubleshooting.md).
