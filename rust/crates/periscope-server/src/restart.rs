@@ -28,6 +28,7 @@ pub struct Restart {
     pub by: String,
     /// The start it was on when asked (none from an agent before boot ids).
     pub old_boot: Option<String>,
+    /// Dropped since it was asked (or since the old start last said hello).
     pub went_offline: bool,
     /// When it came back.
     pub back_at: Option<i64>,
@@ -55,6 +56,9 @@ impl Restart {
         };
         if back {
             self.back_at = Some(now);
+        } else {
+            // The old start, still here: away again only once it drops.
+            self.went_offline = false;
         }
         back
     }
@@ -70,7 +74,9 @@ impl Restart {
             "back"
         } else if elapsed >= WAIT {
             "late"
-        } else if online {
+        } else if online && !self.went_offline {
+            // (Online again after going offline, before its hello: still
+            // starting, never back to shutting down.)
             "shutting_down"
         } else {
             "starting"
@@ -89,6 +95,15 @@ impl Restart {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn online_again_before_its_hello_is_still_starting() {
+        let mut r = Restart::new(100, false, "Rig", Some("w40"));
+        r.offline();
+        assert_eq!(r.view(true, 130)["phase"], "starting");
+        assert!(r.hello(Some("w41"), 131));
+        assert_eq!(r.view(true, 131)["phase"], "back");
+    }
+
     use super::*;
 
     #[test]
