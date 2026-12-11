@@ -248,6 +248,19 @@ signs in, and that needs a graphics card VA-API opens (AMD or Intel, or
 NVIDIA with its VA-API driver). Sign in at the computer, and the session
 after that comes through the desktop as usual.
 
+**Block Keyboard and Mouse isn't offered.** It needs the agent installed as
+the service (on Windows, or on Linux with an X11 desktop), the computer's
+owner or an admin, and a session that isn't a help session.
+
+**On Windows with the service, the tray icon has no One-Time Code... or
+Uninstall....** Those belong to the service there: use the agent's settings
+page (administrators only) or run `periscope-agent code` in an
+administrator's terminal.
+
+**Where the Linux service keeps its log and settings.** Its log is in
+`journalctl -u periscope-agent-system`, and its environment (such as
+`PERISCOPE_X11_DISPLAY`) in `/var/lib/periscope-agent/environment`.
+
 **Power says a Windows PC can't go to sleep** ("its system says it has no
 way to"). Many newer laptops and some desktops have only Modern Standby,
 which leaves no sleep a program can ask for. Restart and Shut Down still
@@ -329,12 +342,22 @@ The automatic backups are in the `backups` folder of the data folder, or
 wherever `PERISCOPE_BACKUP_PATH` points; one ending in `.age` was locked
 with a passphrase: `age -d` it first.
 
-**Connections from outside take long, or fail.** Without the relay, a
-connection across the internet works only where the two routers let the
-ends reach each other directly. Forward the UDP port (28740 by default) to
-the server and set `PERISCOPE_RELAY_ADDRESS`, then **Server >
-Connection** should show the relay as on. A Cloudflare Tunnel carries the
-web page but not UDP, which is why the relay needs the port forward.
+**Email or alert settings from the environment seem ignored.** The
+environment takes over each card only when its main variable is set:
+`PERISCOPE_SMTP_HOST` for email, `PERISCOPE_ALERT_WEBHOOK` for alerts. Without
+it, the other `PERISCOPE_SMTP_*` or `PERISCOPE_ALERT_*` variables are ignored
+and the card's own saved settings count. So alerts by email alone can't come
+from the environment: set them up in **Server > Notifications** instead.
+
+**Connections from outside are slow.** Where the two ends can't reach each
+other directly and the relay has no UDP port, a session goes through the
+server over HTTPS (Session Info says **Through the server's relay, over
+HTTPS**; see [Connections: direct or relayed](server.md#connections-direct-or-relayed)).
+That works anywhere the web page does, a Cloudflare Tunnel included, but it's
+the slowest way. For a faster relay, forward the UDP port (28740 by default)
+to the server and set `PERISCOPE_RELAY_ADDRESS`; **Server > Connection** then
+shows the relay as on. A Cloudflare Tunnel carries the web page and the HTTPS
+relay, not UDP.
 
 **"Through the server's relay" on the same network as the computer.** The
 relay is your Periscope Server's own (not a third party's), and a session

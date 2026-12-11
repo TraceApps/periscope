@@ -5,10 +5,11 @@ About**, under Updates. When a newer one is out, a card at the top of the app
 says so, with **View**; closing it hides it for that version, and a dot stays
 on Settings until it's installed.
 
-- **Update Channel**: **Stable** (the default) offers only full releases;
-  **Dev** offers the pre-release test builds too. Until Periscope has a full
-  release, every release is a pre-release (like `1.0.0-dev17`), so Stable
-  finds nothing newer: choose **Dev** to be offered them.
+- **Update Channel**: **Stable** offers only full releases; **Dev** offers
+  the pre-release test builds too. Until you choose, a pre-release build (like
+  `1.0.0-dev17`) follows **Dev** and a full release follows **Stable**, so a
+  test build is always offered the next one. Choosing **Stable** on a test build
+  waits for the next full release.
 - **Automatic Update Checks** (on by default) and **How Often**: **Every
   Launch** (the default), **Daily** or **Weekly**. **Check for Updates** looks
   now.
