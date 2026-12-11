@@ -911,7 +911,9 @@ Control This Computer** offers the way to hand you control. On Windows
 it's **Periscope Help**, a download from your server with the help link
 built in: they open it, and nothing is installed. It asks before you
 connect, with the code, and ends when they close its window (they can
-delete the file then). On Linux it's the one command. The same button is
+delete the file then). On Linux it's the one command. A Chromebook isn't
+offered either (the agent doesn't run on ChromeOS): it shares its screen,
+as a Mac does. The same button is
 on the page while you watch, so they can hand over without a new code:
 once Periscope Help (or the command) is running, your session offers
 **Connect**, in the app and the browser alike, to their computer's own

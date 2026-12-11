@@ -7,6 +7,7 @@
 - **A reset link an admin emails says who sent it and that it works for 24 hours:** it used the Forgot Password email's words ("Someone (we hope you) asked", "works for an hour"), though an admin's link lasts a day. Forgot Password's email is unchanged.
 - **A tag can be typed at its full 40 characters on a computer's page and in bulk Add Tag,** in the app and the web console: both boxes stopped at 24, though a tag keeps 40 everywhere else.
 - **A help session's page in the web console no longer shows Access,** as the app's doesn't: a help session is no one's to keep or share (no share links, gone when the session ends), and its card already says whose help session it is.
+- **The /help page on a Chromebook offers only Share My Screen:** it also offered Let (your name) Control This Computer with the Linux command, which can't run there (the agent doesn't run on ChromeOS), on the page and while being watched.
 
 ## [1.0.0-dev17] - 2026-12-11
 
