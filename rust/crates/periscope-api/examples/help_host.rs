@@ -166,6 +166,7 @@ fn main() -> Result<()> {
                     }
                 }
                 HostEvent::Point { x, y } => log(&format!("point: {x:.2} {y:.2}")),
+                HostEvent::Draw(json) => log(&format!("draw: {json}")),
                 HostEvent::Chat { id, from, text, .. } => {
                     log(&format!("chat from {from}: {text}"));
                     host.chat_seen(id.clone());
