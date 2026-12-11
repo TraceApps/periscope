@@ -567,7 +567,9 @@ connects right away; both can be changed on the computer's page later.
 **Another Computer** and **Many Computers** are under it.
 
 The app shows the same page to an admin signed in to a server with no
-computers yet (its **A Machine Without the Agent** adds a saved host instead).
+computers yet. **A Machine Without the Agent**, under them, adds a saved host
+instead (in the web console while [the web terminal](#hosts-and-the-web-terminal)
+is on).
 
 After that, **Computers > Add > Add Computer** makes an install link:
 
@@ -598,10 +600,13 @@ everyone") and its tags, which wrap onto more lines rather than being cut
 off; click a tag to show only what has it. Click it to connect; asleep, it's woken first (if you manage it); off, its page
 opens. Its menu has the rest, in the same order in the app and the web
 console: **Connect**, **Files**, **Wake** and **Power** first, then
-**Computer Page**, **Share**, **Update Agent**, **Select** and **Remove** for a
-computer (Connect only while it's on, Update Agent not while an update is
-under way, and Remove asks with the computer's name, as its page does); **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
-saved host.
+**Computer Page**, **Move to Group**, **Share**, **Update Agent** (admins),
+**Select** and **Remove** for a computer (Connect only while it's on, Update
+Agent not while an update is under way, and Remove asks with the computer's
+name, as its page does). A saved host of your own has **Set Up Wake-on-LAN**
+in place of Wake until it has a MAC address, then **Add to Favorites**,
+**Move to Group** and **Select**, then **Edit**, **Duplicate** and
+**Share**, and **Delete** last.
 
 Narrow the list with the search box, **Status** (All, Online, In Use,
 Asleep, Offline), **Kind** (only the kinds you have, each with its icon,
@@ -614,10 +619,11 @@ with its status in words and **Connect** or **Wake** at the end;
 **Automatic** is Grid where there's room and List on a phone), with
 **Screen Previews** and **Show Groups** to turn on or off. On a phone,
 Status and Tags are menus and Sort and View share one. **Clear Filters**
-shows whenever a filter is on, and **Recheck** sits at the end of the
-filters (under **More** on a phone). A computer's box to select it shows
+shows whenever a filter is on, and **Recheck All Hosts** sits at the end of the
+filters (under **More** on a phone, with **Export Hosts**). A computer's box to select it shows
 once you're selecting (or when you point at a card). **Wake**, at the top,
-shows only when something can be woken, and opens **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
+shows when something can be woken or one of your saved hosts has no MAC
+address yet, and opens **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
 hosts that still need a MAC address, with **Add MAC** (see
 [Wake-on-LAN](wake.md)). A search that finds nothing says what to try, with
 **Clear Filters**. A group's
@@ -629,27 +635,43 @@ everything: "11 computers, 5 online, 2 asleep".
 A computer's name opens **its page**, the same in the app and the web
 console, with the way back to Computers above its name. On a wide window
 it's two columns, its settings on the left and About This Computer and the
-agent on the right; on a phone, top to bottom:
+agent on the right; on a phone, top to bottom (a help session shows no
+Settings):
 
-- **Its name and how it's doing** ("Asleep, last seen 16 min ago"; the dot
-  pulses while it's being woken), then the ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
+- **Its name and how it's doing** ("Asleep, last seen 16 min ago"; a
+  computer that hasn't answered for 45 seconds is offline; the dot pulses
+  while it's being woken), with a pencil to rename it for its owner and
+  admins, then the ways in: **Connect** (**Wake and Connect** when it's
+  asleep), **Files** (while it's online and set to Connect Right Away) and
   **Share**.
-- **About This Computer**: the system, desktop, who's signed in, how long
-  it's been on and a laptop's battery; its maker and model, processor,
-  graphics, memory and disks (and how full they are); its networks, wired or
-  Wi-Fi, with their addresses and MAC addresses.
+- **About This Computer**, in groups (Software, Hardware, Storage, Network,
+  Streaming): the system and its build, desktop, computer name, who's signed
+  in, how long it's been on and a laptop's battery; its maker and model,
+  processor, graphics, memory and disks (and how full they are); its
+  networks, wired or Wi-Fi, with their addresses and MAC addresses, and
+  where it connects from; the video encoder it streams with.
+- **Periscope Agent**: its build (**Update Agent** for admins when it's
+  behind, with how the update is going), what it can do (Files, Game
+  Controllers, Virtual Display), how it runs (**Runs As: Service**, from
+  startup and at the sign-in and lock screens, or **This Person**, limited,
+  with **Upgrade to Full Access** for admins on Windows: someone at the
+  computer approves it in Windows' prompt, and the page waits for it; on
+  Linux the page gives the command to run there), and **Power**. On Windows,
+  **Controller Support** and **Virtual Display** say whether their driver is
+  installed, with **Install** or **Update** for admins while it's online
+  (see [Drivers on Windows](agent.md#drivers-on-windows)).
 - **Settings**, one list: its group, tags, **Connecting** (Connect Right Away
-  or Ask Every Time), Offline Alerts, Connection Notices, Wake Through
-  (**Automatic**, or a router or SSH host on its network, said under it),
+  or Ask Every Time), Offline Alerts, Connection Notices,
+  [Lock on Disconnect](agent.md#lock-on-disconnect) (off unless turned on),
+  Wake Through (**Automatic**, or a router or SSH host on its network, said
+  under it; for its owner and admins, once it has reported a MAC address),
   Detailed Logging (**Off**, **For an Hour** or **Keep On**), its logs and
   notes. A tag is typed in place (Enter adds it); notes are edited in place
   on a wide window, and from a row on a phone. Then its **Share Link**.
-- **Periscope Agent**: its version, what it can do and how it runs (**Runs As:
-  Service**, from startup and at the sign-in and lock screens, or **This
-  Person**, limited, with **Upgrade to Full Access** for admins on Windows;
-  see [the agent](agent.md)).
 - **Access** (its owner, who it's shared with) and, for its owner and admins,
-  its **History** (connections, updates, changes).
+  its **History** (connections, updates, changes; the latest eight, with
+  **Show All**). Its notes and who it's shared with show only to those who
+  manage it.
 - **Remove This Computer** at the end, apart (or **End This Help Session**).
 
 The page keeps itself current while it's in sight (every 5 seconds, every
@@ -718,7 +740,7 @@ a bulk **Wake**, the cards it went for say Waking until they're online, and
 one notice says how it ended: all awake, or which haven't answered, with
 **Wake Again**.
 
-When a computer is off, its page offers **Wake** (for one that reported a
+When a computer is off, its page offers **Wake and Connect** (for one that reported a
 network address and was left set to wake from the network) to its owner and
 admins; someone it's shared with sees who can wake it instead. A wake that
 couldn't be sent says why, with **Try Again**, and a computer that came
@@ -739,8 +761,9 @@ computers are online and on which networks.
 
 **Waking a saved host** works as in the app: each saved host shows whether it
 answers the server (a dot: online, asleep when it has a MAC address, offline).
-Wake sends the wake, then keeps checking for a minute and a half and says when it's
-up (with Connect). Opening a host that is asleep, or a session that couldn't reach
+Wake sends the wake, resends it every 15 seconds for up to two minutes, and says
+when it's up (with Connect); close the dialog early and the list keeps checking
+for a minute and a half. Opening a host that is asleep, or a session that couldn't reach
 one or lost it (the host stopped answering, not refused), offers **Wake and Connect**, as the app does: it wakes the host, resends every 15 seconds, and
 connects by itself once its SSH, RDP or VNC port answers (up to two minutes, then
 Keep Trying or Connect Anyway).
@@ -755,7 +778,7 @@ the LAN sides when it can't tell) and runs whichever tool the host has
 (`ether-wake`, `wakeonlan`, `wol` or Python), then says which one worked. It is in
 Activity with the interfaces it used.
 
-**Wake Through for agent computers** (a computer's page, under Network, for one that
+**Wake Through for agent computers** (a row in a computer's page's Settings, for one that
 reported a MAC address; the app's Computer page has the same picker): pick one of your
 own SSH hosts, a router say, and every wake of that computer goes through it first,
 the same way as a saved host's. The choice is yours alone: someone else who can wake the
@@ -764,7 +787,7 @@ picked) is the usual order below. Bulk Wake skips a computer with one, as its si
 typed for one computer at a time.
 
 **Response Time, Ping and Check From the Network** (a computer's page, under
-Network, in the app and the web console): an online computer shows how long it takes to
+About This Computer > Network, in the app and the web console): an online computer shows how long it takes to
 answer the server, with a line of the last hour (a lost ping marked in red), and **Ping**
 sends ten through its connection and gives each one's time, the lowest, average and
 highest, and how many were lost. An offline or asleep one has **Check From the
@@ -808,13 +831,15 @@ VirtualBox and VMware adapters as **Virtual**, so a wake never goes to their MAC
 address (a Hyper-V external switch that carries the computer's own network still
 counts as wired).
 
-Whoever manages a computer also has **Diagnostics** on its page: turn on
-**Detailed Logging** **For an Hour** (it turns itself off after) or **Keep
-On** (until you turn it off, through the agent's restarts and updates), and
-**Get Logs** lists its agent's logs, one for each session and one for the
-time between them (256 KB at most each), from anywhere, each to filter,
-copy or download. Both are
-noted in Activity, since logs name people and addresses. From its row:
+Whoever manages a computer also has two rows for diagnosing it in its
+page's Settings: turn on **Detailed Logging** **For an Hour** (it turns
+itself off after) or **Keep On** (until you turn it off, through the agent's
+restarts and updates), and **Logs** > **Get Logs** lists its agent's logs,
+one for each session and one for the time between them (256 KB at most
+each), from anywhere, each to filter, copy or download. Both are noted in
+Activity, since logs name people and addresses.
+
+From its card's menu or its page:
 
 - **Connect** opens it in the browser.
 - **Share** lets other people on the server see and connect to it, and
