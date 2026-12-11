@@ -732,6 +732,46 @@
   #powerCard .error { color: var(--danger); }
   .card label.rest[hidden] { display: none; }
   #fileAskCard .actions { flex-wrap: wrap; }
+  /* Draw (wireDraw): strokes on a layer over the picture that never takes
+     input; the draw bar at the bottom of the picture, the hint under the
+     toolbar, and the color picker above the swatch, as the app's. */
+  #drawLayer { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  #drawLayer[hidden] { display: none; }
+  body.drawing video { cursor: crosshair !important; }
+  #drawBtn.on { background: var(--accent-muted); color: var(--accent); }
+  #drawHint { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%); z-index: 2;
+    max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: rgb(29 32 37 / 0.84); color: var(--text); font: 600 12px/16px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    pointer-events: none; transition: opacity var(--quick) var(--ease); }
+  #drawHint span { color: var(--text-3); }
+  #drawHint.under { opacity: 0; }
+  #drawBar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 2px; padding: 5px;
+    border-radius: 14px; border: 1px solid var(--border-strong); background: rgb(29 32 37 / 0.9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); touch-action: none; opacity: 1;
+    transition: opacity 180ms var(--ease), translate 180ms var(--ease), display 180ms allow-discrete; translate: 0 0; }
+  @starting-style { #drawBar { opacity: 0; translate: 0 8px; } #drawHint { opacity: 0; } }
+  #drawBar .icon { width: 34px; height: 34px; border-radius: 8px; color: var(--text-2); }
+  #drawBar .icon:hover { background: var(--high); color: var(--text); }
+  #drawBar .icon svg { width: 20px; height: 20px; }
+  #drawBar .icon[aria-pressed="true"] { background: var(--accent-muted); color: var(--accent); }
+  #drawBar .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 2px var(--accent); box-sizing: content-box; }
+  @media (pointer: coarse) { #drawBar .icon { width: var(--min-tap); height: var(--min-tap); } #drawBar .icon svg { width: 22px; height: 22px; } }
+  /* A phone: two rows (the tools, then the color and the rest), so every
+     button keeps a finger's size. */
+  @media (max-width: 459.98px) { #drawBar { flex-wrap: wrap; justify-content: center; width: calc(5 * 44px + 4 * 2px + 12px); box-sizing: border-box; } }
+  #drawColors { position: fixed; z-index: 4; padding: 10px 10px 8px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--raised);
+    box-shadow: var(--shadow-md); }
+  #drawColors h3 { margin: 0 2px 8px; font: 600 12px/16px var(--font); color: var(--text-2); }
+  #drawColors div { display: flex; gap: 4px; }
+  #drawColors button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; }
+  #drawColors button i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--raised); box-sizing: border-box; }
+  #drawColors button[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--accent); }
+  #drawColors button:hover { background: var(--high); }
+  #drawColors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (pointer: coarse) { #drawColors button { width: var(--min-tap); height: var(--min-tap); } #drawColors button i { width: 26px; height: 26px; } }
+  #drawBar[hidden], #drawHint[hidden], #drawColors[hidden], body.stated #drawBar, body.stated #drawHint, body.stated #drawColors { display: none; }
+  @media (prefers-reduced-motion: reduce) { #drawBar, #drawHint { transition: none; } }
+  :root[data-calm] #drawBar, :root[data-calm] #drawHint { transition: none; }
 </style>
 <script>
 // Always dark around the remote picture, as the app's session and the web
@@ -813,6 +853,7 @@ function motionCurve(name) {
 </head>
 <body>
 <video id="video" autoplay muted playsinline></video>
+<canvas id="drawLayer" aria-hidden="true"></canvas>
 <audio id="sound" autoplay muted></audio>
 <div id="pointer" hidden></div>
 <div id="loupe" hidden aria-hidden="true"><canvas></canvas></div>
@@ -848,6 +889,7 @@ function motionCurve(name) {
   <button id="keyboardBtn" class="icon" type="button" hidden></button>
   <button id="keysBtn" class="icon" type="button" title="Show Special Keys" aria-label="Show Special Keys" aria-pressed="false"></button>
   <button id="pipBtn" class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" hidden></button>
+  <button id="drawBtn" class="icon" type="button" title="Draw" aria-label="Draw" aria-pressed="false" hidden></button>
   <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
   <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
     aria-label="More"></button>
@@ -903,6 +945,9 @@ function motionCurve(name) {
 </div>
 <div id="chatPeek" hidden role="status"><span class="av" aria-hidden="true"></span><span class="t"><b></b><span class="m"></span></span><button type="button">Open</button></div>
 <div id="chatMenu" hidden role="menu"><button type="button" role="menuitem" id="chatCopy">Copy Text</button></div>
+<div id="drawHint" role="status" hidden></div>
+<div id="drawBar" role="toolbar" aria-label="Draw" hidden></div>
+<div id="drawColors" role="dialog" aria-labelledby="drawColorsTitle" hidden></div>
 <div id="files" hidden role="dialog" aria-labelledby="filesTitle">
   <header><h2 id="filesTitle">Files</h2>
     <button id="filesUpload" class="icon" type="button" title="Upload Files" aria-label="Upload Files"></button>
@@ -1932,6 +1977,7 @@ function applyView() {
   if (step !== zoomStep) { zoomStep = step; onZoomStep(); }
   drawPointer();
   showFitBtn();
+  drawViewChanged();
   showMap();
 }
 // The picture's place in the video's box, unzoomed (the box letterboxes it).
@@ -4307,6 +4353,685 @@ function wireChat() {
   };
 }
 
+// Draw's rules: the web console's draw.js, copied (held to the same cases,
+// design/draw-cases.json, by its test, as the app's draw_logic.dart).
+// <draw-logic>
+/// Points and widths are sent as fractions of the shown picture, times this.
+const SCALE = 10000;
+/// How often a stroke being drawn is sent.
+const BATCH_MS = 33;
+/// How long a laser's point stays (its trail).
+const LASER_TRAIL_MS = 700;
+/// How long a finished stroke stays before it fades, unless Keep is on.
+const FADE_AFTER_MS = 4000;
+/// How long it takes to fade.
+const FADE_MS = 600;
+/// The six colors, one per person: the design's people colors.
+const PALETTE = ['#e2b451', '#5fb4ff', '#f06a7e', '#3dd9a4', '#c58bff', '#ff9a52'];
+/// The tools, by the names sent.
+const TOOLS = ['laser', 'pen', 'highlighter', 'arrow', 'box'];
+/// Each tool's width, in 1/10000 of the shown picture's height.
+const WIDTHS = { laser: 60, pen: 40, highlighter: 180, arrow: 40, box: 40 };
+/// How see-through a highlighter is.
+const HIGHLIGHTER_ALPHA = 0.35;
+/// An arrow's head: each side this many widths long, this far (radians)
+/// off the line.
+const ARROW_HEAD = 5;
+const ARROW_ANGLE = 0.5;
+
+/// Whether a tool's stroke is its two ends (an arrow, a box), sent whole
+/// each time, rather than its points, sent as they come.
+function isShape(tool) {
+  return tool === 'arrow' || tool === 'box';
+}
+
+/// A fraction of the picture as sent: a whole number from 0 to 10000.
+function quantize(f) {
+  if (!Number.isFinite(f)) return 0;
+  return Math.min(SCALE, Math.max(0, Math.round(f * SCALE)));
+}
+
+/// A person's own color, the same wherever they are: by their name.
+function colorFor(name) {
+  const bytes = new TextEncoder().encode(String(name ?? '').trim().toLowerCase());
+  let h = 0x811c9dc5;
+  for (const b of bytes) {
+    h ^= b;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return PALETTE[h % PALETTE.length];
+}
+
+/// A stroke being drawn here.
+function startStroke(id, tool, color, width = WIDTHS[tool]) {
+  return { id, tool, color, width, queue: [], first: null, last: null, changed: false, ended: false, endSent: false };
+}
+
+/// A point of it, as fractions of the picture.
+function addPoint(st, x, y) {
+  const q = [quantize(x), quantize(y)];
+  if (isShape(st.tool)) {
+    if (!st.first) st.first = q;
+    if (!st.last || st.last[0] !== q[0] || st.last[1] !== q[1]) {
+      st.last = q;
+      st.changed = true;
+    }
+    return;
+  }
+  if (st.last && st.last[0] === q[0] && st.last[1] === q[1]) return;
+  st.queue.push(q);
+  st.last = q;
+}
+
+/// The stroke is done (the button or finger is up).
+function endStroke(st) {
+  st.ended = true;
+}
+
+/// What to send now: the points since the last time (an arrow or box:
+/// both its ends), with "e" once it's done; null when there's nothing new.
+function takeBatch(st) {
+  if (st.endSent) return null;
+  let p;
+  if (isShape(st.tool)) {
+    if (!st.first || (!st.changed && !st.ended)) return null;
+    p = [...st.first, ...(st.last ?? st.first)];
+    st.changed = false;
+  } else {
+    if (st.queue.length === 0 && !st.ended) return null;
+    p = st.queue.flat();
+    st.queue = [];
+  }
+  const msg = { s: st.id, t: st.tool, c: st.color, w: st.width, p };
+  if (st.ended) {
+    msg.e = 1;
+    st.endSent = true;
+  }
+  return msg;
+}
+
+/// Whether a stroke being drawn is due to be sent again.
+function batchDue(lastAt, now) {
+  return now - lastAt >= BATCH_MS;
+}
+
+/// The strokes shown: everyone's, in the order they began.
+function newBoard() {
+  return { strokes: [], keep: {} };
+}
+
+function validColor(c) {
+  return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : PALETTE[0];
+}
+
+/// A "D" message from [from] (a viewer; "me" for this side's own) at [now]
+/// (ms) onto the board.
+function applyDraw(board, msg, from, now) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.clear) {
+    board.strokes = board.strokes.filter((s) => s.from !== from);
+    return;
+  }
+  if (msg.undo != null) {
+    board.strokes = board.strokes.filter((s) => !(s.from === from && s.id === msg.undo));
+    return;
+  }
+  if (typeof msg.keep === 'boolean' || msg.keep === 0 || msg.keep === 1) {
+    const on = Boolean(msg.keep);
+    board.keep[from] = on;
+    // Off: what was kept has its 4 s from now.
+    if (!on) for (const s of board.strokes) if (s.from === from && s.end != null) s.end = now;
+    return;
+  }
+  if (typeof msg.s !== 'number' || !TOOLS.includes(msg.t)) return;
+  let s = board.strokes.find((x) => x.from === from && x.id === msg.s);
+  if (!s) {
+    s = { from, id: msg.s, tool: msg.t, color: validColor(msg.c), width: Math.min(1000, Math.max(1, Number(msg.w) || WIDTHS[msg.t])), points: [], end: null };
+    board.strokes.push(s);
+  }
+  if (s.end != null) return;
+  const p = Array.isArray(msg.p) ? msg.p : [];
+  const pts = [];
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    const x = Number(p[i]);
+    const y = Number(p[i + 1]);
+    if (Number.isFinite(x) && Number.isFinite(y)) pts.push([Math.min(SCALE, Math.max(0, x)), Math.min(SCALE, Math.max(0, y)), now]);
+  }
+  if (isShape(s.tool)) {
+    if (pts.length) s.points = [pts[0], pts[pts.length - 1]];
+  } else {
+    s.points.push(...pts);
+  }
+  if (msg.e) s.end = now;
+}
+
+/// Everything [from] drew goes (they left).
+function clearFrom(board, from) {
+  board.strokes = board.strokes.filter((s) => s.from !== from);
+}
+
+/// How see-through a whole stroke is now, from 1 (as drawn) to 0 (gone):
+/// a laser's is its head's (each of its points: pointAlpha).
+function strokeAlpha(board, s, now) {
+  if (s.tool === 'laser') {
+    if (s.end == null) return 1;
+    return Math.max(0, 1 - (now - s.end) / LASER_TRAIL_MS);
+  }
+  if (s.end == null || board.keep[s.from]) return 1;
+  const t = now - s.end;
+  if (t < FADE_AFTER_MS) return 1;
+  return Math.max(0, 1 - (t - FADE_AFTER_MS) / FADE_MS);
+}
+
+/// A laser point's, drawn at [at]: its trail fades in under a second; the
+/// last point (the head) stays while the laser is held.
+function pointAlpha(s, index, now) {
+  const head = index === s.points.length - 1;
+  if (head && s.end == null) return 1;
+  const since = head ? Math.max(s.points[index][2], s.end ?? 0) : s.points[index][2];
+  return Math.max(0, Math.min(1, 1 - (now - since) / LASER_TRAIL_MS));
+}
+
+/// The strokes still to show at [now], dropping those gone (and a laser's
+/// points that have faded, all but its head).
+function prune(board, now) {
+  board.strokes = board.strokes.filter((s) => strokeAlpha(board, s, now) > 0);
+  for (const s of board.strokes) {
+    if (s.tool !== 'laser') continue;
+    let drop = 0;
+    while (drop < s.points.length - 1 && pointAlpha(s, drop, now) <= 0) drop++;
+    if (drop) s.points.splice(0, drop);
+  }
+  return board.strokes;
+}
+
+/// Whether anything on the board still changes by itself (a laser's trail,
+/// a fade), so it has to be drawn again soon.
+function animating(board, now) {
+  return board.strokes.some((s) => s.tool === 'laser' ? s.points.length > 1 || s.end != null : s.end != null && !board.keep[s.from] && now - s.end >= FADE_AFTER_MS - BATCH_MS);
+}
+
+/// When the board next changes by itself (ms), or null: what a side that
+/// sleeps between frames waits for.
+function nextChange(board, now) {
+  let at = null;
+  const take = (t) => {
+    if (at == null || t < at) at = t;
+  };
+  for (const s of board.strokes) {
+    if (s.tool === 'laser') {
+      if (s.points.length > 1 || s.end != null) take(now);
+    } else if (s.end != null && !board.keep[s.from]) {
+      take(Math.max(now, s.end + FADE_AFTER_MS));
+    }
+  }
+  return at;
+}
+
+/// An arrow's two head lines, from its tip back ([x0],[y0] its tail; [w]
+/// its width; all in one unit): [[x, y, x, y], [x, y, x, y]].
+function arrowHead(x0, y0, x1, y1, w) {
+  const len = ARROW_HEAD * w;
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  const side = (d) => [x1, y1, x1 - len * Math.cos(a + d), y1 - len * Math.sin(a + d)];
+  return [side(ARROW_ANGLE), side(-ARROW_ANGLE)];
+}
+// </draw-logic>
+// How a board is painted: the web console's draw-paint.js, copied (held to
+// it by tests/draw-paint.test.mjs).
+// <draw-paint>
+function paintBoard(g, board, now, rect) {
+  const X = (v) => rect.left + (v / SCALE) * rect.w;
+  const Y = (v) => rect.top + (v / SCALE) * rect.h;
+  for (const s of board.strokes) {
+    const pts = s.points;
+    if (!pts.length) continue;
+    const w = Math.max(1.5, (s.width / SCALE) * rect.h);
+    g.save();
+    g.strokeStyle = s.color;
+    g.fillStyle = s.color;
+    g.lineWidth = w;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    if (s.tool === 'laser') {
+      // The trail: each piece as faded as its newer end; then the head, a
+      // dot with a soft halo.
+      for (let i = 1; i < pts.length; i++) {
+        const a = pointAlpha(s, i, now);
+        if (a <= 0) continue;
+        g.globalAlpha = a;
+        g.beginPath();
+        g.moveTo(X(pts[i - 1][0]), Y(pts[i - 1][1]));
+        g.lineTo(X(pts[i][0]), Y(pts[i][1]));
+        g.stroke();
+      }
+      const head = pts[pts.length - 1];
+      const a = pointAlpha(s, pts.length - 1, now);
+      if (a > 0) {
+        g.globalAlpha = a * 0.3;
+        g.beginPath();
+        g.arc(X(head[0]), Y(head[1]), 1.6 * w, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = a;
+        g.beginPath();
+        g.arc(X(head[0]), Y(head[1]), 0.9 * w, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+      continue;
+    }
+    const alpha = strokeAlpha(board, s, now) * (s.tool === 'highlighter' ? HIGHLIGHTER_ALPHA : 1);
+    if (alpha <= 0) { g.restore(); continue; }
+    g.globalAlpha = alpha;
+    const [x0, y0] = [X(pts[0][0]), Y(pts[0][1])];
+    const last = pts[pts.length - 1];
+    const [x1, y1] = [X(last[0]), Y(last[1])];
+    g.beginPath();
+    if (s.tool === 'box') {
+      g.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      g.stroke();
+    } else if (pts.length === 1 || (s.tool === 'arrow' && x0 === x1 && y0 === y1)) {
+      // A single point: a dot as wide as the line.
+      g.arc(x0, y0, w / 2, 0, Math.PI * 2);
+      g.fill();
+    } else if (s.tool === 'arrow') {
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      for (const [ax, ay, bx, by] of arrowHead(x0, y0, x1, y1, w)) {
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+      }
+      g.stroke();
+    } else {
+      // Pen and highlighter: one path, so a highlighter's overlaps are no
+      // darker than the rest of it.
+      g.moveTo(x0, y0);
+      for (let i = 1; i < pts.length; i++) g.lineTo(X(pts[i][0]), Y(pts[i][1]));
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+// </draw-paint>
+// Draw: drawing over the picture, as the app's (lib/features/draw), for
+// whoever's connected, watching only and share-link guests too. A mode of
+// its own: while it's on, no pointer, touch or wheel input reaches the
+// computer (keys still do, except Esc, which leaves it). Strokes go to the
+// computer as "D" lines (wire.rs), drawn here at once from a board of this
+// page's own; where the computer puts strokes in the picture
+// (About.draws_in_picture) this page's copy goes once the picture has it,
+// and other viewers' are seen there; otherwise theirs come as "D" lines
+// with "from" and are drawn here too.
+// Set by wireDraw: the layer follows the picture as it's zoomed and moved
+// (applyView calls drawViewChanged).
+var drawRepaint = null;
+function drawViewChanged() { if (drawRepaint) drawRepaint(); }
+function wireDraw() {
+  const btn = document.getElementById('drawBtn');
+  const layer = document.getElementById('drawLayer');
+  const dbar = document.getElementById('drawBar');
+  const hint = document.getElementById('drawHint');
+  const pop = document.getElementById('drawColors');
+  const keyRow = document.getElementById('keybar');
+  const noticeEl = document.getElementById('notice');
+  const TOOL = { laser: ['Laser', 'crosshair-simple'], pen: ['Pen', 'pen'], highlighter: ['Highlighter', 'highlighter'], arrow: ['Arrow', 'arrow-line-up-right'], box: ['Box', 'bounding-box'] };
+  const COLOR_KEY = 'periscope.drawColor';
+  let on = false, offered = false, inPicture = false, keep = false, tool = 'laser', nextId = 1, lastConn = null;
+  // Their own name, for their color: the signed-in account's, else this
+  // browser's; a share link's guest is 'Guest'.
+  let myName = GUEST ? 'Guest' : browserName();
+  if (!GUEST && (CONFIG.offer || '').startsWith('/api/devices/')) {
+    fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+      .then(me => { if (me && typeof me.name === 'string' && me.name.trim()) { myName = me.name; paintSwatch(); } }).catch(() => {});
+  }
+  const chosen = () => { try { const c = localStorage.getItem(COLOR_KEY); if (PALETTE.includes(c)) return c; } catch {} return null; };
+  const color = () => chosen() || colorFor(myName);
+  // What's shown (everyone's), and this page's own as the rules keep them
+  // (what Undo takes back, whether or not it's still shown here).
+  let board = newBoard(), mine = newBoard();
+  let stroke = null, strokePointer = null, strokeSent = false, batchTimer = 0, frame = 0, wake = 0;
+  const now = () => performance.now();
+
+  // The bar: Laser, Pen, Highlighter, Arrow, Box, the color, Undo, Clear, Keep.
+  const button = (title, icon, act) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'icon', title });
+    b.setAttribute('aria-label', title);
+    if (icon) b.innerHTML = svg(icon);
+    b.addEventListener('click', e => { act(e); if (e.detail) setTimeout(() => b.blur(), 0); });
+    dbar.append(b);
+    return b;
+  };
+  const toolBtns = {};
+  for (const [t, [word, icon]] of Object.entries(TOOL)) {
+    toolBtns[t] = button(word, icon, () => { tool = t; showTool(); });
+    toolBtns[t].setAttribute('aria-pressed', 'false');
+  }
+  const swatchBtn = button('Your Color', null, () => {
+    if (longOpened) { longOpened = false; return; }
+    if (pop.hidden) openPop(); else closePop();
+  });
+  swatchBtn.setAttribute('aria-haspopup', 'dialog');
+  swatchBtn.setAttribute('aria-expanded', 'false');
+  const swatch = Object.assign(document.createElement('span'), { className: 'swatch' });
+  swatchBtn.append(swatch);
+  button('Undo', 'arrow-u-up-left', () => {
+    prune(mine, now());
+    const last = mine.strokes.filter(s => s.from === 'me').pop();
+    if (last) say({ undo: last.id });
+  });
+  button('Clear', 'x-circle', () => say({ clear: 1 }));
+  const keepBtn = button('Keep', 'push-pin-simple', () => {
+    keep = !keep;
+    showKeep();
+    say({ keep });
+    if (keep) notice('Drawings stay until you turn Keep off.');
+  });
+  keepBtn.setAttribute('aria-pressed', 'false');
+  function showTool() { for (const [t, b] of Object.entries(toolBtns)) b.setAttribute('aria-pressed', String(t === tool)); }
+  function showKeep() { keepBtn.setAttribute('aria-pressed', String(keep)); keepBtn.innerHTML = svg(keep ? 'push-pin-simple-fill' : 'push-pin-simple'); }
+  function paintSwatch() { swatch.style.background = color(); }
+  showTool();
+  paintSwatch();
+  // Keys on the draw bar and its picker stay in the page.
+  for (const el of [dbar, pop]) for (const type of 'keydown keyup'.split(' ')) el.addEventListener(type, e => { if (e.key !== 'Escape') e.stopPropagation(); });
+
+  // The color: a tap or a long press on the swatch opens the six, the
+  // current one ringed; the pick is kept in this browser.
+  let longTimer = 0, longOpened = false;
+  swatchBtn.addEventListener('pointerdown', () => {
+    clearTimeout(longTimer);
+    longTimer = setTimeout(() => { if (pop.hidden) { openPop(); longOpened = true; } }, 450);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) swatchBtn.addEventListener(type, () => clearTimeout(longTimer));
+  swatchBtn.addEventListener('contextmenu', e => e.preventDefault());
+  const title = Object.assign(document.createElement('h3'), { id: 'drawColorsTitle', textContent: 'Pick a Color' });
+  const row = document.createElement('div');
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-labelledby', 'drawColorsTitle');
+  pop.append(title, row);
+  const swatches = PALETTE.map(c => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', title: c });
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', c);
+    const dot = document.createElement('i');
+    dot.style.background = c;
+    b.append(dot);
+    b.addEventListener('click', () => {
+      try { localStorage.setItem(COLOR_KEY, c); } catch {}
+      paintSwatch();
+      closePop();
+    });
+    row.append(b);
+    return b;
+  });
+  function openPop() {
+    const c = color();
+    for (const b of swatches) b.setAttribute('aria-checked', String(b.title === c));
+    pop.hidden = false;
+    swatchBtn.setAttribute('aria-expanded', 'true');
+    const s = swatchBtn.getBoundingClientRect(), d = dbar.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, s.left + s.width / 2 - w / 2))}px`;
+    pop.style.top = `${Math.max(8, d.top - pop.offsetHeight - 8)}px`;
+    (swatches.find(b => b.title === c) || swatches[0]).focus({ preventScroll: true });
+  }
+  function closePop() {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    swatchBtn.setAttribute('aria-expanded', 'false');
+  }
+  addEventListener('pointerdown', e => {
+    if (!pop.hidden && !pop.contains(e.target) && !swatchBtn.contains(e.target)) closePop();
+  }, true);
+
+  // The hint under the toolbar, out of the way of a notice there.
+  hint.innerHTML = '';
+  hint.append(touchScreen ? "Drawing. Your taps don't reach the computer." : "Drawing. Your clicks don't reach the computer.");
+  if (!touchScreen) hint.append(' ', Object.assign(document.createElement('span'), { textContent: 'Esc to stop' }));
+  new MutationObserver(() => hint.classList.toggle('under', !noticeEl.hidden)).observe(noticeEl, { attributes: true, attributeFilter: ['hidden'] });
+
+  // At the bottom of the picture: 44 px above it, or just above Special
+  // Keys while they show.
+  function place() {
+    const below = Math.max(0, innerHeight - (video.offsetTop + video.offsetHeight));
+    const keys = !keyRow.hidden && keyRow.offsetHeight > 0;
+    dbar.style.bottom = `${below + (keys ? 10 : 44)}px`;
+    if (!pop.hidden) openPop();
+  }
+
+  // Draw on or off.
+  function setOn(next) {
+    if (next === on) return;
+    if (next && !offered) return;
+    on = next;
+    if (!on) { finish(); closePop(); }
+    else { letMouseGo(); if (!bar.hidden) closeBar(); }
+    document.body.classList.toggle('drawing', on);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = on ? 'Stop Drawing' : 'Draw';
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = svg(on ? 'scribble-fill' : 'scribble');
+    dbar.hidden = !on;
+    hint.hidden = !on;
+    hint.classList.toggle('under', !noticeEl.hidden);
+    if (on) place();
+  }
+  btn.innerHTML = svg('scribble');
+  btn.addEventListener('click', () => setOn(!on));
+
+  // What this page draws: sent, and onto its own board at once.
+  function say(msg) {
+    const t = now();
+    send(`D ${JSON.stringify(msg)}`);
+    applyDraw(mine, msg, 'me', t);
+    if (msg.s == null) applyDraw(board, msg, 'me', t);
+    else if (msg.e) {
+      applyDraw(board, { ...msg, p: isShape(msg.t) ? msg.p : [] }, 'me', t);
+      // The picture shows it by now.
+      if (inPicture) setTimeout(() => { board.strokes = board.strokes.filter(s => !(s.from === 'me' && s.id === msg.s)); repaint(); }, 400);
+    }
+    repaint();
+  }
+  function flush() {
+    if (!stroke) return;
+    const m = takeBatch(stroke);
+    if (m) { strokeSent = true; say(m); }
+  }
+  function begin(e) {
+    const p = spot(e);
+    if (!p) return;
+    const [x, y] = p.split(' ').map(Number);
+    stroke = startStroke(nextId++, tool, color());
+    strokePointer = e.pointerId;
+    strokeSent = false;
+    point(x, y);
+    flush();
+    clearInterval(batchTimer);
+    batchTimer = setInterval(flush, BATCH_MS);
+  }
+  // A point, onto the board at once (sent with the next batch).
+  function point(x, y) {
+    const was = stroke.last;
+    addPoint(stroke, x, y);
+    const st = stroke, q = stroke.last;
+    if (!q || (was && was[0] === q[0] && was[1] === q[1] && !isShape(st.tool))) return;
+    applyDraw(board, { s: st.id, t: st.tool, c: st.color, w: st.width, p: isShape(st.tool) ? [...st.first, ...q] : q }, 'me', now());
+    repaint();
+  }
+  function finish() {
+    clearInterval(batchTimer);
+    if (!stroke) return;
+    endStroke(stroke);
+    flush();
+    stroke = null;
+    strokePointer = null;
+  }
+  // A second finger: the stroke the first began isn't one.
+  function drop() {
+    clearInterval(batchTimer);
+    if (!stroke) return;
+    const id = stroke.id;
+    stroke = null;
+    strokePointer = null;
+    if (strokeSent) say({ undo: id });
+    else { applyDraw(board, { undo: id }, 'me', now()); repaint(); }
+  }
+
+  // The layer: painted when something changes, and each frame only while
+  // something fades.
+  function repaint() { if (!frame) frame = requestAnimationFrame(paint); }
+  drawRepaint = () => { repaint(); if (on) place(); };
+  function paint() {
+    frame = 0;
+    clearTimeout(wake);
+    const t = now();
+    prune(board, t);
+    prune(mine, t);
+    const dpr = window.devicePixelRatio || 1;
+    const W = layer.clientWidth || innerWidth, H = layer.clientHeight || innerHeight;
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (layer.width !== pw || layer.height !== ph) { layer.width = pw; layer.height = ph; }
+    const g = layer.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, pw, ph);
+    const r = pictureRect();
+    if (r && board.strokes.length) {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Not under Special Keys or the keyboard: only over the picture's box.
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, W, video.offsetTop + video.offsetHeight);
+      g.clip();
+      paintBoard(g, board, t, r);
+      g.restore();
+    }
+    const next = nextChange(board, t);
+    if (next == null) return;
+    if (next - t <= 20) frame = requestAnimationFrame(paint);
+    else wake = setTimeout(repaint, next - t);
+  }
+  addEventListener('resize', () => drawRepaint());
+  video.addEventListener('resize', () => drawRepaint());
+
+  // Input in Draw: nothing reaches the computer. The primary button, a pen
+  // or one finger draws; two fingers still zoom and move the view.
+  const fingers = new Map();
+  let pinch = null;
+  const two = () => { const [a, b] = [...fingers.values()]; return { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  function down(e) {
+    e.preventDefault();
+    closePop();
+    if (!bar.hidden) closeBar();
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { video.setPointerCapture(e.pointerId); } catch {}
+      if (fingers.size === 1 && !pinch) begin(e);
+      else if (fingers.size === 2) { drop(); pinch = two(); }
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (stroke) return;
+    try { video.setPointerCapture(e.pointerId); } catch {}
+    begin(e);
+  }
+  function move(e) {
+    if (e.pointerType === 'touch' && fingers.has(e.pointerId)) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && fingers.size >= 2) {
+        const nowAt = two();
+        if (pinch.d > 0 && nowAt.d > 0) zoomAt(nowAt.d / pinch.d, nowAt.c);
+        panBy({ x: nowAt.c.x - pinch.c.x, y: nowAt.c.y - pinch.c.y });
+        pinch = nowAt;
+        return;
+      }
+    }
+    if (!stroke || e.pointerId !== strokePointer) return;
+    for (const ev of e.getCoalescedEvents?.() || [e]) {
+      const p = spot(ev);
+      if (p) { const [x, y] = p.split(' ').map(Number); point(x, y); }
+    }
+  }
+  function up(e) {
+    if (e.pointerType === 'touch') {
+      fingers.delete(e.pointerId);
+      // Zooming lasts until every finger is up.
+      if (!fingers.size) pinch = null;
+    }
+    if (stroke && e.pointerId === strokePointer) {
+      if (e.type === 'pointerup') { const p = spot(e); if (p) { const [x, y] = p.split(' ').map(Number); point(x, y); } }
+      finish();
+    }
+  }
+  const handlers = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up };
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'contextmenu', 'click', 'dblclick', 'auxclick']) {
+    addEventListener(type, e => {
+      if (!on || e.target !== video) return;
+      e.stopImmediatePropagation();
+      if (handlers[type]) handlers[type](e);
+      else e.preventDefault();
+    }, { capture: true, passive: false });
+  }
+
+  // D turns it on and off while keys stay here (watching only); Esc leaves.
+  const swallowed = new Set();
+  addEventListener('keydown', e => {
+    if (!offered || e.ctrlKey || e.altKey || e.metaKey || cardUp()) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('input, textarea, select, [contenteditable], #chatPanel, #files, #auth')) return;
+    if (e.key === 'Escape' && on) {
+      if (menus().some(m => !m.hidden)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      swallowed.add(e.code);
+      if (!pop.hidden) { closePop(); swatchBtn.focus({ preventScroll: true }); } else setOn(false);
+      return;
+    }
+    if (e.code === 'KeyD' && !e.shiftKey && (viewOnly || limits.has('control'))) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      swallowed.add(e.code);
+      if (!e.repeat) setOn(!on);
+    }
+  }, true);
+  addEventListener('keyup', e => { if (swallowed.delete(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+  return {
+    // What the computer is: Draw is offered where it can show strokes. A
+    // new connection starts a new board (and says Keep again).
+    about(a, c, own) {
+      offered = !!a.draws;
+      inPicture = !!a.draws_in_picture;
+      btn.hidden = !offered;
+      if (!offered) setOn(false);
+      if (c !== lastConn) {
+        lastConn = c;
+        finish();
+        board = newBoard();
+        mine = newBoard();
+        if (keep) {
+          for (const b of [board, mine]) applyDraw(b, { keep: true }, 'me', now());
+          if (offered) own(`D ${JSON.stringify({ keep: true })}`);
+        }
+      }
+      if (inPicture) board.strokes = board.strokes.filter(s => s.from === 'me');
+      repaint();
+    },
+    // Another viewer's drawing ("D" with "from" and "name").
+    heard(json) {
+      if (inPicture) return;
+      let m;
+      try { m = JSON.parse(json); } catch { return; }
+      if (!m || typeof m !== 'object' || typeof m.from !== 'string') return;
+      applyDraw(board, m, `o:${m.from}`, now());
+      repaint();
+    },
+    // For a look from outside (tests): the board and the state.
+    get state() { return { on, offered, inPicture, tool, keep, color: color(), name: myName, board, mine }; },
+    setOn,
+  };
+}
+
 // Files on their way, and stopping them all (wireFiles sets both; Disconnect
 // asks with them). Declared before wireFiles runs.
 let filesGoing = () => false, stopFiles = () => {};
@@ -5447,6 +6172,8 @@ const sendMove = (p, reliable = false) => {
 };
 const chat = wireChat();
 const files = wireFiles();
+// Draw (wireDraw).
+const draw = wireDraw();
 // View Only holds the pointer and keys back.
 wireInput(m => { if (!viewOnly) send(m); }, () => conn?.dc.bufferedAmount ?? 0, files);
 // Only watching a phone: a click or tap points there (a ring on the phone
@@ -6056,6 +6783,8 @@ async function open(ready, bridge = useBridge) {
       else if (line === 'v' || line.startsWith('v ')) virtualSaid(line);
       // A chat message from whoever's at the computer, or one of ours there.
       else if (line.startsWith('c ')) chat.heard(line);
+      // Another viewer's drawing.
+      else if (line.startsWith('D ')) draw.heard(line.slice(2));
       // The monitors: "M x y w h;x y w h".
       else if (line.startsWith('M ')) setScreens(line.slice(2).split(';').filter(Boolean), send);
       else if (line.startsWith('q ')) {
@@ -6096,6 +6825,7 @@ async function open(ready, bridge = useBridge) {
         watchPointer();
         showMonitorsBtn();
         chat.show(!!about.chat, !!about.chat_live);
+        draw.about(about, c, own);
         if (about.files) files.attach(pc);
         if (about.moves && !c.moves) c.moves = pc.createDataChannel('moves', { ordered: false, maxRetransmits: 0 });
       }
