@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **Updated lettre, which sends the server's email, to 0.11.26,** which fixes five advisories (RUSTSEC-2026-0665 to 0669), among them line breaks in an address or header reaching the mail server as commands or headers of their own.
+
 ### Added
 
 - **Restart and Reconnect: Restart keeps you in the session and brings you back by itself.** Restart from a session (Power in More, the app or the browser viewer) no longer closes it: it waits on a **Restarting** page with a turning ring, the time so far and three steps (Shutting down, Starting up, Connecting again), with **Stop Waiting**, and connects again by itself once the computer is back, to the sign-in screen when nobody has signed in yet. Every session that was on the computer does the same, not only the one that asked: one that drops because the computer is restarting from another device or its card shows the same page. The agent now tells the server which start of the computer it's on, so the old start still going down is never taken for the new one. It waits up to 5 minutes, then says the computer hasn't come back, with Reconnect. A computer's card and page in the app and the web console show the restart as it goes ("Restarting: Starting up"), then "Desk is back." with Connect. Linux restarts and reconnects the same way with the agent installed as the system service.
