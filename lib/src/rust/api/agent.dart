@@ -232,6 +232,15 @@ void agentChatTyping({
   typing: typing,
 );
 
+/// Drawing on the computer's screen in Draw: a stroke's batch, an undo, a
+/// clear or Keep, as the JSON object the agent takes ("D", see
+/// lib/features/draw/draw_logic.dart). Taken while only watching too.
+void agentDraw({required PlatformInt64 textureId, required String json}) =>
+    RustLib.instance.api.crateApiAgentAgentDraw(
+      textureId: textureId,
+      json: json,
+    );
+
 /// A soft two-note chime for a chat message, through this device's sound
 /// output (nothing where there's none).
 Future<void> chatChime() => RustLib.instance.api.crateApiAgentChatChime();

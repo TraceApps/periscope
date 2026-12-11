@@ -353,6 +353,11 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentChatTyping({required bool typing}) =
       BridgeEvent_AgentChatTyping;
 
+  /// Another viewer's drawing on the agent's computer: the "D" message's
+  /// JSON, with "from" and "name" (see lib/features/draw/draw_logic.dart).
+  const factory BridgeEvent.agentDraw({required String json}) =
+      BridgeEvent_AgentDraw;
+
   /// The remote's microphone channel is taking audio (it asked for the
   /// microphone and a program there is listening), or stopped.
   const factory BridgeEvent.microphone({required bool open}) =
