@@ -1981,9 +1981,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final watch = _restartWatch;
     if (watch == null) return;
     _restartWatch = null;
+    // Often called from its own listener: disposed after that round.
     watch
       ..removeListener(_restartMoved)
-      ..dispose();
+      ..stop();
+    scheduleMicrotask(watch.dispose);
     if (mounted) setState(() {});
   }
 

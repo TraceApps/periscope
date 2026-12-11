@@ -341,6 +341,9 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
   void dispose() {
     _server?.unwatch();
     _recheckEvery?.cancel();
+    for (final w in _restartWatches) {
+      w.dispose();
+    }
     WidgetsBinding.instance.removeObserver(this);
     if (commandComputers == _commandEntries) commandComputers = null;
     HostRequests.instance.removeListener(_onHostRequests);
@@ -696,17 +699,24 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// Restarts being watched from here, stopped with the page.
+  final _restartWatches = <RestartWatch>{};
+
   /// Restarted from its card: "{host} is back." with Connect once it's
   /// up again, or that it hasn't come back (restart_wait.dart).
   void _watchRestart(PeriscopeServer server, int id, Host host) {
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     final watch = RestartWatch(server, id);
+    _restartWatches.add(watch);
     void moved() {
       if (!watch.back && !watch.late) return;
+      // Disposed after this round of listeners, never inside it.
       watch
         ..removeListener(moved)
-        ..dispose();
+        ..stop();
+      _restartWatches.remove(watch);
+      scheduleMicrotask(watch.dispose);
       if (!mounted) return;
       unawaited(server.refresh());
       messenger.hideCurrentSnackBar();
