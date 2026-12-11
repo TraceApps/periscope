@@ -46,7 +46,7 @@ foldables and tablets as much as for a desk.
 **A self-hosted remote access platform**, for when a computer is behind
 someone else's router, or you want more than a protocol gives you:
 
-- **Periscope Agent** runs on the computer (Linux and Windows; macOS next). It
+- **Periscope Agent** runs on the computer (Linux and Windows). It
   streams the screen with the graphics card's own H.264 encoder, at up to
   the monitor's refresh rate, with sound, clipboard (text, pictures and
   files), file transfer and every monitor.
@@ -83,7 +83,6 @@ December 2026; check them before you choose):
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** fleets of computers.
 
 ### How it fits together
 
@@ -167,6 +166,7 @@ the agent and server are newer, working daily, and changing fast.
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
 | VNC | Working (Tight with JPEG by quality, ZRLE, CopyRect, Raw) |
 | VNC sign-in with a Mac's own account (Apple Remote Desktop auth) | Written; tested against a simulated Mac only |
+| Encrypted VNC (TLS, RealVNC's RSA-AES) and UltraVNC's Windows sign-in (MS-Logon II) | Working |
 | RDP | Working (EGFX: RemoteFX Progressive, H.264 AVC420, planar, ClearCodec; keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Remote pointer shapes (VNC and RDP) | Working |
@@ -175,13 +175,17 @@ the agent and server are newer, working daily, and changing fast.
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 | Sessions kept alive in the background (Android) | Working, with a notification and Disconnect All |
+| Picture-in-picture (Android, and a small window on Linux and Windows) | Working |
+| View Only, Recent Hosts, and `ssh://`, `vnc://` and `rdp://` links | Working |
+| Hardware video decoding on Android (H.264 from a remote desktop, checked against the app's own decoder first) | Working |
 | App lock: PIN (Argon2id) and fingerprint or face | Working |
 | Encrypted backup and restore (Argon2id, XChaCha20-Poly1305) | Working |
+| Synced Connections: hosts, keys and snippets kept on a Periscope Server, locked with a sync passphrase it never sees, merged host by host between devices | Working |
 | Import from .rdp files, Remmina and aRDP; open .rdp files on Android | Working |
 | Quick Connect from the search bar | Working |
 | Remote keyboard layouts (11), AltGr | Working over RDP |
 | Automatic MAC address lookup for Wake-on-LAN | Working: Windows (NetBIOS), Avahi, an SSH relay, or a desktop's ARP table |
-| Launcher shortcuts and a Wake-on-LAN Quick Settings tile (Android) | Working |
+| Launcher shortcuts, a home screen widget and a Wake-on-LAN Quick Settings tile (Android) | Working |
 | SSH snippets and a terminal key bar | Working |
 | RDP folder sharing | Written; Android and Linux (not Windows yet); untested against Windows |
 | RDP microphone | Written; untested against Windows |
@@ -204,8 +208,10 @@ the agent and server are newer, working daily, and changing fast.
 | Quality that follows the network (bitrate, frame rate, then size) | Working, tested on a narrowed relay |
 | Connection quality shown (green, amber, red) with round trip and path | Working |
 | Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
+| Connecting where only web traffic gets through (UDP blocked, or the server behind a Cloudflare Tunnel): through the server over HTTPS | Working; the server can see that session, and the viewer says so |
 | Ways in: pairing with a typed code, allow once, password, one-time code, ask every time (Allow, Allow 10 Min, View Only or Deny at the computer) | Working; the Windows question tried on Windows 11 (VM) |
 | Tray icon and a settings page on the computer | Working |
+| Connection Notices at the computer when someone connects and leaves | Working |
 | Uninstall from the computer, or by an admin from the server | Working |
 | Server in Docker: accounts, roles, invites, password policy, a health check | Working |
 | Signed-In Devices (End, End All Others), and `periscope-server reset-password` for a locked-out admin | New |
@@ -215,6 +221,8 @@ the agent and server are newer, working daily, and changing fast.
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link or QR code, nothing left installed | Working |
+| Share links: watch one computer for 15 minutes to 7 days, optionally a number of opens, asked at the computer first | Working |
+| Sessions (who is connected where, with End Session) and Server Overview (what's worth checking) | Working |
 | Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
 | Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; tried on Windows 11 (VM); unsigned |
 | Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
@@ -222,9 +230,10 @@ the agent and server are newer, working daily, and changing fast.
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
 | Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Windows built, not yet tried on a PC |
 | Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not yet tried on a PC |
-| Activity log | Working |
+| Activity log, with undo for what changed | Working |
 | Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | New |
 | Web console: SSH terminals and RDP/VNC desktops in the browser (an admin turns it on), with the app's terminal settings, Trusted Servers and Files at the shell's folder | Working |
+| Web console: Wake-on-LAN and Wake Routers, Ctrl+K command bar, installs as an app from the browser | Working |
 | The web console learns what a host runs and its MAC over SSH, as the app does | New; tested against OpenSSH |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
@@ -233,19 +242,18 @@ the agent and server are newer, working daily, and changing fast.
 | Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |
 | Game Mode: smooth motion and the least delay first | Working |
-| Chat between the viewer and whoever's at the computer | Working |
+| Chat between the viewer and whoever's at the computer (Sent, Seen and typing; a card at the computer, a notification when Periscope isn't in front) | Working |
 | H.265 (HEVC) where both ends support it | Working |
 | Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not yet tried on a PC |
 | Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off for now |
 | Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
-| Fleets | Planned |
 
 ---
 
 ## Apps
 
 - **Android.** Signed APK on the [Releases page](https://github.com/traceapps/periscope/releases/latest), Android 8.0 and up. It updates itself.
-- **Linux.** An AppImage on the Releases page (x86_64 and aarch64). It updates itself.
+- **Linux.** An AppImage on the Releases page (x86_64 and aarch64), for Linux with glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40 and newer). It updates itself.
 - **Windows.** An installer, or a zip to run without installing, on the Releases page. It updates itself.
 - **Any browser.** The server's web page is a full client: computers, remote desktops (agent, RDP and VNC), terminals and files, with nothing to install.
 - **macOS and iOS.** Not yet available (see Support).
@@ -304,9 +312,10 @@ The server's settings, all optional but the first two:
 | `PERISCOPE_ALERT_WEBHOOK` | - | Where alerts go: a watched computer offline, failing backups, a filling disk (ntfy, Gotify, Apprise, Discord, Slack). |
 | `PERISCOPE_BACKUP_SCHEDULE` | - | Server backups: `off`, `daily`, `weekly` or `monthly`. |
 | `TZ` | system's (UTC in the container) | The server's time zone, which scheduled backups follow (e.g. `Europe/Berlin`). |
+| `PERISCOPE_WEB_TERMINAL` | - (off) | `on` lets people open SSH terminals and RDP and VNC desktops in the web console (Server > Features > Web Terminal and Remote Desktops). |
 | `PERISCOPE_TRUSTED_PROXIES` | - (one proxy) | How many reverse proxies stand in front, so sign-in limits and Activity see real addresses: `2` for a tunnel in front of a proxy, `0` for none. |
 
-Env values take priority over the web page's Server settings and lock them there. The full list, with every option, is in [Settings from the environment](docs/server.md#settings-from-the-environment).
+Environment values take priority over the web page's Server settings and lock them there. The full list, with every option, is in [Settings from the environment](docs/server.md#settings-from-the-environment).
 
 ---
 
@@ -327,7 +336,7 @@ The database migrates on start. Agents update from the server (**Deploy**, **Upd
 
 ## Tech stack
 
-Flutter app (Android, Linux, Windows) · Rust for the protocols (IronRDP, vnc-rs, str0m WebRTC) bridged with flutter_rust_bridge · Periscope Agent in Rust (PipeWire, VA-API, DXGI, NVENC/AMF/Media Foundation) · Periscope Server in Rust (axum, SQLite) with a Svelte 5 web console built in · Docker via GitHub Container Registry.
+The app is Flutter (Android, Linux, Windows), with Rust for the protocols (IronRDP, vnc-rs, str0m for WebRTC) bridged by flutter_rust_bridge, and SSH in Dart (dartssh2). Periscope Agent is Rust (PipeWire, VA-API, DXGI, NVENC, AMF, Media Foundation). Periscope Server is Rust (axum, SQLite, russh for the web terminal) with a Svelte 5 web console built in, published as a Docker image on GitHub Container Registry.
 
 ---
 
