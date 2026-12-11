@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Draw on the computer's screen to show what you mean,** from the app and the browser viewer (so the web console too): **Draw** on the session's toolbar (before Chat; in More on a phone, or the D key while only watching) gives a bar with **Laser** (a dot with a trail that fades in under a second), **Pen**, **Highlighter**, **Arrow** and **Box**, your color (from your name, the same everywhere, or one of six you pick), **Undo**, **Clear** and **Keep**. Strokes fade 4 seconds after you finish them unless Keep is on. While drawing, clicks, taps, moves and the wheel don't reach the computer; two fingers still zoom and move the picture, and Esc leaves Draw. It works while you only watch and for a share link's guest. At the computer the strokes show over everything on a see-through layer that never takes a click or the keyboard, with "(name) is drawing" at the top center: on Windows from the service (over the sign-in screen and UAC's prompts too, and left out of screenshots and recordings on Windows 10 version 2004 and later), on X11 (solid strokes without a compositor), on KDE Plasma and other Wayland desktops with an overlay layer, and on GNOME through Xwayland. Get Help works the same: on a Windows computer being helped, on an Android phone over other apps once **Display Over Other Apps** is allowed, and with the browser's Share My Screen on the help page itself (a browser can't draw over other windows). A Linux agent installed as the system service with nobody signed in on Wayland has no desktop to draw on, so Draw isn't offered there.
+
 ## [1.0.0-dev17] - 2026-12-11
 
 ### Security

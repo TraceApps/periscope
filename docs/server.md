@@ -1233,7 +1233,9 @@ optionally a number of opens; an open is one visit to the link, however its
 viewer ends up connecting, and it covers reconnecting for ten minutes;
 the computer takes one viewer at a time, so a visit's key passed on only
 swaps who watches). They get a watch-only viewer with the computer's sound: no pointer,
-keyboard, files, clipboard or chat, and its bar says whose computer it is and how
+keyboard, files, clipboard or chat, though they can **Draw** to point
+things out (as "Guest", see [Drawing on the screen](input.md#drawing-on-the-screen)),
+and its bar says whose computer it is and how
 long is left ("Shared by Alex · 30 min left"), with **Leave**. The computer's
 list of links reads the same in the app and the web console ("until 7:44 PM,
 3 opens left, made by Jay"), and turning one off says so. A link stays in

@@ -343,7 +343,9 @@ In a session:
 - **View Only:** you watch without your mouse, keyboard, files or
   clipboard reaching the computer. Its pointer is drawn where it is and as
   it looks, so you can follow the person there, and your own mouse is a
-  plain arrow (turning it on lets a captured mouse go). The same in the
+  plain arrow (turning it on lets a captured mouse go). **Draw** still
+  works, to point things out (see
+  [Drawing on the screen](input.md#drawing-on-the-screen)). The same in the
   browser viewer.
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
@@ -380,6 +382,11 @@ In a session:
 - **Game Mode** (the session menu) puts smooth motion and the least delay
   first, for games; see [In a Browser](browser.md#games). It's
   remembered for each computer.
+- **Draw** (the toolbar, before Chat; in More on a phone) puts a laser,
+  pen, highlighter, arrows and boxes over the computer's screen to show
+  the person there what you mean, in control or only watching; see
+  [Drawing on the screen](input.md#drawing-on-the-screen), and
+  [At the computer](#at-the-computer) for their side.
 - **Chat** (the toolbar) talks to whoever's at the computer; see
   [At the computer](#at-the-computer) for their side.
 - **Sound** plays unless you mute it (the session menu, or **Settings >
@@ -485,6 +492,24 @@ messages: a burst says how many ("3 new messages") with the latest line.
 A help session's agent shows messages in its terminal window and takes a
 reply typed there: a line typed before the helper connects waits and goes
 when they do, and each line says **Sent** once their device has it.
+
+When someone connected uses **Draw** (see
+[Drawing on the screen](input.md#drawing-on-the-screen)), their strokes show
+over everything on the monitor they're looking at: a laser dot with a short
+fading trail, pen, highlighter, arrows and boxes in their color, with a small
+"(name) is drawing" pill at the top center while they draw. It's a
+see-through layer that never takes a click or the keyboard, so you keep
+working underneath while they point; it's there only while something is
+drawn, and strokes fade a few seconds after they're drawn unless they turn
+**Keep** on. Their strokes go when they disconnect.
+
+The layer is made on Windows (by the service's worker, so it's over the
+sign-in screen and UAC's prompts too; Windows 10 version 2004 and later
+leave it out of screenshots and recordings), on X11 (see-through with a
+compositor; without one, strokes show solid), on KDE Plasma and other
+Wayland desktops with an overlay layer, and on GNOME through Xwayland. With
+the agent installed as the system service on Linux and nobody signed in
+there's no desktop to draw on, and viewers aren't offered Draw.
 
 When someone starts sending files to the computer or downloading them from
 it, a notification says so ("Jay is sending report.pdf to this computer."):

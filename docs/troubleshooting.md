@@ -96,6 +96,22 @@ then **Get Logs** and open the session it happened in. The log says what reached
 seconds: how much input, and where the pointer went) and how the picture
 and the network were doing.
 
+**There's no Draw on the session's toolbar.** The computer can't show
+strokes right now, so it isn't offered: an agent from before Draw (update it:
+**Deploy > Update All**), or a Linux agent installed as the system service
+with nobody signed in on a Wayland desktop (the sign-in screen has no
+desktop the agent can draw on; once someone signs in and the agent runs in
+their session, Draw is there). If the agent's log says "no layer at the
+computer", the desktop refused its see-through window (no X server, or a
+Wayland desktop with neither an overlay layer nor Xwayland); its reason is
+on that line.
+
+**Strokes on a Linux computer are solid and don't fade.** The X11 desktop has
+no compositor, so no window can be see-through: the agent cuts its window to
+the strokes' shape instead, and a stroke shows in full until it's gone.
+Turn the desktop's compositor on (most desktops have one) for see-through,
+fading strokes.
+
 **The tray icon is blank.** Older agents drew a dark icon that disappears on
 a dark panel; update the agent (on the server, **Deploy > Update All**).
 
@@ -205,6 +221,14 @@ the agent (or the computer) once, so it connects, then update it (on the
 server, **Deploy > Update All**).
 
 ## The app
+
+**The helper's drawing doesn't show on an Android phone being helped.**
+Drawing over other apps needs **Display Over Other Apps** for Periscope (the
+app asks with **Allow Display Over Other Apps** when the helper connects; or
+in Settings > Apps > Periscope). On Android 13 and later a sideloaded app's
+setting may be restricted: open Periscope in Settings > Apps, tap the menu and
+choose **Allow restricted settings** first. With remote control on, the
+strokes show without it.
 
 **Saving a host asks "Save Without the Password?"** (Linux). There's no
 system keychain to keep it in: desktops such as i3, sway or Hyprland may run
@@ -326,6 +350,12 @@ browsers ask much the same); when it opens, Windows may show **Windows
 protected your PC**: **More info**, then **Run anyway**. If their computer's
 settings don't allow that (a work PC, say), they can still share their
 screen from the browser for you to watch.
+
+**The helper's drawing shows only in the Share My Screen page.** A browser
+page can't draw over other windows, so when you share your screen from the
+browser, what the helper draws shows on the help page itself (it says so),
+not over the window you're showing. Periscope Help (or the Periscope app on
+Android) shows it over everything.
 
 **Periscope Help's question doesn't show.** On a computer that's just been
 set up, Windows' own "You're almost done setting up your PC" screen covers

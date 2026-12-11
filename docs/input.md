@@ -139,10 +139,19 @@ while you only watch too.
   draw.
 
 The person at the computer sees the strokes over everything, with a small
-"(name) is drawing" at the top, and their clicks go through to what's
-under them. On a Linux computer and a phone the strokes are in the picture
-you see too; on Windows they aren't in its screenshots or recordings, and
-each viewer draws them. Other viewers' strokes show in their colors.
+"(name) is drawing" at the top center, and their clicks go through to
+what's under them; nothing there takes the keyboard. On a Linux computer
+and a phone being helped the strokes are in the picture you see too. On
+Windows 10 (version 2004 and later) and Windows 11 they're left out of the
+computer's screenshots, recordings and Periscope's own picture, so your
+view draws your strokes itself. On Windows they're shown over the sign-in
+screen and UAC's prompts too, with the agent installed as the service.
+
+On Linux the strokes show on X11 and on Wayland desktops with KDE Plasma,
+GNOME and others that offer an overlay (or through Xwayland). An agent
+installed as the system service with nobody signed in (the sign-in screen
+on Wayland) has no desktop to draw on, so Draw isn't offered then; see
+[Troubleshooting](troubleshooting.md#periscope-agent).
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.

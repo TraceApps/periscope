@@ -147,8 +147,8 @@ too, and for a share link's guest.
   once; on a touch screen one finger draws and two fingers still zoom and
   move the picture. On a phone Draw is in **More**, and **Stop Drawing**
   is on the bar while you draw.
-- Other viewers' strokes show in their colors. Leaving Draw keeps what's
-  drawn (it fades as usual); a reconnect starts clean.
+- Leaving Draw keeps what's drawn (it fades as usual); disconnecting takes
+  your strokes off the computer's screen, and a reconnect starts clean.
 
 ## Chat
 
