@@ -3596,7 +3596,8 @@ async function openPower() {
       actions(button('Close', 'primary', close)));
     return;
   }
-  const wakes = !!d?.macs?.length;
+  // Wakeable: the server knows its MAC (as the app and the web console say).
+  const wakes = !!d?.macs?.length || d?.can_wake === true;
   // Restart from here: this session waits for it and comes back.
   const body = { sleep: wakes ? 'Saves power until you wake it from Periscope.' : 'Set up Wake-on-LAN first if you want to wake it from here.',
     restart: 'You stay connected.', restart_normally: 'Leaves Safe Mode.', restart_safe: 'With networking, once.',

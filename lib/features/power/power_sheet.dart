@@ -378,8 +378,13 @@ class _PowerSheetState extends State<_PowerSheet> {
                 stacked: across,
                 normally: normally,
                 subtitle: switch (a) {
+                  // Wakeable: its own MAC here, or the server knows one.
                   PowerAction.sleep =>
-                    host.canWake ? l.powerSleepBody : l.powerSleepNoWakeBody,
+                    host.canWake ||
+                            (device?.canWake ?? false) ||
+                            (device?.macs.isNotEmpty ?? false)
+                        ? l.powerSleepBody
+                        : l.powerSleepNoWakeBody,
                   PowerAction.restart when normally =>
                     l.powerRestartNormallyBody,
                   // Through the agent from a session, the session waits.

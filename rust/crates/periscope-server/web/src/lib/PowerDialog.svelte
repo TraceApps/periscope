@@ -256,7 +256,7 @@
     {#if stage === 'pick'}
       {#if viaAgent}
         <p class="muted via">{t('powerThroughAgent')}</p>
-        <PowerTiles {actions} mac={!!host?.options?.mac} onPick={pick} />
+        <PowerTiles {actions} mac={!!host?.options?.mac || !!device?.can_wake || !!device?.macs?.length} onPick={pick} />
         {#if agent === 'restart'}
           <p class="muted closes"><Icon name="warning" size={16} />{t('powerAgentOldRestart', { host: label })}</p>
         {:else if device.runs_as !== 'service'}
@@ -280,7 +280,7 @@
         <div class="notice"><div class="line"><Icon name="prohibit" size={20} /><span>{t('powerUnsupported')}</span></div></div>
       {:else}
         <p class="muted via">{route.id === host.id ? t('powerOverSsh') : t('powerThrough', { host: route.label })}</p>
-        <PowerTiles {actions} mac={!!host?.options?.mac} onPick={pick} />
+        <PowerTiles {actions} mac={!!host?.options?.mac || !!device?.can_wake || !!device?.macs?.length} onPick={pick} />
         <p class="muted closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
       {/if}
     {:else if stage === 'confirm'}
