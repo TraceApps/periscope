@@ -3933,6 +3933,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_lockOnDisconnect = <Option<bool>>::sse_decode(deserializer);
                 let mut var_limits = <Vec<String>>::sse_decode(deserializer);
                 let mut var_points = <bool>::sse_decode(deserializer);
+                let mut var_draws = <bool>::sse_decode(deserializer);
+                let mut var_drawsInPicture = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentAbout {
                     os_id: var_osId,
                     os_name: var_osName,
@@ -3954,6 +3956,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     lock_on_disconnect: var_lockOnDisconnect,
                     limits: var_limits,
                     points: var_points,
+                    draws: var_draws,
+                    draws_in_picture: var_drawsInPicture,
                 };
             }
             _ => {
@@ -5170,6 +5174,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 lock_on_disconnect,
                 limits,
                 points,
+                draws,
+                draws_in_picture,
             } => [
                 45.into_dart(),
                 os_id.into_into_dart().into_dart(),
@@ -5192,6 +5198,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 lock_on_disconnect.into_into_dart().into_dart(),
                 limits.into_into_dart().into_dart(),
                 points.into_into_dart().into_dart(),
+                draws.into_into_dart().into_dart(),
+                draws_in_picture.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -6039,6 +6047,8 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 lock_on_disconnect,
                 limits,
                 points,
+                draws,
+                draws_in_picture,
             } => {
                 <i32>::sse_encode(45, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
@@ -6061,6 +6071,8 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<bool>>::sse_encode(lock_on_disconnect, serializer);
                 <Vec<String>>::sse_encode(limits, serializer);
                 <bool>::sse_encode(points, serializer);
+                <bool>::sse_encode(draws, serializer);
+                <bool>::sse_encode(draws_in_picture, serializer);
             }
             _ => {
                 unimplemented!("");

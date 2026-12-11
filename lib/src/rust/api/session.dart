@@ -429,6 +429,13 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// It shows where a viewer that may only watch points (a browser
     /// being helped; a phone says so by its id).
     required bool points,
+
+    /// A viewer's drawing shows there (Draw is offered).
+    required bool draws,
+
+    /// What's drawn there is in its picture too (else the viewer draws
+    /// its own strokes over the picture).
+    required bool drawsInPicture,
   }) = BridgeEvent_AgentAbout;
 }
 

@@ -436,6 +436,11 @@ pub enum BridgeEvent {
         /// It shows where a viewer that may only watch points (a browser
         /// being helped; a phone says so by its id).
         points: bool,
+        /// A viewer's drawing shows there (Draw is offered).
+        draws: bool,
+        /// What's drawn there is in its picture too (else the viewer draws
+        /// its own strokes over the picture).
+        draws_in_picture: bool,
     },
 }
 

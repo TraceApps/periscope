@@ -29,17 +29,8 @@ mixin _SessionDraw on State<_RemoteSession> {
   static bool get _drawTouchScreen => Platform.isAndroid || Platform.isIOS;
 
   /// The computer's About: whether it shows strokes, and whether they're in
-  /// its picture. Read by name, as bindings from before Draw don't carry
-  /// them.
-  static (bool, bool) _aboutDraws(rust.BridgeEvent_AgentAbout about) {
-    try {
-      final dynamic a = about;
-      // ignore: avoid_dynamic_calls
-      return (a.draws == true, a.drawsInPicture == true);
-    } on NoSuchMethodError {
-      return (false, false);
-    }
-  }
+  /// its picture.
+  static (bool, bool) _aboutDraws(rust.BridgeEvent_AgentAbout about) => (about.draws, about.drawsInPicture);
 
   void _drawAbout(rust.BridgeEvent_AgentAbout about) {
     final (draws, inPicture) = _aboutDraws(about);

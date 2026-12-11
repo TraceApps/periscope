@@ -540,6 +540,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             lock_on_disconnect: a.lock_on_disconnect,
             limits: a.limits,
             points: a.points,
+            draws: a.draws,
+            draws_in_picture: a.draws_in_picture,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -646,4 +648,24 @@ fn start(
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether the computer shows a viewer's drawing (and whether it's in
+    /// its picture) reaches the app: without it the app never offers Draw.
+    #[test]
+    fn about_says_whether_drawing_shows() {
+        let about = periscope_stream::wire::About { draws: true, draws_in_picture: false, ..Default::default() };
+        match to_bridge(StreamUpdate::About(about)) {
+            BridgeEvent::AgentAbout { draws, draws_in_picture, .. } => assert!(draws && !draws_in_picture),
+            _ => panic!("not an About"),
+        }
+        match to_bridge(StreamUpdate::About(periscope_stream::wire::About { draws_in_picture: true, ..Default::default() })) {
+            BridgeEvent::AgentAbout { draws, draws_in_picture, .. } => assert!(!draws && draws_in_picture),
+            _ => panic!("not an About"),
+        }
+    }
 }

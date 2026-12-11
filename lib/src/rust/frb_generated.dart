@@ -4049,6 +4049,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           lockOnDisconnect: dco_decode_opt_box_autoadd_bool(raw[18]),
           limits: dco_decode_list_String(raw[19]),
           points: dco_decode_bool(raw[20]),
+          draws: dco_decode_bool(raw[21]),
+          drawsInPicture: dco_decode_bool(raw[22]),
         );
       default:
         throw Exception("unreachable");
@@ -4929,6 +4931,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
         var var_limits = sse_decode_list_String(deserializer);
         var var_points = sse_decode_bool(deserializer);
+        var var_draws = sse_decode_bool(deserializer);
+        var var_drawsInPicture = sse_decode_bool(deserializer);
         return BridgeEvent_AgentAbout(
           osId: var_osId,
           osName: var_osName,
@@ -4950,6 +4954,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           lockOnDisconnect: var_lockOnDisconnect,
           limits: var_limits,
           points: var_points,
+          draws: var_draws,
+          drawsInPicture: var_drawsInPicture,
         );
       default:
         throw UnimplementedError('');
@@ -6006,6 +6012,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         lockOnDisconnect: final lockOnDisconnect,
         limits: final limits,
         points: final points,
+        draws: final draws,
+        drawsInPicture: final drawsInPicture,
       ):
         sse_encode_i_32(45, serializer);
         sse_encode_opt_String(osId, serializer);
@@ -6028,6 +6036,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_box_autoadd_bool(lockOnDisconnect, serializer);
         sse_encode_list_String(limits, serializer);
         sse_encode_bool(points, serializer);
+        sse_encode_bool(draws, serializer);
+        sse_encode_bool(drawsInPicture, serializer);
     }
   }
 
