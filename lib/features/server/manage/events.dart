@@ -406,12 +406,14 @@ EventLine describeEvent(
       return EventLine(PsIcons.plugCharging, switch (s('action')) {
         'sleep' => l.evPowerSleepAsked(who, pc),
         'restart' => l.evPowerRestartAsked(who, pc),
+        'restart_safe' => l.evPowerRestartSafeAsked(who, pc),
         _ => l.evPowerShutDownAsked(who, pc),
       }, warn: true);
     case 'computer_power':
       return EventLine(PsIcons.plugCharging, switch (s('action')) {
         'sleep' => l.evPowerSleep(who, pc),
         'restart' => l.evPowerRestart(who, pc),
+        'restart_safe' => l.evPowerRestartSafe(who, pc),
         _ => l.evPowerShutDown(who, pc),
       }, warn: true);
     case 'computer_power_failed':

@@ -17,6 +17,7 @@ import '../../hosts/model/host_os.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/spinner.dart';
+import '../../power/restart_wait.dart';
 
 /// Where a session is, for everything before the first picture and after
 /// the last.
@@ -27,6 +28,9 @@ enum SessionStage {
   signingIn,
   firstPicture,
   reconnecting,
+  /// Restarted through Power: waiting for the computer's new start, then
+  /// connecting again by itself (restart_wait.dart).
+  restarting,
   live,
   ended,
 }
@@ -52,8 +56,19 @@ class SessionStateOverlay extends StatefulWidget {
     this.backdrop,
     this.dimOver,
     this.os,
+    this.restartPhase,
+    this.restartElapsed = 0,
+    this.restartSafe = false,
+    this.onStopWaiting,
     super.key,
   });
+
+  /// Restarting: where it has got to (the server's phase), the seconds
+  /// since it was asked, whether it's Safe Mode, and Stop Waiting.
+  final String? restartPhase;
+  final int restartElapsed;
+  final bool restartSafe;
+  final VoidCallback? onStopWaiting;
 
   /// The desktop as last seen, drawn softly behind while connecting: the
   /// picture on the host's card, carried into its session.
@@ -152,7 +167,8 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
       _slowTimer?.cancel();
       _slow = false;
       if (widget.stage != SessionStage.live &&
-          widget.stage != SessionStage.ended) {
+          widget.stage != SessionStage.ended &&
+          widget.stage != SessionStage.restarting) {
         _slowTimer = Timer(const Duration(seconds: 8), () {
           if (mounted) setState(() => _slow = true);
         });
@@ -180,6 +196,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     SessionStage.signingIn => l.sessionStageSigningIn,
     SessionStage.firstPicture => l.sessionStageFirstPicture,
     SessionStage.reconnecting => l.sessionStageReconnecting,
+    SessionStage.restarting => l.restartTitle(widget.hostLabel),
     SessionStage.live => '',
     SessionStage.ended => l.sessionStageEnded,
   };
@@ -195,7 +212,11 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     final fade = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Tk.move;
-    if (widget.retrying && !ended) return _retryingView(context, c, t, l);
+    if (widget.retrying &&
+        !ended &&
+        widget.stage != SessionStage.restarting) {
+      return _retryingView(context, c, t, l);
+    }
     // Clipped: a blur paints past its child's edges (about three times its
     // sigma), which put the last picture's colors over the tab bar and the
     // sidebar. The web console's container clips the same way.
@@ -254,6 +275,14 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                     switchOutCurve: Tk.exitReverse,
                     child: ended
                         ? _ended(context, c, t, l)
+                        : widget.stage == SessionStage.restarting
+                        ? RestartingView(
+                            host: widget.hostLabel,
+                            phase: widget.restartPhase,
+                            elapsed: widget.restartElapsed,
+                            safe: widget.restartSafe,
+                            onStop: widget.onStopWaiting ?? widget.onClose,
+                          )
                         : _connecting(context, c, t, l),
                   ),
                 ),
@@ -608,11 +637,15 @@ class SessionToolbar extends StatelessWidget {
     this.focus,
     this.onEscape,
     this.touch = false,
+    this.badge,
     super.key,
   });
 
   final String hostLabel;
   final bool live;
+
+  /// Said beside the name, for as long as it's so (Safe Mode).
+  final Widget? badge;
   final List<Widget> actions;
 
   /// A touch screen's bar: a finger's size.
@@ -732,6 +765,10 @@ class SessionToolbar extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (badge case final b?) ...<Widget>[
+                      const SizedBox(width: Tk.s2),
+                      b,
+                    ],
                     const SizedBox(width: Tk.s2),
                     Container(
                       width: 1,

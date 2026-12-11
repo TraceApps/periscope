@@ -59,6 +59,9 @@ void main() {
   // answering was asked, not known to have done it.
   test('power events say done, or asked when it went without answering', () {
     expect(line('computer_power', {'action': 'sleep'}), 'Jay put WIN-DESKTOP to sleep');
+    expect(line('computer_power', {'action': 'restart_safe'}), 'Jay restarted WIN-DESKTOP in Safe Mode');
+    expect(line('computer_power', {'action': 'restart_safe', 'answered': false}),
+        'Jay asked WIN-DESKTOP to restart in Safe Mode; it went offline before answering');
     expect(line('computer_power', {'action': 'sleep', 'answered': false}),
         'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
     expect(line('computer_power', {'action': 'shutdown', 'answered': false}),

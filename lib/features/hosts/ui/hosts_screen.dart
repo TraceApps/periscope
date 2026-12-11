@@ -48,6 +48,8 @@ import '../../wake/wake_setup.dart';
 import 'host_delete.dart';
 import 'host_editor.dart';
 import '../../power/power_sheet.dart';
+import '../../power/power.dart' show PowerAction;
+import '../../power/restart_wait.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
 import 'host_card.dart';
@@ -692,6 +694,42 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
       Protocol.sftp => SessionKind.files,
       Protocol.rdp || Protocol.vnc || Protocol.agent => SessionKind.desktop,
     });
+  }
+
+  /// Restarted from its card: "{host} is back." with Connect once it's
+  /// up again, or that it hasn't come back (restart_wait.dart).
+  void _watchRestart(PeriscopeServer server, int id, Host host) {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final watch = RestartWatch(server, id);
+    void moved() {
+      if (!watch.back && !watch.late) return;
+      watch
+        ..removeListener(moved)
+        ..dispose();
+      if (!mounted) return;
+      unawaited(server.refresh());
+      messenger.hideCurrentSnackBar();
+      messenger.showPsSnackBar(
+        watch.back
+            ? toastBar(
+                context,
+                l.restartBack(host.label),
+                action: SnackBarAction(
+                  label: l.commonConnect,
+                  onPressed: () => AppScope.of(context).sessions.open(host, SessionKind.desktop),
+                ),
+              )
+            : toastBar(
+                context,
+                l.restartLate(host.label),
+                error: true,
+                duration: const Duration(seconds: 10),
+              ),
+      );
+    }
+
+    watch.addListener(moved);
   }
 
   /// Wakes one of the server's computers, as a saved host is woken: asked
@@ -1846,6 +1884,18 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
         // login at its own address on its network while that can't be
         // asked (showPower finds it; never the server's address).
         final done = await showPower(context, host, device: _device(host));
+        // Restarted through its agent: its card shows the steps, and it's
+        // said once it's back, with Connect.
+        final device = _device(host);
+        final server = scope.server;
+        if (mounted &&
+            device != null &&
+            server != null &&
+            (done == PowerAction.restart || done == PowerAction.restartSafe)) {
+          _watchRestart(server, device.id, host);
+          unawaited(server.refresh());
+          return;
+        }
         // Give it a moment to go, then show where it stands.
         if (done != null && mounted) {
           await Future<void>.delayed(const Duration(seconds: 8));

@@ -11795,4 +11795,103 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get wakeTimedOutFirmwareComputer =>
       'The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the computer\'s firmware and network settings. Check From the Network tells asleep or off from on with its agent not connected.';
+
+  @override
+  String get powerRestartSafe => 'Restart in Safe Mode';
+
+  @override
+  String get powerRestartSafeBody => 'With networking, once.';
+
+  @override
+  String get powerRestartStayBody => 'You stay connected.';
+
+  @override
+  String get powerRestartNormally => 'Restart Normally';
+
+  @override
+  String get powerRestartNormallyBody => 'Leaves Safe Mode.';
+
+  @override
+  String powerRestartSafeTitle(String host) {
+    return 'Restart $host in Safe Mode?';
+  }
+
+  @override
+  String get powerRestartSafeConfirm =>
+      'Windows starts with only what it needs, and the next restart is normal again. Sign in with your password: a PIN doesn\'t work in Safe Mode. Wi-Fi may not either, so a wired connection is safest.';
+
+  @override
+  String powerRestartingSafe(String host) {
+    return '$host is restarting in Safe Mode.';
+  }
+
+  @override
+  String powerRestartSafeAsked(String host) {
+    return 'Restart in Safe Mode was asked; $host went offline before answering.';
+  }
+
+  @override
+  String evPowerRestartSafe(String who, String pc) {
+    return '$who restarted $pc in Safe Mode';
+  }
+
+  @override
+  String evPowerRestartSafeAsked(String who, String pc) {
+    return '$who asked $pc to restart in Safe Mode; it went offline before answering';
+  }
+
+  @override
+  String restartTitle(String host) {
+    return 'Restarting $host';
+  }
+
+  @override
+  String restartSafeTitle(String host) {
+    return 'Restarting $host in Safe Mode';
+  }
+
+  @override
+  String get restartBody => 'You\'ll be back in as soon as it\'s up.';
+
+  @override
+  String get restartStepDown => 'Shutting down';
+
+  @override
+  String get restartStepUp => 'Starting up';
+
+  @override
+  String get restartStepConnect => 'Connecting again';
+
+  @override
+  String get restartStopWaiting => 'Stop Waiting';
+
+  @override
+  String restartStopped(String host) {
+    return 'You stopped waiting for $host to restart.';
+  }
+
+  @override
+  String restartLate(String host) {
+    return '$host hasn\'t come back after 5 minutes. It may still be starting, or be stopped before its system has loaded.';
+  }
+
+  @override
+  String restartBack(String host) {
+    return '$host is back.';
+  }
+
+  @override
+  String get restartCard => 'Restarting';
+
+  @override
+  String get powerSessionsWait =>
+      'Sleep and Shut Down close open sessions to it first. After a restart, they come back by themselves.';
+
+  @override
+  String get safeModeChip => 'Safe Mode';
+
+  @override
+  String safeModeTip(String host) {
+    return '$host started in Safe Mode. Restart Normally from Power to leave it.';
+  }
 }

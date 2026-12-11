@@ -21,6 +21,7 @@ import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
 import '../../power/power_sheet.dart';
+import '../../power/restart_wait.dart';
 import '../../sessions/session_manager.dart';
 import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
@@ -100,7 +101,9 @@ class _ComputerScreenState extends State<ComputerScreen>
         c is Map && c['state'] != 'done' && c['state'] != 'failed';
     return (u is Map && u['state'] != 'failed' && d['agent'] == 'behind') ||
         installing(d['controller_support']) ||
-        installing(d['display_support']);
+        installing(d['display_support']) ||
+        // Restarting: each second, so each step shows.
+        restartWaiting((d['restart'] as Map?)?.cast<String, Object?>());
   }
 
   PeriscopeServer get _server => AppScope.of(context).server!;
@@ -565,6 +568,17 @@ class _ComputerScreenState extends State<ComputerScreen>
               children: <Widget>[
                 ?head,
                 ?failed,
+                // Restarted through Power: the steps, then Connect once
+                // it's back (restart_wait.dart; the web's page the same).
+                if ((d['restart'] as Map?)?.cast<String, Object?>()
+                    case final restart?) ...<Widget>[
+                  RestartBanner(
+                    host: d['name'] as String,
+                    restart: restart,
+                    onConnect: () => unawaited(_connect()),
+                  ),
+                  const SizedBox(height: Tk.s4),
+                ],
                 if (wide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import '../../core/settings/settings_store.dart';
 import '../../core/platform/user_agent.dart';
 import '../../l10n/l10n.dart';
+import '../power/restart_wait.dart' show restartWaiting;
 import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
 import '../vault/vault.dart';
@@ -39,6 +40,10 @@ class ServerDevice {
     this.agentVersion,
     this.runsAs,
     this.power = false,
+    this.boot,
+    this.safeMode = false,
+    this.safeBoot = false,
+    this.restart,
     this.update,
     this.lastSeen,
     this.access = 'unattended',
@@ -70,6 +75,10 @@ class ServerDevice {
     agentVersion: j['agent_version'] as String?,
     runsAs: j['runs_as'] as String?,
     power: j['power'] == true,
+    boot: j['boot'] as String?,
+    safeMode: j['safe_mode'] == true,
+    safeBoot: j['safe_boot'] == true,
+    restart: (j['restart'] as Map?)?.cast<String, Object?>(),
     update: (j['update'] as Map?)?.cast<String, Object?>(),
     lastSeen: switch (j['last_seen']) {
       final num t => DateTime.fromMillisecondsSinceEpoch(t.toInt() * 1000),
@@ -145,6 +154,21 @@ class ServerDevice {
   /// Its agent takes Power (Sleep, Restart, Shut Down); false from one too
   /// old to know the request.
   final bool power;
+
+  /// Which start of the computer its agent last said it was on: Restart
+  /// and Reconnect knows a new start by it.
+  final String? boot;
+
+  /// Online, and started in Safe Mode (Windows): sessions say so, and
+  /// Power offers Restart Normally.
+  final bool safeMode;
+
+  /// Its agent takes Restart in Safe Mode (Windows, as the service).
+  final bool safeBoot;
+
+  /// Restarted through Power, until it's back: {phase, elapsed, safe, by}
+  /// as the server words it (restart.rs; restart_wait.dart).
+  final Map<String, Object?>? restart;
 
   /// Where an update of its agent has got to, as the agent said it
   /// ({state, percent, detail}); only while it's behind.
@@ -1575,6 +1599,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get _updateUnderWay =>
       _updating.isNotEmpty ||
+      // A computer restarting: each step on its card as it goes.
+      _devices.any((d) => restartWaiting(d.restart)) ||
       _devices.any(
         (d) =>
             d.agent == 'behind' &&

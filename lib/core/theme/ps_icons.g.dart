@@ -293,6 +293,7 @@ abstract final class PsIcons {
   static const IconData ticket = IconData(0xe490, fontFamily: 'PhosphorRegular');
   static const IconData timer = IconData(0xe492, fontFamily: 'PhosphorRegular');
   static const IconData toggleLeft = IconData(0xe674, fontFamily: 'PhosphorRegular');
+  static const IconData toolbox = IconData(0xeca0, fontFamily: 'PhosphorRegular');
   static const IconData translate = IconData(0xe4a2, fontFamily: 'PhosphorRegular');
   static const IconData trash = IconData(0xe4a6, fontFamily: 'PhosphorRegular');
   static const IconData trayArrowDown = IconData(0xe010, fontFamily: 'PhosphorRegular');

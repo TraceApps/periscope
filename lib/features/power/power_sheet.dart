@@ -18,6 +18,7 @@ import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import '../wake/wake_job.dart' show computerWakeAddress;
 import 'power.dart';
+import 'restart_wait.dart';
 import '../hosts/model/same_machine.dart';
 import '../server/same_computer.dart';
 import '../../core/widgets/toast.dart';
@@ -31,10 +32,14 @@ import '../../core/widgets/dialog_motion.dart';
 /// computer whose agent can't be asked (offline, or too old), over a saved
 /// SSH login for the machine. Returns the action once the machine has
 /// accepted it, or null.
+///
+/// [inSession]: opened from a session to it, which stays open through a
+/// restart (Restart says "You stay connected.").
 Future<PowerAction?> showPower(
   BuildContext context,
   Host host, {
   ServerDevice? device,
+  bool inSession = false,
 }) async {
   // The session this may come from closes along the way, so everything
   // after the panel runs from somewhere that stays.
@@ -89,6 +94,7 @@ Future<PowerAction?> showPower(
           constraints: const BoxConstraints(maxWidth: 640),
           builder: (_) => _PowerSheet(
             host: host,
+            inSession: inSession,
             trusted: key,
             device: device,
             agent: agent,
@@ -105,6 +111,7 @@ Future<PowerAction?> showPower(
                 padding: const EdgeInsets.only(top: Tk.s5),
                 child: _PowerSheet(
                   host: host,
+                  inSession: inSession,
                   dialog: true,
                   trusted: key,
                   device: device,
@@ -166,8 +173,12 @@ class _PowerSheet extends StatefulWidget {
     required this.ssh,
     required this.attempt,
     this.dialog = false,
+    this.inSession = false,
     this.device,
   });
+
+  /// Opened from a session to it (see showPower).
+  final bool inSession;
 
   /// Carries out what's picked (the agent, or the SSH login).
   final _Attempt attempt;
@@ -243,11 +254,26 @@ class _PowerSheetState extends State<_PowerSheet> {
     // agent that predates Power.
     final viaAgent =
         agent == AgentPower.all || agent == AgentPower.restartOnly;
-    final actions = switch (agent) {
-      AgentPower.all => PowerAction.values,
-      AgentPower.restartOnly => const <PowerAction>[PowerAction.restart],
-      _ => powerActionsFor(os),
-    };
+    // Through the agent, the tiles its computer has (restart_wait.dart):
+    // Restart in Safe Mode where it can, Restart Normally in Safe Mode.
+    final normally = viaAgent && device?.safeMode == true;
+    final actions = viaAgent
+        ? <PowerAction>[
+            for (final tile in agentPowerTiles(
+              online: true,
+              power: agent == AgentPower.all,
+              runsAs: device?.runsAs,
+              safeBoot: device?.safeBoot ?? false,
+              safeMode: device?.safeMode ?? false,
+            ))
+              switch (tile) {
+                'sleep' => PowerAction.sleep,
+                'restart_safe' => PowerAction.restartSafe,
+                'shutdown' => PowerAction.shutDown,
+                _ => PowerAction.restart,
+              },
+          ]
+        : powerActionsFor(os);
     final sessionsOpen = scope.sessions.sessions.any(
       (s) => _closes(
         scope.hosts.hosts,
@@ -350,15 +376,39 @@ class _PowerSheetState extends State<_PowerSheet> {
               _ActionTile(
                 action: a,
                 stacked: across,
+                normally: normally,
                 subtitle: switch (a) {
                   PowerAction.sleep =>
                     host.canWake ? l.powerSleepBody : l.powerSleepNoWakeBody,
+                  PowerAction.restart when normally =>
+                    l.powerRestartNormallyBody,
+                  // Through the agent from a session, the session waits.
+                  PowerAction.restart when viaAgent && widget.inSession =>
+                    l.powerRestartStayBody,
                   PowerAction.restart => l.powerRestartBody,
+                  PowerAction.restartSafe => l.powerRestartSafeBody,
                   PowerAction.shutDown => l.powerShutDownBody,
                 },
                 onTap: () => unawaited(_pick(a)),
               ),
           ];
+          // Four (with Safe Mode): two by two where there is room.
+          if (across && tiles.length == 4) {
+            Widget pair(int i) => IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: Tk.s3),
+                  Expanded(child: tiles[i + 1]),
+                ],
+              ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[pair(0), const SizedBox(height: Tk.s3), pair(2)],
+            );
+          }
           // Side by side where there is room: a tablet, an unfolded
           // foldable, a computer.
           if (across) {
@@ -478,7 +528,9 @@ class _PowerSheetState extends State<_PowerSheet> {
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(
-                      l.powerClosesSessions,
+                      // Through the agent a restart keeps its sessions,
+                      // which come back by themselves.
+                      viaAgent ? l.powerSessionsWait : l.powerClosesSessions,
                       style: t.bodySmall?.copyWith(color: c.textSecondary),
                     ),
                   ),
@@ -498,7 +550,11 @@ class _ActionTile extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.stacked = false,
+    this.normally = false,
   });
+
+  /// Restart is Restart Normally (the computer is in Safe Mode).
+  final bool normally;
 
   final PowerAction action;
   final String subtitle;
@@ -516,7 +572,12 @@ class _ActionTile extends StatelessWidget {
       PowerAction.sleep => (PsIcons.moon, l.powerSleep, c.sleeping),
       PowerAction.restart => (
         PsIcons.repeat,
-        l.powerRestart,
+        normally ? l.powerRestartNormally : l.powerRestart,
+        c.accent,
+      ),
+      PowerAction.restartSafe => (
+        PsIcons.toolbox,
+        l.powerRestartSafe,
         c.accent,
       ),
       PowerAction.shutDown => (
@@ -618,10 +679,17 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
   final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: DialogTitle(a == PowerAction.restart
-            ? l.powerRestartTitle(host.label)
-            : l.powerShutDownTitle(host.label)),
-      content: Text(l.powerConfirmBody),
+      title: DialogTitle(switch (a) {
+        PowerAction.restartSafe => l.powerRestartSafeTitle(host.label),
+        PowerAction.shutDown => l.powerShutDownTitle(host.label),
+        _ => l.powerRestartTitle(host.label),
+      }),
+      // Safe Mode: what it is, and the sign-in and network it may need.
+      content: Text(
+        a == PowerAction.restartSafe
+            ? '${l.powerRestartSafeConfirm}\n\n${l.powerConfirmBody}'
+            : l.powerConfirmBody,
+      ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
@@ -630,9 +698,11 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
         FilledButton(
           style: a == PowerAction.shutDown ? dangerButtonStyle(ctx) : null,
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            a == PowerAction.restart ? l.powerRestart : l.powerShutDown,
-          ),
+          child: Text(switch (a) {
+            PowerAction.restartSafe => l.powerRestartSafe,
+            PowerAction.shutDown => l.powerShutDown,
+            _ => l.powerRestart,
+          }),
         ),
       ],
     ),
@@ -687,7 +757,7 @@ Future<_Tried> _run(BuildContext context, Host host, PowerAction a, TrustedKey k
               : l.powerPasswordBody(route.username ?? '', route.label),
           confirmLabel: switch (a) {
             PowerAction.sleep => l.powerSleep,
-            PowerAction.restart => l.powerRestart,
+            PowerAction.restart || PowerAction.restartSafe => l.powerRestart,
             PowerAction.shutDown => l.powerShutDown,
           },
         );
@@ -703,7 +773,8 @@ Future<_Tried> _run(BuildContext context, Host host, PowerAction a, TrustedKey k
       _closeSessions(scope, host, key);
       finish(switch (a) {
         PowerAction.sleep => l.powerSleeping(host.label),
-        PowerAction.restart => l.powerRestarting(host.label),
+        PowerAction.restart || PowerAction.restartSafe =>
+          l.powerRestarting(host.label),
         PowerAction.shutDown => l.powerShuttingDown(host.label),
       });
       return (done: true, failure: null);
@@ -743,8 +814,10 @@ void _closeSessions(
   Host host,
   TrustedKey key, {
   ServerDevice? throughAgent,
+  bool Function(Host)? keep,
 }) {
   for (final s in scope.sessions.sessions.toList()) {
+    if (keep?.call(s.host) ?? false) continue;
     if (_closes(
       scope.hosts.hosts,
       host,
@@ -791,15 +864,28 @@ Future<_Tried> _runThroughAgent(
     finish(switch (a) {
       PowerAction.sleep => l.powerSleepAsked(host.label),
       PowerAction.restart => l.powerRestartAsked(host.label),
+      PowerAction.restartSafe => l.powerRestartSafeAsked(host.label),
       PowerAction.shutDown => l.powerShutDownAsked(host.label),
     });
     unawaited(server.refresh());
     return (done: true, failure: null);
   }
-  _closeSessions(scope, host, noKeys, throughAgent: device);
+  // A restart keeps the computer's own sessions open on their Restarting
+  // page, which brings them back by themselves (restart_wait.dart); sleep
+  // and shut down close them, and anything else to the same machine.
+  final restarting =
+      a == PowerAction.restart || a == PowerAction.restartSafe;
+  _closeSessions(
+    scope,
+    host,
+    noKeys,
+    throughAgent: device,
+    keep: restarting ? (s) => s.id == host.id : null,
+  );
   finish(switch (a) {
     PowerAction.sleep => l.powerSleeping(host.label),
     PowerAction.restart => l.powerRestarting(host.label),
+    PowerAction.restartSafe => l.powerRestartingSafe(host.label),
     PowerAction.shutDown => l.powerShuttingDown(host.label),
   });
   unawaited(server.refresh());

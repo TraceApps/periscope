@@ -4,7 +4,17 @@ import '../wake/wake_sender.dart' show sbinPath;
 import '../hosts/model/same_machine.dart';
 
 /// What Periscope can ask a machine to do with its power.
-enum PowerAction { sleep, restart, shutDown }
+///
+/// [restartSafe] (Restart in Safe Mode) is only ever asked of a Windows
+/// computer's agent run as the service; never over SSH.
+enum PowerAction { sleep, restart, restartSafe, shutDown }
+
+/// Sleep, Restart and Shut Down: what any machine may be asked.
+const List<PowerAction> powerBasics = <PowerAction>[
+  PowerAction.sleep,
+  PowerAction.restart,
+  PowerAction.shutDown,
+];
 
 /// Routers and NAS boxes: restarting one is routine, sleeping one isn't a
 /// thing, and switching a router off leaves nothing to switch it back on.
@@ -37,7 +47,7 @@ List<PowerAction> powerActionsFor(HostOs? os) {
   if (_nas.contains(id)) {
     return const <PowerAction>[PowerAction.restart, PowerAction.shutDown];
   }
-  return PowerAction.values;
+  return powerBasics;
 }
 
 /// The words for a machine that didn't accept a power request over SSH:
@@ -98,6 +108,7 @@ AgentPower agentPowerFor({
 String powerWord(PowerAction action) => switch (action) {
   PowerAction.sleep => 'sleep',
   PowerAction.restart => 'restart',
+  PowerAction.restartSafe => 'restart_safe',
   PowerAction.shutDown => 'shutdown',
 };
 
@@ -113,7 +124,8 @@ List<String> _posix(PowerAction action) => switch (action) {
     'pm-suspend',
     'zzz',
   ],
-  PowerAction.restart => const <String>[
+  // Never offered over SSH (powerActionsFor): a plain restart if asked.
+  PowerAction.restart || PowerAction.restartSafe => const <String>[
     'systemctl reboot',
     'shutdown -r now',
     'reboot',
@@ -170,7 +182,7 @@ const String windowsSleepCommand =
 /// Windows' OpenSSH runs `cmd` by default.
 String _windows(PowerAction action) => switch (action) {
   PowerAction.sleep => windowsSleepCommand,
-  PowerAction.restart => 'shutdown /r /t 0',
+  PowerAction.restart || PowerAction.restartSafe => 'shutdown /r /t 0',
   PowerAction.shutDown => 'shutdown /s /t 0',
 };
 
