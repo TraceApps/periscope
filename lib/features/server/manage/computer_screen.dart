@@ -722,6 +722,15 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ),
                 ),
               ),
+              // Started in Safe Mode: Power has Restart Normally (the
+              // web's page the same).
+              if (d['safe_mode'] == true) ...<Widget>[
+                const SizedBox(width: Tk.s2),
+                SafeModeChip(
+                  host: d['name'] as String,
+                  onTap: manage && !temporary ? () => unawaited(_power()) : null,
+                ),
+              ],
               // As the web's page marks it.
               if (temporary) ...<Widget>[
                 const SizedBox(width: Tk.s2),
