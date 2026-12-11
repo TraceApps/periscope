@@ -585,8 +585,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   bool get _sessionInFront =>
       appInFront() && mounted && isSessionVisible(context);
 
-  /// Chat in sight and the app in front: what's there is Seen.
-  void _chatInSight() => _chat.shown = _chatShown && _sessionInFront;
+  /// Chat in sight and the app in front: what's there is Seen, and its
+  /// notification has done its job.
+  void _chatInSight() {
+    final on = _chatShown && _sessionInFront;
+    if (on && !_chat.shown) unawaited(ChatAlerts.clear(key: widget.host.id));
+    _chat.shown = on;
+  }
 
   void _openChat() {
     _chatPeekTimer?.cancel();
