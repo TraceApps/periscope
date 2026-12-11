@@ -63,3 +63,9 @@ for (const [side, d] of sides) {
     assert.ok(ax < 100 && bx < 100 && ay * by < 0);
   });
 }
+
+test("the one drawing is named without their device (web's Help page)", () => {
+  assert.equal(web.drawerName('Sam Rivera (Chrome on Linux)'), 'Sam Rivera');
+  assert.equal(web.drawerName(' Jay '), 'Jay');
+  assert.equal(web.drawerName(undefined), '');
+});

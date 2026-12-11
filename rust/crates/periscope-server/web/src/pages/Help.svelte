@@ -13,7 +13,7 @@
   import { REPO } from '../lib/support.js';
   import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { applyDraw, clearFrom, newBoard, nextChange, prune } from '../lib/draw.js';
+  import { applyDraw, clearFrom, drawerName, newBoard, nextChange, prune } from '../lib/draw.js';
   import { paintBoard } from '../lib/draw-paint.js';
   import { badgeText, chatAlert, chatNotifier, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
 
@@ -302,8 +302,10 @@
   let drawerShown = $state(false);
   let pageOnly = $state('');
   let drawerTimer = 0;
-  function helperDraws(m, who) {
-    applyDraw(board, m, who, performance.now());
+  function helperDraws(m, by) {
+    // The person, without their device, as the agent's pill says it.
+    const who = drawerName(by);
+    applyDraw(board, m, by, performance.now());
     repaint();
     if (m.s == null) return;
     drawer = who;

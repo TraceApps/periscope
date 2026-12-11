@@ -54,6 +54,13 @@ export function colorFor(name) {
 }
 
 /// A stroke being drawn here.
+/// Who's drawing, for "{name} is drawing": the person without their
+/// device ("Sam", not "Sam (Chrome on Linux)"), as the agent's pill and the
+/// app's say it.
+export function drawerName(by) {
+  return String(by ?? '').split(' (')[0].trim();
+}
+
 export function startStroke(id, tool, color, width = WIDTHS[tool]) {
   return { id, tool, color, width, queue: [], first: null, last: null, changed: false, ended: false, endSent: false };
 }

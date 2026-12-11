@@ -261,16 +261,18 @@ class HelpSession extends ChangeNotifier {
   Map<String, Object?> _drawAbout() => <String, Object?>{'draws': canPoint, 'draws_in_picture': true};
 
   /// Who's drawing, for "{name} is drawing": the stroke's name, else the
-  /// one watching.
+  /// one watching, without their device ("Sam", not "Sam (Chrome on
+  /// Linux)"), as the agent's pill and the Help page say it.
   @visibleForTesting
   static String drawerName(String json, String? watcher) {
+    String person(String name) => name.split(' (').first.trim();
     try {
       final name = (jsonDecode(json) as Map<String, Object?>)['name'];
-      if (name is String && name.trim().isNotEmpty) return name.trim();
+      if (name is String && person(name).isNotEmpty) return person(name);
     } on Object {
       // Said without it.
     }
-    return watcher ?? '';
+    return person(watcher ?? '');
   }
 
   List<String> _limits() => <String>[

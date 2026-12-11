@@ -605,6 +605,8 @@ void main() {
       expect(HelpSession.drawerName('{"name":" Sam "}', 'Jay'), 'Sam');
       expect(HelpSession.drawerName('{"s":1}', 'Jay'), 'Jay');
       expect(HelpSession.drawerName('nope', null), '');
+      expect(HelpSession.drawerName('{"name":"Sam Rivera (Chrome on Linux)"}', null), 'Sam Rivera');
+      expect(HelpSession.drawerName('{"s":1}', 'Jay (Periscope on Android)'), 'Jay');
     });
 
     test('the phone is shared only as the person chooses, after All files access, and what the helper fetches is listed', () async {
