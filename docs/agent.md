@@ -23,8 +23,9 @@ Linux and Windows (macOS is next).
 whole computer, asking for an administrator's approval once; without that
 approval it installs for the signed-in person instead (see below). It captures the screen with
 Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
-AMF, or Media Foundation, falling back to software where there's no
-hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
+AMF, or Media Foundation, falling back to Microsoft's software encoder
+where there's no hardware one, and to OpenH264 in software where Media
+Foundation can't be had at all, as in Safe Mode), and takes mouse, keyboard, sound (WASAPI) and the
 clipboard. Game controllers need the ViGEmBus driver (the one game
 streaming uses) and virtual displays the Virtual Display Driver; an admin
 installs either from the computer's page (see

@@ -28,6 +28,10 @@ export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc
 export CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32-g++
 export AR_x86_64_pc_windows_gnu=x86_64-w64-mingw32-ar
+# C++ built in (OpenH264, the software H.264 encoder) links its standard
+# library in too: the agent stays one exe, with no libstdc++-6.dll beside it.
+export CXXSTDLIB_x86_64_pc_windows_gnu="static=stdc++"
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-L native=$(dirname "$(x86_64-w64-mingw32-g++ -print-file-name=libstdc++.a)")"
 export PKG_CONFIG_ALLOW_CROSS=1
 export PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig
 export PKG_CONFIG_ALL_STATIC=1
@@ -42,6 +46,21 @@ export CXXFLAGS_x86_64_pc_windows_gnu="-fno-stack-protector -U_FORTIFY_SOURCE -D
 cd rust
 if [ "$MODE" = "check" ]; then
   cargo check --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable
+  exit 0
+fi
+# The agent's tests, built for Windows to run there (the Windows-only ones
+# are #[ignore]d: run them on a test VM with --ignored)
+# -> build/periscope-agent-tests-windows-x64.exe
+if [ "$MODE" = "test" ]; then
+  export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="$CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS -C link-arg=-Wl,-Bstatic -C link-arg=-lssp -C link-arg=-Wl,-Bdynamic -C link-arg=-ladvapi32 -C link-arg=-lmingwex -C link-arg=-lmsvcrt -C link-arg=-lstrmiids -C link-arg=-lmfuuid -C link-arg=-lole32"
+  cargo test --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable --bin periscope-agent --no-run
+  # Again, built now, for where it put the test binary.
+  exe=$(cargo test --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable --bin periscope-agent --no-run --message-format=json \
+    | grep '"test":true' | grep -o '"executable":"[^"]*"' | sed 's/"executable":"\(.*\)"/\1/' | tail -1)
+  mkdir -p ../build
+  cp "$exe" ../build/periscope-agent-tests-windows-x64.exe
+  chown "$HOST_UID:$HOST_GID" ../build ../build/periscope-agent-tests-windows-x64.exe
+  ls -la ../build/periscope-agent-tests-windows-x64.exe
   exit 0
 fi
 # The app's hardware decoder library (periscope-hwdec), from the same FFmpeg:

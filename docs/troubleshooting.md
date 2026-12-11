@@ -397,8 +397,10 @@ often has no Wi-Fi (many Wi-Fi drivers don't load), so a computer on Wi-Fi
 may not reach the server until it restarts normally; a wired connection is
 safest. Its next start is normal again by itself: restarting it at the
 computer (or switching it off and on) brings it back to normal Windows, and
-to Periscope. Some graphics drivers aren't loaded in Safe Mode either, so the
-picture comes from Windows' basic display at a fixed size.
+to Periscope. Graphics drivers aren't loaded in Safe Mode either, so the
+picture comes from Windows' basic display at a fixed size, and Windows turns
+Media Foundation off there: the agent encodes in software (OpenH264), which
+is slower but shows the sign-in screen and the desktop.
 
 ## Files
 
