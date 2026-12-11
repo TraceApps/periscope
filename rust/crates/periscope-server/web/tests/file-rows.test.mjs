@@ -39,7 +39,7 @@ for (const [side, rows] of sides) {
   });
   test(`${side}: a row says its size and age, a folder its age alone`, () => {
     const say = { bytes: (n) => `${n} B`, ago: () => 'then' };
-    assert.equal(rows.rowMeta(entries[2], say), '3 B · then');
+    assert.equal(rows.rowMeta(entries[2], say), '3 B, then');
     assert.equal(rows.rowMeta(entries[0], say), 'then');
     assert.equal(rows.rowMeta(entries[6], say), '0 B');
   });

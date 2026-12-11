@@ -53,6 +53,17 @@ void main() {
     expect(missing, isEmpty, reason: 'add these to _searchIndex in settings_screen.dart');
   });
 
+  test('the video decoding rows are found wherever they show', () {
+    const lock = (can: false, on: false, biometrics: false);
+    for (final p in <TargetPlatform>[TargetPlatform.android, TargetPlatform.linux, TargetPlatform.windows]) {
+      final t = settingsSearchTitles(l, p, lock);
+      expect(t, contains(l.settingsHardwareDecode), reason: '$p');
+      expect(t, contains(l.settingsVideoCodec), reason: '$p');
+    }
+    final mac = settingsSearchTitles(l, TargetPlatform.macOS, lock);
+    expect(mac, isNot(contains(l.settingsHardwareDecode)));
+  });
+
   test('no App Lock rows where the device has no App Lock', () {
     final t = titles((can: false, on: false, biometrics: false));
     expect(t, isNot(contains(l.settingsAppLock)));

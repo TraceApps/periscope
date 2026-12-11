@@ -17,7 +17,7 @@ test('a computer whose version is not known says so, never "version ?"', () => {
   const d = { label: 'Linux x86_64', version: null, state: 'unknown', online: false };
   assert.equal(deployInfo(d), 'Linux x86_64');
   assert.equal(deployState(d), 'Version unknown, offline');
-  assert.equal(`${deployInfo(d)} · ${deployState(d)}`, 'Linux x86_64 · Version unknown, offline');
+  assert.equal(`${deployInfo(d)}, ${deployState(d)}`, 'Linux x86_64, Version unknown, offline');
 });
 
 test('a known version reads with its state and when an update happens', () => {

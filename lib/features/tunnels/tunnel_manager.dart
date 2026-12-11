@@ -71,6 +71,9 @@ class TunnelManager extends ChangeNotifier {
       _labels[host.id] = host.label;
       notifyListeners();
       return null;
+    } on RemoteListenRefused catch (e) {
+      _closeIfIdle(host.id);
+      return tr.tunnelsServerRefused('${e.port}');
     } on SocketException catch (e) {
       _closeIfIdle(host.id);
       // Almost always "address already in use": something else has the port.

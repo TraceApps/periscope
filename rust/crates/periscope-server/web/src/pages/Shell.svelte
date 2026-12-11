@@ -319,7 +319,7 @@
 
   $effect(() => {
     // A computer's page names itself.
-    if (!deviceId) document.title = `${current.label} · ${server.name ?? 'Periscope'}`;
+    if (!deviceId) document.title = `${current.label}, ${server.name ?? 'Periscope'}`;
   });
 
   async function signOut() {

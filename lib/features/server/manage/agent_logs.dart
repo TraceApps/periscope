@@ -91,8 +91,8 @@ String agentLogLength(AppLocalizations l, int seconds) {
   return m == 0 ? l.agentLogHours(h) : l.agentLogHoursMinutes(h, m);
 }
 
-/// "Today 7:26 AM · 12 min · 48 KB", "... · 3 min so far · ...",
-/// "· Detailed".
+/// "Today 7:26 AM, 12 min, 48 KB", "..., 3 min so far, ...",
+/// ", Detailed".
 String agentLogDetail(
   AppLocalizations l,
   AgentLog log,
@@ -114,7 +114,7 @@ String agentLogDetail(
     parts.add(l.agentLogKb((bytes / 1024).round().clamp(1, 1 << 31)));
   }
   if (log.detailed) parts.add(l.agentLogDetailed);
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /// A computer's agent logs (its page, Diagnostics): the list, fetched from

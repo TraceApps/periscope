@@ -140,7 +140,7 @@ typedef Crumb = ({String label, String to});
 }
 
 /// A row's details on one line, as a phone shows them under the name:
-/// "3.0 MB · 5 min ago", a folder's time alone.
+/// "3.0 MB, 5 min ago", a folder's time alone.
 String rowMeta(
   RemoteEntry e, {
   required String Function(int) bytes,
@@ -148,4 +148,4 @@ String rowMeta(
 }) => <String>[
   if (!e.isDirectory && e.size != null) bytes(e.size!),
   if (e.modified != null) ago(e.modified!),
-].join(' · ');
+].join(', ');

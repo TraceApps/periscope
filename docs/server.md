@@ -1286,7 +1286,7 @@ viewer ends up connecting, and it covers reconnecting for ten minutes;
 the computer takes one viewer at a time, so a visit's key passed on only
 swaps who watches). They get a watch-only viewer with the computer's sound: no pointer,
 keyboard, files, clipboard or chat, and its bar says whose computer it is and how
-long is left ("Shared by Alex · 30 min left"), with **Leave**. The computer's
+long is left ("Shared by Alex, 30 min left"), with **Leave**. The computer's
 list of links reads the same in the app and the web console ("until 7:44 PM,
 3 opens left, made by Jay"), and turning one off says so. A link stays in
 that list until its time is up, even with no opens left, and says "someone
@@ -1410,7 +1410,7 @@ the whole database, password hashes and secrets included), as well as one
 fetched with the token for copies elsewhere.
 Filter it by kind, or search it; **Load More** at the end reaches further back. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
-("Wrong password for root · 6 times") and the times from first to last, the
+("Wrong password for root, 6 times") and the times from first to last, the
 same in the app and the web console. People, invites and deploy keys say when
 in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 

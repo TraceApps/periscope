@@ -204,7 +204,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                   kind(s.kind),
                   if (manager.openedAt(s.id) case final at?)
                     _length(l, now.difference(at)),
-                ].join(' · '),
+                ].join(', '),
                 onTap: () => manager.select(s.id),
                 // Labeled, as the web's.
                 trailing: OutlinedButton(
@@ -260,7 +260,7 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                             ),
                           ),
                         ),
-                      ].join(' · '),
+                      ].join(', '),
                       trailing: OutlinedButton(
                         onPressed: () => unawaited(_end(s)),
                         child: Text(l.sessionsEnd),

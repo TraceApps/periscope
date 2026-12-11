@@ -938,6 +938,50 @@
   "tunnelsTargetNoSpaces": "A name or address has no spaces.",
   "tunnelsDuplicate": "This forward is already on the list.",
   "tunnelsLowPort": "Ports below 1024 need administrator rights on this device; 1024 or above works without them.",
+  "tunnelsKindLocal": "Local",
+  "tunnelsKindRemote": "Remote",
+  "tunnelsKindSocks": "SOCKS",
+  "tunnelsSummaryRemote": "server:{port} → {target}",
+  "@tunnelsSummaryRemote": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsSummarySocks": "SOCKS on {port}",
+  "@tunnelsSummarySocks": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsTraffic": "{count, plural, =1{1 connection} other{{count} connections}}, {received} in, {sent} out",
+  "@tunnelsTraffic": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "received": {
+        "type": "String"
+      },
+      "sent": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsServerRefused": "The server refused to listen on port {port}.",
+  "@tunnelsServerRefused": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
   "wakeTitle": "Waking {host}",
   "@wakeTitle": {
     "placeholders": {
@@ -3267,7 +3311,7 @@
   "syncNeedsPassphrase": "Enter the sync passphrase again in Account > Synced Connections.",
   "syncOff": "This server doesn't keep synced connections.",
   "syncAuto": "Keep in Sync Automatically",
-  "syncAutoBody": "Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.",
+  "syncAutoBody": "Merge changes with the server after you make them, when the app opens and every few minutes. A host changed on two devices keeps the server's version until you choose.",
   "syncStatusAt": "Synced {when}",
   "@syncStatusAt": { "placeholders": { "when": { "type": "String" } } },
   "syncStatusBusy": "Syncing…",

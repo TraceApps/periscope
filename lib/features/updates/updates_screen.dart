@@ -94,7 +94,7 @@ class UpdateOptions extends StatelessWidget {
             icon: PsIcons.gitFork,
             title: l.updateChannel,
             subtitle: l.updateChannelHelp,
-            value: s.updateChannel,
+            value: updates.channel,
             options: <UpdateChannel, String>{
               UpdateChannel.stable: l.updateChannelStable,
               UpdateChannel.dev: l.updateChannelDev,

@@ -28,7 +28,7 @@ void main() {
     final d = <String, Object?>{'label': 'Linux x86_64', 'version': null, 'state': 'unknown', 'online': false};
     expect(deployInfo(l, d), 'Linux x86_64');
     expect(deployState(l, d), 'Version unknown, offline');
-    expect('${deployInfo(l, d)} · ${deployState(l, d)}', 'Linux x86_64 · Version unknown, offline');
+    expect('${deployInfo(l, d)}, ${deployState(l, d)}', 'Linux x86_64, Version unknown, offline');
   });
 
   test('a known version reads with its state and when an update happens', () {

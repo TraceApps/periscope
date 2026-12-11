@@ -1367,7 +1367,7 @@ function setQuality(q) {
   }, 25000);
   btn.className = `icon ${level}`;
   btn.innerHTML = svg(level === 'good' ? 'cell-signal-high' : level === 'fair' ? 'cell-signal-medium' : 'cell-signal-low');
-  btn.title = `Connection: ${LEVELS[level]}${q.rtt != null ? ` · ${ms(q.rtt)}` : ''}`;
+  btn.title = `Connection: ${LEVELS[level]}${q.rtt != null ? `, ${ms(q.rtt)}` : ''}`;
   btn.setAttribute('aria-label', btn.title);
   // The picture held back, or back to all of it.
   const held = q.fps < q.full_fps || q.side != null;
@@ -3324,7 +3324,7 @@ function refreshBar() {
   // Under the name, for a guest: whose it is, and for how long.
   const left = document.getElementById('guestLeft');
   left.hidden = !GUEST;
-  if (GUEST) left.textContent = [GUEST.by && `Shared by ${GUEST.by}`, GUEST.expires && guestLeft()].filter(Boolean).join(' · ');
+  if (GUEST) left.textContent = [GUEST.by && `Shared by ${GUEST.by}`, GUEST.expires && guestLeft()].filter(Boolean).join(', ');
   document.getElementById('hostDot').classList.toggle('live', video.readyState >= 2);
   viewOnlyBtn.hidden = !viewOnly || limits.has('control');
   for (const b of phoneBtns) b.hidden = !phoneKeys() || innerWidth < 520;
@@ -3730,7 +3730,7 @@ function crumbsOf(path) {
   return { sep, crumbs };
 }
 function rowMeta(e, { bytes, ago }) {
-  return [e.dir || e.size == null ? '' : bytes(e.size), e.modified ? ago(e.modified) : ''].filter(Boolean).join(' · ');
+  return [e.dir || e.size == null ? '' : bytes(e.size), e.modified ? ago(e.modified) : ''].filter(Boolean).join(', ');
 }
 // The app's timeAgo and the web console's ago (time.js), rule for rule.
 function agoText(at, now = Date.now()) {
@@ -7228,7 +7228,7 @@ setInterval(async () => {
       else if (q?.path === 'relay') why = 'Going through the relay: a direct path would be faster.';
       else if (q?.path === 'relay-web') why = "Going through the relay over HTTPS, as this network blocks the usual faster way: a direct path would be quicker.";
       rows.push(`<span class="hint">${why || 'Looks good.'}</span>`);
-      rows.push(`<span class="hint">${[codec, s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(' · ')}</span>`);
+      rows.push(`<span class="hint">${[codec, s.frameWidth ? `${s.frameWidth}×${s.frameHeight}` : ''].filter(Boolean).join(', ')}</span>`);
       stats.innerHTML = rows.join('');
     });
   }, 1000);

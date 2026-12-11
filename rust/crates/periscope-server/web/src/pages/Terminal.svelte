@@ -44,7 +44,7 @@
   });
   $effect(() => {
     const cur = tabs.find((x) => x.key === active);
-    if (cur?.title) document.title = `${cur.title} · ${t('settingsTerminal')}`;
+    if (cur?.title) document.title = `${cur.title}, ${t('settingsTerminal')}`;
   });
 
   function add(hostId) {

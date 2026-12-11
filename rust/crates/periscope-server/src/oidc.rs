@@ -595,7 +595,7 @@ pub async fn start(
         }
         Err(e) => {
             crate::log_line!("sso: couldn't start {}: {e:#}", p.name);
-            failed(for_app, ret.as_deref(), &format!("{} didn't answer. Check its address in Settings.", p.name))
+            failed(for_app, ret.as_deref(), &format!("{} didn't answer. An admin can check its address in Server > Sign-In.", p.name))
         }
     }
 }

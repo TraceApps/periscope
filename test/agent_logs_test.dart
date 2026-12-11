@@ -61,7 +61,7 @@ void main() {
     );
     expect(
       plain(agentLogDetail(l, ended, now, 'en_US')),
-      'Today 7:26 AM · 12 min · 48 KB · Detailed',
+      'Today 7:26 AM, 12 min, 48 KB, Detailed',
     );
     final live = AgentLog(
       id: 'f',
@@ -72,7 +72,7 @@ void main() {
     expect(live.live, isTrue);
     expect(
       plain(agentLogDetail(l, live, now, 'en_US')),
-      'Today 9:27 AM · 3 min so far · 1 KB',
+      'Today 9:27 AM, 3 min so far, 1 KB',
     );
     final yesterday = AgentLog(
       id: 'g',
@@ -82,7 +82,7 @@ void main() {
     );
     expect(
       plain(agentLogDetail(l, yesterday, now, 'en_US')),
-      'Yesterday 9:10 PM · 2 KB',
+      'Yesterday 9:10 PM, 2 KB',
     );
     final older = AgentLog(
       id: 'h',
@@ -92,7 +92,7 @@ void main() {
     );
     expect(
       plain(agentLogDetail(l, older, now, 'en_US')),
-      'Oct 2, 9:10 PM · 30 min',
+      'Oct 2, 9:10 PM, 30 min',
     );
 
     final parsed = AgentLog.fromJson(<String, dynamic>{

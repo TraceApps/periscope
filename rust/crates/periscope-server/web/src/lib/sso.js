@@ -33,5 +33,5 @@ export function ssoSummary(p) {
     p.link_by_email ? t('adminSsoLinksByEmail') : t('adminSsoLinkedByHand'),
     p.auto_register ? t('adminSsoAddsPeople') : '',
     p.admin_claim ? t('adminSsoAdminsBy', { claim: p.admin_claim }) : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
 }

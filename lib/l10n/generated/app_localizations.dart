@@ -3256,6 +3256,48 @@ abstract class AppLocalizations {
   /// **'Ports below 1024 need administrator rights on this device; 1024 or above works without them.'**
   String get tunnelsLowPort;
 
+  /// No description provided for @tunnelsKindLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get tunnelsKindLocal;
+
+  /// No description provided for @tunnelsKindRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote'**
+  String get tunnelsKindRemote;
+
+  /// No description provided for @tunnelsKindSocks.
+  ///
+  /// In en, this message translates to:
+  /// **'SOCKS'**
+  String get tunnelsKindSocks;
+
+  /// No description provided for @tunnelsSummaryRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'server:{port} → {target}'**
+  String tunnelsSummaryRemote(String port, String target);
+
+  /// No description provided for @tunnelsSummarySocks.
+  ///
+  /// In en, this message translates to:
+  /// **'SOCKS on {port}'**
+  String tunnelsSummarySocks(String port);
+
+  /// No description provided for @tunnelsTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 connection} other{{count} connections}}, {received} in, {sent} out'**
+  String tunnelsTraffic(int count, String received, String sent);
+
+  /// No description provided for @tunnelsServerRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused to listen on port {port}.'**
+  String tunnelsServerRefused(String port);
+
   /// No description provided for @wakeTitle.
   ///
   /// In en, this message translates to:
@@ -13129,7 +13171,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAutoBody.
   ///
   /// In en, this message translates to:
-  /// **'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.'**
+  /// **'Merge changes with the server after you make them, when the app opens and every few minutes. A host changed on two devices keeps the server\'s version until you choose.'**
   String get syncAutoBody;
 
   /// No description provided for @syncStatusAt.

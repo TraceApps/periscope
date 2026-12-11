@@ -1876,6 +1876,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ports below 1024 need administrator rights on this device; 1024 or above works without them.';
 
   @override
+  String get tunnelsKindLocal => 'Local';
+
+  @override
+  String get tunnelsKindRemote => 'Remote';
+
+  @override
+  String get tunnelsKindSocks => 'SOCKS';
+
+  @override
+  String tunnelsSummaryRemote(String port, String target) {
+    return 'server:$port → $target';
+  }
+
+  @override
+  String tunnelsSummarySocks(String port) {
+    return 'SOCKS on $port';
+  }
+
+  @override
+  String tunnelsTraffic(int count, String received, String sent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connections',
+      one: '1 connection',
+    );
+    return '$_temp0, $received in, $sent out';
+  }
+
+  @override
+  String tunnelsServerRefused(String port) {
+    return 'The server refused to listen on port $port.';
+  }
+
+  @override
   String wakeTitle(String host) {
     return 'Waking $host';
   }
@@ -8172,7 +8207,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncAutoBody =>
-      'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.';
+      'Merge changes with the server after you make them, when the app opens and every few minutes. A host changed on two devices keeps the server\'s version until you choose.';
 
   @override
   String syncStatusAt(String when) {

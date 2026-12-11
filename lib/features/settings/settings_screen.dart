@@ -412,13 +412,13 @@ List<_Entry> _searchIndex(
     ],
     _Entry(_Section.desktop, l.settingsScaling),
     _Entry(_Section.desktop, l.settingsQuality),
-    if (android)
+    if (_decodesVideo(platform))
       _Entry(
         _Section.desktop,
         l.settingsHardwareDecode,
         l.settingsHardwareDecodeBody,
       ),
-    if (android)
+    if (_decodesVideo(platform))
       _Entry(_Section.desktop, l.settingsVideoCodec, l.settingsVideoCodecBody),
     _Entry(_Section.desktop, l.statsShow, l.settingsStatsBody),
     _Entry(_Section.desktop, l.settingsPlayAudio, l.settingsPlayAudioBody),

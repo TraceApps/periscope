@@ -1560,8 +1560,8 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                     title: Text(when.format(v.at)),
                     subtitle: Text(
                       // Powers of 1024, as every size (and the web's).
-                      '${v.device} · ${formatBytes(v.size)}'
-                      '${v == widget.versions.first ? ' · ${l.syncNewest}' : ''}',
+                      '${v.device}, ${formatBytes(v.size)}'
+                      '${v == widget.versions.first ? ', ${l.syncNewest}' : ''}',
                     ),
                   ),
               ],
@@ -1633,7 +1633,7 @@ class _ConflictsDialog extends StatelessWidget {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: Text(
-                                '$field: ${l.syncConflictThis} “$mine”  ·  ${l.syncConflictServer} “$theirs”',
+                                '$field: ${l.syncConflictThis} “$mine”, ${l.syncConflictServer} “$theirs”',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),

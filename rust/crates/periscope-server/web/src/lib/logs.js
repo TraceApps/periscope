@@ -31,7 +31,7 @@ export function logLength(s) {
   return m ? t('agentLogHoursMinutes', { h, m }) : t('agentLogHours', { h });
 }
 
-/** "Today 7:26 AM · 12 min · 48 KB", "... · 3 min so far · ...", "· Detailed". */
+/** "Today 7:26 AM, 12 min, 48 KB", "..., 3 min so far, ...", ", Detailed". */
 export function logDetail(log, now = new Date()) {
   const parts = [];
   if (log.started) parts.push(logWhen(log.started, now));
@@ -42,7 +42,7 @@ export function logDetail(log, now = new Date()) {
   }
   if (log.bytes != null) parts.push(t('agentLogKb', { n: Math.max(1, Math.round(log.bytes / 1024)) }));
   if (log.detailed) parts.push(t('agentLogDetailed'));
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /** A safe file name: "WIN-DESKTOP-2026-10-04-072604-session.log". */

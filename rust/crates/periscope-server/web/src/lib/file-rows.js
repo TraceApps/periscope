@@ -88,7 +88,7 @@ export function joinPath(dir, name) {
 }
 
 /** A row's details on one line, as a phone shows them under the name:
- *  "3.0 MB · 5 min ago", a folder's time alone. */
+ *  "3.0 MB, 5 min ago", a folder's time alone. */
 export function rowMeta(e, { bytes, ago }) {
-  return [e.dir || e.size == null ? '' : bytes(e.size), e.modified ? ago(e.modified) : ''].filter(Boolean).join(' · ');
+  return [e.dir || e.size == null ? '' : bytes(e.size), e.modified ? ago(e.modified) : ''].filter(Boolean).join(', ');
 }

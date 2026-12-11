@@ -44,5 +44,5 @@ String ssoSummary(AppLocalizations l, Map<String, Object?> p) {
     p['link_by_email'] == true ? l.adminSsoLinksByEmail : l.adminSsoLinkedByHand,
     if (p['auto_register'] == true) l.adminSsoAddsPeople,
     if (claim.isNotEmpty) l.adminSsoAdminsBy(claim),
-  ].join(' · ');
+  ].join(', ');
 }

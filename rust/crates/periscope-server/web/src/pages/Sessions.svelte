@@ -153,7 +153,7 @@
           <OsBadge id={s.os} size={40} />
           <div class="what">
             <span class="name">{s.viewer}</span>
-            <span class="sub">{t('sessionsOn', { device: s.device })}{admin ? ` · ${s.owner}` : ''}</span>
+            <span class="sub">{t('sessionsOn', { device: s.device })}{admin ? `, ${s.owner}` : ''}</span>
           </div>
           <span class="time">{length(s.since)}</span>
           <button class="button small" type="button" onclick={() => (ending = s)}>{t('sessionsEnd')}</button>

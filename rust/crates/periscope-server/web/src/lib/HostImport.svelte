@@ -74,7 +74,7 @@
     }
   }
 
-  const where = (h) => `${names[h.protocol]} · ${h.username ? `${h.username}@` : ''}${h.address}${h.port !== ports[h.protocol] ? `:${h.port}` : ''}${h.group ? ` · ${h.group}` : ''}`;
+  const where = (h) => `${names[h.protocol]}, ${h.username ? `${h.username}@` : ''}${h.address}${h.port !== ports[h.protocol] ? `:${h.port}` : ''}${h.group ? `, ${h.group}` : ''}`;
 </script>
 
 <input class="hidden-file" type="file" multiple bind:this={fileInput} tabindex="-1" aria-hidden="true"

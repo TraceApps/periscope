@@ -86,7 +86,7 @@
   });
 
   $effect(() => {
-    if (d) document.title = `${d.name} · ${t('navHosts')}`;
+    if (d) document.title = `${d.name}, ${t('navHosts')}`;
   });
 
   // Editing, a field at a time: the name, the group, the notes.

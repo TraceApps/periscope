@@ -140,7 +140,7 @@ class LauncherShortcuts {
           <String, Object?>{
             'id': h.id,
             'label': h.label,
-            'subtitle': '${h.endpoint} · ${h.protocol.label}',
+            'subtitle': '${h.endpoint}, ${h.protocol.label}',
             'address': h.address,
             'port': h.port,
             'mac': h.canWake ? h.macAddress : null,

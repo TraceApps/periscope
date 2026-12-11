@@ -511,8 +511,13 @@ class _ImportDialogState extends State<_ImportDialog> {
                 itemBuilder: (context, i) {
                   final h = widget.found[i];
                   final notes = <String>[
-                    '${h.protocol.label} · ${h.port == h.protocol.defaultPort ? h.address : '${h.address}:${h.port}'}'
-                        '${h.username == null ? '' : ' · ${h.username}'}',
+                    // "SSH, root@192.0.2.10:2222, Lab", as the web's.
+                    <String>[
+                      h.protocol.label,
+                      '${h.username == null ? '' : '${h.username}@'}'
+                          '${h.port == h.protocol.defaultPort ? h.address : '${h.address}:${h.port}'}',
+                      ?h.group,
+                    ].join(', '),
                     if (_already(i)) l.importAlready,
                     if (h.gateway != null) l.importGateway(h.gateway!),
                     if (h.keyFiles.isNotEmpty)

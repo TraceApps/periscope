@@ -1504,7 +1504,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
           notes: switch ((d.temporary, d.viewer)) {
             (true, null) => tr.serverHelpSession,
             (true, final v?) =>
-              '${tr.serverHelpSession} · ${tr.serverInUseBy(v)}',
+              '${tr.serverHelpSession}, ${tr.serverInUseBy(v)}',
             (false, final v?) => tr.serverInUseBy(v),
             (false, null) => null,
           },
