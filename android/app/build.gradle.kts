@@ -78,4 +78,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     // FingerMouseTest (./gradlew :app:testDebugUnitTest).
     testImplementation("junit:junit:4.13.2")
+    // DrawBoardTest reads design/draw-cases.json; Android's own org.json is
+    // a stub off the device.
+    testImplementation("org.json:json:20240303")
 }
