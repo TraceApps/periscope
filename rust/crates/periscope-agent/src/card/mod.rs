@@ -7,18 +7,22 @@
 //! the card again), and closes a few seconds after the viewer leaves,
 //! saying so.
 //!
-//! Where no window can be made (no desktop session, a system service), the
-//! notification and the chat page stand in, as before (see serve.rs).
+//! A Windows service has no window in the person's session: their tray
+//! (which runs there) holds the card, following the service's conversation
+//! (see remote.rs). Where no window can be made at all (no desktop
+//! session), the notification and the chat page stand in (see serve.rs).
 
 #[cfg(target_os = "linux")]
 mod kwin;
 mod present;
 pub mod raster;
+pub mod remote;
 mod sound;
 pub mod ui;
 mod window;
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
 use winit::event_loop::EventLoopProxy;
 
@@ -31,7 +35,7 @@ pub enum Shown {
     /// On the card, which this desktop keeps above other windows.
     Surely,
     /// On the card, which may be behind other windows (Wayland desktops
-    /// other than KDE Plasma place and stack it themselves).
+    /// other than KDE Plasma and GNOME place and stack it themselves).
     Maybe,
     /// No card here: the notification is all there is.
     No,
@@ -43,8 +47,78 @@ enum Avail {
     Gone,
 }
 
+/// Where the card's conversation is: the agent's own, or a service's
+/// (the card in its tray, see remote.rs).
+#[derive(Clone)]
+pub enum Source {
+    Here(Chat),
+    Service(Arc<remote::Remote>),
+}
+
+impl Source {
+    pub fn view(&self) -> ui::View {
+        match self {
+            Self::Here(chat) => {
+                let c = chat.lock().unwrap();
+                ui::View {
+                    name: c.viewer_name.clone().unwrap_or_else(|| "Viewer".to_owned()),
+                    device: c.device.clone(),
+                    connected: c.connected,
+                    messages: c.messages.clone(),
+                    delivery: c.delivery(),
+                    typing: c.typing_now(Instant::now()),
+                    unread: c.unread,
+                }
+            }
+            Self::Service(r) => r.view(),
+        }
+    }
+
+    /// Shown to the person: read.
+    pub fn shown(&self) {
+        match self {
+            Self::Here(chat) => chat.lock().unwrap().shown(),
+            Self::Service(r) => r.shown(),
+        }
+    }
+
+    pub fn send(&self, text: &str) {
+        match self {
+            Self::Here(chat) => {
+                chat.lock().unwrap().from_here(text);
+            }
+            Self::Service(r) => r.send(text),
+        }
+    }
+
+    pub fn typing(&self, has_text: bool, now: Instant) {
+        match self {
+            Self::Here(chat) => chat.lock().unwrap().typing(has_text, now),
+            Self::Service(r) => r.typing(has_text, now),
+        }
+    }
+
+    pub fn typing_until(&self) -> Option<Instant> {
+        match self {
+            Self::Here(chat) => chat.lock().unwrap().typing_until(),
+            Self::Service(r) => r.typing_until(),
+        }
+    }
+
+    /// Whether the viewer is connected, and whether the conversation is over.
+    pub fn state(&self) -> (bool, bool) {
+        match self {
+            Self::Here(chat) => {
+                let c = chat.lock().unwrap();
+                (c.connected, c.viewer_name.is_none() && c.messages.is_empty())
+            }
+            Self::Service(r) => r.state(),
+        }
+    }
+}
+
 struct Shared {
-    chat: Chat,
+    chat: Source,
     sound: fn() -> bool,
     avail: Mutex<Avail>,
 }
@@ -55,14 +129,23 @@ static CARD: OnceLock<Shared> = OnceLock::new();
 /// the soft sound. Nothing opens until a message arrives (or the tray's
 /// Chat asks), so an agent with no desktop starts as before.
 pub fn init(chat: Chat, sound: fn() -> bool) {
-    if CARD.set(Shared { chat, sound, avail: Mutex::new(Avail::NotYet) }).is_ok() {
+    if CARD.set(Shared { chat: Source::Here(chat), sound, avail: Mutex::new(Avail::NotYet) }).is_ok() {
         crate::chat::on_change(|| {
             wake(Wake::Changed);
         });
     }
 }
 
-fn wake(w: Wake) -> bool {
+/// The card for a Windows service's conversation, in the tray of whoever
+/// sits at the computer (`periscope-agent tray`): it follows the service
+/// on [port], and opens as the agent's own does.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn init_service(port: u16) {
+    let remote = remote::start(port);
+    let _ = CARD.set(Shared { chat: Source::Service(remote), sound: remote::sound, avail: Mutex::new(Avail::NotYet) });
+}
+
+pub(crate) fn wake(w: Wake) -> bool {
     let Some(s) = CARD.get() else { return false };
     match &*s.avail.lock().unwrap() {
         Avail::Running { proxy, .. } => proxy.send_event(w).is_ok(),
@@ -120,6 +203,12 @@ fn running() -> Option<bool> {
 /// A new message from the viewer: the card opens without taking the
 /// keyboard (or comes back from its pill), with the soft sound.
 pub fn arrived() -> Shown {
+    // A service: the card is in the tray of whoever sits here, when theirs
+    // is following the conversation (see remote.rs).
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        return if crate::settings::card_client_here() { Shown::Surely } else { Shown::No };
+    }
     match running() {
         Some(keeps_above) if wake(Wake::Arrived) => {
             if keeps_above {

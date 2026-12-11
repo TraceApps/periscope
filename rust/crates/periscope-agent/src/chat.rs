@@ -24,7 +24,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The longest message taken, in characters.
 pub const MOST: usize = 2000;
@@ -33,7 +33,7 @@ pub const TYPING_EVERY: Duration = Duration::from_secs(3);
 /// The other side's typing dots go this long after the last word of it.
 pub const TYPING_FOR: Duration = Duration::from_secs(6);
 
-#[derive(Clone, Serialize, Debug, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Message {
     pub id: String,
     /// Who wrote it, by name.
@@ -48,7 +48,7 @@ pub struct Message {
 }
 
 /// What the person here is told under their last message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Delivery {
     /// Nobody to send it to yet: it goes when they're back.
     Waiting,

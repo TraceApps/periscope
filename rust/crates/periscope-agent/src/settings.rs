@@ -107,6 +107,20 @@ pub struct Notice {
 #[cfg_attr(not(windows), allow(dead_code))]
 static NOTICES: Mutex<std::collections::VecDeque<Notice>> = Mutex::new(std::collections::VecDeque::new());
 static CLIENT_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// When a tray client holding the chat card last asked for the
+/// conversation (see /api/chat/card).
+static CARD_CLIENT_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// How long one asking for the conversation waits for it to change.
+const CARD_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Whether the person here has the chat card from their tray (a service has
+/// no window of its own in their session): a tray client asking for the
+/// conversation lately.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn card_client_here() -> bool {
+    let seen = CARD_CLIENT_SEEN.load(std::sync::atomic::Ordering::Relaxed);
+    seen != 0 && now().saturating_sub(seen) <= CARD_WAIT.as_secs() + 5
+}
 
 /// A setting the server's page shows was changed here: what this agent can
 /// do is said to the server again (see server.rs).
@@ -220,13 +234,26 @@ impl Settings {
                     .with_header(header("Cache-Control", "no-store")),
             );
         }
-        if url == "/api/chat" || url == "/api/chat?seen=1" || url == "/api/chat/typing" {
+        if url == "/api/chat" || url == "/api/chat?seen=1" || url == "/api/chat/typing" || url.starts_with("/api/chat/card") {
             let token_ok = req
                 .headers()
                 .iter()
                 .any(|h| h.field.equiv("X-Periscope-Token") && h.value.as_str() == self.token);
             if !token_ok {
                 return Some(text(403, "Open the chat from the agent's tray icon."));
+            }
+            // The chat card in the tray client of whoever sits here: the
+            // conversation as the card shows it, when it's changed from
+            // [after] (waiting up to CARD_WAIT for that).
+            if let Some(query) = url.strip_prefix("/api/chat/card") {
+                let after = query.strip_prefix("?after=").and_then(|n| n.parse::<u64>().ok());
+                CARD_CLIENT_SEEN.store(now(), std::sync::atomic::Ordering::Relaxed);
+                let until = std::time::Instant::now() + CARD_WAIT;
+                while after.is_some_and(|a| a == self.chat.lock().unwrap().revision) && std::time::Instant::now() < until {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                CARD_CLIENT_SEEN.store(now(), std::sync::atomic::Ordering::Relaxed);
+                return Some(self.card_state());
             }
             return Some(match req.method() {
                 tiny_http::Method::Get => {
@@ -434,6 +461,26 @@ impl Settings {
             .with_header(header("Cache-Control", "no-store"))
     }
 
+    /// The conversation as the chat card shows it (see card::remote).
+    fn card_state(&self) -> Response {
+        let chat = self.chat.lock().unwrap();
+        let now = std::time::Instant::now();
+        let body = json!({
+            "name": chat.viewer_name,
+            "device": chat.device,
+            "connected": chat.connected,
+            "messages": chat.messages,
+            "delivery": chat.delivery(),
+            "typing_ms": chat.typing_until().filter(|_| chat.typing_now(now)).map(|t| t.duration_since(now).as_millis() as u64),
+            "unread": chat.unread,
+            "revision": chat.revision,
+            "sound": crate::access::chat_sound(),
+        });
+        tiny_http::Response::from_data(body.to_string().into_bytes())
+            .with_header(header("Content-Type", "application/json"))
+            .with_header(header("Cache-Control", "no-store"))
+    }
+
     /// Whether [req] comes from this computer, by an address of its own.
     fn local(&self, req: &tiny_http::Request) -> bool {
         let from_here = req.remote_addr().is_some_and(|a| a.ip().is_loopback());
@@ -599,5 +646,31 @@ mod chat_route_tests {
         let chat = chat.lock().unwrap();
         assert!(chat.messages.iter().any(|m| m.here && m.text == "on my way"));
         assert_eq!(chat.to_send.len(), 1);
+        drop(chat);
+
+        // The card in a service's tray: the conversation as the card shows
+        // it, then again as soon as it changes (and only then).
+        let (status, card) = request(port, "GET", "/api/chat/card", Some(&token), None);
+        assert!(status.contains("200"), "{status}");
+        let card: Value = serde_json::from_str(&card).unwrap();
+        assert_eq!(card["name"], "Ann");
+        assert_eq!(card["delivery"], "Sending");
+        assert!(card_client_here());
+        let revision = card["revision"].as_u64().unwrap();
+        let waiting = std::thread::spawn(move || {
+            let started = std::time::Instant::now();
+            let (_, card) = request(port, "GET", &format!("/api/chat/card?after={revision}"), Some(&token), None);
+            (started.elapsed(), serde_json::from_str::<Value>(&card).unwrap())
+        });
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        settings.chat.lock().unwrap().from_viewer("v1", "thanks");
+        let (took, card) = waiting.join().unwrap();
+        assert!(took >= std::time::Duration::from_millis(350) && took < std::time::Duration::from_secs(5), "{took:?}");
+        assert!(card["revision"].as_u64().unwrap() > revision);
+        assert_eq!(card["unread"], 1);
+        assert_eq!(card["messages"].as_array().unwrap().last().unwrap()["text"], "thanks");
+        // Without the token: nothing.
+        let (status, _) = request(port, "GET", "/api/chat/card", None, None);
+        assert!(status.contains("403"));
     }
 }

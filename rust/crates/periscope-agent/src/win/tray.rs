@@ -133,6 +133,8 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
     CLIENT.store(true, std::sync::atomic::Ordering::Relaxed);
     let status = Arc::new(Mutex::new(Status::default()));
     start(status.clone(), format!("http://127.0.0.1:{port}/settings"), None);
+    // The chat card, here in their session, for the service's conversation.
+    crate::card::init_service(port);
     let url = format!("http://127.0.0.1:{port}/api/status");
     let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(3))).build().new_agent();
     let mut said = false;

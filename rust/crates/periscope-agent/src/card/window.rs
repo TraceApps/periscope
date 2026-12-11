@@ -15,7 +15,7 @@ use winit::window::{Window, WindowAttributes, WindowId, WindowLevel};
 
 use super::raster::Canvas;
 use super::ui;
-use crate::chat::Chat;
+use super::Source;
 
 /// What wakes the card's thread.
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +69,7 @@ struct Open {
 }
 
 pub struct App {
-    chat: Chat,
+    chat: Source,
     ctx: egui::Context,
     canvas: Canvas,
     open: Option<Open>,
@@ -92,7 +92,7 @@ pub struct App {
 /// Starts the card's thread: its proxy (to wake it), and whether the
 /// desktop keeps the card above other windows; Err when no window can be
 /// made here (no display, no X or Wayland libraries).
-pub fn start(chat: Chat, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>, bool)> {
+pub fn start(chat: Source, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>, bool)> {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new().name("chat-card".into()).spawn(move || {
         let made = (|| -> Result<EventLoop<Wake>> {
@@ -213,16 +213,7 @@ fn keeps_above(event_loop: &EventLoop<Wake>) -> bool {
 
 impl App {
     fn view(&self) -> ui::View {
-        let c = self.chat.lock().unwrap();
-        ui::View {
-            name: c.viewer_name.clone().unwrap_or_else(|| "Viewer".to_owned()),
-            device: c.device.clone(),
-            connected: c.connected,
-            messages: c.messages.clone(),
-            delivery: c.delivery(),
-            typing: c.typing_now(Instant::now()),
-            unread: c.unread,
-        }
+        self.chat.view()
     }
 
     /// The card's (or pill's) own size, in points.
@@ -418,20 +409,9 @@ impl App {
         let Some(o) = self.open.as_mut() else { return };
         // Shown, not minimized: what's arrived is read (and the viewer told).
         if self.mode == Mode::Card && o.shown {
-            self.chat.lock().unwrap().shown();
+            self.chat.shown();
         }
-        let view = {
-            let c = self.chat.lock().unwrap();
-            ui::View {
-                name: c.viewer_name.clone().unwrap_or_else(|| "Viewer".to_owned()),
-                device: c.device.clone(),
-                connected: c.connected,
-                messages: c.messages.clone(),
-                delivery: c.delivery(),
-                typing: c.typing_now(Instant::now()),
-                unread: c.unread,
-            }
-        };
+        let view = self.chat.view();
         let input = o.state.take_egui_input(&o.window);
         let time = self.started.elapsed().as_secs_f64();
         let mut out = ui::Out::default();
@@ -513,7 +493,7 @@ impl App {
             }
             // Now it's up: read.
             if self.mode == Mode::Card {
-                self.chat.lock().unwrap().shown();
+                self.chat.shown();
             }
         }
         let delay = output.viewport_output.get(&egui::ViewportId::ROOT).map_or(Duration::MAX, |v| v.repaint_delay);
@@ -528,9 +508,9 @@ impl App {
     fn act(&mut self, out: ui::Out) {
         let now = Instant::now();
         if let Some(text) = out.send {
-            self.chat.lock().unwrap().from_here(&text);
+            self.chat.send(&text);
         } else if let Some(has_text) = out.typed {
-            self.chat.lock().unwrap().typing(has_text, now);
+            self.chat.typing(has_text, now);
         }
         if let Some(url) = out.link {
             crate::os::open_url(&url);
@@ -562,10 +542,7 @@ impl App {
     }
 
     fn changed(&mut self) {
-        let (connected, ended) = {
-            let c = self.chat.lock().unwrap();
-            (c.connected, c.viewer_name.is_none() && c.messages.is_empty())
-        };
+        let (connected, ended) = self.chat.state();
         if ended {
             return self.close();
         }
@@ -722,7 +699,7 @@ impl ApplicationHandler<Wake> for App {
         // Woken at the next thing due: the card going, egui's next frame,
         // or the typing dots going by themselves.
         let now = Instant::now();
-        let typing_until = self.open.as_ref().and_then(|_| self.chat.lock().unwrap().typing_until()).filter(|t| *t > now);
+        let typing_until = self.open.as_ref().and_then(|_| self.chat.typing_until()).filter(|t| *t > now);
         let next = [self.closing_at, self.repaint_at, typing_until].into_iter().flatten().filter(|t| *t > now).min();
         event_loop.set_control_flow(match next {
             Some(at) => ControlFlow::WaitUntil(at),
