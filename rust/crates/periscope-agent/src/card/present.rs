@@ -2,6 +2,12 @@
 //! corners): on X11 with PutImage into the window's own visual, on Wayland
 //! as a shared-memory buffer on winit's surface, on Windows as a layered
 //! window (which also makes the clear corners click through).
+//!
+//! The card's shadow: on Linux, drawn in a clear room around the card in
+//! its own window, which an input region lets clicks through; on Windows,
+//! a second layered window just behind the card that never takes the
+//! mouse (Windows passes clicks on a layered window's partly clear pixels
+//! to it, not through it, so the room can't be the card's own).
 
 #[cfg(target_os = "linux")]
 use anyhow::Context as _;
@@ -22,6 +28,7 @@ pub mod x11 {
         gc: u32,
         depth: u8,
         bytes: Vec<u8>,
+        input: Option<(i32, i32, i32, i32)>,
     }
 
     impl Present {
@@ -31,7 +38,22 @@ pub mod x11 {
             let gc = conn.generate_id()?;
             conn.create_gc(gc, window, &CreateGCAux::new())?;
             conn.flush()?;
-            Ok(Self { conn, window, gc, depth, bytes: Vec::new() })
+            Ok(Self { conn, window, gc, depth, bytes: Vec::new(), input: None })
+        }
+
+        /// Only [rect] (x, y, width, height in pixels) takes the mouse: the
+        /// rest (the shadow's room) lets clicks through to what's
+        /// underneath (the Shape extension's input region).
+        pub fn set_input(&mut self, rect: (i32, i32, i32, i32)) -> Result<()> {
+            use x11rb::protocol::shape::{ConnectionExt as _, SK, SO};
+            use x11rb::protocol::xproto::{ClipOrdering, Rectangle};
+            if self.input == Some(rect) {
+                return Ok(());
+            }
+            let r = Rectangle { x: rect.0 as i16, y: rect.1 as i16, width: rect.2.max(1) as u16, height: rect.3.max(1) as u16 };
+            self.conn.shape_rectangles(SO::SET, SK::INPUT, ClipOrdering::UNSORTED, self.window, 0, 0, &[r])?.check().context("no Shape extension")?;
+            self.input = Some(rect);
+            Ok(())
         }
 
         pub fn present(&mut self, canvas: &Canvas) -> Result<()> {
@@ -123,6 +145,8 @@ pub mod wayland {
     use wayland_backend::client::{Backend, ObjectId};
     use wayland_client::globals::{GlobalListContents, registry_queue_init};
     use wayland_client::protocol::wl_buffer::{self, WlBuffer};
+    use wayland_client::protocol::wl_compositor::WlCompositor;
+    use wayland_client::protocol::wl_region::WlRegion;
     use wayland_client::protocol::wl_registry::WlRegistry;
     use wayland_client::protocol::wl_shm::{self, WlShm};
     use wayland_client::protocol::wl_shm_pool::WlShmPool;
@@ -133,6 +157,12 @@ pub mod wayland {
 
     impl Dispatch<WlRegistry, GlobalListContents> for Q {
         fn event(_: &mut Self, _: &WlRegistry, _: <WlRegistry as Proxy>::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
+    }
+    impl Dispatch<WlCompositor, ()> for Q {
+        fn event(_: &mut Self, _: &WlCompositor, _: <WlCompositor as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    }
+    impl Dispatch<WlRegion, ()> for Q {
+        fn event(_: &mut Self, _: &WlRegion, _: <WlRegion as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
     }
     impl Dispatch<WlShm, ()> for Q {
         fn event(_: &mut Self, _: &WlShm, _: wl_shm::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
@@ -159,9 +189,11 @@ pub mod wayland {
         conn: Connection,
         queue: EventQueue<Q>,
         shm: WlShm,
+        compositor: Option<WlCompositor>,
         surface: WlSurface,
         buffers: Vec<Buffer>,
         bytes: Vec<u8>,
+        input: Option<(i32, i32, i32, i32)>,
     }
 
     impl Present {
@@ -176,10 +208,27 @@ pub mod wayland {
             let (globals, queue) = registry_queue_init::<Q>(&conn).context("no Wayland globals")?;
             let qh = queue.handle();
             let shm: WlShm = globals.bind(&qh, 1..=1, ()).context("no shared memory on this Wayland")?;
+            let compositor: Option<WlCompositor> = globals.bind(&qh, 1..=4, ()).ok();
             // SAFETY: winit's surface, alive as long as its window.
             let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.cast()) }.context("not a surface")?;
             let surface = WlSurface::from_id(&conn, id).context("not a surface")?;
-            Ok(Self { conn, queue, shm, surface, buffers: Vec::new(), bytes: Vec::new() })
+            Ok(Self { conn, queue, shm, compositor, surface, buffers: Vec::new(), bytes: Vec::new(), input: None })
+        }
+
+        /// Only [rect] (x, y, width, height on the surface, in points)
+        /// takes the mouse: the rest (the shadow's room) lets clicks through
+        /// to what's underneath. Applied with the next frame.
+        pub fn set_input(&mut self, rect: (i32, i32, i32, i32)) -> Result<()> {
+            if self.input == Some(rect) {
+                return Ok(());
+            }
+            let compositor = self.compositor.as_ref().context("no compositor to make a region with")?;
+            let region = compositor.create_region(&self.queue.handle(), ());
+            region.add(rect.0, rect.1, rect.2, rect.3);
+            self.surface.set_input_region(Some(&region));
+            region.destroy();
+            self.input = Some(rect);
+            Ok(())
         }
 
         fn buffer(&mut self, w: usize, h: usize) -> Result<usize> {
@@ -246,7 +295,8 @@ pub mod win {
     };
     use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, ULW_ALPHA, UpdateLayeredWindow, WS_EX_LAYERED};
 
-    pub struct Present {
+    /// A layered window's pixels: a memory DC with a DIB section.
+    struct Layer {
         hwnd: HWND,
         dc: HDC,
         bitmap: HBITMAP,
@@ -255,23 +305,29 @@ pub mod win {
         size: (usize, usize),
     }
 
+    pub struct Present {
+        card: Layer,
+        /// The shadow's window, and the room it reaches beyond the card
+        /// (left and top, in pixels).
+        shadow: Option<Layer>,
+        room: (i32, i32),
+        at: (i32, i32),
+        canvas: Canvas,
+        drawn: super::super::raster::Shadow,
+    }
+
     // SAFETY: used on the card's thread only; moved there once.
     unsafe impl Send for Present {}
 
-    impl Present {
-        pub fn new(hwnd: isize) -> Result<Self> {
-            let hwnd = HWND(hwnd as *mut _);
-            // SAFETY: the card's own window; a memory DC made here.
-            unsafe {
-                let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
-                let dc = CreateCompatibleDC(None);
-                Ok(Self { hwnd, dc, bitmap: HBITMAP::default(), old: HGDIOBJ::default(), bits: std::ptr::null_mut(), size: (0, 0) })
-            }
+    impl Layer {
+        fn new(hwnd: HWND) -> Self {
+            // SAFETY: a memory DC, this one's own.
+            let dc = unsafe { CreateCompatibleDC(None) };
+            Self { hwnd, dc, bitmap: HBITMAP::default(), old: HGDIOBJ::default(), bits: std::ptr::null_mut(), size: (0, 0) }
         }
 
-        /// The card at [at] (its top left, in pixels on the screen).
-        pub fn present(&mut self, canvas: &Canvas, at: (i32, i32)) -> Result<()> {
+        /// [canvas] on screen at [at] (its top left, in pixels).
+        fn show(&mut self, canvas: &Canvas, at: (i32, i32)) -> Result<()> {
             let (w, h) = (canvas.width, canvas.height);
             if w == 0 || h == 0 {
                 return Ok(());
@@ -326,7 +382,7 @@ pub mod win {
         }
     }
 
-    impl Drop for Present {
+    impl Drop for Layer {
         fn drop(&mut self) {
             // SAFETY: this one's own handles.
             unsafe {
@@ -335,6 +391,109 @@ pub mod win {
                     let _ = DeleteObject(self.bitmap.into());
                 }
                 let _ = DeleteDC(self.dc);
+            }
+        }
+    }
+
+    /// The shadow's window: layered, never activated, and clear to the
+    /// mouse (WS_EX_TRANSPARENT), out of the task bar.
+    fn shadow_window() -> Result<HWND> {
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, RegisterClassW, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+        };
+        use windows::core::PCWSTR;
+        let class: Vec<u16> = "PeriscopeChatShadow\0".encode_utf16().collect();
+        // SAFETY: a window class with the default procedure, and a window of
+        // it on this (the card's) thread, whose loop pumps its messages.
+        unsafe {
+            let instance = GetModuleHandleW(None)?;
+            let wc = WNDCLASSW { lpfnWndProc: Some(shadow_proc), hInstance: instance.into(), lpszClassName: PCWSTR(class.as_ptr()), ..Default::default() };
+            RegisterClassW(&wc);
+            Ok(CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                PCWSTR(class.as_ptr()),
+                PCWSTR(class.as_ptr()),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )?)
+        }
+    }
+
+    unsafe extern "system" fn shadow_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: windows::Win32::Foundation::WPARAM,
+        lparam: windows::Win32::Foundation::LPARAM,
+    ) -> windows::Win32::Foundation::LRESULT {
+        // SAFETY: the default handling, for a window that does nothing.
+        unsafe { windows::Win32::UI::WindowsAndMessaging::DefWindowProcW(hwnd, msg, wparam, lparam) }
+    }
+
+    impl Present {
+        pub fn new(hwnd: isize) -> Result<Self> {
+            let hwnd = HWND(hwnd as *mut _);
+            // SAFETY: the card's own window.
+            unsafe {
+                let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
+            }
+            // No shadow is better than no card.
+            let shadow = shadow_window().map_err(|e| logln!("the chat card has no shadow: {e:#}")).ok().map(Layer::new);
+            Ok(Self { card: Layer::new(hwnd), shadow, room: (0, 0), at: (0, 0), canvas: Canvas::default(), drawn: Default::default() })
+        }
+
+        /// The card at [at] (its top left, in pixels on the screen), with
+        /// its shadow ([spec], at [scale] pixels a point) behind it.
+        pub fn present(&mut self, canvas: &Canvas, at: (i32, i32), spec: super::super::ui::Shadow, scale: f32) -> Result<()> {
+            self.card.show(canvas, at)?;
+            self.at = at;
+            let Some(layer) = self.shadow.as_mut() else { return Ok(()) };
+            let [l, t, r, b] = super::super::ui::SHADOW_ROOM.map(|v| (v * scale).round() as i32);
+            let (w, h) = (canvas.width as i32, canvas.height as i32);
+            self.canvas.begin((w + l + r) as usize, (h + t + b) as usize);
+            self.drawn.draw(&mut self.canvas, (l as f32, t as f32, w as f32, h as f32), spec.radius * scale, spec.y * scale, spec.blur * scale, spec.alpha);
+            self.room = (l, t);
+            layer.show(&self.canvas, (at.0 - l, at.1 - t))?;
+            self.place_shadow();
+            Ok(())
+        }
+
+        /// The shadow right behind the card, where the card is now (after it
+        /// moved, or was shown).
+        pub fn place_shadow(&self) {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetWindowRect, IsWindowVisible, SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos,
+            };
+            let Some(layer) = &self.shadow else { return };
+            // SAFETY: both windows are this one's.
+            unsafe {
+                if !IsWindowVisible(self.card.hwnd).as_bool() {
+                    return;
+                }
+                let mut r = windows::Win32::Foundation::RECT::default();
+                let at = if GetWindowRect(self.card.hwnd, &mut r).is_ok() { (r.left, r.top) } else { self.at };
+                let _ = SetWindowPos(layer.hwnd, Some(self.card.hwnd), at.0 - self.room.0, at.1 - self.room.1, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            }
+        }
+    }
+
+    impl Drop for Present {
+        fn drop(&mut self) {
+            if let Some(layer) = self.shadow.take() {
+                let hwnd = layer.hwnd;
+                drop(layer);
+                // SAFETY: the shadow's own window, made on this thread.
+                unsafe {
+                    let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd);
+                }
             }
         }
     }

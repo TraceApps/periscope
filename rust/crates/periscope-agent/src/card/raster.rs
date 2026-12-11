@@ -164,6 +164,83 @@ impl Canvas {
     }
 }
 
+/// A drop shadow as CSS draws one (`box-shadow: 0 y blur color`), in black:
+/// a rounded rectangle at `rect` (x, y, width, height, in pixels) with
+/// `radius`, moved down by `y`, blurred by a Gaussian of half `blur`, at
+/// `alpha` (0 to 1). Evan Wallace's closed form: exact across, four samples
+/// down. Kept for the next frame of the same size (it's the slow part).
+#[derive(Default)]
+pub struct Shadow {
+    key: Option<[u32; 9]>,
+    layer: Vec<u8>,
+}
+
+impl Shadow {
+    /// Drawn under what's on [canvas] (where it's clear, it shows).
+    pub fn draw(&mut self, canvas: &mut Canvas, rect: (f32, f32, f32, f32), radius: f32, y: f32, blur: f32, alpha: f32) {
+        let key = [canvas.width as u32, canvas.height as u32, rect.0.to_bits(), rect.1.to_bits(), rect.2.to_bits(), rect.3.to_bits(), radius.to_bits(), y.to_bits(), (blur * 1000.0 + alpha).to_bits()];
+        if self.key != Some(key) {
+            self.key = Some(key);
+            self.layer = layer(canvas.width, canvas.height, rect, radius, y, blur, alpha);
+        }
+        for (d, &a) in canvas.pixels.iter_mut().zip(&self.layer) {
+            if a > 0 && d[3] < 255 {
+                // Black under premultiplied color: only the alpha grows.
+                let keep = 255 - u16::from(d[3]);
+                d[3] += (u16::from(a) * keep / 255) as u8;
+            }
+        }
+    }
+}
+
+/// The shadow's alpha, pixel by pixel.
+fn layer(width: usize, height: usize, rect: (f32, f32, f32, f32), radius: f32, y: f32, blur: f32, alpha: f32) -> Vec<u8> {
+    let sigma = (blur / 2.0).max(0.5);
+    let half = (rect.2 / 2.0, rect.3 / 2.0);
+    let center = (rect.0 + half.0, rect.1 + y + half.1);
+    let radius = radius.min(half.0).min(half.1);
+    let mut out = vec![0u8; width * height];
+    for py in 0..height {
+        for px in 0..width {
+            let p = (px as f32 + 0.5 - center.0, py as f32 + 0.5 - center.1);
+            out[py * width + px] = (rounded_box(p, half, sigma, radius) * alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    out
+}
+
+fn erf(x: f32) -> f32 {
+    let s = x.signum();
+    let a = x.abs();
+    let t = 1.0 + (0.278393 + (0.230389 + 0.078108 * a * a) * a) * a;
+    let t = t * t;
+    s - s / (t * t)
+}
+
+/// The shadow of a rounded box (its half size, centered on 0) at [p].
+fn rounded_box(p: (f32, f32), half: (f32, f32), sigma: f32, radius: f32) -> f32 {
+    let (low, high) = (p.1 - half.1, p.1 + half.1);
+    let start = (-3.0 * sigma).clamp(low, high);
+    let end = (3.0 * sigma).clamp(low, high);
+    let step = (end - start) / 4.0;
+    let mut y = start + step * 0.5;
+    let mut value = 0.0;
+    for _ in 0..4 {
+        let g = (-(y * y) / (2.0 * sigma * sigma)).exp() / ((2.0 * std::f32::consts::PI).sqrt() * sigma);
+        value += across(p.0, p.1 - y, half, sigma, radius) * g * step;
+        y += step;
+    }
+    value
+}
+
+/// The blurred box's coverage across, at row [y] of it.
+fn across(x: f32, y: f32, half: (f32, f32), sigma: f32, radius: f32) -> f32 {
+    let delta = (half.1 - radius - y.abs()).min(0.0);
+    let curved = half.0 - radius + (radius * radius - delta * delta).max(0.0).sqrt();
+    let k = std::f32::consts::FRAC_1_SQRT_2 / sigma;
+    0.5 * (erf((x + curved) * k) - erf((x - curved) * k))
+}
+
 /// Twice the signed area of a, b, c.
 fn edge(a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> f32 {
     (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
@@ -236,5 +313,31 @@ mod tests {
         assert_eq!(canvas.pixels[3], [255, 0, 0, 255]);
         assert_eq!(canvas.pixels[4], [0, 0, 0, 0]);
         assert_eq!(canvas.pixels[9 * 10 + 3], [255, 0, 0, 255]);
+    }
+
+    /// The shadow is CSS's: a Gaussian of half the blur, so half strength on
+    /// a straight edge, nearly full deep inside, and about 2% two sigmas out.
+    #[test]
+    fn a_shadow_is_css_s() {
+        let mut c = Canvas::default();
+        c.begin(200, 200);
+        Shadow::default().draw(&mut c, (50.0, 50.0, 100.0, 100.0), 0.0, 0.0, 40.0, 1.0);
+        let a = |x: usize, y: usize| c.pixels[y * 200 + x][3];
+        // 2.5 sigmas from every side: 0.9876 of it each way.
+        assert!((246..=252).contains(&a(100, 100)), "{}", a(100, 100));
+        assert!((120..=135).contains(&a(50, 100)), "{}", a(50, 100));
+        assert!((3..=9).contains(&a(10, 100)), "{}", a(10, 100));
+        assert_eq!(a(0, 0), 0);
+        // Moved down: stronger below than above.
+        let mut d = Canvas::default();
+        d.begin(200, 200);
+        Shadow::default().draw(&mut d, (50.0, 50.0, 100.0, 100.0), 16.0, 14.0, 40.0, 0.45);
+        assert!(d.pixels[160 * 200 + 100][3] > d.pixels[40 * 200 + 100][3]);
+        // Under color already there, only the clear part takes it.
+        let mut e = Canvas::default();
+        e.begin(4, 4);
+        e.pixels[0] = [255, 0, 0, 255];
+        Shadow::default().draw(&mut e, (0.0, 0.0, 4.0, 4.0), 0.0, 0.0, 1.0, 1.0);
+        assert_eq!(e.pixels[0], [255, 0, 0, 255]);
     }
 }

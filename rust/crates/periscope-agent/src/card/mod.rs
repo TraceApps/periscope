@@ -155,6 +155,13 @@ fn failed() {
 /// The card laid out and drawn off screen, at [scale] pixels per point:
 /// for the tests and for pictures of it. [minimized]: the pill.
 pub fn render(view: &ui::View, minimized: bool, draft: &str, scale: f32, time: f64) -> raster::Canvas {
+    render_in(view, minimized, draft, scale, time, [0.0; 4])
+}
+
+#[cfg(test)]
+/// The same in a window with [room] around it for its shadow, drawn there
+/// as the card's window draws it.
+pub fn render_in(view: &ui::View, minimized: bool, draft: &str, scale: f32, time: f64, room: [f32; 4]) -> raster::Canvas {
     let ctx = egui::Context::default();
     ui::setup(&ctx);
     let mut canvas = raster::Canvas::default();
@@ -166,23 +173,32 @@ pub fn render(view: &ui::View, minimized: bool, draft: &str, scale: f32, time: f
         if minimized {
             size.x = ui::pill_width(&ctx, view);
         }
+        let window = size + egui::vec2(room[0] + room[2], room[1] + room[3]);
+        let card = egui::Rect::from_min_size(egui::pos2(room[0], room[1]), size);
         let mut input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, window)),
             time: Some(time),
             ..Default::default()
         };
         input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(scale);
         let mut wants = size.y;
         let mut output = ctx.run_ui(input, |ui| {
-            let out = if minimized { ui::pill(ui, view) } else { ui::card(ui, view, &mut draft, time) };
+            let out = ui
+                .scope_builder(egui::UiBuilder::new().max_rect(card), |ui| if minimized { ui::pill(ui, view) } else { ui::card(ui, view, &mut draft, time) })
+                .inner;
             wants = out.wants;
         });
-        let (w, h) = ((size.x * scale).round() as usize, (size.y * scale).round() as usize);
+        let (w, h) = ((window.x * scale).round() as usize, (window.y * scale).round() as usize);
         canvas.begin(w, h);
         canvas.set_textures(&mut output.textures_delta);
         let primitives = ctx.tessellate(std::mem::take(&mut output.shapes), output.pixels_per_point);
         canvas.paint(&primitives, output.pixels_per_point);
         canvas.free_textures(&mut output.textures_delta);
+        if room != [0.0; 4] {
+            let spec = if minimized { ui::PILL_SHADOW } else { ui::CARD_SHADOW };
+            let px = (card.min.x * scale, card.min.y * scale, card.width() * scale, card.height() * scale);
+            raster::Shadow::default().draw(&mut canvas, px, spec.radius * scale, spec.y * scale, spec.blur * scale, spec.alpha);
+        }
         if pass >= 1 && (wants - size.y).abs() < 0.5 {
             break;
         }
@@ -233,6 +249,28 @@ mod tests {
         assert!(pill.width > 100 && pill.width < 320);
     }
 
+    /// The shadow is drawn in the room around the card, fades out before
+    /// the window's edge, and shows at the card's round corners.
+    #[test]
+    fn the_shadow_fits_its_room() {
+        for minimized in [false, true] {
+            let c = render_in(&ui::View { unread: 1, ..sample(None, false) }, minimized, "", 1.0, 0.0, ui::SHADOW_ROOM);
+            let [l, t, r, b] = ui::SHADOW_ROOM.map(|v| v as usize);
+            let a = |x: usize, y: usize| c.pixels[y * c.width + x][3];
+            let edge = (0..c.width).flat_map(|x| [a(x, 0), a(x, c.height - 1)]).chain((0..c.height).flat_map(|y| [a(0, y), a(c.width - 1, y)]));
+            assert!(edge.max().unwrap() <= 3, "the shadow ends inside the window");
+            let (card_w, card_h) = (c.width - l - r, c.height - t - b);
+            // Below the card, in the middle: its shadow, darkest near it.
+            let below = a(l + card_w / 2, t + card_h + 2);
+            assert!(below > 40, "a shadow under the card ({below})");
+            assert!(a(l + card_w / 2, t + card_h + 2) > a(l + card_w / 2, t + card_h + b / 2));
+            // A round corner, clear on the card, shows the shadow there.
+            assert!(a(l + card_w - 1, t + card_h - 1) > 0 && a(l + card_w - 1, t + card_h - 1) < 255);
+            // Nothing in the window's corner, far from it.
+            assert_eq!(a(0, 0), 0);
+        }
+    }
+
     /// Pictures of the card (PERISCOPE_CARD_PNG=dir), to look at.
     #[test]
     #[ignore]
@@ -261,6 +299,8 @@ mod tests {
             save(&format!("pill@{scale}.png"), &render(&ui::View { unread: 2, ..sample(None, false) }, true, "", scale, 0.0));
             let gone = ui::View { connected: false, ..sample(Some(Delivery::Sent), false) };
             save(&format!("card-gone@{scale}.png"), &render(&gone, false, "", scale, 0.0));
+            save(&format!("card-shadow@{scale}.png"), &render_in(&sample(Some(Delivery::Seen), false), false, "", scale, 0.0, ui::SHADOW_ROOM));
+            save(&format!("pill-shadow@{scale}.png"), &render_in(&ui::View { unread: 2, ..sample(None, false) }, true, "", scale, 0.0, ui::SHADOW_ROOM));
         }
     }
 }

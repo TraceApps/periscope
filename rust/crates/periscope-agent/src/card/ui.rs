@@ -43,6 +43,27 @@ pub const LEAST_HEIGHT: f32 = 230.0;
 /// The minimized pill's height.
 pub const PILL_HEIGHT: f32 = 46.0;
 
+/// A drop shadow, as the design's CSS has it: down by `y`, blurred by
+/// `blur`, black at `alpha`; under a rounded box of `radius`.
+#[derive(Clone, Copy, Debug)]
+pub struct Shadow {
+    pub y: f32,
+    pub blur: f32,
+    pub alpha: f32,
+    pub radius: f32,
+}
+
+/// The card's (0 14px 40px rgb(0 0 0 / .45)) and the pill's
+/// (0 8px 24px rgb(0 0 0 / .35)).
+pub const CARD_SHADOW: Shadow = Shadow { y: 14.0, blur: 40.0, alpha: 0.45, radius: 16.0 };
+pub const PILL_SHADOW: Shadow = Shadow { y: 8.0, blur: 24.0, alpha: 0.35, radius: PILL_HEIGHT / 2.0 };
+
+/// The clear room around the card (and the pill, in the same window) that
+/// its shadow is drawn in: as far as the card's shadow reaches (its blur,
+/// moved down), left, top, right and bottom, in points. Clicks there go
+/// through to whatever is underneath.
+pub const SHADOW_ROOM: [f32; 4] = [CARD_SHADOW.blur, CARD_SHADOW.blur - CARD_SHADOW.y, CARD_SHADOW.blur, CARD_SHADOW.blur + CARD_SHADOW.y];
+
 const HEADER: f32 = 55.0;
 const FOOTER: f32 = 22.0;
 const PAD: f32 = 14.0;

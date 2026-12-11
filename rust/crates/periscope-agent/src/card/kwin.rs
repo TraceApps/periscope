@@ -3,6 +3,8 @@
 //! (by its app id), keeps it above other windows, out of the task bar and
 //! the window switcher, puts it bottom right, and keeps its bottom right
 //! corner where it is when it changes size (the card to its pill and back).
+//! The window is the card and the clear room for its shadow: the card
+//! itself is what sits 16 points from the edges.
 
 use anyhow::{Context as _, Result};
 
@@ -11,6 +13,8 @@ pub const APP_ID: &str = "periscope-agent-chat";
 
 const SCRIPT: &str = r#"// Periscope Agent's chat card: bottom right, above other windows.
 const MARGIN = 16;
+// The shadow's room right of and below the card.
+const ROOM_RIGHT = {ROOM_RIGHT}, ROOM_BOTTOM = {ROOM_BOTTOM};
 function take(w) {
     if (!w || w.resourceClass != "periscope-agent-chat") return;
     w.keepAbove = true;
@@ -19,7 +23,7 @@ function take(w) {
     w.skipSwitcher = true;
     const a = workspace.clientArea(KWin.PlacementArea, w);
     const g = w.frameGeometry;
-    let last = {x: a.x + a.width - g.width - MARGIN, y: a.y + a.height - g.height - MARGIN, width: g.width, height: g.height};
+    let last = {x: a.x + a.width - g.width - MARGIN + ROOM_RIGHT, y: a.y + a.height - g.height - MARGIN + ROOM_BOTTOM, width: g.width, height: g.height};
     w.frameGeometry = last;
     w.frameGeometryChanged.connect(function () {
         const now = w.frameGeometry;
@@ -39,6 +43,12 @@ added.connect(take);
 
 const NAME: &str = "periscope-agent-chat-card";
 
+/// The script, with the room for the card's shadow.
+fn script() -> String {
+    let [_, _, right, bottom] = super::ui::SHADOW_ROOM;
+    SCRIPT.replace("{ROOM_RIGHT}", &right.to_string()).replace("{ROOM_BOTTOM}", &bottom.to_string())
+}
+
 /// Whether this is KDE Plasma on Wayland, where the script is needed.
 pub fn wanted() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
@@ -50,7 +60,7 @@ pub fn wanted() -> bool {
 pub fn load() -> Result<()> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let path = dir.join(format!("{NAME}.js"));
-    std::fs::write(&path, SCRIPT).context("couldn't write KWin's script")?;
+    std::fs::write(&path, script()).context("couldn't write KWin's script")?;
     let path = path.display().to_string();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async move {

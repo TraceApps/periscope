@@ -81,6 +81,12 @@ pub struct App {
     wants: f32,
     sound: fn() -> bool,
     started: Instant,
+    /// The clear room around the card for its shadow (left, top, right,
+    /// bottom, in points): none where the window can't be partly clear
+    /// (X11 without a compositor), and on Windows, where the shadow is a
+    /// window of its own (see present.rs).
+    room: [f32; 4],
+    shadow: super::raster::Shadow,
 }
 
 /// Starts the card's thread: its proxy (to wake it), and whether the
@@ -129,6 +135,8 @@ pub fn start(chat: Chat, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>, b
             wants: ui::LEAST_HEIGHT,
             sound,
             started: Instant::now(),
+            room: [0.0; 4],
+            shadow: super::raster::Shadow::default(),
         };
         ui::setup(&app.ctx);
         // A panic in the window system's code ends the card, not the agent:
@@ -185,11 +193,27 @@ impl App {
         }
     }
 
-    fn logical_size(&self, view: &ui::View) -> LogicalSize<f64> {
+    /// The card's (or pill's) own size, in points.
+    fn card_size(&self, view: &ui::View) -> egui::Vec2 {
         match self.mode {
-            Mode::Card => LogicalSize::new(f64::from(ui::WIDTH), f64::from(self.wants)),
-            Mode::Pill => LogicalSize::new(f64::from(ui::pill_width(&self.ctx, view)), f64::from(ui::PILL_HEIGHT)),
+            Mode::Card => egui::vec2(ui::WIDTH, self.wants),
+            Mode::Pill => egui::vec2(ui::pill_width(&self.ctx, view), ui::PILL_HEIGHT),
         }
+    }
+
+    /// The window's: the card and the room for its shadow.
+    fn logical_size(&self, view: &ui::View) -> LogicalSize<f64> {
+        let card = self.card_size(view);
+        let [l, t, r, b] = self.room;
+        LogicalSize::new(f64::from(card.x + l + r), f64::from(card.y + t + b))
+    }
+
+    /// Where the window goes for the card's bottom right corner to be at
+    /// [anchor] (the shadow's room beyond it), in pixels.
+    #[cfg(target_os = "linux")]
+    fn position_for(&self, anchor: PhysicalPosition<i32>, size: PhysicalSize<u32>, scale: f64) -> PhysicalPosition<i32> {
+        let (r, b) = ((f64::from(self.room[2]) * scale).round() as i32, (f64::from(self.room[3]) * scale).round() as i32);
+        PhysicalPosition::new(anchor.x - size.width as i32 + r, anchor.y - size.height as i32 + b)
     }
 
     /// The card's window, made if there's none: shown without the keyboard
@@ -229,6 +253,8 @@ impl App {
         if self.mode == Mode::Card {
             self.measure(&view);
         }
+        let wayland = matches!(event_loop.display_handle()?.as_raw(), RawDisplayHandle::Wayland(_));
+        self.room = shadow_room(wayland);
         let size = self.logical_size(&view);
         let title = format!("Chat with {}", view.name);
         #[allow(unused_mut)]
@@ -239,7 +265,6 @@ impl App {
             .with_inner_size(size)
             .with_window_level(WindowLevel::AlwaysOnTop)
             .with_active(focus);
-        let wayland = matches!(event_loop.display_handle()?.as_raw(), RawDisplayHandle::Wayland(_));
         #[cfg(target_os = "linux")]
         {
             use winit::platform::x11::{WindowAttributesExtX11 as _, WindowType};
@@ -271,8 +296,7 @@ impl App {
                     PhysicalPosition::new(x + w - (MARGIN * scale) as i32, y + h - (MARGIN * scale) as i32)
                 });
                 if let Some(a) = anchor {
-                    let physical: PhysicalSize<u32> = size.to_physical(scale);
-                    window.set_outer_position(PhysicalPosition::new(a.x - physical.width as i32, a.y - physical.height as i32));
+                    window.set_outer_position(self.position_for(a, size.to_physical(scale), scale));
                 }
                 if !focus {
                     super::present::x11::no_focus_on_map(id);
@@ -341,7 +365,7 @@ impl App {
                 let _ = o.window.request_inner_size(size);
                 #[cfg(target_os = "linux")]
                 if let Some(a) = o.anchor {
-                    o.window.set_outer_position(PhysicalPosition::new(a.x - physical.width as i32, a.y - physical.height as i32));
+                    o.window.set_outer_position(self.position_for(a, physical, scale));
                 }
                 o.window.request_redraw();
             }
@@ -371,11 +395,18 @@ impl App {
         let mut out = ui::Out::default();
         let mode = self.mode;
         let draft = &mut self.draft;
+        // The card in the window, the room for its shadow around it.
+        let card = egui::Rect::from_min_size(egui::pos2(self.room[0], self.room[1]), match mode {
+            Mode::Card => egui::vec2(ui::WIDTH, self.wants),
+            Mode::Pill => egui::vec2(ui::pill_width(&self.ctx, &view), ui::PILL_HEIGHT),
+        });
         let mut output = self.ctx.run_ui(input, |ui| {
-            out = match mode {
-                Mode::Card => ui::card(ui, &view, draft, time),
-                Mode::Pill => ui::pill(ui, &view),
-            };
+            out = ui
+                .scope_builder(egui::UiBuilder::new().max_rect(card), |ui| match mode {
+                    Mode::Card => ui::card(ui, &view, draft, time),
+                    Mode::Pill => ui::pill(ui, &view),
+                })
+                .inner;
         });
         #[cfg(target_os = "linux")]
         for c in &output.platform_output.commands {
@@ -392,6 +423,23 @@ impl App {
         let primitives = self.ctx.tessellate(std::mem::take(&mut output.shapes), output.pixels_per_point);
         self.canvas.paint(&primitives, output.pixels_per_point);
         self.canvas.free_textures(&mut output.textures_delta);
+        let spec = if mode == Mode::Card { ui::CARD_SHADOW } else { ui::PILL_SHADOW };
+        let scale = output.pixels_per_point;
+        if self.room != [0.0; 4] {
+            let px = (card.min.x * scale, card.min.y * scale, card.width() * scale, card.height() * scale);
+            self.shadow.draw(&mut self.canvas, px, spec.radius * scale, spec.y * scale, spec.blur * scale, spec.alpha);
+        }
+        // Clicks in the shadow's room go through to what's underneath.
+        #[cfg(target_os = "linux")]
+        if self.room != [0.0; 4] {
+            let set = match &mut o.presenter {
+                Presenter::X11(p) => p.set_input(card_pixels(card, scale)),
+                Presenter::Wayland(p) => p.set_input((card.min.x.round() as i32, card.min.y.round() as i32, card.width().round() as i32, card.height().round() as i32)),
+            };
+            if let Err(e) = set {
+                logln!("the chat card's shadow can't let clicks through: {e:#}");
+            }
+        }
         o.window.pre_present_notify();
         let presented = match &mut o.presenter {
             #[cfg(target_os = "linux")]
@@ -401,7 +449,7 @@ impl App {
             #[cfg(windows)]
             Presenter::Win(p) => {
                 let a = o.anchor.unwrap_or_default();
-                p.present(&self.canvas, (a.x - size.width as i32, a.y - size.height as i32))
+                p.present(&self.canvas, (a.x - size.width as i32, a.y - size.height as i32), spec, scale)
             }
         };
         if let Err(e) = presented {
@@ -416,6 +464,8 @@ impl App {
             #[cfg(windows)]
             if let Ok(RawWindowHandle::Win32(h)) = o.window.window_handle().map(|h| h.as_raw()) {
                 super::present::win::show_quietly(h.hwnd.get());
+                let Presenter::Win(p) = &o.presenter;
+                p.place_shadow();
             }
             // Now it's up: read.
             if self.mode == Mode::Card {
@@ -489,6 +539,25 @@ impl App {
             o.window.request_redraw();
         }
     }
+}
+
+/// The room around the card for its shadow, where the window can be partly
+/// clear (see App::room).
+fn shadow_room(wayland: bool) -> [f32; 4] {
+    #[cfg(target_os = "linux")]
+    if wayland || super::present::x11::composited() {
+        return ui::SHADOW_ROOM;
+    }
+    let _ = wayland;
+    [0.0; 4]
+}
+
+/// [card] (in points) in pixels at [scale], as whole pixels inside it.
+#[cfg(target_os = "linux")]
+fn card_pixels(card: egui::Rect, scale: f32) -> (i32, i32, i32, i32) {
+    let (x0, y0) = ((card.min.x * scale).round() as i32, (card.min.y * scale).round() as i32);
+    let (x1, y1) = ((card.max.x * scale).round() as i32, (card.max.y * scale).round() as i32);
+    (x0, y0, x1 - x0, y1 - y0)
 }
 
 /// The desktop's clipboard, opened the first time it's wanted.
@@ -579,8 +648,16 @@ impl ApplicationHandler<Wake> for App {
             }
             WindowEvent::Moved(p) => {
                 let size = o.window.outer_size();
+                let scale = o.window.scale_factor();
+                let (r, b) = ((f64::from(self.room[2]) * scale).round() as i32, (f64::from(self.room[3]) * scale).round() as i32);
                 if o.anchor.is_some() {
-                    o.anchor = Some(PhysicalPosition::new(p.x + size.width as i32, p.y + size.height as i32));
+                    o.anchor = Some(PhysicalPosition::new(p.x + size.width as i32 - r, p.y + size.height as i32 - b));
+                }
+                // The shadow, a window of its own there, goes with it.
+                #[cfg(windows)]
+                {
+                    let Presenter::Win(w) = &o.presenter;
+                    w.place_shadow();
                 }
             }
             _ => {}
