@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **The chat card and its pill drop a soft shadow, as designed,** so they stand off whatever is under them; clicks on the shadow go through to the window underneath, on Windows, X11 and Wayland, and the card stays exactly where it was.
+- **On GNOME the chat card sits at the bottom right and stays above other windows:** it opens through Xwayland there (GNOME lets no Wayland app place or raise its own window), still without taking the keyboard, so a message no longer also brings a notification. Other Wayland desktops besides KDE Plasma keep the notification as well.
+- **With the agent installed as the service on Windows, chat opens the card too,** from the tray icon of whoever is signed in, instead of a notification and the chat page: the whole conversation, the reply box, Sending, Sent and Seen, typing, the pill and the sound, the same as an agent installed for one person.
+
+### Fixed
+
+- **A reply from a Windows computer with the agent installed as the service no longer comes from "SYSTEM":** it carries the name of whoever is signed in at the computer.
+
 ## [1.0.0-dev17] - 2026-12-10
 
 ### Security

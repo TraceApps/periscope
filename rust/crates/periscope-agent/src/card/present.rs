@@ -5,8 +5,8 @@
 //!
 //! The card's shadow: on Linux, drawn in a clear room around the card in
 //! its own window, which an input region lets clicks through; on Windows,
-//! a second layered window just behind the card that never takes the
-//! mouse (Windows passes clicks on a layered window's partly clear pixels
+//! a second layered window just behind the card (which it owns, so
+//! Windows keeps the card above it) that never takes the mouse (Windows passes clicks on a layered window's partly clear pixels
 //! to it, not through it, so the room can't be the card's own).
 
 #[cfg(target_os = "linux")]
@@ -425,7 +425,8 @@ pub mod win {
     }
 
     /// The shadow's window: layered, never activated, and clear to the
-    /// mouse (WS_EX_TRANSPARENT), out of the task bar.
+    /// mouse (WS_EX_TRANSPARENT), out of the task bar, kept above others
+    /// (the card, which it owns, above it).
     fn shadow_window() -> Result<HWND> {
         use windows::Win32::System::LibraryLoader::GetModuleHandleW;
         use windows::Win32::UI::WindowsAndMessaging::{
@@ -476,6 +477,15 @@ pub mod win {
             }
             // No shadow is better than no card.
             let shadow = shadow_window().map_err(|e| logln!("the chat card has no shadow: {e:#}")).ok().map(Layer::new);
+            // The card is owned by its shadow: Windows keeps an owned
+            // window above its owner whatever else comes and goes.
+            if let Some(s) = &shadow {
+                use windows::Win32::UI::WindowsAndMessaging::GWLP_HWNDPARENT;
+                // SAFETY: both windows are this thread's own.
+                unsafe {
+                    SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, s.hwnd.0 as isize);
+                }
+            }
             Ok(Self { card: Layer::new(hwnd), shadow, room: (0, 0), at: (0, 0), canvas: Canvas::default(), drawn: Default::default() })
         }
 
@@ -499,7 +509,7 @@ pub mod win {
         /// moved, or was shown).
         pub fn place_shadow(&self) {
             use windows::Win32::UI::WindowsAndMessaging::{
-                GetWindowRect, IsWindowVisible, SWP_NOACTIVATE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos,
+                GetWindowRect, IsWindowVisible, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowPos,
             };
             let Some(layer) = &self.shadow else { return };
             // SAFETY: both windows are this one's.
@@ -509,7 +519,8 @@ pub mod win {
                 }
                 let mut r = windows::Win32::Foundation::RECT::default();
                 let at = if GetWindowRect(self.card.hwnd, &mut r).is_ok() { (r.left, r.top) } else { self.at };
-                let _ = SetWindowPos(layer.hwnd, Some(self.card.hwnd), at.0 - self.room.0, at.1 - self.room.1, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                // Its place in the stack is kept by owning the card.
+                let _ = SetWindowPos(layer.hwnd, None, at.0 - self.room.0, at.1 - self.room.1, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW);
             }
         }
     }

@@ -148,7 +148,9 @@ pub fn open_url(url: &str) {
 pub fn local_name() -> String {
     #[cfg(windows)]
     {
-        crate::win::session::user_name().unwrap_or_else(|| "Someone".to_owned())
+        // The service runs as SYSTEM: whoever is signed in is the one here.
+        let name = if crate::win::paths::service_mode() { Some(crate::win::session::console_user_name()) } else { crate::win::session::user_name() };
+        name.filter(|n| !n.is_empty()).unwrap_or_else(|| "Someone".to_owned())
     }
     #[cfg(not(windows))]
     {

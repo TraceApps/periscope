@@ -470,14 +470,17 @@ You can write first too: the tray icon's **Chat** (while someone's
 connected) opens the card with the keyboard in its reply box. **Chat Sound**
 on the settings page turns the sound off.
 
-The card is kept above other windows on Windows, on X11 desktops and on
-KDE Plasma (Wayland). On other Wayland desktops, which place windows
-themselves, it may open behind others, so a notification also comes for
-each message there. Where no card can be made (the agent installed as the
-system service on Windows, or no desktop session), messages show as
-notifications, and their **Open** shows the conversation on a page in your
-browser instead. Notifications never hide earlier messages: a burst says
-how many ("3 new messages") with the latest line.
+The card is kept above other windows on Windows, on X11 desktops, on KDE
+Plasma and on GNOME (on Wayland it opens through Xwayland there, which lets
+it place itself and stay above). Its shadow lets clicks through to whatever
+is under it. On other Wayland desktops, which place windows themselves, it
+may open behind others, so a notification also comes for each message
+there. With the agent installed as the service on Windows, the card opens
+from the tray icon of whoever is signed in at the computer, the same way.
+Where no card can be made (no desktop session, or no tray icon running),
+messages show as notifications, and their **Open** shows the conversation
+on a page in your browser instead. Notifications never hide earlier
+messages: a burst says how many ("3 new messages") with the latest line.
 
 A help session's agent shows messages in its terminal window and takes a
 reply typed there: a line typed before the helper connects waits and goes

@@ -177,6 +177,15 @@ asked again by itself: **Try Again** asks once more.
 app, then type the code the computer shows. Or turn off **Ask Every Time**
 in the agent's settings (its tray icon).
 
+**The chat card opens in the middle of the screen or behind other
+windows.** Wayland desktops place and stack windows themselves. On KDE
+Plasma the agent asks KWin to place it, and on GNOME it opens through
+Xwayland, which lets it ask; other Wayland desktops (Sway, Hyprland and the
+like) may put it anywhere, so a notification also comes for each message
+there. Without Xwayland on GNOME, the same is true. With the agent
+installed as the service on Windows, the card comes from the tray icon:
+if the icon isn't running (it was quit), messages are notifications.
+
 **Uninstalling the service says it couldn't be removed.** Nothing else was
 undone, so the service still runs. Remove it at the computer with `sudo
 periscope-agent uninstall-service` (Linux), or `periscope-agent
