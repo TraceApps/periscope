@@ -26,6 +26,31 @@ VNC password in the password field. A server set up to sign in with user
 accounts (TigerVNC's `PlainUsers`, for one) takes a username and password
 instead.
 
+**UltraVNC** on Windows with its Windows sign-in (MS-Logon II) takes a
+Windows username (`DOMAIN\name` works) and its password. As UltraVNC's own
+viewer warns, that sign-in protects the password only weakly and doesn't
+encrypt the session: use it on a network you trust, or through an SSH host.
+
+## The desktop
+
+- **Resolution** (Edit Host > Display): **Match This Device** sizes a
+  virtual desktop (TigerVNC's, for one) to the window and follows it; a real
+  screen keeps its own size. A fixed size is asked for where the server
+  allows it, and **Server's Own Size** never asks. A desktop that changes
+  size on its own (a new resolution, a monitor plugged in) resizes to match.
+- **Monitors**: a desktop made of several monitors (TigerVNC and other
+  servers that report each screen) gets the same **Monitors** button as
+  RDP, to show one or all of them.
+- **View Only**, **Picture-in-Picture**, **Show Performance**, **Save
+  Screenshot** and **Record Session** work as in [RDP](rdp.md#the-desktop).
+- **Keys by position** on servers that take them (QEMU, and so libvirt and
+  Proxmox consoles, and TigerVNC): the remote's own keyboard layout decides
+  what a key types, as with a keyboard plugged into it.
+- **Back and forward mouse buttons** work where the server takes them.
+- **The clipboard** carries text in any language with servers that have the
+  extended clipboard (TigerVNC, and servers built on libvncserver such as
+  KDE's Desktop Sharing and x11vnc); others get Latin-1 only.
+
 ## Encryption
 
 Periscope encrypts a VNC session whenever the server offers it. TigerVNC,
@@ -69,5 +94,5 @@ VNC has no standard way to carry sound or files. For files, use the
 
 VNC only knows where the pointer is, not how the mouse moved, so **Capture
 Mouse** moves the pointer by as much as the mouse goes and stops at the
-screen's edges. Games that turn the view with the mouse need an agent (RDP
-carries only where the pointer is too, for now).
+screen's edges. Games that turn the view with the mouse need an agent, or
+RDP to a computer that takes relative mouse movement.
