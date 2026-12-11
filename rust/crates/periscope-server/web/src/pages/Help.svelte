@@ -13,7 +13,7 @@
   import { REPO } from '../lib/support.js';
   import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { badgeText, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
+  import { badgeText, chatAlert, chatNotifier, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
 
   let { token: given } = $props();
   let token = $state(given);
@@ -169,8 +169,14 @@
       chat: (c) => {
         chats = [...chats, { ...c, acked: true }];
         typingUntil = typingAfter(typingUntil, 'message', Date.now());
-        // Out of sight (they're mostly in another window): a soft chime.
-        if (!inSight()) { chime(); unread += 1; }
+        // Out of sight (they're mostly in another window): a soft chime and
+        // the system's notification.
+        const alert = chatAlert({ open: true, front: inSight(), sound: true });
+        if (alert.chime) chime();
+        if (alert.notify) {
+          unread += 1;
+          notes.show(unread > 1 ? t('chatNewMessages', { count: unread }) : c.from, unread > 1 ? `${c.from}: ${c.text}` : c.text);
+        }
         saySeen();
       },
       chatAck: (id) => (chats = chats.map((m) => (m.mine && m.id === id ? { ...m, acked: true } : m))),
@@ -203,9 +209,11 @@
 
   // The chat is in sight: this tab in front, or popped out beside their work.
   const inSight = () => popped || (document.visibilityState === 'visible' && document.hasFocus());
+  const notes = chatNotifier();
   function saySeen() {
     if (!inSight()) return;
     unread = 0;
+    notes.close();
     const id = seenToSend(chats, seenSaid);
     if (id) { seenSaid = id; device?.seen(id); }
   }
@@ -243,6 +251,7 @@
     const m = device?.say(typing);
     if (!m) return;
     chats = [...chats, { ...m, mine: true, from: '', acked: false }];
+    notes.ask();
     typing = '';
     chatTyped();
   }

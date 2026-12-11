@@ -137,3 +137,13 @@ String? seenToSend(List<ChatMark> messages, String? lastSent) {
   }
   return null;
 }
+
+/// What a message from the other side brings: the chime unless the chat is
+/// [open] with its window (and tab, and session) [front], never without
+/// [sound]; the system's notification whenever it isn't in [front], so never
+/// while the chat's open in front.
+({bool chime, bool notify}) chatAlert({
+  required bool open,
+  required bool front,
+  required bool sound,
+}) => (chime: sound && !(open && front), notify: !front);

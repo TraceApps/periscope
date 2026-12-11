@@ -59,6 +59,21 @@ gilrs = "0.11"
 # EGL, loaded when first needed (card_texture.rs): pictures still on the
 # graphics card shown as they are.
 libloading = "0.8"
+# Chat notifications through the desktop's notification service
+# (api/chat_notice.rs), as the agent's: the same crates, already built here.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-util = { version = "0.3", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# Chat notifications as toasts with a reply box (api/chat_notice.rs); the
+# version the agent uses.
+windows = { version = "0.62", features = [
+    "Data_Xml_Dom",
+    "Foundation_Collections",
+    "UI_Notifications",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+] }
 
 [dev-dependencies]
 # examples/help_host.rs only (a Get Help device on this computer, for tests):

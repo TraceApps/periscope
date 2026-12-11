@@ -231,6 +231,16 @@ device; update them before restoring a server.
 Samsung's Book Cover Keyboard), and mice that Android reports as a finger,
 for a finger. Update the app: they now point and click as a mouse.
 
+**A chat message brings no notification.** The notification comes only
+while Periscope isn't in front, and never while the chat is open in front.
+If none shows, Periscope's notifications are off in your system's settings
+(Windows: **Settings > System > Notifications**; Android: the app's
+notification settings), or Do Not Disturb is on, which on Windows keeps
+them in the notification center without a banner. On Linux the desktop
+needs a notification service (KDE Plasma and GNOME have one; i3, sway or
+Hyprland need one such as mako or dunst). The chime and the badge on
+**Chat** come either way.
+
 **"The sync passphrase was changed on …"** Another device used **Change Sync
 Passphrase**. Turn syncing off and on again on this device with the new
 passphrase.
@@ -336,6 +346,12 @@ share.
 
 **No sound.** Browsers hold back sound until you've touched or clicked the
 page; your first tap turns it on. **More > Unmute** if it's muted.
+
+**No notification for a chat message.** The browser shows one only once
+you've allowed it (it asks the first time you send a message), and only on
+an `https://` page (or the server's own machine). If you chose Block, allow
+notifications for the site in the browser's site settings. The chime comes
+either way.
 
 **The clipboard doesn't work.** Browsers allow clipboard access only on
 HTTPS pages: use your server's `https://` address rather than a plain

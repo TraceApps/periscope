@@ -57,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
     /** Get Help's channel, and the screen capture prompt waiting on an answer
      *  with the notification's words for when it's given. */
     private var help: MethodChannel? = null
+    private var chatChannel: MethodChannel? = null
     private var pendingCapture: Pair<MethodChannel.Result, Map<*, *>>? = null
     /** Storage asked for (before Android 11, its prompt): the answer. */
     private var pendingStorage: MethodChannel.Result? = null
@@ -359,6 +360,7 @@ class MainActivity : FlutterFragmentActivity() {
         HelpAlerts.onReply = { text -> runOnUiThread { help?.invokeMethod("chatReply", text) } }
         // A session's chat while in the background (ChatAlerts.kt).
         val chat = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/chat")
+        chatChannel = chat
         chat.setMethodCallHandler { call, result ->
             val a = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
             when (call.method) {
@@ -376,7 +378,8 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(null)
                 }
                 "clear" -> {
-                    ChatAlerts.clear(this)
+                    val key = call.arguments as? String
+                    if (key != null) ChatAlerts.clearOne(this, key) else ChatAlerts.clear(this)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -915,6 +918,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // A chat notification's Open: that session's chat.
+        intent.getStringExtra(ChatAlerts.OPEN_KEY)?.let {
+            chatChannel?.invokeMethod("open", it)
+            return
+        }
         val shortcut = readShortcut(intent)
         if (shortcut != null) {
             intents?.invokeMethod("opened", shortcut)

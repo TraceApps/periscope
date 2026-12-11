@@ -379,6 +379,7 @@ export const STRINGS = {
   "chatCopied": "Copied.",
   "chatCopy": "Copy Text",
   "chatMessageTo": "Message {name}",
+  "chatNewMessages": "{count, plural, =1{1 new message} other{{count} new messages}}",
   "chatSeen": "Seen",
   "chatSent": "Sent",
   "chatTyping": "{name} is typing",

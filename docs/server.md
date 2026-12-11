@@ -893,7 +893,9 @@ you can only watch: a click or tap on the picture **points** (a ring shows
 on their page where you clicked), and chat works both ways, as a session's
 chat does (names and times, links, Sent and Seen, typing dots; see
 [Chat](browser.md#chat)). A message they write before you're in waits, said
-as "Waiting for someone to join", and goes when you connect. **Pop Out**
+as "Waiting for someone to join", and goes when you connect. While the page
+isn't in front, a message chimes and, once they've allowed it (the browser
+asks the first time they send one), is a notification too. **Pop Out**
 (Chrome and Edge) puts the page in a small window over their other apps, so
 they see your pointing, your messages and the question while they work.
 **Stop Sharing**, or the browser's own stop button, ends the help session

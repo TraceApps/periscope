@@ -1,5 +1,5 @@
 {
-  "_doc": "What a chat shows, one set of cases for every side: the app (lib/features/session/chat/chat_logic.dart, test/chat_logic_test.dart), the web console (web/src/lib/chat.js, used by Help.svelte) and the browser viewer (its <chat-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/chat.test.mjs. badge: [unread, text]: up to 9, then 9+. delivery: [messages, seen, live, want]: the line under the LAST own message only; messages are [id, mine, acked]; seen is the newest id the other side has shown (it and everything before it), or null; live is About.chat_live. Without it, today's behavior: Sending while it isn't acknowledged, nothing once it is. typingShown: [events, now, want]: events are [ms, on|off|message]; the dots hide 6 s after the last on, on off, and when a message from that side arrives. typingSend: [steps, want]: steps are [ms, text in the box] (each a change); want is what's sent at each step (true, false or null for nothing): true while there's text, at most once every 3 s; false once when it's emptied (sending a message empties it). links: [text, parts]: parts are [t, text] or [a, text as written, address opened]; http and https only, www. and bare names on a known ending get https://, trailing punctuation and an unpaired ) stay out, an email address isn't a link. meta: [name, time, want]: no middle dots. showMeta: [previous, message, want]: messages are [mine, from, at seconds]; the name and time show when the sender changes or 5 minutes have passed. seenToSend: [messages, lastSent, want]: messages are [id, mine]; the newest of theirs, once.",
+  "_doc": "alert: [open, front, sound, chime, notify]: a message from the other side chimes unless the chat is open with its window (tab, session) in front, never with the sound off, and is a system notification whenever that window isn't in front, never while the chat is open in front. What a chat shows, one set of cases for every side: the app (lib/features/session/chat/chat_logic.dart, test/chat_logic_test.dart), the web console (web/src/lib/chat.js, used by Help.svelte) and the browser viewer (its <chat-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/chat.test.mjs. badge: [unread, text]: up to 9, then 9+. delivery: [messages, seen, live, want]: the line under the LAST own message only; messages are [id, mine, acked]; seen is the newest id the other side has shown (it and everything before it), or null; live is About.chat_live. Without it, today's behavior: Sending while it isn't acknowledged, nothing once it is. typingShown: [events, now, want]: events are [ms, on|off|message]; the dots hide 6 s after the last on, on off, and when a message from that side arrives. typingSend: [steps, want]: steps are [ms, text in the box] (each a change); want is what's sent at each step (true, false or null for nothing): true while there's text, at most once every 3 s; false once when it's emptied (sending a message empties it). links: [text, parts]: parts are [t, text] or [a, text as written, address opened]; http and https only, www. and bare names on a known ending get https://, trailing punctuation and an unpaired ) stay out, an email address isn't a link. meta: [name, time, want]: no middle dots. showMeta: [previous, message, want]: messages are [mine, from, at seconds]; the name and time show when the sender changes or 5 minutes have passed. seenToSend: [messages, lastSent, want]: messages are [id, mine]; the newest of theirs, once.",
   "badge": [[0, ""], [1, "1"], [9, "9"], [10, "9+"], [120, "9+"]],
   "delivery": [
     [[], null, true, null],
@@ -64,5 +64,15 @@
     [[["t1", false], ["m1", true]], null, "t1"],
     [[["t1", false], ["t2", false]], "t1", "t2"],
     [[["t1", false], ["t2", false]], "t2", null]
+  ],
+  "alert": [
+    [true, true, true, false, false],
+    [true, true, false, false, false],
+    [false, true, true, true, false],
+    [false, true, false, false, false],
+    [true, false, true, true, true],
+    [false, false, true, true, true],
+    [false, false, false, false, true],
+    [true, false, false, false, true]
   ]
 }

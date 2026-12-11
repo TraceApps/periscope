@@ -9,7 +9,7 @@ import * as web from '../src/lib/chat.js';
 const cases = JSON.parse(readFileSync(new URL('../../../../../design/chat-cases.json', import.meta.url), 'utf8'));
 const viewerSource = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
 const block = viewerSource.slice(viewerSource.indexOf('// <chat-logic>'), viewerSource.indexOf('// </chat-logic>'));
-const viewer = new Function(`${block}\nreturn { badgeText, deliveryState, typingAfter, typingShown, typingToSend, linkParts, metaLine, showMeta, seenToSend };`)();
+const viewer = new Function(`${block}\nreturn { badgeText, deliveryState, typingAfter, typingShown, typingToSend, linkParts, metaLine, showMeta, seenToSend, chatAlert };`)();
 const sides = [['the web console', web], ['the viewer', viewer]];
 
 for (const [side, chat] of sides) {
@@ -53,6 +53,11 @@ for (const [side, chat] of sides) {
   test(`${side}: Seen is said once for the newest of theirs`, () => {
     for (const [messages, last, want] of cases.seenToSend) {
       assert.equal(chat.seenToSend(messages.map(([id, mine]) => ({ id, mine })), last), want, JSON.stringify([messages, last]));
+    }
+  });
+  test(`${side}: a chime unless chat's open in front, a notification whenever it isn't in front`, () => {
+    for (const [open, front, sound, chime, notify] of cases.alert) {
+      assert.deepEqual(chat.chatAlert({ open, front, sound }), { chime, notify }, JSON.stringify([open, front, sound]));
     }
   });
 }

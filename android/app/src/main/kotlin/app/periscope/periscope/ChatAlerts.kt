@@ -21,6 +21,7 @@ object ChatAlerts {
     private const val CHANNEL_ID = "session-chat"
     const val REPLY_KEY = "reply"
     const val SESSION_KEY = "session"
+    const val OPEN_KEY = "app.periscope.chat"
 
     /** Set by the activity: a reply typed in the notification, for [key]'s session. */
     var onReply: ((String, String) -> Unit)? = null
@@ -37,8 +38,9 @@ object ChatAlerts {
         val id = idFor(key)
         val open = PendingIntent.getActivity(
             context, id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            // Opens that session's chat (MainActivity.onNewIntent).
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(OPEN_KEY, key),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // Answered where it's read; mutable, as Android fills the text in.
         val answer = PendingIntent.getBroadcast(
