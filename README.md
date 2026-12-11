@@ -49,7 +49,9 @@ someone else's router, or you want more than a protocol gives you:
 - **Periscope Agent** runs on the computer (Linux and Windows; macOS next). It
   streams the screen with the graphics card's own H.264 encoder, at up to
   the monitor's refresh rate, with sound, clipboard (text, pictures and
-  files), file transfer and every monitor.
+  files), file transfer and every monitor, and lets a viewer draw on the
+  screen (laser, pen, highlighter, arrow, box) to show the person there
+  what they mean.
 - **Periscope Server** is one Docker container on a machine you own. People
   sign in to it, see the computers they may reach, add new ones with an
   install link, and connect from anywhere, straight to the computer where
@@ -234,6 +236,7 @@ the agent and server are newer, working daily, and changing fast.
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer | Working |
+| Draw on the computer's screen (laser, pen, highlighter, arrow, box, Keep): from the app and the browser viewer, while controlling or only watching, over everything at the computer with "(name) is drawing", clicks going through; on a phone or browser being helped too | New; Linux tested (KDE Plasma, GNOME through Xwayland, X11 with and without a compositor), Android emulator tested; Windows 11 tested (VM: the service over the signed-in desktop and over UAC's prompt, and a person's own agent; left out of the picture, clicks go through); Share My Screen shows it in the page only (a browser can't draw over other windows) |
 | H.265 (HEVC) where both ends support it | Working |
 | Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not yet tried on a PC |
 | Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off for now |

@@ -228,7 +228,9 @@ app asks with **Allow Display Over Other Apps** when the helper connects; or
 in Settings > Apps > Periscope). On Android 13 and later a sideloaded app's
 setting may be restricted: open Periscope in Settings > Apps, tap the menu and
 choose **Allow restricted settings** first. With remote control on, the
-strokes show without it.
+strokes show without it. Android's own Settings app hides every app's drawing
+while it's in front (Android does this to keep settings from being covered); the
+strokes come back over any other app.
 
 **Saving a host asks "Save Without the Password?"** (Linux). There's no
 system keychain to keep it in: desktops such as i3, sway or Hyprland may run
