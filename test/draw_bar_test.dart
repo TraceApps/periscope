@@ -187,7 +187,7 @@ void main() {
       expect(button, contains('_draw.on ? l.sessionDrawStop : l.sessionDraw'));
       expect(button, contains('_draw.on ? PsIcons.scribbleFill : PsIcons.scribble'));
       expect(app, contains('_drawAbout(event);'));
-      expect(draw, contains('a.drawsInPicture'));
+      expect(draw, contains('(about.draws, about.drawsInPicture)'));
     });
 
     test('a phone: Stop Drawing on the bar while drawing, Draw in More otherwise', () {

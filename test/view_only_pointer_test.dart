@@ -16,7 +16,7 @@ void main() {
   final web = File('rust/crates/periscope-server/web/src/pages/Screen.svelte').readAsStringSync();
 
   test('the app: an arrow, the agent\'s pointer drawn, no moves sent', () {
-    expect(app, contains('cursor: _viewOnly || _remoteCursor.mode == RemoteCursorMode.system'));
+    expect(app, contains('(_viewOnly || _remoteCursor.mode == RemoteCursorMode.system'));
     expect(app, contains('if (_mouseCaptured || _viewOnly) _drawAgentPointer();'));
     expect(app, contains('if (!_viewOnly) _mouseAt.value = local;'));
     expect(input, contains('if (!viewOnly) _sendPosition();'));
