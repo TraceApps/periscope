@@ -34,7 +34,9 @@ docker logs periscope
 ```
 
 prints a setup link. Open it, then pick your name, a username and a
-password. See [Setting it up](server.md#setting-it-up).
+password. Moving a server you already had? **Restore from a Backup Instead**
+on the same page brings it back from one of its backups. See
+[Setting it up](server.md#setting-it-up).
 
 ## 3. Add a computer
 
