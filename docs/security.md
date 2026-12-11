@@ -26,7 +26,19 @@
 - **Relayed connections** pass through your server still encrypted; it
   can't see or change them. A few kinds of session do go through the server
   in the clear to it: see [What the server can and can't see](#what-the-server-can-and-cant-see).
-- **Your server account** can have [two-step verification](server.md#two-step-verification).
+- **Who may connect to a computer** is set on it: paired devices, a
+  password, one-time codes, and **Ask Every Time**, where the person at the
+  computer chooses Allow, Allow 10 Min, View Only or Deny (see
+  [Letting people in](agent.md#letting-people-in)).
+- **Your server account** can have [two-step verification](server.md#two-step-verification)
+  (authenticator codes, with recovery codes), and
+  [Signed-In Devices](server.md#signed-in-devices) in Account lists every
+  browser and app signed in as you, to end one or all the others. Taking
+  someone's access away ends their sessions at once, and a server restored
+  from a backup signs everyone out.
+- **Share links** let someone without an account watch one computer, for as
+  long as the link lasts and as many opens as you allow; the computer asks
+  first unless you turn that off (see [Share links](server.md#share-links)).
 - **Signing in to your server** should be over `https://` from anywhere but
   your own network. An address typed with `http://` to anything but this
   computer or a private network (home ranges, Tailscale, single names and
@@ -62,6 +74,8 @@
   an admin can turn it off, and **Ctrl+Alt+Del** at the computer always
   gives them back. It ends when the viewer disconnects, and Activity
   records it.
+- **Lock on Disconnect** locks the computer when the last person
+  controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).
 
 ## What the server can and can't see
 
@@ -94,7 +108,7 @@ Your server is yours, but it helps to know what passes through it.
 your fingerprint or face) to open the app. **Lock After** chooses how long it
 can be in the background first: immediately, 1, 5 or 15 minutes, and **Lock
 Now** locks it at once. On a
-computer (Linux, Windows, macOS), where the window can stay open all day, it
+computer (Linux, Windows), where the window can stay open all day, it
 also locks after that long with no key or mouse input in Periscope's window
 (a minute at least, for Immediately); using a remote computer through the
 app counts as input, with the mouse captured or the system keys taken too.
