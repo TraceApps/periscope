@@ -110,6 +110,40 @@ folds away 3 seconds after the keyboard leaves it (a click on the desktop,
 say), as after the pointer leaves. AltGr+Home isn't taken: it goes to the
 computer as usual.
 
+## Drawing on the screen
+
+**Draw** (the scribble on a session's toolbar, before Chat) lets you show
+rather than tell: circle a button, point with a laser, draw an arrow. It's
+a mode of its own, so a stroke never turns into a click on the computer:
+while you're drawing, your clicks, taps, moves and the wheel don't reach
+it (a note under the toolbar says so), and keys still go as usual, except
+**Esc**, which leaves Draw. It's offered when the computer can show the
+strokes (Periscope Agent on Linux and Windows, and a phone being helped),
+while you only watch too.
+
+- **The tools**, on a bar at the bottom of the picture: **Laser** (the
+  first each session; a dot with a trail that fades in under a second),
+  **Pen**, **Highlighter**, **Arrow** and **Box**, then your color,
+  **Undo**, **Clear** (all of yours) and **Keep**. Strokes fade 4 seconds
+  after you finish them; with **Keep** on they stay until you turn it off.
+- **Your color** is worked out from your name (your account's, else this
+  device's), the same one wherever you are. Tap it (or hold it) to pick
+  another of six; the pick is kept on this device.
+- **With a mouse**, the left button draws (right and middle do nothing).
+  A **pen or stylus** draws as soon as Draw is on. **On a touch screen**,
+  one finger draws, and two fingers still move and zoom the picture (a
+  stroke the first finger began is taken back).
+- **The D key** turns Draw on and off while you only watch (otherwise D is
+  typed on the computer as usual). On a phone's narrow toolbar Draw is in
+  More, and **Stop Drawing** takes the toolbar's free button while you
+  draw.
+
+The person at the computer sees the strokes over everything, with a small
+"(name) is drawing" at the top, and their clicks go through to what's
+under them. On a Linux computer and a phone the strokes are in the picture
+you see too; on Windows they aren't in its screenshots or recordings, and
+each viewer draws them. Other viewers' strokes show in their colors.
+
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.
 

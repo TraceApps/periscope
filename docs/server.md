@@ -957,6 +957,13 @@ tap on the picture **points**: a ring shows on their screen for a moment,
 where to tap, and nothing is pressed. Pointing needs control on, or
 **Display Over Other Apps** allowed (the app offers it).
 
+**Draw** works on a phone too (see [Drawing on the
+screen](input.md#drawing-on-the-screen)): your strokes show over whatever
+app is open, with "(your name) is drawing" at the top for a moment, and
+nothing under them is pressed. Like pointing, it needs control on or
+**Display Over Other Apps** allowed (Android asks once), and the strokes
+are gone when the session ends.
+
 The chat on the phone is the same as a session's: names and times, links,
 messages of several lines. What they write before you're in, or while
 you're gone after a drop, waits ("Waiting for someone to join", or "Waiting
