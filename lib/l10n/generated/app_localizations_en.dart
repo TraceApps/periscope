@@ -4523,6 +4523,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionChat => 'Chat';
 
   @override
+  String get sessionDraw => 'Draw';
+
+  @override
+  String get sessionDrawStop => 'Stop Drawing';
+
+  @override
+  String get drawHint => 'Drawing. Your clicks don\'t reach the computer.';
+
+  @override
+  String get drawHintTouch => 'Drawing. Your taps don\'t reach the computer.';
+
+  @override
+  String get drawHintEsc => 'Esc to stop';
+
+  @override
+  String get drawLaser => 'Laser';
+
+  @override
+  String get drawPen => 'Pen';
+
+  @override
+  String get drawHighlighter => 'Highlighter';
+
+  @override
+  String get drawArrow => 'Arrow';
+
+  @override
+  String get drawBox => 'Box';
+
+  @override
+  String get drawColor => 'Your Color';
+
+  @override
+  String get drawColorPick => 'Pick a Color';
+
+  @override
+  String get drawUndo => 'Undo';
+
+  @override
+  String get drawClear => 'Clear';
+
+  @override
+  String get drawKeep => 'Keep';
+
+  @override
+  String get drawKeepHint => 'Drawings stay until you turn Keep off.';
+
+  @override
+  String drawIsDrawing(String name) {
+    return '$name is drawing';
+  }
+
+  @override
+  String drawPageOnly(String name) {
+    return '$name can draw on this page. It shows here only, not over other windows: a browser limit.';
+  }
+
+  @override
   String sessionChatWith(String name) {
     return 'Chat with $name';
   }
@@ -11467,12 +11525,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String getHelpPointTitle(String by) {
-    return 'Let $by Point';
+    return 'Let $by Point and Draw';
   }
 
   @override
   String getHelpPointBody(String by) {
-    return '$by can circle things on your screen to show you where to tap. Nothing is tapped for you.';
+    return '$by can circle things and draw on your screen to show you where to tap. Android asks once. Nothing is tapped for you.';
   }
 
   @override

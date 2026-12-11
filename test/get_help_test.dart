@@ -570,6 +570,45 @@ void main() {
       await s.end();
     });
 
+    test("drawing shows where pointing does, said in the About, with who's drawing; never a gesture", () async {
+      onCall = true;
+      final args = <Object?>[];
+      final bridge = _Bridge();
+      final s = await _waiting(bridge, device: true);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'draw') args.add(call.arguments);
+        return switch (call.method) {
+          'controlEnabled' => !onCall,
+          'canPoint' => !onCall || overlay,
+          _ => null,
+        };
+      });
+      var about = jsonDecode(bridge.calls.first.substring('start '.length)) as Map;
+      expect((about['draws'], about['draws_in_picture']), (false, true));
+      const stroke = '{"s":1,"t":"pen","c":"#5fb4ff","w":40,"p":[100,100],"from":"k1","name":"Sam"}';
+      bridge.events.add(const rust.HelpEvent.draw(json: stroke));
+      await pumpEventQueue();
+      expect(calls, isNot(contains('draw')));
+      overlay = true;
+      await s.refreshControl();
+      about = jsonDecode(bridge.calls.last.substring('about '.length)) as Map;
+      expect(about['draws'], isTrue);
+      bridge.events.add(const rust.HelpEvent.draw(json: stroke));
+      await pumpEventQueue();
+      expect(args.single, <String, Object?>{'json': stroke, 'pill': 'Sam is drawing'});
+      expect(calls, isNot(contains('gesture')));
+      await s.end();
+    });
+
+    test("who's drawing: the stroke's name, else the one watching", () {
+      expect(HelpSession.drawerName('{"name":" Sam "}', 'Jay'), 'Sam');
+      expect(HelpSession.drawerName('{"s":1}', 'Jay'), 'Jay');
+      expect(HelpSession.drawerName('nope', null), '');
+      expect(HelpSession.drawerName('{"name":"Sam Rivera (Chrome on Linux)"}', null), 'Sam Rivera');
+      expect(HelpSession.drawerName('{"s":1}', 'Jay (Periscope on Android)'), 'Jay');
+    });
+
     test('the phone is shared only as the person chooses, after All files access, and what the helper fetches is listed', () async {
       var storage = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(HelpDevice.channel, (call) async {

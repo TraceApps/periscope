@@ -395,6 +395,11 @@ class SettingsStore extends ChangeNotifier {
   String get filesSort => _get('filesSort', 'name:asc');
   Future<void> setFilesSort(String v) => _set('filesSort', v, filesSort);
 
+  /// Draw's color picked on this device (one of the six), or null for the
+  /// person's own (by their name), as the viewer keeps it in its browser.
+  String? get drawColor => _get<String?>('drawColor', null);
+  Future<void> setDrawColor(String? v) => _set('drawColor', v, drawColor);
+
   /// Computers with Periscope Agent last used in Game Mode, by host id:
   /// it's on again the next time.
   bool gameModeFor(String hostId) =>

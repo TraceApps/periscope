@@ -63,6 +63,10 @@ export function aboutFor(ua) {
     files: false,
     moves: false,
     points: true,
+    // The helper's drawing shows on this page (draw.js), not in the
+    // shared picture: each viewer draws its own strokes itself.
+    draws: true,
+    draws_in_picture: false,
     limits: ['control', 'files', 'clipboard'],
   };
 }
@@ -190,12 +194,22 @@ export function chatLine(l) {
   return null;
 }
 
+/// A drawing line from the viewer ("D" and its JSON: a stroke's batch,
+/// {undo}, {clear} or {keep}), as its object, or null for anything else.
+export function drawLine(l) {
+  let d;
+  try { d = JSON.parse(l.slice(2)); } catch { return null; }
+  return d && typeof d === 'object' && !Array.isArray(d) ? d : null;
+}
+
 /// One help session from this browser. [on] gets what the page shows:
 /// state(s) ('connecting', 'waiting', 'asking', 'watching', 'lost',
 /// 'ended-here', 'ended-helper'), ask({by, code}) answered with
 /// answer(true or false), chat({id, from, text, at, mine}) for theirs,
 /// chatAck(id), chatSeen(id), typing(on), sent(ids) (messages that waited,
-/// gone now someone's in), point({x, y}), and error(message).
+/// gone now someone's in), point({x, y}), draw(message, by) (the helper
+/// drawing, see drawLine), drawGone(by) (they left: their strokes go), and
+/// error(message).
 export class HelpDevice {
   constructor(token, stream, on) {
     this.token = token;
@@ -454,6 +468,9 @@ export class HelpDevice {
     } else if (l.startsWith('u ')) {
       const [x, y] = l.slice(2).split(' ').map(Number);
       if (Number.isFinite(x) && Number.isFinite(y)) this.on.point({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) });
+    } else if (l.startsWith('D ')) {
+      const d = drawLine(l);
+      if (d && v.in) this.on.draw?.(d, v.by);
     } else if (l.startsWith('r ')) {
       const fps = Number(l.slice(2));
       if (fps > 0) this.track.applyConstraints({ frameRate: { max: fps } }).catch(() => {});
@@ -561,6 +578,7 @@ export class HelpDevice {
     v.answer?.(false);
     v.sender?.replaceTrack(null).catch(() => { /* closing */ });
     if (v.in) this.last = { fp: fingerprintOf(v.offer), by: v.by, at: Date.now() };
+    if (v.in) this.on.drawGone?.(v.by);
     try { v.pc.close(); } catch { /* closed */ }
     if (this.viewer === v) {
       this.viewer = null;

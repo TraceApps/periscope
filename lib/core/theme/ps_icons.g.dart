@@ -24,6 +24,7 @@ abstract final class PsIcons {
   static const IconData arrowFatRight = IconData(0xe52c, fontFamily: 'PhosphorRegular');
   static const IconData arrowFatUp = IconData(0xe52e, fontFamily: 'PhosphorRegular');
   static const IconData arrowLeft = IconData(0xe058, fontFamily: 'PhosphorRegular');
+  static const IconData arrowLineUpRight = IconData(0xe06a, fontFamily: 'PhosphorRegular');
   static const IconData arrowRight = IconData(0xe06c, fontFamily: 'PhosphorRegular');
   static const IconData arrowSquareOut = IconData(0xe5de, fontFamily: 'PhosphorRegular');
   static const IconData arrowUUpLeft = IconData(0xe08a, fontFamily: 'PhosphorRegular');
@@ -47,6 +48,7 @@ abstract final class PsIcons {
   static const IconData bellSimple = IconData(0xe0d0, fontFamily: 'PhosphorRegular');
   static const IconData binary = IconData(0xee60, fontFamily: 'PhosphorRegular');
   static const IconData binoculars = IconData(0xea64, fontFamily: 'PhosphorRegular');
+  static const IconData boundingBox = IconData(0xe6ce, fontFamily: 'PhosphorRegular');
   static const IconData boxArrowUp = IconData(0xee54, fontFamily: 'PhosphorRegular');
   static const IconData bridge = IconData(0xea68, fontFamily: 'PhosphorRegular');
   static const IconData broadcast = IconData(0xe0f2, fontFamily: 'PhosphorRegular');
@@ -99,6 +101,7 @@ abstract final class PsIcons {
   static const IconData cornersOut = IconData(0xe1d0, fontFamily: 'PhosphorRegular');
   static const IconData cpu = IconData(0xe610, fontFamily: 'PhosphorRegular');
   static const IconData crosshair = IconData(0xe1d6, fontFamily: 'PhosphorRegular');
+  static const IconData crosshairSimple = IconData(0xe1d8, fontFamily: 'PhosphorRegular');
   static const IconData crown = IconData(0xe614, fontFamily: 'PhosphorRegular');
   static const IconData cursor = IconData(0xe1dc, fontFamily: 'PhosphorRegular');
   static const IconData cursorClick = IconData(0xe7c8, fontFamily: 'PhosphorRegular');
@@ -171,6 +174,7 @@ abstract final class PsIcons {
   static const IconData heartFill = IconData(0xe2a8, fontFamily: 'PhosphorFill');
   static const IconData heartbeat = IconData(0xe2ac, fontFamily: 'PhosphorRegular');
   static const IconData highDefinition = IconData(0xea8e, fontFamily: 'PhosphorRegular');
+  static const IconData highlighter = IconData(0xec76, fontFamily: 'PhosphorRegular');
   static const IconData hourglass = IconData(0xe2b2, fontFamily: 'PhosphorRegular');
   static const IconData house = IconData(0xe2c2, fontFamily: 'PhosphorRegular');
   static const IconData houseSimple = IconData(0xe2c6, fontFamily: 'PhosphorRegular');
@@ -228,6 +232,7 @@ abstract final class PsIcons {
   static const IconData password = IconData(0xe752, fontFamily: 'PhosphorRegular');
   static const IconData path = IconData(0xe39c, fontFamily: 'PhosphorRegular');
   static const IconData pauseCircle = IconData(0xe3a0, fontFamily: 'PhosphorRegular');
+  static const IconData pen = IconData(0xe3aa, fontFamily: 'PhosphorRegular');
   static const IconData pencilSimple = IconData(0xe3b4, fontFamily: 'PhosphorRegular');
   static const IconData person = IconData(0xe3a8, fontFamily: 'PhosphorRegular');
   static const IconData phoneDisconnect = IconData(0xe3bc, fontFamily: 'PhosphorRegular');
@@ -241,6 +246,8 @@ abstract final class PsIcons {
   static const IconData prohibit = IconData(0xe3de, fontFamily: 'PhosphorRegular');
   static const IconData pulse = IconData(0xe000, fontFamily: 'PhosphorRegular');
   static const IconData pushPin = IconData(0xe3e2, fontFamily: 'PhosphorRegular');
+  static const IconData pushPinSimple = IconData(0xe65c, fontFamily: 'PhosphorRegular');
+  static const IconData pushPinSimpleFill = IconData(0xe65c, fontFamily: 'PhosphorFill');
   static const IconData puzzlePiece = IconData(0xe596, fontFamily: 'PhosphorRegular');
   static const IconData question = IconData(0xe3e8, fontFamily: 'PhosphorRegular');
   static const IconData rectangle = IconData(0xe3f0, fontFamily: 'PhosphorRegular');
@@ -251,6 +258,8 @@ abstract final class PsIcons {
   static const IconData rocketLaunch = IconData(0xe3fe, fontFamily: 'PhosphorRegular');
   static const IconData rows = IconData(0xe5a2, fontFamily: 'PhosphorRegular');
   static const IconData screencast = IconData(0xe404, fontFamily: 'PhosphorRegular');
+  static const IconData scribble = IconData(0xe806, fontFamily: 'PhosphorRegular');
+  static const IconData scribbleFill = IconData(0xe806, fontFamily: 'PhosphorFill');
   static const IconData scroll = IconData(0xeb7a, fontFamily: 'PhosphorRegular');
   static const IconData sealCheck = IconData(0xe606, fontFamily: 'PhosphorRegular');
   static const IconData sealWarning = IconData(0xe60c, fontFamily: 'PhosphorRegular');

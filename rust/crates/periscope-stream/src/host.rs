@@ -131,6 +131,10 @@ pub enum HostEvent {
     /// The helper points at [x], [y] (fractions of the screen): shown as a
     /// circle there for a moment. Whatever they may do, nothing's pressed.
     Point { x: f64, y: f64 },
+    /// The helper draws on the screen (wire::InputEvent::Draw): its JSON,
+    /// with "from" and "name" added, for the app's overlay. Watching only
+    /// too: nothing is pressed.
+    Draw(String),
 }
 
 /// The person here's answer to [HostEvent::Asking].
@@ -1140,6 +1144,7 @@ impl Session {
         let mut chats = Vec::new();
         let mut live = Vec::new();
         let mut points = Vec::new();
+        let mut draws = Vec::new();
         let mut leaving = false;
         let now = Instant::now();
         for ev in text.lines().filter_map(wire::parse) {
@@ -1147,6 +1152,7 @@ impl Session {
                 InputEvent::Leaving(_) => leaving = true,
                 InputEvent::Sound(on) => v.hears = on,
                 InputEvent::Point { x, y } if v.stage == Stage::In => points.push((x, y)),
+                InputEvent::Draw(json) if v.stage == Stage::In => draws.push(json),
                 InputEvent::Paused(p) => v.paused = p,
                 InputEvent::Chat { id, text } if v.stage == Stage::In => {
                     send(v, &wire::chat_ack(&id));
@@ -1172,6 +1178,9 @@ impl Session {
         let at = now_secs();
         for (id, text) in chats {
             self.emit(HostEvent::Chat { id, from: from.clone(), text, at });
+        }
+        for json in draws {
+            self.emit(HostEvent::Draw(wire::drawn_by(&json, "helper", &from)));
         }
         // Only the last of a burst: one circle, where they ended up.
         if let Some(&(x, y)) = points.last() {

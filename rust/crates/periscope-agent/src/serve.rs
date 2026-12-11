@@ -1816,8 +1816,14 @@ fn stream(
     // The keyboard and mouse at the computer are blocked (see crate::block):
     // by whom, and for which connection.
     let mut blocking: Option<(String, u64)> = None;
+    // Who's drawn on the layer (see crate::stage): what they drew goes
+    // when they do, whichever way they leave.
+    let mut drawn_by: Option<String> = None;
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
+        if drawn_by.is_some() && drawn_by != viewer.as_ref().map(Viewer::key) {
+            drew_gone(drawn_by.take());
+        }
         // Someone at the computer being asked to let a viewer in (the tray
         // icon shows it), and told who connects and leaves.
         let asking = joining.iter().any(Joining::waiting_at_computer);
@@ -2345,6 +2351,14 @@ fn stream(
                             }
                         } else if let InputEvent::GamepadGone(pad) = ev {
                             v.pads.unplug(pad);
+                        } else if let InputEvent::Draw(json) = ev {
+                            // Drawing: watching only too (a guest, a View
+                            // Only share): it's never input.
+                            // By their name alone ("Jay", not "Jay (Chrome on Android)").
+                            let who = crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0;
+                            if draw_in(&cap, view, &v.key(), &who, &json) {
+                                drawn_by = Some(v.key());
+                            }
                         } else if let InputEvent::Chat { id, text } = ev {
                             // Answered by its id, new or sent again.
                             // A share link's guest has no chat: nothing it
@@ -2589,6 +2603,9 @@ fn stream(
             if talk.chat.lock().unwrap().guest() {
                 mine.chat = false;
             }
+            // Draw: where a layer can be shown here (see crate::stage).
+            mine.draws = crate::stage::possible();
+            mine.draws_in_picture = crate::stage::in_picture();
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }
@@ -3015,6 +3032,37 @@ fn stream(
             }
             tally = Tally::default();
         }
+    }
+}
+
+
+/// A viewer's drawing ("D", see crate::stage::draw) onto the layer: its
+/// points from fractions of what it's shown ([view]) to the desktop, its
+/// widths from the shown picture's height. Whether it was taken.
+fn draw_in(cap: &capture::Capture, view: View, from: &str, name: &str, json: &str) -> bool {
+    if !crate::stage::possible() {
+        return false;
+    }
+    let Ok(msg) = serde_json::from_str::<serde_json::Value>(json) else { return false };
+    let virt = cap.virtual_monitor();
+    let shown = match view {
+        View::One(i) => cap.monitors.get(i).or(virt.as_ref().filter(|_| i == cap.monitors.len())).map(|m| (m.x, m.y, m.width as i32, m.height as i32)),
+        View::All => capture::bounds(&cap.monitors).map(|(l, t, r, b)| (l, t, r - l, b - t)),
+    };
+    let Some((x, y, w, h)) = shown else { return false };
+    let rect = |m: &capture::Monitor| crate::stage::Rect { x: m.x, y: m.y, width: m.width, height: m.height };
+    crate::stage::set_monitors(cap.monitors.iter().chain(virt.as_ref()).map(rect).collect());
+    let place = move |fx: f64, fy: f64| ((f64::from(x) + fx * f64::from(w)) as f32, (f64::from(y) + fy * f64::from(h)) as f32);
+    crate::stage::drawing().board.lock().unwrap().apply(&msg, from, name, crate::stage::now_ms(), &place, h as f32 / 10_000.0);
+    crate::stage::poke();
+    true
+}
+
+/// What [who] drew goes: they left.
+fn drew_gone(who: Option<String>) {
+    if let Some(who) = who {
+        crate::stage::drawing().board.lock().unwrap().clear_from(&who);
+        crate::stage::poke();
     }
 }
 

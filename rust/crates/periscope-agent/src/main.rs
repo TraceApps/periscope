@@ -30,6 +30,7 @@ mod probe;
 mod serve;
 mod server;
 mod settings;
+mod stage;
 mod taking;
 mod uninstall;
 mod update;

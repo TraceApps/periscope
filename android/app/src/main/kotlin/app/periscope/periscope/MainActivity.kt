@@ -1141,6 +1141,7 @@ class MainActivity : FlutterFragmentActivity() {
                 pendingCapture?.first?.success(false)
                 pendingCapture = null
                 HelpPointer.remove()
+                HelpDraw.remove()
                 HelpCaptureService.stop(this)
                 result.success(null)
             }
@@ -1162,6 +1163,7 @@ class MainActivity : FlutterFragmentActivity() {
                 pendingCapture?.first?.success(false)
                 pendingCapture = null
                 HelpPointer.remove()
+                HelpDraw.remove()
                 HelpCaptureService.end(this)
                 HelpAlerts.clear(this)
                 HelpControl.instance?.done()
@@ -1266,6 +1268,11 @@ class MainActivity : FlutterFragmentActivity() {
             }
             "point" -> {
                 HelpPointer.show(this, d("x"), d("y"))
+                result.success(null)
+            }
+            // The helper's drawing, with who's drawing in the person's words.
+            "draw" -> {
+                HelpDraw.show(this, a["json"] as? String ?: "", a["pill"] as? String ?: "")
                 result.success(null)
             }
             "startSound" -> result.success(HelpCapture.startSound())

@@ -256,6 +256,25 @@ class HelpSession extends ChangeNotifier {
   /// Whether the files the helper can reach can be chosen here (a phone).
   bool get canChooseFiles => _device && _filesDir != null;
 
+  /// Draw: the helper's strokes are shown over other apps where pointing
+  /// is (the same overlay), and they're in the shared screen too.
+  Map<String, Object?> _drawAbout() => <String, Object?>{'draws': canPoint, 'draws_in_picture': true};
+
+  /// Who's drawing, for "{name} is drawing": the stroke's name, else the
+  /// one watching, without their device ("Sam", not "Sam (Chrome on
+  /// Linux)"), as the agent's pill and the Help page say it.
+  @visibleForTesting
+  static String drawerName(String json, String? watcher) {
+    String person(String name) => name.split(' (').first.trim();
+    try {
+      final name = (jsonDecode(json) as Map<String, Object?>)['name'];
+      if (name is String && person(name).isNotEmpty) return person(name);
+    } on Object {
+      // Said without it.
+    }
+    return person(watcher ?? '');
+  }
+
   List<String> _limits() => <String>[
     if (!controlOn) 'control',
     if (_filesDir == null) 'files',
@@ -393,6 +412,7 @@ class HelpSession extends ChangeNotifier {
         'chat': true,
         'files': _filesDir != null,
         'limits': _limits(),
+        ..._drawAbout(),
       };
       final identity = await _bridge.newIdentity();
       final enrolled = await _call('POST', '/enroll', <String, Object?>{
@@ -587,6 +607,8 @@ class HelpSession extends ChangeNotifier {
         }
       case rust.HelpEvent_Point(:final x, :final y):
         if (_device && canPoint) await HelpDevice.point(x, y);
+      case rust.HelpEvent_Draw(:final json):
+        if (_device && canPoint) await HelpDevice.draw(json, tr.drawIsDrawing(drawerName(json, watcher)));
       case rust.HelpEvent_Received(:final path):
         final name = path.split(Platform.pathSeparator).last;
         final dir = _filesDir;
@@ -750,7 +772,7 @@ class HelpSession extends ChangeNotifier {
     }
     controlOn = on;
     canPoint = point;
-    _about = <String, Object?>{..._about, 'limits': _limits()};
+    _about = <String, Object?>{..._about, 'limits': _limits(), ..._drawAbout()};
     _bridge.setAbout(jsonEncode(_about));
     notifyListeners();
   }

@@ -65,6 +65,16 @@ def dart_file():
 
 
 VIEWER_NAMES = [
+    "scribble",
+    "scribble-fill",
+    "crosshair-simple",
+    "pen",
+    "highlighter",
+    "arrow-line-up-right",
+    "bounding-box",
+    "push-pin-simple",
+    "push-pin-simple-fill",
+    "arrow-u-up-left",
     "lock-key",
     "arrow-clockwise",
     "arrow-counter-clockwise",

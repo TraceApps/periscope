@@ -12,6 +12,7 @@ part 'chat_notice.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `emit`, `escape`, `lines`, `linux_actions`, `toast_event`, `toast_xml`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Command`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `chat_notice_listen_native`
 
 /// Whether this desktop gets chat notifications from here.
 bool chatNoticeSupported() =>

@@ -2052,5 +2052,7 @@
   "restartCard",
   "powerSessionsWait",
   "safeModeChip",
-  "safeModeTip"
+  "safeModeTip",
+  "drawIsDrawing",
+  "drawPageOnly"
 ]

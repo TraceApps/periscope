@@ -1,7 +1,7 @@
 // node --test: the browser being helped speaks as a help device does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HelpDevice, aboutFor, browserOf, chatLine, controlFrom, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
+import { HelpDevice, aboutFor, browserOf, chatLine, controlFrom, drawLine, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
 
 const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -143,5 +143,30 @@ test('chat: what is written with nobody watching waits, then goes in order', () 
   d.seen('v1');
   d.typing(false);
   assert.deepEqual(lines.slice(-2), ['c {"seen":"v1"}', 'c {"typing":false}']);
+  d.ticker = { postMessage() {}, terminate() {} };
+});
+
+test('draw: the helper draws on this page, not in the picture; their lines reach the page once they are in', () => {
+  const a = aboutFor(WIN_CHROME);
+  assert.equal(a.draws, true);
+  assert.equal(a.draws_in_picture, false);
+  assert.deepEqual(drawLine('D {"s":1,"t":"pen","c":"#e2b451","w":40,"p":[1,2],"e":1}'), { s: 1, t: 'pen', c: '#e2b451', w: 40, p: [1, 2], e: 1 });
+  assert.deepEqual(drawLine('D {"undo":3}'), { undo: 3 });
+  assert.equal(drawLine('D [1,2]'), null);
+  assert.equal(drawLine('D nonsense'), null);
+  globalThis.Worker ??= class { postMessage() {} };
+  const track = { addEventListener() {}, getSettings: () => ({}) };
+  const drawn = [], gone = [];
+  const d = new HelpDevice('t', { getVideoTracks: () => [track] }, { state() {}, draw: (m, by) => drawn.push([by, m]), drawGone: (by) => gone.push(by) });
+  const v = { in: false, by: 'Jo', pc: { close() {} }, offer: '', channel: { readyState: 'open', send() {} } };
+  d.viewer = v;
+  d.line(v, 'D {"clear":1}');
+  assert.deepEqual(drawn, []);
+  v.in = true;
+  d.line(v, 'D {"s":2,"t":"laser","c":"#5fb4ff","w":60,"p":[5000,5000]}');
+  d.line(v, 'D {"keep":true}');
+  assert.deepEqual(drawn, [['Jo', { s: 2, t: 'laser', c: '#5fb4ff', w: 60, p: [5000, 5000] }], ['Jo', { keep: true }]]);
+  d.gone(v, true);
+  assert.deepEqual(gone, ['Jo']);
   d.ticker = { postMessage() {}, terminate() {} };
 });

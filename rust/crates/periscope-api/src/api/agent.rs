@@ -256,6 +256,14 @@ pub fn agent_chat_typing(texture_id: i64, typing: bool) -> Result<(), String> {
     control(texture_id, Control::ChatTyping(typing))
 }
 
+/// Drawing on the computer's screen in Draw: a stroke's batch, an undo, a
+/// clear or Keep, as the JSON object the agent takes ("D", see
+/// lib/features/draw/draw_logic.dart). Taken while only watching too.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_draw(texture_id: i64, json: String) -> Result<(), String> {
+    control(texture_id, Control::Draw(json))
+}
+
 /// A soft two-note chime for a chat message, through this device's sound
 /// output (nothing where there's none).
 pub fn chat_chime() {
@@ -449,6 +457,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
         StreamUpdate::ChatSeen(id) => BridgeEvent::AgentChatSeen { id },
         StreamUpdate::ChatTyping(typing) => BridgeEvent::AgentChatTyping { typing },
+        StreamUpdate::Draw(json) => BridgeEvent::AgentDraw { json },
         StreamUpdate::Pointer(at) => {
             let (x, y) = at.unwrap_or_default();
             BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }
@@ -531,6 +540,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             lock_on_disconnect: a.lock_on_disconnect,
             limits: a.limits,
             points: a.points,
+            draws: a.draws,
+            draws_in_picture: a.draws_in_picture,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -637,4 +648,24 @@ fn start(
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether the computer shows a viewer's drawing (and whether it's in
+    /// its picture) reaches the app: without it the app never offers Draw.
+    #[test]
+    fn about_says_whether_drawing_shows() {
+        let about = periscope_stream::wire::About { draws: true, draws_in_picture: false, ..Default::default() };
+        match to_bridge(StreamUpdate::About(about)) {
+            BridgeEvent::AgentAbout { draws, draws_in_picture, .. } => assert!(draws && !draws_in_picture),
+            _ => panic!("not an About"),
+        }
+        match to_bridge(StreamUpdate::About(periscope_stream::wire::About { draws_in_picture: true, ..Default::default() })) {
+            BridgeEvent::AgentAbout { draws, draws_in_picture, .. } => assert!(!draws && draws_in_picture),
+            _ => panic!("not an About"),
+        }
+    }
 }

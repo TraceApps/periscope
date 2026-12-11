@@ -137,6 +137,7 @@ class HelpCaptureService : Service() {
         shared = null
         HelpControl.instance?.done()
         HelpPointer.remove()
+        HelpDraw.remove()
         HelpAlerts.clear(this)
         onStopped?.invoke()
         stopSelf()

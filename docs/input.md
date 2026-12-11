@@ -128,6 +128,49 @@ leaves free: **/** or Ctrl+K for the command bar, **N** to add a host,
 Ctrl+, for Settings, Ctrl+B for the sidebar and Ctrl+Shift+F to find in a
 terminal.
 
+## Drawing on the screen
+
+**Draw** (the scribble on a session's toolbar, before Chat) lets you show
+rather than tell: circle a button, point with a laser, draw an arrow. It's
+a mode of its own, so a stroke never turns into a click on the computer:
+while you're drawing, your clicks, taps, moves and the wheel don't reach
+it (a note under the toolbar says so), and keys still go as usual, except
+**Esc**, which leaves Draw. It's offered when the computer can show the
+strokes (Periscope Agent on Linux and Windows, and a phone being helped),
+while you only watch too.
+
+- **The tools**, on a bar at the bottom of the picture: **Laser** (the
+  first each session; a dot with a trail that fades in under a second),
+  **Pen**, **Highlighter**, **Arrow** and **Box**, then your color,
+  **Undo**, **Clear** (all of yours) and **Keep**. Strokes fade 4 seconds
+  after you finish them; with **Keep** on they stay until you turn it off.
+- **Your color** is worked out from your name (your account's, else this
+  device's), the same one wherever you are. Tap it (or hold it) to pick
+  another of six; the pick is kept on this device.
+- **With a mouse**, the left button draws (right and middle do nothing).
+  A **pen or stylus** draws as soon as Draw is on. **On a touch screen**,
+  one finger draws, and two fingers still move and zoom the picture (a
+  stroke the first finger began is taken back).
+- **The D key** turns Draw on and off while you only watch (otherwise D is
+  typed on the computer as usual). On a phone's narrow toolbar Draw is in
+  More, and **Stop Drawing** takes the toolbar's free button while you
+  draw.
+
+The person at the computer sees the strokes over everything, with a small
+"(name) is drawing" at the top center, and their clicks go through to
+what's under them; nothing there takes the keyboard. On a Linux computer
+and a phone being helped the strokes are in the picture you see too. On
+Windows 10 (version 2004 and later) and Windows 11 they're left out of the
+computer's screenshots, recordings and Periscope's own picture, so your
+view draws your strokes itself. On Windows they're shown over the sign-in
+screen and UAC's prompts too, with the agent installed as the service.
+
+On Linux the strokes show on X11 and on Wayland desktops with KDE Plasma,
+GNOME and others that offer an overlay (or through Xwayland). An agent
+installed as the system service with nobody signed in (the sign-in screen
+on Wayland) has no desktop to draw on, so Draw isn't offered then; see
+[Troubleshooting](troubleshooting.md#periscope-agent).
+
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.
 

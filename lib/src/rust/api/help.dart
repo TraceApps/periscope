@@ -181,6 +181,10 @@ sealed class HelpEvent with _$HelpEvent {
   /// The helper points at [x], [y] (fractions of the screen).
   const factory HelpEvent.point({required double x, required double y}) =
       HelpEvent_Point;
+
+  /// The helper draws on the screen: the "D" message's JSON with "from"
+  /// and "name" (see lib/features/draw/draw_logic.dart), for the overlay.
+  const factory HelpEvent.draw({required String json}) = HelpEvent_Draw;
 }
 
 /// A new certificate for a help session: kept by the app for the session

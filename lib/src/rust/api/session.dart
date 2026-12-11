@@ -353,6 +353,11 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentChatTyping({required bool typing}) =
       BridgeEvent_AgentChatTyping;
 
+  /// Another viewer's drawing on the agent's computer: the "D" message's
+  /// JSON, with "from" and "name" (see lib/features/draw/draw_logic.dart).
+  const factory BridgeEvent.agentDraw({required String json}) =
+      BridgeEvent_AgentDraw;
+
   /// The remote's microphone channel is taking audio (it asked for the
   /// microphone and a program there is listening), or stopped.
   const factory BridgeEvent.microphone({required bool open}) =
@@ -424,6 +429,13 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// It shows where a viewer that may only watch points (a browser
     /// being helped; a phone says so by its id).
     required bool points,
+
+    /// A viewer's drawing shows there (Draw is offered).
+    required bool draws,
+
+    /// What's drawn there is in its picture too (else the viewer draws
+    /// its own strokes over the picture).
+    required bool drawsInPicture,
   }) = BridgeEvent_AgentAbout;
 }
 

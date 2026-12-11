@@ -183,6 +183,11 @@ class HelpDevice {
   static Future<void> point(double x, double y) =>
       channel.invokeMethod<void>('point', <String, Object?>{'x': x, 'y': y});
 
+  /// The helper's drawing (a "D" message's JSON, with "from" and "name"),
+  /// shown over the screen with [pill] ("Sam is drawing") at the top.
+  static Future<void> draw(String json, String pill) =>
+      channel.invokeMethod<void>('draw', <String, Object?>{'json': json, 'pill': pill});
+
   /// The app put behind (Back while helping), the session kept.
   static Future<void> toBack() => channel.invokeMethod<void>('toBack');
 

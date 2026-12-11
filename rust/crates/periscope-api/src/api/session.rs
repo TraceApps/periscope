@@ -382,6 +382,9 @@ pub enum BridgeEvent {
     AgentChatSeen { id: String },
     /// Whoever's at the agent's computer is typing, or stopped.
     AgentChatTyping { typing: bool },
+    /// Another viewer's drawing on the agent's computer: the "D" message's
+    /// JSON, with "from" and "name" (see lib/features/draw/draw_logic.dart).
+    AgentDraw { json: String },
     /// The remote's microphone channel is taking audio (it asked for the
     /// microphone and a program there is listening), or stopped.
     Microphone { open: bool },
@@ -433,6 +436,11 @@ pub enum BridgeEvent {
         /// It shows where a viewer that may only watch points (a browser
         /// being helped; a phone says so by its id).
         points: bool,
+        /// A viewer's drawing shows there (Draw is offered).
+        draws: bool,
+        /// What's drawn there is in its picture too (else the viewer draws
+        /// its own strokes over the picture).
+        draws_in_picture: bool,
     },
 }
 
