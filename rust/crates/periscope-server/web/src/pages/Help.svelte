@@ -11,7 +11,7 @@
   import Logo from '../lib/Logo.svelte';
   import { server } from '../lib/server.svelte.js';
   import { REPO } from '../lib/support.js';
-  import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
+  import { HelpDevice, controlFrom, enrolledWith } from '../lib/help-device.js';
   import { toast } from '../lib/toast.svelte.js';
   import { badgeText, chatAlert, chatNotifier, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
 
@@ -54,7 +54,11 @@
 
   const command = $derived(`curl -fsSL ${location.origin}/help/${token}/run.sh | sh`);
   const ua = navigator.userAgent;
-  const linux = /Linux|X11|CrOS/.test(ua) && !/Android/.test(ua);
+  // Control as well as watching where Periscope Agent runs (help-device.js
+  // controlFrom): Windows and Linux. A Chromebook, a Mac or a phone shares
+  // its screen in the browser instead.
+  const control = controlFrom(ua);
+  const linux = control === 'linux';
   // An Android phone gets help through the app (Get Help), which this link
   // opens.
   const android = /Android/.test(ua);
@@ -94,15 +98,14 @@
   // Control as well, from watching: Periscope Help on Windows, the command
   // on Linux, with a new link of the same helper's (no new code). Once it's
   // on, the helper is told where (a Connect away for them).
-  const windows = osOf(ua).id === 'windows';
+  const windows = control === 'windows';
   // Once they've been helped (Windows or Linux, which Periscope Agent runs
   // on): an install link to keep it, asked for while this is enrolled, and
   // offered when the session ends. Nothing is installed unless they choose.
   let keep = $state(null);
   let keepDeclined = $state(false);
   $effect(() => {
-    // (Not a Chromebook: the agent doesn't run on ChromeOS.)
-    if (phase !== 'watching' || keep || !(windows || (linux && !/CrOS/.test(ua))) || !device) return;
+    if (phase !== 'watching' || keep || !control || !device) return;
     device.keepLink().then((k) => (keep = k)).catch(() => {});
   });
   let handing = $state(null);

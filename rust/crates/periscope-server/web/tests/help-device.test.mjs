@@ -1,7 +1,7 @@
 // node --test: the browser being helped speaks as a help device does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HelpDevice, aboutFor, browserOf, chatLine, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
+import { HelpDevice, aboutFor, browserOf, chatLine, controlFrom, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
 
 const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -24,6 +24,25 @@ test('the system and the browser, from the browser itself', () => {
   assert.equal(browserOf(EDGE), 'Edge');
   assert.equal(browserOf(MAC_SAFARI), 'Safari');
   assert.equal(browserOf(FIREFOX_LINUX), 'Firefox');
+});
+
+// Control as well as watching: Periscope Help on Windows, the command on
+// Linux, which Periscope Agent runs on. Never on a Chromebook (its UA says
+// X11 and Linux-like things, but the agent doesn't run on ChromeOS): it
+// shares its screen in the browser, as a Mac does.
+test('control is offered only where the agent runs', async () => {
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36';
+  assert.equal(controlFrom(WIN_CHROME), 'windows');
+  assert.equal(controlFrom(EDGE), 'windows');
+  assert.equal(controlFrom(FIREFOX_LINUX), 'linux');
+  assert.equal(controlFrom(CROS), null);
+  assert.equal(controlFrom(MAC_SAFARI), null);
+  assert.equal(controlFrom(ANDROID), null);
+  // The help page asks it, and nothing else, which it is.
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/Help.svelte', import.meta.url), 'utf8');
+  assert.match(page, /const control = controlFrom\(ua\);/);
+  assert.doesNotMatch(page, /CrOS|\/Linux\|X11/);
 });
 
 test('it says it can only be watched, and shows where you point', () => {

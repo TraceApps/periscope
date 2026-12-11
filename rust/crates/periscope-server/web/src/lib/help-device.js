@@ -25,6 +25,17 @@ export function osOf(ua) {
   return { id: null, name: 'Computer' };
 }
 
+/// How this computer can be controlled as well as watched, where Periscope
+/// Agent runs: 'windows' (Periscope Help) or 'linux' (the one command).
+/// Null anywhere else: a Mac, a phone, and a Chromebook (whose browser says
+/// X11, though the agent doesn't run on ChromeOS), which share their screen
+/// in the browser.
+export function controlFrom(ua) {
+  if (/Android/.test(ua)) return null;
+  const os = osOf(ua).id;
+  return os === 'windows' || os === 'linux' ? os : null;
+}
+
 /// Which browser, by its usual name.
 export function browserOf(ua) {
   if (/Edg\//.test(ua)) return 'Edge';

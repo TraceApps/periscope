@@ -217,13 +217,33 @@ pub fn invite(app: &App, to: &str, inviter: &str, role: &str, url: &str) {
     send(app, to, &heading, text, html);
 }
 
-/// A reset link, to the address of whoever asked for it.
-pub fn reset(app: &App, to: &str, url: &str) {
+/// A reset link, to the person it's for: asked for with Forgot Password
+/// (`by` is None, the link lasts [RESET_HOURS]), or made by an admin from
+/// their page in People (`by` names the admin, and the link lasts as long as
+/// theirs do).
+pub fn reset(app: &App, to: &str, url: &str, by: Option<(&str, i64)>) {
     let server = server_name(app);
+    let (body, why) = reset_words(&server, by);
     let heading = "Reset your password";
-    let body = format!("Someone (we hope you) asked to reset the password for your account on {server}. The link works for an hour, and signs you out everywhere else.");
-    let (text, html) = message(&server, heading, &body, Some(("Choose a New Password", url)), "If you didn't ask for this, ignore it: nothing changes until the link is used.");
-    send(app, to, "Reset your password", text, html);
+    let (text, html) = message(&server, heading, &body, Some(("Choose a New Password", url)), &why);
+    send(app, to, heading, text, html);
+}
+
+/// What a reset email says: the paragraph and the line saying why it came.
+fn reset_words(server: &str, by: Option<(&str, i64)>) -> (String, String) {
+    match by {
+        None => (
+            format!("Someone (we hope you) asked to reset the password for your account on {server}. The link works for an hour, and signs you out everywhere else."),
+            "If you didn't ask for this, ignore it: nothing changes until the link is used.".to_owned(),
+        ),
+        Some((admin, hours)) => (
+            format!(
+                "{admin}, an admin on {server}, sent you a link to choose a new password for your account. The link works for {}, and signs you out everywhere else.",
+                if hours == 1 { "an hour".to_owned() } else { format!("{hours} hours") }
+            ),
+            format!("If you didn't expect this, ask {admin} about it: nothing changes until the link is used."),
+        ),
+    }
 }
 
 // What an admin sets up, in Settings.
@@ -434,7 +454,7 @@ pub async fn forgot(
         )?;
         activity::record(&db, Actor::Named(id, &name), "reset_link_emailed", None, json!({}), &ip);
     }
-    reset(&app, &email, &format!("{base}/reset/{t}"));
+    reset(&app, &email, &format!("{base}/reset/{t}"), None);
     Ok(said)
 }
 
@@ -470,6 +490,22 @@ mod tests {
         assert!(html.contains("My &lt;Server&gt;"));
         assert!(html.contains("href=\"https://x.test/a?b=1&amp;c=2\""));
         assert!(!html.contains("<Server>"));
+    }
+
+    #[test]
+    fn a_reset_email_says_who_sent_it_and_for_how_long() {
+        // Forgot Password: their own ask, an hour (RESET_HOURS here).
+        assert_eq!(RESET_HOURS, 1);
+        let (body, why) = reset_words("Home", None);
+        assert!(body.starts_with("Someone (we hope you) asked"), "{body}");
+        assert!(body.contains("works for an hour"), "{body}");
+        assert!(why.contains("If you didn't ask for this"), "{why}");
+        // An admin's link from People: names the admin and lasts its own hours.
+        let (body, why) = reset_words("Home", Some(("Ada", 24)));
+        assert!(body.starts_with("Ada, an admin on Home, sent you a link"), "{body}");
+        assert!(body.contains("works for 24 hours"), "{body}");
+        assert!(!body.contains("we hope you") && !body.contains("an hour"), "{body}");
+        assert!(why.contains("ask Ada"), "{why}");
     }
 
     #[test]

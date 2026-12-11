@@ -10,6 +10,10 @@
 - **Sync's description says what happens to a host changed on two devices:** the server's version stays until you choose, as Changes to Review shows, instead of "both are kept".
 - **Details on one line are joined with commas everywhere, as the rest of Periscope:** "3.0 MB, 5 min ago", "Shared by Alex, 30 min left", "Connection: Good, 24 ms" and the other rows that still used middle dots, the same in the app, the web console, the browser viewer and the agent's settings page. An imported host reads "SSH, root@192.0.2.10:2222, Lab" in the app as in the web console (the app now shows the user before the address, and the group).
 - **A remote port forward the server won't open says so plainly:** "The server refused to listen on port 9000." instead of a half sentence after "Couldn't listen on port 9000:".
+- **A reset link an admin emails says who sent it and that it works for 24 hours:** it used the Forgot Password email's words ("Someone (we hope you) asked", "works for an hour"), though an admin's link lasts a day. Forgot Password's email is unchanged.
+- **A tag can be typed at its full 40 characters on a computer's page and in bulk Add Tag,** in the app and the web console: both boxes stopped at 24, though a tag keeps 40 everywhere else.
+- **A help session's page in the web console no longer shows Access,** as the app's doesn't: a help session is no one's to keep or share (no share links, gone when the session ends), and its card already says whose help session it is.
+- **The /help page on a Chromebook offers only Share My Screen:** it also offered Let (your name) Control This Computer with the Linux command, which can't run there (the agent doesn't run on ChromeOS), on the page and while being watched.
 
 ## [1.0.0-dev17] - 2026-12-11
 

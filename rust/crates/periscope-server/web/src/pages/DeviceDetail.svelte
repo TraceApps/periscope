@@ -30,6 +30,7 @@
   import { connectChoice, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
   import { aboutSections, computerWakeBy } from '../lib/facts.js';
+  import { TAG_LEN } from '../lib/tags.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import PingDialog from '../lib/PingDialog.svelte';
@@ -584,7 +585,7 @@
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
-                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength="24" disabled={saving}>
+                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength={TAG_LEN} disabled={saving}>
               </form>
             {:else if !d.tags?.length}
               {t('deviceTagsNone')}
@@ -699,15 +700,17 @@
     {#if d.manage}<ShareLinks id={d.id} name={d.name} />{/if}
   {/if}
 
-  <section>
-    <h2>{t('deviceAccess')}</h2>
-    <dl class="facts">
-      <div><dt>{t('deviceOwner')}</dt><dd>{d.owner}</dd></div>
-      {#if !d.temporary}
+  <!-- Who it belongs to and who it's shared with: not a help session's,
+       which is no one's to keep or share (its card says whose it is). -->
+  {#if !d.temporary}
+    <section>
+      <h2>{t('deviceAccess')}</h2>
+      <dl class="facts">
+        <div><dt>{t('deviceOwner')}</dt><dd>{d.owner}</dd></div>
         <div><dt>{t('deviceSharedWith')}</dt><dd>{d.shared_names?.length ? d.shared_names.join(', ') : t('deviceNobody')}</dd></div>
-      {/if}
-    </dl>
-  </section>
+      </dl>
+    </section>
+  {/if}
 
   {#if d.manage}
     <section>
