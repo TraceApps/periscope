@@ -3739,6 +3739,15 @@ function restartWaiting(r) {
 let restartRound = 0;
 const restartEl = document.getElementById('restarting');
 const restartShown = () => !restartEl.hidden;
+// A definite end on a try once it's back (turned away, In Use, nobody
+// answered, no screen, refused for good): the wait is over, so that end's
+// own page shows rather than this one trying on over it. A try that only
+// didn't get in yet keeps waiting, as the app's sessionEndFinal.
+function endRestartWait() {
+  if (!restartShown()) return;
+  restartRound++;
+  restartEl.hidden = true;
+}
 // The computer as the server lists it, or null.
 const deviceNow = () => fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
 // Started in Safe Mode: the chip in the bar, which opens Power.
@@ -3811,10 +3820,18 @@ async function waitForRestart(first) {
         const d = await deviceNow();
         showSafeMode(d?.safe_mode === true);
         return;
-      } catch {
-        // Its agent may still be starting: again in a moment.
+      } catch (e) {
         if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
         if (gone()) return;
+        // Refused for good (signed out, not theirs, the link gone): over.
+        if (e?.final) {
+          endRestartWait();
+          say('');
+          if (e.gone) linkGone(e.message);
+          else showEnded(e.message, 'Disconnected', 'Reconnect');
+          return;
+        }
+        // Its agent may still be starting: again in a moment.
       }
     }
     await new Promise(ok => setTimeout(ok, 1000));
@@ -6463,6 +6480,7 @@ function inputLabel() {
 // or the person backed out: over, not tried again some other way (through
 // the server, which would only ask again), and said with Try Again.
 function joinEnded(c, why, title = "Couldn't Connect", button = 'Try Again') {
+  endRestartWait();
   leaving = true;
   failEarly = null;
   clearTimeout(connectDeadline);
@@ -6918,6 +6936,7 @@ async function open(ready, bridge = useBridge) {
       // screen share refused there): over, and said as the app says it,
       // rather than tried again and again.
       else if ((line === 'e screen' || line.startsWith('e screen ')) && (conn === c || pendingPc === pc)) {
+        endRestartWait();
         leaving = true;
         clearTimeout(connectDeadline);
         if (pendingPc === pc) pendingPc = null;

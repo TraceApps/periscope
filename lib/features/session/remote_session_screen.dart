@@ -147,6 +147,31 @@ bool shortcutKeyEvent(Set<PhysicalKeyboardKey> swallow, KeyEvent event) =>
       _ => false,
     };
 
+/// A session's end that trying again wouldn't change: turned away at the
+/// computer, someone else on there (or this device's other session), nobody
+/// answered, another device took over, no screen to share, or ended on
+/// purpose. Waiting for a restart, such an end ends the wait so its own page
+/// shows (In Use with Connect Here, and so on); any other failed try keeps
+/// waiting and trying, as the agent may still be starting.
+@visibleForTesting
+bool sessionEndFinal(String? reason) =>
+    reason != null &&
+    (reason == _RemoteSessionScreenState._agentDenied ||
+        reason.startsWith(_RemoteSessionScreenState._agentBusy) ||
+        reason == _RemoteSessionScreenState._agentBusySame ||
+        reason == _RemoteSessionScreenState._agentUnanswered ||
+        reason == _RemoteSessionScreenState._agentReplaced ||
+        reason.startsWith(_RemoteSessionScreenState._agentNoScreen) ||
+        _RemoteSessionScreenState._endedOnPurpose(reason));
+
+/// An error that trying again wouldn't change: a certificate not trusted, a
+/// sign-in turned down, a coded RDP failure. Ends a restart's wait too.
+@visibleForTesting
+bool sessionErrorFinal(String message) =>
+    message == 'certificate not trusted' ||
+    signInRefused(message) ||
+    rdpFailureFinal(message);
+
 /// Dark around the remote picture whatever the app's theme, as MSRDC,
 /// Parsec and the browser viewer are: a light bar glares over a desktop.
 /// The person's accent stays, and Pure Black where they chose it.
@@ -2739,6 +2764,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         // What was recorded is saved, whether or not it connects again.
         unawaited(_finishRecording());
         _closeAgentAuth();
+        // Waiting for a restart, a definite end ends the wait, so its page
+        // shows rather than the Restarting one trying on under it.
+        if (sessionEndFinal(reason)) _endRestart();
         // Turned away by the agent's computer: said plainly, and not
         // retried, which would only ask again.
         if (reason == _agentDenied) {
@@ -2865,12 +2893,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         // lock the account.
         // A coded RDP failure (a settings mismatch, a sign-in turned down)
         // is final too: the same again gets the same answer.
-        if (message != 'certificate not trusted' &&
-            !signInRefused(message) &&
-            !rdpFailureFinal(message) &&
-            _maybeReconnect(message)) {
-          return;
-        }
+        if (!sessionErrorFinal(message) && _maybeReconnect(message)) return;
+        // Final: a restart's wait is over too, so its page shows.
+        _endRestart();
         final (_, raw) = splitRdpFailure(message);
         final network = describeNetworkError(
           raw,

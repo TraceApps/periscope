@@ -41,3 +41,15 @@ test("the viewer's Restart waits in the session, and a drop asks the server firs
   assert.match(viewerSource, /if \(!asked && await restartTakesOver\(\)\) return;/);
   assert.match(viewerSource, /const can = agentPowerTiles\(\{ \.\.\.d, online: true \}\);/);
 });
+
+test("the viewer: a definite end on a try ends the restart wait, a try not in yet waits on", () => {
+  // Turned away, In Use (Connect Here), nobody answered, replaced: joinEnded.
+  assert.match(viewerSource, /function joinEnded\(c, why, [^)]*\) \{\n {2}endRestartWait\(\);/);
+  // No screen to share.
+  assert.match(viewerSource, /line\.startsWith\('e screen '\)\) && \(conn === c \|\| pendingPc === pc\)\) \{\n {8}endRestartWait\(\);/);
+  // Refused for good on a try.
+  assert.match(viewerSource, /if \(e\?\.final\) \{\n {10}endRestartWait\(\);/);
+  // Ending it stops the loop (its round moves on) and lifts the page.
+  const fn = viewerSource.slice(viewerSource.indexOf('function endRestartWait()'));
+  assert.match(fn, /^function endRestartWait\(\) \{\n {2}if \(!restartShown\(\)\) return;\n {2}restartRound\+\+;\n {2}restartEl\.hidden = true;\n\}/);
+});

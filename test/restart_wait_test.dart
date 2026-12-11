@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/power/restart_wait.dart';
+import 'package:periscope/features/session/remote_session_screen.dart';
 
 void main() {
   final cases =
@@ -64,5 +65,46 @@ void main() {
     expect(restartWaiting(<String, Object?>{'phase': 'starting'}), isTrue);
     expect(restartWaiting(<String, Object?>{'phase': 'back'}), isFalse);
     expect(restartWaiting(<String, Object?>{'phase': 'late'}), isFalse);
+  });
+
+  test('a definite end ends the wait; a failed try keeps waiting', () {
+    // The agent's own ends (periscope_stream): turned away, In Use, this
+    // device's other session, nobody answered, replaced, no screen; and an
+    // end on purpose.
+    for (final reason in <String>[
+      "The computer didn't let this device in",
+      'someone else is connected: Sam',
+      'this computer is open in another session here',
+      'nobody answered in time',
+      'another device connected to the computer',
+      "the computer couldn't share its screen: no monitor",
+      'the computer ended the session',
+    ]) {
+      expect(sessionEndFinal(reason), isTrue, reason: reason);
+    }
+    // Still starting: refused, timed out, dropped. Tried again.
+    for (final reason in <String?>[
+      null,
+      'Connection refused (os error 111)',
+      'timed out',
+      'connection reset',
+    ]) {
+      expect(sessionEndFinal(reason), isFalse, reason: '$reason');
+    }
+    expect(sessionErrorFinal('certificate not trusted'), isTrue);
+    expect(sessionErrorFinal('Connection refused (os error 111)'), isFalse);
+    // The session ends the wait on each, before its own page is set.
+    final src = File(
+      'lib/features/session/remote_session_screen.dart',
+    ).readAsStringSync();
+    expect(src, contains('if (sessionEndFinal(reason)) _endRestart();'));
+    expect(
+      src,
+      contains(
+        'if (!sessionErrorFinal(message) && _maybeReconnect(message)) return;\n'
+        '        // Final: a restart\'s wait is over too, so its page shows.\n'
+        '        _endRestart();',
+      ),
+    );
   });
 }
