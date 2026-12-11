@@ -9,12 +9,15 @@ conventions that aren't obvious from reading the source.
 - **App:** Flutter (Android, Linux, Windows), with the protocol work in Rust
   bridged by `flutter_rust_bridge`
 - **Protocols:** IronRDP (RDP), vnc-rs (VNC), dartssh2 (SSH and SFTP, in
-  Dart), str0m (the agent protocol over WebRTC)
+  Dart), str0m (the agent protocol over WebRTC); `periscope-hwdec` (FFmpeg
+  with VA-API or Direct3D 11) decodes H.264 and H.265 on the graphics card in
+  the Linux and Windows app, MediaCodec on Android
 - **Agent:** Rust; PipeWire and VA-API on Linux, DXGI and
   NVENC/AMF/Media Foundation on Windows, OpenH264 where there's no hardware
   encoder
 - **Server:** Rust (axum, SQLite) with the Svelte 5 web console built into
-  the binary
+  the binary; for the web console's terminals, files and desktops it connects
+  out itself with russh (SSH and SFTP), IronRDP and vnc-rs
 - **Deploy:** one Docker container (`ghcr.io/traceapps/periscope-server`),
   port 28740 for the web page and the API, the same port on UDP for the relay
 
@@ -27,12 +30,17 @@ The important reads:
 - `lib/features/hosts/`, the host list, its model and storage
 - `rust/crates/periscope-api/src/api/`, the surface Dart calls, plus the
   texture pipeline (`texture.rs`)
+- `rust/crates/periscope-core/` (what every backend shares: connection
+  settings, the frame sink), `periscope-rdp/`, `periscope-vnc/`, and
+  `periscope-hwdec/` (the desktop app's hardware decoder, a library loaded at
+  run time)
 - `rust/crates/periscope-stream/`, the agent protocol shared by the app and
   the agent: peers, messages, pairing, files, recording
 - `rust/crates/periscope-agent/src/serve.rs`, the agent's session loop, and
   `viewer.html`, its browser viewer (served by the agent and the server)
-- `rust/crates/periscope-server/src/main.rs`, every route, and
-  `web/src/pages/`, the web console
+- `rust/crates/periscope-server/src/main.rs`, every route; `relay.rs` (the
+  UDP relay), `bridge.rs` (sessions over HTTPS), `gateway.rs` (the web
+  terminal and web desktops); and `web/src/pages/`, the web console
 - `design/`, the shared sources the app and the web are generated from
   (tokens, icons, the web's strings)
 
@@ -66,10 +74,11 @@ frame and passed every unit test. `periscope-vnc/tests/color_order.rs` (a
 solid red VNC server) and `periscope-rdp/tests/loopback.rs` (IronRDP's own
 server in process) guard it.
 
-### SSH lives in Dart
+### SSH lives in Dart in the app
 
 A terminal emulator widget is needed either way, so routing SSH through Rust
-would add a bridge hop and gain nothing.
+would add a bridge hop and gain nothing. The server's web terminal is the
+exception: it has no Dart, so it uses russh.
 
 ### Connected is not the same as working
 
@@ -169,13 +178,16 @@ copied and the link fails.
 flutter pub get
 flutter run -d linux               # or -d android
 flutter test
-(cd rust && cargo test --workspace)
-(cd rust/crates/periscope-server/web && npm test)
+(cd rust && cargo check --workspace && cargo test --workspace)
+(cd rust/crates/periscope-server/web && npm ci && npm run build && npm test)
 tool/build_appimage.sh             # build/Periscope-x86_64.AppImage
 tool/build_android.sh 1.0.0-devNN  # the release APK, stamped with its version
 tool/build_agent.sh                # the Linux agent
 tool/build_agent_windows.sh        # the Windows agent (MinGW, in Docker)
+tool/build_agent_windows.sh check  # type-check the Windows-only code
 tool/build_server_image.sh         # the server image, agents included
+tool/deploy_server.sh user@host    # put that image on a machine of yours over SSH
+python3 tool/rust_licenses.py      # after a Cargo.lock or package-lock.json change
 ```
 
 `android/key.properties` (gitignored) points at the TraceApps keystore the
@@ -185,8 +197,11 @@ every native library it needs is inside it or part of Android (a missing one
 installs fine and opens to a black screen). The app icons are drawn by the
 same `MarkPainter` the app uses; regenerate them with
 `flutter test tool/icons/render_icons_test.dart`. CI builds the AppImages,
-the Linux agents and the Windows installer from a `v*` tag, or from a push to
-a `ci/` branch.
+the Linux agents, and the Windows installer and zip from a `v*` tag, or from
+a push to a `ci/` branch; the APK, the Windows agent and the server image are
+built locally with the scripts above. `.github/workflows/driver-updates.yml`
+checks the drivers the Windows agent installs (ViGEmBus, the Virtual Display
+Driver) for new releases every week and proposes the bump as a PR.
 
 ## Related Docs
 
