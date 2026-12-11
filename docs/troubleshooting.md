@@ -408,6 +408,14 @@ shows on the help page itself, so it's seen when that page is in view.
 apps; in Firefox and Safari, ask them to keep the page beside what they
 share.
 
+**"This browser kept the page from reaching (the computer) on your local
+network."** Chrome, Edge and other Chromium browsers keep a page on a
+public address (your server through a Cloudflare Tunnel, say) from reaching
+computers on your home network until you allow it. Choose **Allow** if the
+browser asks, or turn on **Local Network Access** in the site's settings
+(the icon at the left of the address bar), then **Try Again**. The
+Periscope app connects without it.
+
 **No sound.** Browsers hold back sound until you've touched or clicked the
 page; your first tap turns it on. **More > Unmute** if it's muted.
 
