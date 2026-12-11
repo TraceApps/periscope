@@ -131,6 +131,35 @@ pub mod x11 {
         let _ = conn.flush();
     }
 
+    /// Before [window] is first shown: asks to be kept above other windows
+    /// (_NET_WM_STATE_ABOVE as a property, which a window manager reads
+    /// when it takes a window on; the request winit sends later goes to a
+    /// window it doesn't have yet), and says which part of it is only the
+    /// shadow's room ([room]: left, right, top, bottom, in pixels), as GTK
+    /// does for its own shadows, so the window manager keeps the card
+    /// itself, not the room, within the screen and places it by that.
+    pub fn prepare(window: u32, room: [u32; 4]) {
+        let Ok((conn, _)) = x11rb::connect(None) else { return };
+        let atom = |name: &[u8]| conn.intern_atom(false, name).ok().and_then(|a| a.reply().ok()).map(|a| a.atom);
+        let (Some(state), Some(above)) = (atom(b"_NET_WM_STATE"), atom(b"_NET_WM_STATE_ABOVE")) else { return };
+        let mut states: Vec<u32> = conn
+            .get_property(false, window, state, x11rb::protocol::xproto::AtomEnum::ATOM, 0, 32)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(|v| v.collect()))
+            .unwrap_or_default();
+        if !states.contains(&above) {
+            states.push(above);
+        }
+        let _ = conn.change_property32(x11rb::protocol::xproto::PropMode::REPLACE, window, state, x11rb::protocol::xproto::AtomEnum::ATOM, &states);
+        if room != [0; 4]
+            && let Some(extents) = atom(b"_GTK_FRAME_EXTENTS")
+        {
+            let _ = conn.change_property32(x11rb::protocol::xproto::PropMode::REPLACE, window, extents, x11rb::protocol::xproto::AtomEnum::CARDINAL, &room);
+        }
+        let _ = conn.flush();
+    }
+
     use x11rb::wrapper::ConnectionExt as _;
 }
 

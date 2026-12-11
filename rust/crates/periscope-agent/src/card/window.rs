@@ -98,7 +98,12 @@ pub fn start(chat: Chat, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>, b
         let made = (|| -> Result<EventLoop<Wake>> {
             let mut builder = EventLoop::<Wake>::with_user_event();
             #[cfg(target_os = "linux")]
-            winit::platform::x11::EventLoopBuilderExtX11::with_any_thread(&mut builder, true);
+            {
+                winit::platform::x11::EventLoopBuilderExtX11::with_any_thread(&mut builder, true);
+                if through_xwayland() {
+                    winit::platform::x11::EventLoopBuilderExtX11::with_x11(&mut builder);
+                }
+            }
             #[cfg(windows)]
             {
                 use winit::platform::windows::EventLoopBuilderExtWindows as _;
@@ -151,8 +156,33 @@ pub fn start(chat: Chat, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>, b
     rx.recv_timeout(Duration::from_secs(10)).context("the chat card didn't start")?
 }
 
+/// Whether the card opens through Xwayland on a Wayland desktop: on every
+/// one but KDE Plasma (whose script places it, see kwin.rs), when Xwayland
+/// is there. Wayland lets no app place its own window or keep it above
+/// others, and GNOME (the most used) has no other way in; an X11 window
+/// asks for both (its position, _NET_WM_STATE_ABOVE), and Mutter does as
+/// it asks.
+#[cfg(target_os = "linux")]
+fn through_xwayland() -> bool {
+    choose_xwayland(std::env::var_os("WAYLAND_DISPLAY").is_some(), std::env::var_os("DISPLAY").is_some(), super::kwin::wanted())
+}
+
+#[cfg(target_os = "linux")]
+fn choose_xwayland(wayland: bool, display: bool, kde: bool) -> bool {
+    wayland && display && !kde
+}
+
+/// Whether the desktop sees to the card's keeping above other windows, as
+/// it asks, through Xwayland: GNOME's Mutter does (proven); others aren't
+/// known to.
+#[cfg(target_os = "linux")]
+fn xwayland_keeps_above(desktop: &str) -> bool {
+    desktop.split(':').any(|d| d.eq_ignore_ascii_case("GNOME"))
+}
+
 /// Whether the desktop keeps the card above other windows: Windows and X11
-/// do; on Wayland only KDE Plasma (through its script, see kwin.rs).
+/// do; on Wayland, KDE Plasma (through its script, see kwin.rs) and GNOME
+/// (the card through Xwayland, see through_xwayland).
 fn keeps_above(event_loop: &EventLoop<Wake>) -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -169,6 +199,8 @@ fn keeps_above(event_loop: &EventLoop<Wake>) -> bool {
                     }
                 }
             }
+            // Xwayland, on a Wayland desktop.
+            _ if std::env::var_os("WAYLAND_DISPLAY").is_some() => xwayland_keeps_above(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default()),
             _ => true,
         }
     }
@@ -206,6 +238,14 @@ impl App {
         let card = self.card_size(view);
         let [l, t, r, b] = self.room;
         LogicalSize::new(f64::from(card.x + l + r), f64::from(card.y + t + b))
+    }
+
+    /// The shadow's room in pixels at [scale]: left, right, top, bottom (as
+    /// _GTK_FRAME_EXTENTS has them).
+    #[cfg(target_os = "linux")]
+    fn room_pixels(&self, scale: f64) -> [u32; 4] {
+        let px = |v: f32| (f64::from(v) * scale).round() as u32;
+        [px(self.room[0]), px(self.room[2]), px(self.room[1]), px(self.room[3])]
     }
 
     /// Where the window goes for the card's bottom right corner to be at
@@ -301,6 +341,7 @@ impl App {
                 if !focus {
                     super::present::x11::no_focus_on_map(id);
                 }
+                super::present::x11::prepare(id, self.room_pixels(scale));
                 Presenter::X11(super::present::x11::Present::new(id)?)
             }
             #[cfg(target_os = "linux")]
@@ -309,6 +350,7 @@ impl App {
                 if !focus {
                     super::present::x11::no_focus_on_map(id);
                 }
+                super::present::x11::prepare(id, self.room_pixels(scale));
                 Presenter::X11(super::present::x11::Present::new(id)?)
             }
             #[cfg(target_os = "linux")]
@@ -460,6 +502,8 @@ impl App {
             #[cfg(target_os = "linux")]
             if !o.window.is_visible().unwrap_or(true) {
                 o.window.set_visible(true);
+                // Asked again now it's there (see present::x11::prepare).
+                o.window.set_window_level(WindowLevel::AlwaysOnTop);
             }
             #[cfg(windows)]
             if let Ok(RawWindowHandle::Win32(h)) = o.window.window_handle().map(|h| h.as_raw()) {
@@ -684,5 +728,26 @@ impl ApplicationHandler<Wake> for App {
             Some(at) => ControlFlow::WaitUntil(at),
             None => ControlFlow::Wait,
         });
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wayland_desktops_but_kde_get_the_card_through_xwayland() {
+        // GNOME and the rest, with Xwayland there.
+        assert!(choose_xwayland(true, true, false));
+        // KDE Plasma's script places it on Wayland itself.
+        assert!(!choose_xwayland(true, true, true));
+        // No Xwayland: Wayland it is.
+        assert!(!choose_xwayland(true, false, false));
+        // X11 desktops are X11 anyway.
+        assert!(!choose_xwayland(false, true, false));
+        assert!(xwayland_keeps_above("GNOME"));
+        assert!(xwayland_keeps_above("ubuntu:GNOME"));
+        assert!(!xwayland_keeps_above("sway"));
+        assert!(!xwayland_keeps_above(""));
     }
 }
