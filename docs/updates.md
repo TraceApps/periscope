@@ -1,7 +1,21 @@
 # Updates
 
 Periscope checks for new releases and offers them from **Settings >
-About**, under Updates.
+About**, under Updates. When a newer one is out, a card at the top of the app
+says so, with **View**; closing it hides it for that version, and a dot stays
+on Settings until it's installed.
+
+- **Update Channel**: **Stable** (the default) offers only full releases;
+  **Dev** offers the pre-release test builds too. Until Periscope has a full
+  release, every release is a pre-release (like `1.0.0-dev17`), so Stable
+  finds nothing newer: choose **Dev** to be offered them.
+- **Automatic Update Checks** (on by default) and **How Often**: **Every
+  Launch** (the default), **Daily** or **Weekly**. **Check for Updates** looks
+  now.
+- **Download & Install** fetches the file for this device and checks it
+  against the size and SHA-256 checksum GitHub has for that release before
+  anything installs it. A file that doesn't match is deleted and your
+  current version kept.
 
 - **Android** downloads the new APK and hands it to Android's installer. The
   first time, Android asks you to allow Periscope to install apps.
@@ -18,6 +32,14 @@ About**, under Updates.
 
 A download that goes a minute without a byte stops with Try Again rather than
 waiting for good. Your hosts, passwords, keys and settings are kept.
+
+## Periscope Agent and Periscope Server
+
+The agent and the server don't update through the app. An admin updates
+computers' agents from the server (**Deploy**, **Update All**: see
+[Keeping agents up to date](server.md#keeping-agents-up-to-date)), and the
+server is updated by pulling its new image
+(see [Backups and updates](server.md#backups-and-updates)).
 
 ## Private releases
 
