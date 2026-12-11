@@ -49,7 +49,9 @@ encrypt the session: use it on a network you trust, or through an SSH host.
 - **Back and forward mouse buttons** work where the server takes them.
 - **The clipboard** carries text in any language with servers that have the
   extended clipboard (TigerVNC, and servers built on libvncserver such as
-  KDE's Desktop Sharing and x11vnc); others get Latin-1 only.
+  KDE's Desktop Sharing and x11vnc); others get Latin-1 only, and so does
+  an x11vnc built on libvncserver 0.9.14 or older, which drops the rest.
+  x11vnc also ignores what you paste in its first 15 seconds.
 
 ## Encryption
 
