@@ -1,4 +1,4 @@
-# Adding hosts
+# Adding Hosts
 
 A **host** is one way into one machine: its address, the protocol (RDP, VNC
 or SSH), the port, and how to sign in. One computer often has more than one,
