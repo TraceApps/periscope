@@ -898,7 +898,8 @@ their account. Ending a session is recorded in Activity.
 
 A computer's owner and admins can **Block Keyboard and Mouse** from a
 session's menu, so only their input works at the computer while they help
-(on Windows with the agent installed as a service, and on Linux on X11).
+(on Windows and Linux with the agent installed as the service; on Linux, on
+X11).
 Someone it's shared with can't, nor can anyone on a computer someone is being
 helped on. Ctrl+Alt+Del at the computer always gives them back. **Server >
 Features > Block Keyboard and Mouse** turns it off for everyone; it's on to
@@ -982,8 +983,8 @@ any other, and they can uninstall it whenever they like.
 The person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**
-(and **Get Periscope** for a phone without it, downloaded from your server:
-see [Agent builds](#agent-builds)). They tap **Start**, and
+(and **Get Periscope** to install it, downloaded from your server when it
+has the app, otherwise from the releases: see [Agent builds](#agent-builds)). They tap **Start**, and
 when you connect they're asked first, with the same check code on both
 screens; then Android asks to share the screen, and shows that it's being
 shared (with **Stop** in the notification) for as long as it is. The
@@ -1296,7 +1297,8 @@ connected through it is told at once ("This Link No Longer Works"). By default s
 each viewer, with the same code check as any connection; turn that off for a
 computer nobody sits at. When the time is up, or you turn the link off, new
 opens are refused and a session made through it ends. Links and their use are
-in Activity. Only the computer's owner and admins can make them.
+in Activity. Only the computer's owner and admins can make them, and not
+for a help session.
 
 ## Syncing connections
 
@@ -1339,9 +1341,10 @@ a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
 the computer is removed. **Server > Features > Computer Pictures** turns
-this off, which deletes every picture. The Android app sends one too, from
-a session with a computer on the server (when it ends and every few minutes
-while it runs).
+this off, which deletes every picture. The app sends one too, on every
+platform, from a session with a computer on the server, or with one of your
+saved hosts the web console has too (when it ends or drops, and every minute
+while it's in view).
 
 ## Keeping agents up to date
 
@@ -1364,17 +1367,23 @@ every update, put your own changes to it in a drop-in
 If the new build is in place but the service couldn't be restarted on it,
 Deploy says that instead of a failed update. A Linux service installed by an agent of 1.0.0-dev15 or earlier can't update
 itself: its update fails with "Read-only file system". Run the install
-command from Add a Computer on that computer once (or
+command from Add Computer on that computer once (or
 `sudo periscope-agent install-service` with the new agent), and later
 updates work.
 
-**Deploy** shows each build (its size and the day it was made), each
-computer's agent version, and the deploy keys, each with its install
+On Windows, an update that can't finish leaves the build that was running in
+place, and on both systems a download that gets no answer gives up after a
+minute. An agent running as the service also restarts itself after an
+internal failure, rather than staying offline.
+
+**Deploy** shows each build (its size, the day it was made and its build
+hash), each computer's agent version ("Version unknown, offline" for one that
+never said) with **Update** for one that's behind, and the deploy keys, each with its install
 command ready to copy; **Update All** and **New Deploy Key** sit beside
 their headings. After you update the server's image, **Update All** (its count is the online computers that are
 behind: only they can be told) sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
-itself. In **Computers**, a computer whose agent is older than the server's
+itself. Help sessions aren't listed: there's no agent there to update. In **Computers**, a computer whose agent is older than the server's
 says so on its card: admins get **Update Agent** there (pointing at it
 says the version it has), which then shows how the update is going
 (**Updating…**, after the session if someone is connected, and **Update
@@ -1392,13 +1401,14 @@ change never overwrites a newer one.
 connected to which computer and for how long, help sessions, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
 Ctrl+Alt+Del at the computer, or as the viewer left), computers added and
-removed, people invited, and settings changed, each with the address it came
-from. Who gains power is always there, however it happened: someone a sign-in
+removed, people invited, email addresses changed, and settings changed
+(a computer's Connection Notices and Lock on Disconnect included), each with
+the address it came from. Who gains power is always there, however it happened: someone a sign-in
 provider added ("joined, as a member, added by Example ID"), someone a
 provider's admin claim made an admin, and every backup downloaded (a backup is
 the whole database, password hashes and secrets included), as well as one
 fetched with the token for copies elsewhere.
-Filter it by kind, or search it. It's grouped by day (Today, Yesterday, then
+Filter it by kind, or search it; **Load More** at the end reaches further back. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
 ("Wrong password for root · 6 times") and the times from first to last, the
 same in the app and the web console. People, invites and deploy keys say when
@@ -1409,7 +1419,7 @@ in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 **Server > Diagnostics > Server Log** in the web console and the app (admins): the latest lines the server
 wrote to its output (2,000 at most, and 256 KB at most, so it can be read whole),
 newest at the bottom, with a filter, **Wake Only**, **Copy**,
-**Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
+**Save** (Save or Share in the app) and **Refresh**. It's kept in memory only,
 so a restart starts it empty, and `docker logs` has the same lines.
 
 Every wake writes a set of `wake:` lines: who asked, the computer or host, its MAC
@@ -1441,6 +1451,16 @@ computer: on the same network, and across the internet where the routers
 allow (both ends learn their public address from a public service, STUN).
 Where that isn't possible, it goes through the server's relay, still
 encrypted end to end. **Session Info** in a session says which it is.
+
+Where only web traffic gets through (a network that blocks UDP, such as a
+hotel's, an office's or a phone hotspot, or a server behind a Cloudflare
+Tunnel with no UDP port), a connection that can't go direct or through the
+relay over UDP goes over HTTPS instead, through the server's own address,
+with nothing more to open: the app and the agent reach the relay over a
+WebSocket, still encrypted end to end, and a browser that can't connect
+within 8 seconds gets the session through the server. Session Info then
+says **Through the server's relay, over HTTPS**. It's slower than the other
+ways, and a browser needs the server's `https://` address for it.
 
 **Server > Connection** shows the server's address, the relay's port and
 address, and whether it's on.
@@ -1493,8 +1513,8 @@ the same server: **Home** (on your home network, for example
 `http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
 `https://periscope.example.com`). Change either whenever you like. With both
 set, the app uses Home whenever the server answers there and Remote when it
-doesn't, checking when the app opens, when you come back to it and every few
-seconds while the list is showing, so it moves by itself as you come and go.
+doesn't, checking when the app opens, when you come back to it and at most
+every 15 seconds while the list refreshes, so it moves by itself as you come and go.
 A **Home** or **Remote** pill beside the address, and on the server's heading
 in the Computers list, says which is in use. Leave Home blank to always use Remote.
 Your sign-in and synced connections stay the same across both.
@@ -1507,21 +1527,21 @@ can wake offers **Wake** there too, and every computer has a **Computer Page**.
 
 ### Managing the server from the app
 
-(**Open Web Console** next to it opens the same server in your browser.)
-
 Once signed in, the app has the web console's places (Android, Linux and
 Windows), in the same sidebar, with what your role can do on the web. On a
 phone, **You** lists the ones its four tabs leave out:
 
 - **Everyone:** **Account** (in the menu under you; name, email, password, two-step verification with
   its QR code and recovery codes, the single sign-on accounts you can
-  sign in with, added through the browser, and Signed-In Devices) and **Computers** (search, add a
-  computer with an install link, and open one to rename it, change its group,
-  tags, notes and whether it asks first, share it with Control, Files and
-  Clipboard rights, wake it, turn on detailed logging, save its log, see its
-  history and remove it; long-press to select several and Wake, Move, Tag,
-  Untag, Update Agent or Remove them together; for now under **Server** for
-  admins and under **Account** for everyone else).
+  sign in with, added through the browser, and Signed-In Devices, with
+  **Open Web Console** to open the same server in your browser) and the
+  server's computers in **Computers**, beside your saved hosts (search, add a
+  computer with an install link, and open its **Computer Page** to rename it,
+  change its group, tags, notes and whether it asks first, share it with
+  Control, Files and Clipboard rights, wake it, turn on detailed logging,
+  save its log, see its history and remove it; **Select** in a card's menu
+  (a long press opens it) picks several to Wake, Move, Add Tag, Remove Tag,
+  Update Agent or Remove together).
 - **Admins also:** **People** (invite, with an email if the server can send
   one, and each person's page: make admin or member, reset a password, turn
   off someone's two-step, remove), **Deploy** (agent builds, which computers
