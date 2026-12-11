@@ -9835,7 +9835,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsSyncedBodyApp.
   ///
   /// In en, this message translates to:
-  /// **'Hosts with the sync mark are kept in step with the web console on {server}, so changes made there come back here. Change this in Account > Sync.'**
+  /// **'Hosts with the sync mark are kept in step with the web console on {server}, so changes made there come back here. Change this in Account > Synced Connections.'**
   String hostsSyncedBodyApp(String server);
 
   /// No description provided for @hostSyncedTip.
@@ -13099,7 +13099,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncWrongPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Sync.'**
+  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Synced Connections.'**
   String get syncWrongPassphrase;
 
   /// No description provided for @syncDamaged.
@@ -13111,7 +13111,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncNeedsPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'Enter the sync passphrase again in Account > Sync.'**
+  /// **'Enter the sync passphrase again in Account > Synced Connections.'**
   String get syncNeedsPassphrase;
 
   /// No description provided for @syncOff.
@@ -13843,7 +13843,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncWebOfferBody.
   ///
   /// In en, this message translates to:
-  /// **'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Sync.'**
+  /// **'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Synced Connections.'**
   String get syncWebOfferBody;
 
   /// No description provided for @syncWebOfferNo.
