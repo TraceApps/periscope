@@ -3744,6 +3744,8 @@ async function waitForRestart(first) {
         ]);
         if (gone()) { try { next.pc.close(); } catch {} return; }
         restartEl.hidden = true;
+        // In Safe Mode or out of it as asked, until the server says.
+        showSafeMode(r?.safe === true);
         await takeOver(next);
         const d = await deviceNow();
         showSafeMode(d?.safe_mode === true);
