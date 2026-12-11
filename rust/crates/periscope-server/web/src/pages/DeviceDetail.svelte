@@ -792,7 +792,7 @@
 {/if}
 
 {#if powering && d}
-  <PowerDialog host={powering} device={d} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); load(); }} />
+  <PowerDialog host={powering} device={d} onClose={() => (powering = null)} onDone={(_, text, restart) => { powering = null; if (text) toast(text); load(); if (restart) scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} />
 {/if}
 
 {#if removing && d}

@@ -20,6 +20,7 @@ import '../../backup/host_mirror.dart';
 import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
+import '../../power/power.dart';
 import '../../power/power_sheet.dart';
 import '../../power/restart_wait.dart';
 import '../../sessions/session_manager.dart';
@@ -88,9 +89,14 @@ class _ComputerScreenState extends State<ComputerScreen>
   int _ticks = 0;
   bool _loading = false;
 
+  /// The page, taken back to its top when a restart starts, where the
+  /// Restarting banner is.
+  final _scroll = ScrollController();
+
   @override
   void dispose() {
     _poll?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -366,6 +372,14 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (device == null || host == null) return;
     final done = await showPower(context, host, device: device);
     if (done != null && mounted) await reload();
+    // Restarting: its banner is at the top.
+    if ((done == PowerAction.restart || done == PowerAction.restartSafe) &&
+        mounted &&
+        _scroll.hasClients) {
+      unawaited(
+        _scroll.animateTo(0, duration: Tk.move, curve: Tk.ease),
+      );
+    }
   }
 
   /// Installs or updates the driver game controllers need on Windows, only
@@ -562,6 +576,7 @@ class _ComputerScreenState extends State<ComputerScreen>
           // what it is first, then its settings.
           final wide = box.maxWidth >= 1000;
           return SingleChildScrollView(
+            controller: _scroll,
             padding: pad,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
