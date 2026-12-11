@@ -1060,12 +1060,14 @@ plays, never its microphone or a call. A phone's clipboard isn't shared.
 
 ## Hosts and the web terminal
 
-The terminal has the app's conveniences: **Find** in the scrollback, **A− and A+**
+The terminal has the app's conveniences: **Find in Terminal** (Ctrl+Shift+F,
+with Match Case and Older and Newer) in the scrollback, **Snippets** to type a
+saved command, **A− and A+**
 for the text size, the same seven **color schemes** as the app (Periscope, Midnight,
 Solarized Dark and Light, Gruvbox, Nord, Paper), **Copy**, **Paste**, **Clear** and
-**Full Screen**, and on a touch screen a key row with sticky **Ctrl** and **Alt**,
-Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury,
-then Copy and Paste. On a phone the terminal has the whole page: one bar with
+**Full Screen**, and on a touch screen a key row: Snippets, Esc, Tab, sticky **Ctrl** and
+**Alt**, the arrows, the characters phone keyboards bury, Home, End and
+paging, then Copy and Paste. On a phone the terminal has the whole page: one bar with
 back, the sessions and **+**; text size, color scheme and Clear behind **Aa**;
 and the terminal sized to the room above the keyboard. Two fingers pinch the
 text size, as in the app. The text size and scheme are remembered per browser,
@@ -1088,7 +1090,7 @@ dot for how it's doing. What you typed to sign in to a host stays in this page's
 memory (and is gone when you leave it), so another session to that host opens
 without asking again.
 
-**Files:** the **Files** button browses the host over SFTP, through the same
+**Files:** the **Browse Files** button browses the host over SFTP, through the same
 connection, starting in the folder the shell is in (as the app's: from the shell's
 own report where it sends one, otherwise asked of a Linux machine): open folders,
 download, upload (up to 1 GB), make folders, rename and
@@ -1107,15 +1109,17 @@ Off by default. An admin turns it on under Server > Features > **Web Terminal an
 they appear in Computers beside the computers. Each person saves machines there (SSH, SFTP, RDP or VNC, as four tiles; name, address, port, username) and opens an **SSH
 terminal** to one in the browser (an SFTP host opens at its files). The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
-do that. The password or private key is typed each time and goes to the server
-only to sign in; nothing is kept. When a host turns a sign-in down, the page
+do that. The password or private key is typed each time (a password manager can
+fill it, and **Choose Key File** reads a key from a file) and goes to the
+server only to sign in; nothing is kept. A host that asks its own questions
+at sign-in (a verification code, say) shows them on the page to answer. When a host turns a sign-in down, the page
 says what it takes (a key only, or a password too), and a host that wants a
 key and then a password (`AuthenticationMethods publickey,password`) asks for
 the password after the key. Each person can have up to 20 web terminals and
 file sessions open at once; the next says "You have 20 terminals and file
 sessions open. Close one to open another." An idle terminal stays open
 behind a reverse proxy: the server pings the page every 25 seconds, so a
-proxy that cuts quiet connections after a minute leaves it alone. **Delete** (also **Delete Host** at the bottom of its editor) removes a saved host (from the app too) after asking, and says what goes with it: its trusted key, notes and tags, and that anyone it's shared with loses it. The host's key is remembered the first time
+proxy that cuts quiet connections after a minute leaves it alone. **Delete** (also **Delete Host** at the bottom of its editor) removes a saved host (from the app too) after asking, and says what goes with it: its trusted key, notes and tags, that anyone it's shared with loses it, and which hosts and computers wake through it. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again, seeing the key trusted before beside the new one,
 as in the app. Opening a terminal is recorded in Activity (the
@@ -1126,7 +1130,8 @@ same client the app uses and sends the picture to the page (small changes
 sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
 **Ctrl+Alt+Del** going back, and the desktop following the window's size where
 the server allows. An RDP desktop plays the computer's **sound** (**Play Sound**
-in its toolbar; uncompressed, about 1.4 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
+in the host's Connection Options, and **Mute** or **Unmute** in the session's
+More; uncompressed, about 1.5 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
 Periscope and in a **Shared Files** panel on the page, where you send, download and
 delete files (up to 200 MB each, 1 GB in all; a file of the same name already
 there is asked about first: Skip, Keep Both or Replace). It's deleted when you
@@ -1136,7 +1141,8 @@ that slept or lost its network) is ended after 30 seconds.
 
 The desktop is asked for in your screen's own pixels, so it's sharp on a dense
 screen, and an RDP computer draws at your screen's scale unless the host has a
-**Text Size** of its own. Its toolbar opens when the mouse reaches the tab at
+**Text Size on the Computer** of its own (a web console choice; the app
+doesn't carry it). Its toolbar opens when the mouse reaches the tab at
 the top edge (or with a click or tap, or **Ctrl+Alt+Home** from the keyboard,
 which also focuses its first button; **Esc** closes it) and folds away 3
 seconds after the pointer or the keyboard leaves it. **Full Screen** in Chrome and Edge also sends your
@@ -1202,12 +1208,23 @@ for one only that device can reach (the server makes the connection itself, so i
 has to be able to reach each address) or one you'd rather the server not list;
 marking a host that was shown takes it off the server and keeps it on the device.
 
+In the web console, mirrored hosts in no group are under **Synced Hosts**
+(saying when the app last synced), and the app marks its mirrored hosts
+with the sync mark; **Move All to a Group** in that heading's **…** gives
+them one.
+
+**Import and export:** **Add > Import Hosts** in the web console reads the same
+files as the app's import: Microsoft `.rdp` files, Remmina profiles, an
+OpenSSH `~/.ssh/config` and Periscope's own host list. **Export Hosts** (under
+**More** at the end of the filters) saves your saved hosts as Periscope's
+host list, a JSON file, without passwords or keys (the server has none).
+
 **What a mirrored host carries:** the same on both sides, so a host looks and
 works alike in the app and the web console: name, address, port, username, group,
 authentication, the display options (quality, desktop size, keyboard layout,
 desktop effects), how it connects (Remote Desktop Gateway and its user, sound,
 shared files, view only), its **MAC address** (a **Wake** button on the
-web) and **Wake Through** (the SSH host, a router say, that sends it), the **favorite** (kept at the top
+web) and **Wake Through** (the SSH host, a router say, that sends it), **Send Microphone**, the **favorite** (kept at the top
 of its group), **tags**, **notes**, and the system it runs (shown as its logo,
 found out by the app). Notes, tags, the favorite, the MAC address and Wake Through are yours alone,
 not shown to people a host is shared with. Passwords, keys, jump hosts and
@@ -1249,8 +1266,7 @@ it one of your own hosts on that device.
 ## Files in the browser
 
 A computer's page has **Files** (for a computer that lets people in right
-away): browse its folders, download, upload (up to 100 MB at a time, sizes
-in powers of 1024 as everywhere), make folders, rename and delete, without
+away): browse its folders, download, upload (up to 100 MB at a time, counted in powers of 1024), make folders, rename and delete, without
 opening its screen. Uploads still going when the agent loses its connection
 to the server are stopped there and their partial files removed. The server asks the
 computer's agent, which reads and writes as the person signed in there (never
@@ -1445,19 +1461,30 @@ without it, it says to ask an admin for one.
 ### The remote desktop in the browser
 
 A saved VNC or RDP host opens in a full-window viewer built like the app's
-session screen: a tab at the top folds the toolbar away; the toolbar has the
-**Special Keys** row (for a touch screen), **Play Sound**, full screen (Alt+Tab and the Windows key
-go to the computer) and a menu with View Only, Send Ctrl+Alt+Del, Send My
-Clipboard, Shared Files, Save Screenshot and Session Info. On a touch screen
+session screen: a tab at the top folds the toolbar away. The toolbar has the
+touch mode (on a touch screen), **Actual Size** or **Fit to Window**, **Full
+Screen** (Alt+Tab and the Windows key go to the computer), **Show Keyboard**
+and **Show Special Keys** (on a touch screen), **Picture-in-Picture** where the
+browser has it, and **More**: View Only (or **Take Control**), the
+microphone's mute, **Capture Mouse**, Send Ctrl+Alt+Del (or **Ctrl+Alt+End**),
+Type Clipboard Text, Send My Clipboard, Copy the Computer's Clipboard, Send
+Files, Browse Files and Shared Files (with an RDP session's drive), **Mute**
+(RDP), Save Screenshot, **Record Session** (saved as a WebM file when you
+stop), Show Performance, Session Info, Power and Disconnect. On a touch screen
 the screen works as a trackpad (drag to move, tap to click, two fingers to
-right-click or scroll) or directly. Zoomed in (pinch, or Actual Size on a
+right-click or scroll) or directly, three fingers bring up the keyboard, and
+with **Magnifier** on (Settings > Remote Desktop) a press and hold shows a
+close-up under your finger on a desktop drawn small. Zoomed in (pinch, or Actual Size on a
 desktop bigger than the window), an overview in the corner shows where you
 are, as in the app; drag on it to move. **Show Performance** has frames a
 second, bandwidth and the round trip, your browser to the server plus the
 server to the computer. An RDP host's **Authentication**
 (Automatic, TLS only or NLA) is shared with the app's.
-**Display Options** (quality, desktop size, text size on the computer, keyboard
-layout and the desktop effects) are kept on the host or chosen for one session.
+**Display Options** (quality, desktop size up to 3840x2160, or the
+**Server's Own Size** for VNC, text size on the computer, keyboard layout and
+the desktop effects) and **Connection Options** (a Remote Desktop Gateway and
+its user, Play Sound, Shared Files, Send Microphone, and **View Only** to
+start without control) are kept on the host or chosen for one session.
 
 ### Home and remote addresses
 
