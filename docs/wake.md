@@ -9,6 +9,23 @@ console alike) lists what you can wake, each with **Wake** (and **Online**
 once it answers), including your server's computers, and saved hosts that
 still need a MAC address, with **Add MAC** and how to find one.
 
+## While it wakes
+
+Every wake shows the same dialog, in the app and the web console: **Waking
+Desk** with a beacon while it waits, which way the wake went ("Sent through
+Router."), and how many wakes have gone and for how long, since the wake is
+sent again every 15 seconds while it waits. Once the machine answers it
+says **Desk Is Awake**, with **Connect**; a Wake and Connect goes on and
+connects by itself. After two minutes with no answer it says **Desk Did Not
+Answer**, with what to check and **Keep Trying**. **Details** shows each
+step the wake took (with **Copy**, for a bug report), and **Connect Anyway**
+connects without waiting. Closing the dialog while it waits doesn't stop
+watching: the card says it's waking, and a note says when it's up (with
+**Connect**) or that it hasn't answered (with **Wake Again**).
+
+**Confirm Before Waking** (Settings > Wake, off by default) asks before
+every wake, for those who want each one to be deliberate.
+
 A Windows computer woken this way shows its screen: Windows leaves the
 display off and the session locked without its lock screen, so the agent
 turns the display on when it needs to, and keeps the computer awake while
