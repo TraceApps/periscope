@@ -22,6 +22,8 @@
 - **A tag can be typed at its full 40 characters on a computer's page and in bulk Add Tag,** in the app and the web console: both boxes stopped at 24, though a tag keeps 40 everywhere else.
 - **A help session's page in the web console no longer shows Access,** as the app's doesn't: a help session is no one's to keep or share (no share links, gone when the session ends), and its card already says whose help session it is.
 - **The /help page on a Chromebook offers only Share My Screen:** it also offered Let (your name) Control This Computer with the Linux command, which can't run there (the agent doesn't run on ChromeOS), on the page and while being watched.
+- **Sleep no longer says to set up Wake-on-LAN first when Periscope can already wake the computer:** Power read only the saved host's own MAC address; it now also counts the one the server knows from the agent, in the app, the web console and the browser viewer.
+- **Sync's messages name the page by its name, Account > Synced Connections,** not "Account > Sync".
 
 ## [1.0.0-dev17] - 2026-12-11
 
