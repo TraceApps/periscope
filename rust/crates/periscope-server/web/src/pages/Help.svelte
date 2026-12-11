@@ -13,6 +13,8 @@
   import { REPO } from '../lib/support.js';
   import { HelpDevice, enrolledWith, osOf } from '../lib/help-device.js';
   import { toast } from '../lib/toast.svelte.js';
+  import { applyDraw, clearFrom, newBoard, nextChange, prune } from '../lib/draw.js';
+  import { paintBoard } from '../lib/draw-paint.js';
   import { badgeText, chatAlert, chatNotifier, chime, deliveryState, linkParts, metaLine, seenToSend, showMeta, typingAfter, typingShown, typingToSend } from '../lib/chat.js';
 
   let { token: given } = $props();
@@ -189,6 +191,8 @@
       },
       sent: (ids) => (chats = chats.map((m) => (ids.includes(m.id) ? { ...m, waiting: false } : m))),
       point: (p) => (point = { ...p, n: (point?.n ?? 0) + 1 }),
+      draw: helperDraws,
+      drawGone: (who) => { clearFrom(board, who); repaint(); },
     });
     try {
       await d.start(api);
@@ -289,6 +293,60 @@
     return () => clearTimeout(timer);
   });
 
+  // The helper drawing (draw.js): their strokes over the picture of what's
+  // shared, on this page only (a browser can't draw over other windows,
+  // said once), with "{name} is drawing" while they do.
+  const board = newBoard();
+  let layer = null, frame = 0, wake = 0;
+  let drawer = $state('');
+  let drawerShown = $state(false);
+  let pageOnly = $state('');
+  let drawerTimer = 0;
+  function helperDraws(m, who) {
+    applyDraw(board, m, who, performance.now());
+    repaint();
+    if (m.s == null) return;
+    drawer = who;
+    drawerShown = true;
+    if (!pageOnly) pageOnly = who;
+    clearTimeout(drawerTimer);
+    drawerTimer = setTimeout(() => (drawerShown = false), 1500);
+  }
+  // Painted in the window it's in (popped out, the small one), when
+  // something changes and each frame only while something fades.
+  function repaint() {
+    const win = layer?.ownerDocument.defaultView;
+    if (win && !frame) frame = win.requestAnimationFrame(paintLayer);
+  }
+  function paintLayer() {
+    frame = 0;
+    clearTimeout(wake);
+    if (!layer) return;
+    const win = layer.ownerDocument.defaultView;
+    const t = performance.now();
+    prune(board, t);
+    const dpr = win.devicePixelRatio || 1;
+    const w = layer.clientWidth, h = layer.clientHeight;
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (layer.width !== pw || layer.height !== ph) { layer.width = pw; layer.height = ph; }
+    const g = layer.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, pw, ph);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintBoard(g, board, t, { left: 0, top: 0, w, h });
+    const next = nextChange(board, t);
+    if (next == null) return;
+    if (next - t <= 20) frame = win.requestAnimationFrame(paintLayer);
+    else wake = setTimeout(repaint, next - t);
+  }
+  function drawLayer(node) {
+    layer = node;
+    const ro = new ResizeObserver(() => { frame = 0; repaint(); });
+    ro.observe(node);
+    repaint();
+    return { destroy() { ro.disconnect(); if (layer === node) layer = null; clearTimeout(wake); } };
+  }
+
   // The latest message in view.
   let chatList = $state();
   $effect(() => {
@@ -378,6 +436,7 @@
             {:else if phase === 'watching'}
               <h2>{t('getHelpWatchingTitle', { by })}</h2>
               <p class="muted">{t('getHelpWatchingViewOnly')}</p>
+              {#if pageOnly}<p class="note drawNote">{t('drawPageOnly', { name: pageOnly })}</p>{/if}
               {#if handedOver}
                 <p class="note">{t('helpHandoffRunning', { inviter: info.inviter })}</p>
               {:else if handing && windows}
@@ -404,9 +463,11 @@
           {#if stream}
             <div class="preview" style="aspect-ratio: {size[0]} / {size[1]}" aria-label={t('helpScreenPreview', { by: by || info.inviter })}>
               <video use:media={stream} autoplay muted playsinline></video>
+              <canvas class="drawLayer" use:drawLayer aria-hidden="true"></canvas>
               {#if point}
                 {#key point.n}<span class="ring" style="left: {point.x * 100}%; top: {point.y * 100}%"></span>{/key}
               {/if}
+              {#if drawer}<span class="drawing" class:on={drawerShown} role="status">{t('drawIsDrawing', { name: drawer })}</span>{/if}
             </div>
           {/if}
           {#if (device && !ended) || chats.length}
@@ -586,6 +647,14 @@
   .row { display: flex; gap: var(--s3); flex-wrap: wrap; justify-content: flex-end; }
   .preview { position: relative; width: 100%; max-width: 100%; border-radius: var(--r-md); overflow: hidden; background: #000; }
   .preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  .drawLayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .drawing { position: absolute; top: var(--s3); left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); box-sizing: border-box;
+    padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: rgb(29 32 37 / 0.84); color: #eceae4;
+    font: 600 12px/16px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+    opacity: 0; transition: opacity var(--move) var(--ease); }
+  .drawing.on { opacity: 1; }
+  .drawNote { margin: 0; font-size: var(--fs-meta); }
+  @media (prefers-reduced-motion: reduce) { .drawing { transition: none; } }
   .ring { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 4px solid var(--accent);
     box-shadow: 0 0 0 3px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(0 0 0 / 0.5); animation: ring 1s ease-out 3; pointer-events: none; }
   @keyframes ring { from { transform: scale(1.8); opacity: 0.2; } 40% { transform: scale(1); opacity: 1; } to { transform: scale(1); opacity: 1; } }
