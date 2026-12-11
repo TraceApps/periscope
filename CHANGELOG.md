@@ -906,7 +906,7 @@
 
 - No security changes in this release.
 
-## [1.0.0-dev03] - 2026-09-24
+## [1.0.0-dev03] - 2026-09-26
 
 **Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.
 
@@ -1003,6 +1003,6 @@ Folder sharing, the microphone, gateways and copying files over RDP haven't been
 - Pinch to zoom was usually taken as a scroll.
 - Sessions in landscape now use the whole screen, as they do upright.
 
-## [1.0.0-dev01] - 2026-09-23
+## [1.0.0-dev01] - 2026-09-24
 
 First test build.
