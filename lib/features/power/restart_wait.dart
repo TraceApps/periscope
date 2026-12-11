@@ -71,6 +71,12 @@ bool restartWaiting(Map<String, Object?>? restart) =>
     restart != null &&
     (restart['phase'] == 'shutting_down' || restart['phase'] == 'starting');
 
+/// Where a watched restart has got to, from the computer's listing: the
+/// server's [restart] phase, or once the server has let it go (`restart`
+/// null), back if the computer is [online] and late if not.
+String? restartPhaseNow(Map<String, Object?>? restart, {required bool online}) =>
+    restart == null ? (online ? 'back' : 'late') : restart['phase'] as String?;
+
 /// Where a restart of computer [deviceId] has got to, read from the server
 /// every [every] until it's back or late (or [stop]ped): the phase, the
 /// seconds since it was asked (counting on between reads), and whether
@@ -132,7 +138,7 @@ class RestartWatch extends ChangeNotifier {
       final r = (d['restart'] as Map?)?.cast<String, Object?>();
       // Forgotten by the server (half an hour on): no longer watched.
       if (r == null) {
-        phase = d['online'] == true ? 'back' : 'late';
+        phase = restartPhaseNow(null, online: d['online'] == true);
       } else {
         _take(r);
       }

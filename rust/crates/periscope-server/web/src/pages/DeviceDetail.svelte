@@ -404,8 +404,15 @@
           <StatusDot status="offline" announce={false} /><span class="muted">{seen(t('statusOffline'))}</span>
         {/if}
         {#if d.temporary}<span class="tag-pill accent">{t('computerHelpSession')}</span>{/if}
-        <!-- Started in Safe Mode: Power has Restart Normally (the app's the same). -->
-        {#if d.safe_mode}<span class="tag-pill accent" title={t('safeModeTip', { host: d.name })}><Icon name="toolbox" size={14} />{t('safeModeChip')}</span>{/if}
+        <!-- Started in Safe Mode: opens Power, which has Restart Normally, for
+             those who may use it (the app's SafeModeChip, the viewer's). -->
+        {#if d.safe_mode}
+          {#if d.manage && !d.temporary}
+            <button class="safe-chip" type="button" title={t('safeModeTip', { host: d.name })} aria-label={t('safeModeChip')} onclick={power}><Icon name="toolbox" size={14} /><span>{t('safeModeChip')}</span></button>
+          {:else}
+            <span class="safe-chip" title={t('safeModeTip', { host: d.name })} aria-label={t('safeModeChip')}><Icon name="toolbox" size={14} /><span>{t('safeModeChip')}</span></span>
+          {/if}
+        {/if}
       </div>
     </div>
   </div>
@@ -811,6 +818,14 @@
 {/if}
 
 <style>
+  /* Safe Mode, as the app's SafeModeChip and the viewer's #safeChip: a pill
+     that opens Power; the icon alone on a phone (its tip says the rest). */
+  .safe-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border: 0; border-radius: 999px;
+    background: var(--accent-muted); color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 600; line-height: 16px; }
+  button.safe-chip { cursor: pointer; }
+  button.safe-chip:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  button.safe-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 519px) { .safe-chip { padding: 5px; } .safe-chip span { display: none; } }
   .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; font-weight: 500;
     margin-bottom: var(--s3); }
   .back:hover { color: var(--accent); }

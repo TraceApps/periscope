@@ -3733,6 +3733,9 @@ function tileAction(tile) {
 function restartWaiting(r) {
   return r?.phase === 'shutting_down' || r?.phase === 'starting';
 }
+function restartPhaseNow(restart, online) {
+  return restart == null ? (online ? 'back' : 'late') : restart.phase;
+}
 // </restart-logic>
 
 // Each wait for a restart, so one given up on (Stop Waiting) stops.
@@ -3790,6 +3793,8 @@ async function waitForRestart(first) {
   let readAt = Date.now();
   let read = 0;
   let tried = 0;
+  // Safe Mode as the server last said it (the app's RestartWatch.safeMode).
+  let safeNow = false;
   const draw = () => {
     document.getElementById('restartTitle').textContent = r?.safe ? `Restarting ${COMPUTER} in Safe Mode` : `Restarting ${COMPUTER}`;
     document.getElementById('restartClock').textContent = restartClock(restartElapsed(r?.elapsed ?? 0, readAt, Date.now()));
@@ -3814,11 +3819,12 @@ async function waitForRestart(first) {
         ]);
         if (gone()) { try { next.pc.close(); } catch {} return; }
         restartEl.hidden = true;
-        // In Safe Mode or out of it as asked, until the server says.
-        showSafeMode(r?.safe === true);
+        // In Safe Mode or out of it as the server last said, and asked
+        // again once it's showing (the app's the same).
+        showSafeMode(safeNow);
         await takeOver(next);
         const d = await deviceNow();
-        showSafeMode(d?.safe_mode === true);
+        if (d) showSafeMode(d.safe_mode === true);
         return;
       } catch (e) {
         if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
@@ -3842,7 +3848,8 @@ async function waitForRestart(first) {
       if (gone()) return;
       // Forgotten by the server (long after): back if it's online.
       if (d) {
-        r = d.restart ?? { ...r, phase: d.online ? 'back' : 'late' };
+        safeNow = d.safe_mode === true;
+        r = d.restart ?? { ...r, phase: restartPhaseNow(null, d.online) };
         readAt = Date.now();
       }
     }
@@ -7507,7 +7514,7 @@ const signedIn = !!CONFIG.offer?.startsWith('/api/devices/');
 let mayPower = false;
 if (signedIn && CONFIG.device && !GUEST) {
   fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null))
-    .then(d => { mayPower = !!(d?.manage && !d.temporary); showSafeMode(d?.safe_mode === true && d.online); }).catch(() => {});
+    .then(d => { mayPower = !!(d?.manage && !d.temporary); showSafeMode(d?.safe_mode === true); }).catch(() => {});
 }
 const stateParts = id => document.getElementById(id);
 let stateSlow = null;

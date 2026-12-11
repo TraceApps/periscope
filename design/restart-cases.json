@@ -1,5 +1,5 @@
 {
-  "_doc": "Restart and Reconnect, one set of cases for every side: the app (lib/features/power/restart_wait.dart, test/restart_wait_test.dart), the web console (web/src/lib/restart.js) and the browser viewer (its <restart-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/restart.test.mjs. The server decides the phase (restart.rs: shutting_down, starting, back, late); the sides only word it. steps: [phase, [Shutting down, Starting up, Connecting again]] each done, now or todo. clock: [seconds, text]: minutes and two-digit seconds. elapsed: [server's elapsed s, ms when read, ms now, seconds shown]: counted on from the server's word, never back. tiles: [device, tiles]: device as /api/devices gives it (online, power, runs_as, safe_boot, safe_mode); the Power tiles through its agent in order. restart_normally is Restart (the action sent is restart), worded for a computer in Safe Mode, where Restart in Safe Mode isn't offered again. Restart in Safe Mode only where the agent says it can (Windows, as the service). An agent before Power: Restart alone from a service one, nothing otherwise; offline: nothing.",
+  "_doc": "Restart and Reconnect, one set of cases for every side: the app (lib/features/power/restart_wait.dart, test/restart_wait_test.dart), the web console (web/src/lib/restart.js) and the browser viewer (its <restart-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/restart.test.mjs. The server decides the phase (restart.rs: shutting_down, starting, back, late); the sides only word it. steps: [phase, [Shutting down, Starting up, Connecting again]] each done, now or todo. clock: [seconds, text]: minutes and two-digit seconds. elapsed: [server's elapsed s, ms when read, ms now, seconds shown]: counted on from the server's word, never back. tiles: [device, tiles]: device as /api/devices gives it (online, power, runs_as, safe_boot, safe_mode); the Power tiles through its agent in order. restart_normally is Restart (the action sent is restart), worded for a computer in Safe Mode, where Restart in Safe Mode isn't offered again. Restart in Safe Mode only where the agent says it can (Windows, as the service). An agent before Power: Restart alone from a service one, nothing otherwise; offline: nothing. phase_now: [restart as /api/devices gives it, online, phase]: the server's phase, or once it has let the restart go (null), back if online and late if not.",
   "steps": [
     ["shutting_down", ["now", "todo", "todo"]],
     ["starting", ["done", "now", "todo"]],
@@ -13,6 +13,14 @@
     [10, 1000, 3999, 12],
     [10, 1000, 4000, 13],
     [0, 5000, 4000, 0]
+  ],
+  "phase_now": [
+    [null, true, "back"],
+    [null, false, "late"],
+    [{"phase": "shutting_down"}, false, "shutting_down"],
+    [{"phase": "starting"}, true, "starting"],
+    [{"phase": "back"}, true, "back"],
+    [{"phase": "late"}, true, "late"]
   ],
   "tiles": [
     [{"online": true, "power": true, "runs_as": "service", "safe_boot": true, "safe_mode": false}, ["sleep", "restart", "restart_safe", "shutdown"]],

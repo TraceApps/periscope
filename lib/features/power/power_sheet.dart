@@ -266,12 +266,7 @@ class _PowerSheetState extends State<_PowerSheet> {
               safeBoot: device?.safeBoot ?? false,
               safeMode: device?.safeMode ?? false,
             ))
-              switch (tile) {
-                'sleep' => PowerAction.sleep,
-                'restart_safe' => PowerAction.restartSafe,
-                'shutdown' => PowerAction.shutDown,
-                _ => PowerAction.restart,
-              },
+              tileAction(tile),
           ]
         : powerActionsFor(os);
     final sessionsOpen = scope.sessions.sessions.any(
@@ -549,6 +544,20 @@ class _PowerSheetState extends State<_PowerSheet> {
   }
 }
 
+/// A Power tile's title: Restart reads Restart Normally when the computer
+/// is in Safe Mode ([normally]), as the web console's restart_normally tile.
+@visibleForTesting
+String powerTileTitle(
+  PowerAction action,
+  AppLocalizations l, {
+  bool normally = false,
+}) => switch (action) {
+  PowerAction.sleep => l.powerSleep,
+  PowerAction.restart => normally ? l.powerRestartNormally : l.powerRestart,
+  PowerAction.restartSafe => l.powerRestartSafe,
+  PowerAction.shutDown => l.powerShutDown,
+};
+
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.action,
@@ -573,23 +582,12 @@ class _ActionTile extends StatelessWidget {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
-    final (IconData icon, String title, Color tint) = switch (action) {
-      PowerAction.sleep => (PsIcons.moon, l.powerSleep, c.sleeping),
-      PowerAction.restart => (
-        PsIcons.repeat,
-        normally ? l.powerRestartNormally : l.powerRestart,
-        c.accent,
-      ),
-      PowerAction.restartSafe => (
-        PsIcons.toolbox,
-        l.powerRestartSafe,
-        c.accent,
-      ),
-      PowerAction.shutDown => (
-        PsIcons.power,
-        l.powerShutDown,
-        c.danger,
-      ),
+    final title = powerTileTitle(action, l, normally: normally);
+    final (IconData icon, Color tint) = switch (action) {
+      PowerAction.sleep => (PsIcons.moon, c.sleeping),
+      PowerAction.restart => (PsIcons.repeat, c.accent),
+      PowerAction.restartSafe => (PsIcons.toolbox, c.accent),
+      PowerAction.shutDown => (PsIcons.power, c.danger),
     };
     return Material(
       color: c.surfaceRaised,
