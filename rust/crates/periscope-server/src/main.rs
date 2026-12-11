@@ -50,6 +50,7 @@ mod oidc;
 mod people;
 mod prefs;
 mod reach;
+mod restart;
 mod pictures;
 mod relay;
 mod screen;
@@ -120,6 +121,9 @@ pub struct App {
     /// where each has got to. Kept here, not with the connection: the
     /// person's agent goes, and the service that replaces it connects anew.
     pub upgrades: Mutex<HashMap<i64, serde_json::Value>>,
+    /// Computers restarted through Power, by computer, until they're back
+    /// (restart.rs): Restart and Reconnect for every viewer.
+    pub restarts: Mutex<HashMap<i64, restart::Restart>>,
     /// Sign-ins just ended (their stored hashes): what each had open (a web
     /// terminal, remote desktop or bridged session) closes (signed_in.rs).
     pub signed_out: tokio::sync::broadcast::Sender<String>,
@@ -156,6 +160,7 @@ pub(crate) fn test_app(dir: &std::path::Path) -> Arc<App> {
         terminals: Default::default(),
         diagnostics_pending: Default::default(),
         upgrades: Default::default(),
+        restarts: Default::default(),
         signed_out: tokio::sync::broadcast::channel(256).0,
     })
 }
@@ -244,6 +249,7 @@ async fn main() -> Result<()> {
         terminals: Default::default(),
         diagnostics_pending: Default::default(),
         upgrades: Default::default(),
+        restarts: Default::default(),
         signed_out: tokio::sync::broadcast::channel(256).0,
     });
     gateway::forget_temporary(&app.db.lock().unwrap());
