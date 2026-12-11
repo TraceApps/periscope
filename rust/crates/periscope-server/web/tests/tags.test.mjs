@@ -37,3 +37,19 @@ test('a bulk tag summary says what is true of all of them', () => {
   assert.equal(tagSummary(1, 3), 'some');
   assert.equal(tagSummary(0, 3), 'none');
 });
+
+// Every box a tag is typed into takes as many characters as a tag keeps
+// (TAG_LEN, the server's): a computer's page and bulk Add Tag (the app's
+// test/manage_screens_test.dart types a 40-character tag into both).
+test('a tag box stops where a tag does, not before', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { TAG_LEN } = await import('../src/lib/tags.js');
+  assert.equal(TAG_LEN, 40);
+  for (const file of ['pages/DeviceDetail.svelte', 'lib/BulkDialog.svelte']) {
+    const src = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    const boxes = src.match(/<input[^>]*bind:value=\{(tagDraft|tag)\}[^>]*>/g) ?? [];
+    assert.equal(boxes.length, 1, file);
+    assert.match(boxes[0], /maxlength=\{TAG_LEN\}/, file);
+    assert.match(src, /import \{[^}]*\bTAG_LEN\b[^}]*\} from '(\.\.\/lib|\.)\/tags\.js'/, file);
+  }
+});

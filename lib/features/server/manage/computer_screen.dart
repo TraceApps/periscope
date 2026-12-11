@@ -17,6 +17,7 @@ import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../backup/host_mirror.dart';
+import '../../hosts/data/tags.dart';
 import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
@@ -2085,7 +2086,7 @@ class _TagAddState extends State<_TagAdd> {
         controller: _text,
         focusNode: _focus,
         enabled: widget.enabled,
-        maxLength: 24,
+        maxLength: maxTagLength,
         textInputAction: TextInputAction.done,
         onSubmitted: (v) => unawaited(_submit(v)),
         style: TypeRoles.meta.style(c.textPrimary),

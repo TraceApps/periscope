@@ -12,7 +12,7 @@
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
-  import { cleanTag, tagSummary } from './tags.js';
+  import { cleanTag, tagSummary, TAG_LEN } from './tags.js';
 
   // synced: the person's saved hosts are kept in step with the app (a
   // deletion goes there too). current: the group the one thing moved is in.
@@ -168,7 +168,7 @@
       {:else if action === 'tag_add' || action === 'tag_remove'}
         <label class="field">
           <span>{t('deviceTagLabel')}</span>
-          <input list="bulk-tags" bind:value={tag} maxlength="24" autocomplete="off" placeholder={t('deviceTagHint')}>
+          <input list="bulk-tags" bind:value={tag} maxlength={TAG_LEN} autocomplete="off" placeholder={t('deviceTagHint')}>
           <datalist id="bulk-tags">{#each tags as tg (tg)}<option value={tg}></option>{/each}</datalist>
           <span class="hint">{t('bulkTagHint')}</span>
         </label>

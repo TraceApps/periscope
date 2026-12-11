@@ -30,6 +30,7 @@
   import { connectChoice, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
   import { aboutSections, computerWakeBy } from '../lib/facts.js';
+  import { TAG_LEN } from '../lib/tags.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import PingDialog from '../lib/PingDialog.svelte';
@@ -584,7 +585,7 @@
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
-                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength="24" disabled={saving}>
+                <input aria-label={t('deviceTagAdd')} placeholder={d.tags?.length ? t('manageAdd') : t('deviceTagAddPlaceholder')} bind:value={tagDraft} maxlength={TAG_LEN} disabled={saving}>
               </form>
             {:else if !d.tags?.length}
               {t('deviceTagsNone')}

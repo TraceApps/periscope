@@ -1666,6 +1666,38 @@ void main() {
     ));
   });
 
+  testWidgets('Computers: a bulk Add Tag takes a tag as long as the server '
+      'keeps', (tester) async {
+    final fake = await open(tester, const HostsScreen());
+    await tester.runAsync(
+      () =>
+          AppScope.of(tester.element(find.byType(HostsScreen))).server!
+              .refresh(),
+    );
+    await settle(tester);
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.text('Add Tag'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'upstairs-office-by-the-window-desk-no-12',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/bulk',
+      '{"ids":[2],"action":"tag_add","tag":"upstairs-office-by-the-window-desk-no-12"}',
+    ));
+  });
+
   testWidgets('Computers: a bulk Wake says Waking on each card, then how it '
       'ended in one notice', (tester) async {
     final fake = await open(
@@ -1850,13 +1882,14 @@ void main() {
     // Typed in place, Enter adds it (no dialog).
     final tagField = find.widgetWithText(TextField, 'Add');
     await tester.ensureVisible(tagField);
-    await tester.enterText(tagField, 'laptop');
+    // As long as the server keeps one (devices.rs TAG_LEN), not cut short.
+    await tester.enterText(tagField, 'upstairs-office-by-the-window-desk-no-12');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(fake.changes.last, (
       'PATCH',
       '/api/devices/1',
-      '{"tags":["office","laptop"]}',
+      '{"tags":["office","upstairs-office-by-the-window-desk-no-12"]}',
     ));
     await tester.scrollUntilVisible(
       find.textContaining('Jay changed Desk'),

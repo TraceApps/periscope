@@ -1481,7 +1481,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
       context,
       title: add ? l.bulkTagTitle : l.bulkUntagTitle,
       label: l.deviceTagLabel,
-      maxLength: 24,
+      maxLength: maxTagLength,
     );
     if (typed == null || !mounted) return false;
     final tag = cleanTag(typed);
