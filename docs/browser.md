@@ -147,15 +147,16 @@ at the edges, as a stylus in the app.
 in the app (see [Drawing on the screen](input.md#drawing-on-the-screen)):
 circle something, point with the laser, draw an arrow. While it's on, a
 note under the toolbar says your clicks (or taps) don't reach the computer,
-and nothing but your keys does: no clicks, moves or wheel. **Esc** leaves
-it. It's there whenever the computer can show strokes, while you only watch
+and nothing but your keys does: no clicks, moves or wheel. **Esc** closes
+the color picker if it's open, and otherwise leaves Draw (with Ctrl, Alt,
+Shift or the system key held, Esc and D aren't Draw's). It's there whenever the computer can show strokes, while you only watch
 too, and for a share link's guest.
 
 - **The draw bar** at the bottom of the picture (on a phone, just above
   Special Keys): **Laser** (the first each session), **Pen**,
   **Highlighter**, **Arrow**, **Box**, your color, **Undo**, **Clear** and
   **Keep**. Strokes fade 4 seconds after you finish them; with Keep on they
-  stay until you turn it off.
+  stay until you turn it off (a short note says so when you turn it on).
 - **Your color** comes from your name (your account's when you're signed in
   to the server, else this browser's; a share link's guest is "Guest").
   Click it, or hold it on a touch screen, to pick another of six; the pick
@@ -164,7 +165,8 @@ too, and for a share link's guest.
   on the computer). With a mouse the left button draws; a pen draws at
   once; on a touch screen one finger draws and two fingers still zoom and
   move the picture. On a phone Draw is in **More**, and **Stop Drawing**
-  is on the bar while you draw.
+  takes the bar's one free button while you draw (View Only and Chat are in
+  More meanwhile).
 - Leaving Draw keeps what's drawn (it fades as usual); disconnecting takes
   your strokes off the computer's screen, and a reconnect starts clean.
 

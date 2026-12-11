@@ -175,6 +175,10 @@ been, and three steps, **Shutting down**, **Starting up** and **Connecting
 again**, with **Stop Waiting** to leave it. Once the computer is back, the
 session connects again by itself, to the sign-in screen if nobody has signed
 in yet (the agent installed as the service is there before anyone signs in).
+While its agent is still starting it tries again every few seconds; if the
+computer answers with a definite end (someone else is using it, it turns you
+away, nobody answers in time), that end shows with its own buttons, such as
+**Connect Here**, rather than the Restarting page trying on.
 This is for every session that was on the computer, not only the one that
 asked: a session that drops because the computer is restarting (from
 another device, or from its card) shows the same page. In a session, the
@@ -189,7 +193,8 @@ It waits up to 5 minutes. After that the session says **Desk hasn't come
 back after 5 minutes.** with **Reconnect**. On its card and page in the app
 and the web console the same restart shows as it goes ("Restarting:
 Starting up", the steps and the time on its page), then **Desk is back.**
-with **Connect**. An agent from before this restarts the computer as before
+with **Connect** (or, if the server has stopped watching and the computer
+isn't online, that it hasn't come back). An agent from before this restarts the computer as before
 and is waited for the same way, by it going offline and coming back.
 
 ### Restart in Safe Mode
@@ -207,7 +212,8 @@ wired connection is safest.
 
 You come back to it as after any restart, at Windows' sign-in screen. While
 it's in Safe Mode a **Safe Mode** chip shows in the session's bar and on its
-card and page, and Power offers **Restart Normally** in place of Restart.
+card and page, and Power offers **Restart Normally** in place of Restart; on
+its page and in the session the chip opens Power, for those who may use it.
 Restart in Safe Mode is recorded in Activity ("Jay restarted Desk in Safe
 Mode"). It isn't offered for the agent installed for one person (Windows
 doesn't start it in Safe Mode), on Linux (which has no Safe Mode) or on a

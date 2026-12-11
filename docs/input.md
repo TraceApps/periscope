@@ -134,8 +134,10 @@ terminal.
 rather than tell: circle a button, point with a laser, draw an arrow. It's
 a mode of its own, so a stroke never turns into a click on the computer:
 while you're drawing, your clicks, taps, moves and the wheel don't reach
-it (a note under the toolbar says so), and keys still go as usual, except
-**Esc**, which leaves Draw. It's offered when the computer can show the
+it (a note under the toolbar says so, "taps" once you touch the picture,
+"clicks" with a mouse), and keys still go as usual, except **Esc**, which
+closes the color picker if it's open and otherwise leaves Draw (with Ctrl,
+Alt, Shift or the Windows or Command key held, Esc and D aren't Draw's). It's offered when the computer can show the
 strokes (Periscope Agent on Linux and Windows, and a phone being helped),
 while you only watch too.
 
@@ -143,7 +145,8 @@ while you only watch too.
   first each session; a dot with a trail that fades in under a second),
   **Pen**, **Highlighter**, **Arrow** and **Box**, then your color,
   **Undo**, **Clear** (all of yours) and **Keep**. Strokes fade 4 seconds
-  after you finish them; with **Keep** on they stay until you turn it off.
+  after you finish them; with **Keep** on they stay until you turn it off
+  (a short note says so when you turn it on).
 - **Your color** is worked out from your name (your account's, else this
   device's), the same one wherever you are. Tap it (or hold it) to pick
   another of six; the pick is kept on this device.
@@ -153,8 +156,8 @@ while you only watch too.
   stroke the first finger began is taken back).
 - **The D key** turns Draw on and off while you only watch (otherwise D is
   typed on the computer as usual). On a phone's narrow toolbar Draw is in
-  More, and **Stop Drawing** takes the toolbar's free button while you
-  draw.
+  More, and **Stop Drawing** takes the toolbar's one free button while you
+  draw (View Only and Chat are in More meanwhile).
 
 The person at the computer sees the strokes over everything, with a small
 "(name) is drawing" at the top center, and their clicks go through to
