@@ -37,17 +37,28 @@ of those extras.
 A session is always dark, whatever the page's theme, as in the app and the
 web console. A small gray tab at the top of the screen opens the toolbar,
 the same as the app's, with the same icons, in the same order: the signal,
-Touch Mode (on touch screens), Fit, Full Screen, Special Keys,
-Picture-in-Picture, Chat, Microphone and **More**, showing only what
+View Only (while you only watch; tap it to take control), Touch Mode (on
+touch screens), Monitors, Fit, Full Screen, Keyboard (on touch screens),
+Special Keys, Picture-in-Picture, Chat and **More**, showing only what
 applies. It closes 3 seconds after the pointer (or the keyboard) leaves.
 **More** opens under its button, lined up with the bar's right edge; on a
 phone it rises from the bottom as a sheet, above the Special Keys row. On a
 phone the bar keeps the name, the connection, one button for the moment
-(View Only, else Chat while it has unread messages or is open), Special Keys and **More**, which has the rest,
-first what the bar left out, in the bar's own order (Touch Mode, Monitors,
-Fit, Full Screen, Keyboard, Picture-in-Picture, Chat), as in the app and
-the web console. Short notes (such as "Slow network: 30 fps") show as a
-pill below the toolbar and go after 4 seconds.
+(View Only, else Chat while it has unread messages or is open), Special
+Keys and **More**, which has the rest, first what the bar left out, in the
+bar's own order (Touch Mode, Monitors, Fit, Full Screen, Keyboard,
+Picture-in-Picture, Chat), as in the app and the web console. Short notes
+(such as "Slow network: 30 fps") show as a pill below the toolbar and go
+after 4 seconds.
+
+A phone being helped through [Help Someone](server.md#help-someone) adds
+its **Back**, **Home** and **Recent Apps** to the bar, with
+**Notifications** and **Quick Settings** in More. A
+[share link's](server.md#share-links) guest sees whose computer it is and
+how long the link has left under its name, with **Leave** at the end of the
+bar, and no Chat. When someone you're helping from a browser starts
+Periscope Help on their computer, a card says "They started Periscope Help,
+so you can control their computer." with **Connect**, which opens it.
 
 From the keyboard, **Ctrl+Alt+Home** opens the toolbar with its first button
 focused, as in the app and on the web console's desktop page: Left and
@@ -77,16 +88,19 @@ inside them while they're open, and **Esc** closes them.
 - **Full Screen.** In Chrome and Edge it also sends your shortcuts (Alt+Tab,
   the Windows key, Ctrl+W) to the computer; hold Esc to leave.
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
-  computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, Meta, the
-  arrows, paging keys, F1 to F12 and Ctrl+Alt+Del. Ctrl, Alt, Shift and
-  Meta stay down for the next key, from the row or from your keyboard (tap
+  computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, the system
+  key (Win, Cmd or Super, by what the computer runs), the arrows, Home, End,
+  PgUp, PgDn, Ins, Del, F1 to F12, PrtSc and Ctrl+Alt+Del. Ctrl, Alt, Shift
+  and the system key stay down for the next key, from the row or from your keyboard (tap
   **Ctrl**, then type **c**, for Ctrl+C), and are let go after it.
-- **More:** View Only or Take Control, Capture Mouse, Send Ctrl+Alt+Del,
-  Type Clipboard Text, Block Keyboard and Mouse (see
-  [Periscope Agent](agent.md#connecting-from-the-app); for a computer's
-  owner and admins, where it can), Copy the Computer's Clipboard, Send
-  Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot, Frame Pacing, Show Performance,
-  Session Info, **Power** (Sleep, Restart or Shut Down, asking before
+- **More:** View Only or Take Control, Capture Mouse (Release Mouse while
+  it's captured), Send Ctrl+Alt+Del, Type Clipboard Text, Block Keyboard and
+  Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
+  computer's owner and admins, where it can), **Lock on Disconnect** (for the
+  computer's owner and admins: the computer locks when this session leaves),
+  Copy the Computer's Clipboard, Send Files, Browse Files, Game Mode, Mute,
+  Save Screenshot, Record Session, Show Performance, Session Info, Frame
+  Pacing, Video, **Power** (Sleep, Restart or Shut Down, asking before
   Restart and Shut Down; when you're signed in to the server and may use
   it) and Disconnect. Disconnect goes back to your computers when
   you're signed in to the server (a share link's guest, or the computer's own
@@ -316,7 +330,7 @@ hardware").
 
 **Settings > Remote Desktop** in the web console keeps the codec, Show
 Performance, Choose Where to Send, Choose Where to Save, Confirm Before
-Disconnecting (and on a touch screen Touch Mode, Pointer Speed, Magnifier,
+Disconnecting, Share Clipboard (and on a touch screen Touch Mode, Pointer Speed, Magnifier,
 Natural Scrolling and Special Keys, in the app's order) for this browser, used by every
 session from it (this viewer and the web console's own RDP, VNC and
 terminal sessions), as the app's settings are for that device. With Confirm
@@ -342,8 +356,8 @@ same way, counting their three tries.
 Each tab is its own session to the computer, so only the same tab is let
 straight back in after a drop. Opening a computer that's already open in
 another tab of this browser asks first ("Desk Is Open in Another Tab", with
-**Use This Tab**), and one someone else is using asks too ("Alex is
-connected to Desk. Connecting here ends their session.", **Connect
+**Use This Tab**), and one someone else is using asks too ("Desk Is In Use":
+"Alex is connected to Desk. Connecting here ends their session.", **Connect
 Anyway**). If another device or tab takes the computer over, this tab says
 so and stays off, with **Connect Here** to take it back when you choose. A share link's guest, or someone the computer is shared with to watch
 only, can't take over from someone who may do more there: they're told it's

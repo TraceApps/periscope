@@ -175,9 +175,16 @@ shows its steps with **Cancel**; a host that can't be reached says
 **Couldn't Connect** in plain words, with **Details**, **Try Again** and
 **Wake and Connect**; and a connection that drops says so with
 **Reconnect** and **Change Sign-In**, as the web terminal does. Uploads
-through the web console go up to 100 MB each to a computer (1 GB over a
-terminal's SFTP); a bigger file is marked Failed with "Up to 100 MB at a
-time." before anything is sent.
+through the web console go up to 100 MB each to a computer with Periscope
+Agent (1 GB to a saved host over SFTP); a bigger file is marked Failed with
+"Up to 100 MB at a time." before anything is sent.
+
+A computer's **Files** in the web console opens its folders through the
+server without opening its screen, for a computer that lets people in right
+away and for people it's shared with who may use files (see
+[Files in the browser](server.md#files-in-the-browser)). Each download,
+upload and change made in the web console's file browser, a saved host's
+included, is listed in **Activity**.
 
 ## Copy and paste over RDP
 
@@ -214,7 +221,12 @@ Adding a file whose name is already there asks first (**Skip**, **Keep
 Both** or **Replace**). Each file has **Save a Copy** and **Delete**, which
 asks first (**Delete File?**) and says why if it can't; **Refresh** looks
 again for files the computer saved there. The web console's Shared Files
-works the same way. On a computer the folder
+works the same way, with a folder the server makes for that one session:
+only the person who opened the session can use it, it lists the files at
+its top (not what the remote puts in subfolders), it takes up to 200 MB a
+file and 1 GB in all, and it's deleted, with everything in it, when the
+session ends. Save what you want to keep before you disconnect. On a
+computer the folder
 is Periscope's folder in Downloads unless you choose another. The Windows
 app can't share a folder with a remote desktop, so it doesn't offer Share a
 Folder or Shared Files (Settings says why); send files with Periscope Agent

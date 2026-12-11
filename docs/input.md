@@ -1,6 +1,10 @@
-# Touch, keyboard and mouse
+# Touch, Keyboard and Mouse
 
-Settings for all of this are under **Settings > Touch and Input**.
+Settings for all of this are under **Settings > Touch and Input** in the
+app. In a browser, the web console's **Settings > Remote Desktop** keeps
+Touch Mode, Pointer Speed, Magnifier, Natural Scrolling and Special Keys (on
+a touch screen) for that browser, and the web console's sessions and the
+browser viewer follow them.
 
 ## Touch
 
@@ -28,19 +32,22 @@ drag, or long press then slide; in **Direct**, just drag.
 In **Direct** mode on a desktop drawn small, holding or dragging a finger
 shows a **magnifier** above it with a crosshair on the exact spot, since a
 fingertip covers what it's aiming at. Turn it off with **Magnifier**
-(Settings > Touch and Input). In a browser, these are in the web console's
-**Settings > Remote Desktop**, kept for that browser, and the web console's
-sessions and the browser viewer follow them. When a desktop is zoomed in, two fingers pan
-it instead of scrolling.
+(Settings > Touch and Input, shown while Touch Mode is Direct). When a
+desktop is zoomed in, two fingers pan it instead of scrolling.
 
 ## The on-screen keyboard
 
-Type normally; text reaches the remote as key presses in the remote's
-layout (**Type as Key Presses**), which every server understands.
+Type normally. On an RDP host, **Type as Key Presses** (Settings > Touch
+and Input, on by default) sends what you type as key presses in the
+remote's layout, which every server understands; turned off, it goes as
+text instead.
 
-**Show Special Keys** opens the key bar with each session: Esc, Tab, Ctrl,
-Alt, the Windows or Super key, arrows and function keys. Modifiers are sticky:
-tap Ctrl, then C, for Ctrl+C.
+The key bar has Esc, Tab, Ctrl, Alt, Shift, the system key (**Win**, **Cmd**
+or **Super**, by what the computer runs), the arrows, Home, End, PgUp, PgDn,
+Ins, Del, F1 to F12, PrtSc and Ctrl+Alt+Del. **Show Special Keys** on the
+session's toolbar shows or hides it, and **Special Keys** (Settings > Touch
+and Input) opens it with each session. Modifiers are sticky: tap Ctrl, then
+C, for Ctrl+C.
 
 ## Hardware keyboards and mice
 
@@ -69,8 +76,9 @@ set, and moves the pointer as it hovers, but it isn't the mouse: the trackpad
 cursor stays, and it doesn't scroll at the edges.
 
 **Remote Keyboard Layout** should match the layout the remote machine uses
-(US, German, French and eight more), so symbols land where the keycaps say.
-It follows your phone's language by default and can be set per host.
+(English (US), German, French and eight more), so symbols land where the
+keycaps say. It follows your device's language and region by default and can
+be set per host (Edit Host, in the app and the web console).
 
 ## System keys on a computer
 
@@ -109,6 +117,16 @@ to the computer. The toolbar stays open while the keyboard is on it and
 folds away 3 seconds after the keyboard leaves it (a click on the desktop,
 say), as after the pointer leaves. AltGr+Home isn't taken: it goes to the
 computer as usual.
+
+**Settings > Touch and Input > Keyboard Shortcuts** (on a computer), or
+**Ctrl+/** anywhere, lists the app's shortcuts: Ctrl+K for the command bar,
+Ctrl+F to search, Ctrl+N to add a host, Ctrl+1 to 3 for Computers, Sessions
+and Files, Ctrl+, for Settings, Ctrl+B for the sidebar, F11 for full screen
+in a session, and Ctrl+Shift+F to find in a terminal. The web console's
+list (**Keyboard Shortcuts** in its menu, or **?**) uses keys a browser
+leaves free: **/** or Ctrl+K for the command bar, **N** to add a host,
+Ctrl+, for Settings, Ctrl+B for the sidebar and Ctrl+Shift+F to find in a
+terminal.
 
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.

@@ -7,7 +7,7 @@ Periscope uses H.264 and RemoteFX, so the desktop stays smooth and sharp
 even over mobile data.
 
 Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
-(krdp) doesn't send sound yet.
+(krdp) doesn't send sound.
 
 ## Signing in
 
@@ -17,7 +17,8 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
 - **Certificates**: the first time you connect, Periscope shows the server's
   certificate fingerprint and asks whether to trust it. If it ever changes,
   Periscope warns you before sending your password. Trusted certificates are
-  listed under **Settings > Security**.
+  listed under **Settings > Security > Trusted Servers** (RDP Certificates),
+  each with **Forget**, in the app and the web console.
 - **When it can't sign in**, or the computer ends the session, Periscope
   says why in plain words, with what to do: see
   [Troubleshooting](troubleshooting.md#rdp).
@@ -42,14 +43,14 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   frames against its own decoder and only switches when they match and
   arrive on time. KDE's krdp sends H.264 too (encoded on the PC's graphics
   card where it can), as do most Windows PCs and GNOME.
-- **Capture Mouse** (the **...** menu, on Android with a mouse, Windows and
+- **Capture Mouse** (the **More** menu, on Android with a mouse, Windows and
   Linux; and in the web console) keeps the mouse in the session. A
   computer that takes relative mouse movement gets the mouse's movement as
   it is, which games that turn the view with the mouse need; others (xrdp
   and FreeRDP 3.15's servers, for two) get the pointer moved by as much as
   the mouse goes, so those games work better through an agent.
   **Ctrl+Alt+Shift+Z** lets it go (Esc in the web console).
-- **Performance** (in the toolbar's **...** menu) shows how the session is
+- **Performance** (**Show Performance** in the toolbar's **More** menu) shows how the session is
   doing: frames a second with a half-minute trace, bandwidth, the network's
   round trip (Android and Linux), the codec and the desktop's size. It
   stays on until you hide it, for VNC too. In the web console the round
@@ -57,9 +58,15 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   computer.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
+- **View Only**: watch the screen without sending your mouse, keyboard or
+  clipboard. Switch it from the **More** menu (**Take Control** switches
+  back, as does the glasses button on the toolbar while it's on), or make it the
+  host's default (Edit Host > Display > View Only).
+- **Back and forward mouse buttons** work, as on the computer itself.
 - **Picture-in-Picture**: keep watching a session small while you use
-  other apps. On Android it happens as you leave the app (Settings,
-  Remote Desktop, Picture-in-Picture), with Disconnect on the small window; on
+  other apps. On Android it happens as you leave the app (**Settings >
+  Remote Desktop > Picture-in-Picture** turns that off), with Disconnect on
+  the small window; on
   Windows and Linux the toolbar's button shrinks Periscope into a small
   window on top of the others. Drag it, resize it from its corner, and
   double-click it to come back. It's watch-only; VNC sessions have it too.
@@ -82,10 +89,16 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   a slow link with smooth fonts kept, say, or Best without the wallpaper.
   Windows honors these; a KDE desktop (krdp) streams its screen as it is.
 
-Tap the tab at the top of the screen to bring back the toolbar. Its **More** menu (a sheet from the bottom on a phone)
-has **Send Ctrl+Alt+Del**, **Type Clipboard Text** (for login screens and
-password prompts that won't take a paste), **Send Files**, **Browse Files**,
-**Shared Files**, **Save Screenshot** and session info.
+Tap the tab at the top of the screen to bring back the toolbar. Its
+**More** menu (a sheet from the bottom on a phone) has **View Only**,
+**Capture Mouse**, **Send Ctrl+Alt+Del**, **Type Clipboard Text** (for login
+screens and password prompts that won't take a paste), **Copy the
+Computer's Clipboard** (when it has something), **Send Files**, **Browse
+Files**, **Shared Files**, **Mute**, **Save Screenshot**, **Record Session**
+(an MP4 on this device, pictures only; see
+[where saved files go](files.md#where-saved-files-go)), **Show
+Performance**, **Session Info**, [**Power**](wake.md#sleep-restart-and-shut-down)
+and **Disconnect**.
 
 ## Sound, microphone and clipboard
 
@@ -119,8 +132,13 @@ Android and Linux; not in the Windows app) and the SFTP file browser.
 ## Remote Desktop Gateway
 
 For machines behind a Remote Desktop Gateway (common at work), fill in the
-**Remote Desktop Gateway** section of Edit Host: its address, and its account
-if different from the host's.
+**Remote Desktop Gateway** section of Edit Host: **Gateway Address**, and
+**Gateway Username** and **Gateway Password** if they differ from the
+host's. The web console's desktop connects through it too.
+
+A gateway replaces an SSH tunnel: a host uses one or the other. For a
+machine that only an SSH host can reach, use **Connect Through** instead
+(see [Connecting through another SSH host](ssh.md#connecting-through-another-ssh-host)).
 
 ## Keyboard
 
