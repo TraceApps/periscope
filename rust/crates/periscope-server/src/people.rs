@@ -238,7 +238,7 @@ pub async fn reset_link(
     // To their inbox too, when they have an address and email is set up.
     let emailed = address.as_deref().filter(|a| !a.is_empty()).is_some_and(|a| {
         crate::email::enabled(&app) && {
-            crate::email::reset(&app, a, &mailed);
+            crate::email::reset(&app, a, &mailed, Some((&user.name, RESET_HOURS)));
             true
         }
     });

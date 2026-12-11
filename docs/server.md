@@ -416,7 +416,9 @@ Asking for a reset link says the same thing whether or not there's an
 account with that name or address (and sends nothing if there isn't), so it
 tells nobody who has an account. The link works once, for an hour, and
 signs the person out everywhere else when it's used. Someone who signs in
-only by a provider has no password to reset and gets nothing.
+only by a provider has no password to reset and gets nothing. A reset link
+an admin makes from someone's page in People works for 24 hours instead,
+and when it's emailed, the email names the admin who sent it.
 
 A mailed link always points at this server's own address:
 `PERISCOPE_PUBLIC_URL` when it's set, otherwise the address an admin set
