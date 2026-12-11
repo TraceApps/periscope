@@ -755,10 +755,19 @@
   #drawBar .icon svg { width: 20px; height: 20px; }
   #drawBar .icon[aria-pressed="true"] { background: var(--accent-muted); color: var(--accent); }
   #drawBar .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 2px var(--accent); box-sizing: content-box; }
-  @media (pointer: coarse) { #drawBar .icon { width: var(--min-tap); height: var(--min-tap); } #drawBar .icon svg { width: 22px; height: 22px; } }
-  /* A phone: two rows (the tools, then the color and the rest), so every
-     button keeps a finger's size. */
-  @media (max-width: 459.98px) { #drawBar { flex-wrap: wrap; justify-content: center; width: calc(5 * 44px + 4 * 2px + 12px); box-sizing: border-box; } }
+  /* A touch screen: hit areas that meet, each as near a finger's size (44)
+     as the room across allows (a 390-wide phone: 40), the 34 px squares
+     inside them still apart, as the app's. */
+  @media (pointer: coarse) {
+    #drawBar { gap: 0; --hit: min(44px, calc((100vw - 36px) / 9)); }
+    #drawBar .icon { box-sizing: border-box; width: var(--hit); height: 44px; padding: 5px calc((var(--hit) - 34px) / 2); background-clip: content-box; }
+    #drawBar .icon:hover { background-color: transparent; }
+    #drawBar .icon[aria-pressed="true"] { background-color: var(--accent-muted); }
+    #drawBar .icon svg { width: 22px; height: 22px; }
+  }
+  /* A phone's bar: Draw is in More, and Stop Drawing takes the bar while
+     drawing, as the app's. */
+  @media (max-width: 519.98px) { #bar #drawBtn:not(.on) { display: none; } }
   #drawColors { position: fixed; z-index: 4; padding: 10px 10px 8px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--raised);
     box-shadow: var(--shadow-md); }
   #drawColors h3 { margin: 0 2px 8px; font: 600 12px/16px var(--font); color: var(--text-2); }
@@ -3412,6 +3421,8 @@ function phoneRows() {
     ...(shown(full) ? [{ label: full.title, icon: document.fullscreenElement ? 'corners-in' : 'corners-out', act: () => full.click() }] : []),
     ...(shown(keyboardBtn) && !GUEST ? [{ label: keyboardBtn.title, icon: 'keyboard', act: () => keyboardBtn.click() }] : []),
     ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture', act: togglePip }] : []),
+    // Draw (wireDraw), while it's off: on, Stop Drawing is on the bar.
+    ...(shown(document.getElementById('drawBtn')) && !document.body.classList.contains('drawing') ? [{ label: 'Draw', icon: 'scribble', act: () => document.getElementById('drawBtn').click() }] : []),
     ...(shown(chat) && (viewOnly || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
   ];
   // A phone's own buttons, being helped (the rest are in More below).

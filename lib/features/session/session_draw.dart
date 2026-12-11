@@ -167,7 +167,14 @@ mixin _SessionDraw on State<_RemoteSession> {
       ),
       child: child ?? const SizedBox.shrink(),
     );
-    final bottomInset = _drawTouchScreen ? Tk.s3 + (_s._keysVisible ? 0 : MediaQuery.paddingOf(context).bottom) : 44.0;
+    // 44 px above the picture's lower edge (where it's letterboxed, the
+    // picture's own), or just above Special Keys while they show, as the
+    // viewer places it.
+    final area = _s._viewport.area;
+    final pictureBottom = math.min(area.height, _s._viewport.contentRect.bottom);
+    final bottomInset = _s._keysVisible
+        ? 10.0
+        : math.max(0.0, area.height - pictureBottom) + 44 + (_drawTouchScreen && pictureBottom >= area.height ? MediaQuery.paddingOf(context).bottom : 0);
     return <Widget>[
       Positioned(
         top: chrome ? top + 52 : top,

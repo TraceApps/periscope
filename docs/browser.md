@@ -38,14 +38,14 @@ A session is always dark, whatever the page's theme, as in the app and the
 web console. A small gray tab at the top of the screen opens the toolbar,
 the same as the app's, with the same icons, in the same order: the signal,
 Touch Mode (on touch screens), Fit, Full Screen, Special Keys,
-Picture-in-Picture, Chat, Microphone and **More**, showing only what
+Picture-in-Picture, Draw, Chat, Microphone and **More**, showing only what
 applies. It closes 3 seconds after the pointer (or the keyboard) leaves.
 **More** opens under its button, lined up with the bar's right edge; on a
 phone it rises from the bottom as a sheet, above the Special Keys row. On a
 phone the bar keeps the name, the connection, one button for the moment
 (View Only, else Chat while it has unread messages or is open), Special Keys and **More**, which has the rest,
 first what the bar left out, in the bar's own order (Touch Mode, Monitors,
-Fit, Full Screen, Keyboard, Picture-in-Picture, Chat), as in the app and
+Fit, Full Screen, Keyboard, Picture-in-Picture, Draw, Chat), as in the app and
 the web console. Short notes (such as "Slow network: 30 fps") show as a
 pill below the toolbar and go after 4 seconds.
 
@@ -122,6 +122,33 @@ the edge, and on past the bottom one over the **Special Keys** bar until you
 press a key or leave the window. A pen points where it touches and moves the
 pointer as it hovers, but leaves the trackpad cursor shown and doesn't scroll
 at the edges, as a stylus in the app.
+
+## Draw
+
+**Draw** (the scribble on the toolbar, before Chat) works in the browser as
+in the app (see [Drawing on the screen](input.md#drawing-on-the-screen)):
+circle something, point with the laser, draw an arrow. While it's on, a
+note under the toolbar says your clicks (or taps) don't reach the computer,
+and nothing but your keys does: no clicks, moves or wheel. **Esc** leaves
+it. It's there whenever the computer can show strokes, while you only watch
+too, and for a share link's guest.
+
+- **The draw bar** at the bottom of the picture (on a phone, just above
+  Special Keys): **Laser** (the first each session), **Pen**,
+  **Highlighter**, **Arrow**, **Box**, your color, **Undo**, **Clear** and
+  **Keep**. Strokes fade 4 seconds after you finish them; with Keep on they
+  stay until you turn it off.
+- **Your color** comes from your name (your account's when you're signed in
+  to the server, else this browser's; a share link's guest is "Guest").
+  Click it, or hold it on a touch screen, to pick another of six; the pick
+  is kept in this browser.
+- **D** turns Draw on and off while you only watch (in control, D is typed
+  on the computer). With a mouse the left button draws; a pen draws at
+  once; on a touch screen one finger draws and two fingers still zoom and
+  move the picture. On a phone Draw is in **More**, and **Stop Drawing**
+  is on the bar while you draw.
+- Other viewers' strokes show in their colors. Leaving Draw keeps what's
+  drawn (it fades as usual); a reconnect starts clean.
 
 ## Chat
 

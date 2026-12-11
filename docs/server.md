@@ -892,7 +892,11 @@ share in your usual session, in the app or the browser, as a help session
 you can only watch: a click or tap on the picture **points** (a ring shows
 on their page where you clicked), and chat works both ways, as a session's
 chat does (names and times, links, Sent and Seen, typing dots; see
-[Chat](browser.md#chat)). A message they write before you're in waits, said
+[Chat](browser.md#chat)). **Draw** works too (see [Drawing on the
+screen](input.md#drawing-on-the-screen)): your strokes show over the
+picture of what they share on their page, with "(your name) is drawing"
+while you draw, and the first time a note tells them it shows on that page
+only, not over their other windows (a browser can't draw there). A message they write before you're in waits, said
 as "Waiting for someone to join", and goes when you connect. While the page
 isn't in front, a message chimes and, once they've allowed it (the browser
 asks the first time they send one), is a notification too. **Pop Out**
