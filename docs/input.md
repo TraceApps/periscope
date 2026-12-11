@@ -1,4 +1,4 @@
-# Touch, keyboard and mouse
+# Touch, Keyboard and Mouse
 
 Settings for all of this are under **Settings > Touch and Input** in the
 app. In a browser, the web console's **Settings > Remote Desktop** keeps
