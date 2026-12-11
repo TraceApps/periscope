@@ -4,20 +4,35 @@ import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Which way a forward points.
 enum ForwardKind {
   /// `ssh -L`: a port here reaches a host:port from the server's side.
-  local('Local'),
+  local,
 
   /// `ssh -R`: a port on the server reaches a host:port from this side.
-  remote('Remote'),
+  remote,
 
   /// `ssh -D`: a SOCKS proxy here that goes out through the server.
-  dynamic('SOCKS');
+  dynamic;
 
-  const ForwardKind(this.label);
+  /// The kind's name on its badge and in the editor's choice.
+  String label(AppLocalizations l) => switch (this) {
+    local => l.tunnelsKindLocal,
+    remote => l.tunnelsKindRemote,
+    dynamic => l.tunnelsKindSocks,
+  };
+}
 
-  final String label;
+/// The server would not listen on a remote forward's port (`ssh -R`).
+class RemoteListenRefused implements Exception {
+  const RemoteListenRefused(this.port);
+
+  final int port;
+
+  @override
+  String toString() => tr.tunnelsServerRefused('$port');
 }
 
 /// A saved forward on an SSH host.
@@ -40,10 +55,13 @@ class PortForward {
   final int targetPort;
 
   /// `8080 → localhost:80`, as `ssh` itself would be told.
-  String get summary => switch (kind) {
+  String summary(AppLocalizations l) => switch (kind) {
     ForwardKind.local => '$listenPort → $targetHost:$targetPort',
-    ForwardKind.remote => 'server:$listenPort → $targetHost:$targetPort',
-    ForwardKind.dynamic => 'SOCKS on $listenPort',
+    ForwardKind.remote => l.tunnelsSummaryRemote(
+      '$listenPort',
+      '$targetHost:$targetPort',
+    ),
+    ForwardKind.dynamic => l.tunnelsSummarySocks('$listenPort'),
   };
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -171,7 +189,7 @@ class ActiveForward extends ChangeNotifier {
       port: spec.listenPort,
     );
     if (remote == null) {
-      throw const SocketException('the server refused to listen on that port');
+      throw RemoteListenRefused(spec.listenPort);
     }
     late final ActiveForward forward;
     final sub = remote.connections.listen((channel) async {

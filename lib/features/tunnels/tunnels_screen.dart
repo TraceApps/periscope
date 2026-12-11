@@ -206,7 +206,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                 borderRadius: BorderRadius.circular(Tk.radiusSm),
               ),
               child: Text(
-                f.kind.label,
+                f.kind.label(context.l10n),
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.accent),
               ),
             ),
@@ -215,7 +215,7 @@ class _ForwardCardState extends State<_ForwardCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(f.summary, style: monoStyle(context, size: 13)),
+                  Text(f.summary(context.l10n), style: monoStyle(context, size: 13)),
                   const SizedBox(height: 2),
                   if (running == null)
                     Text(context.l10n.tunnelsStopped, style: t.bodySmall)
@@ -223,9 +223,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                     ListenableBuilder(
                       listenable: running,
                       builder: (context, _) => Text(
-                        '${_where(running)}  ·  ${running.connections} '
-                        '${running.connections == 1 ? 'connection' : 'connections'}  ·  '
-                        '${formatBytes(running.bytesIn)} in, ${formatBytes(running.bytesOut)} out',
+                        '${_where(running)}, ${context.l10n.tunnelsTraffic(running.connections, formatBytes(running.bytesIn), formatBytes(running.bytesOut))}',
                         style: t.bodySmall?.copyWith(color: c.reachable),
                       ),
                     ),
@@ -388,7 +386,7 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                 PillChoice<ForwardKind>(
                   options: <PillOption<ForwardKind>>[
                     for (final k in ForwardKind.values)
-                      PillOption<ForwardKind>(k, k.label),
+                      PillOption<ForwardKind>(k, k.label(context.l10n)),
                   ],
                   value: _kind,
                   onChanged: (s) => setState(() => _kind = s),

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/l10n/l10n.dart';
 import 'package:periscope/features/tunnels/port_forward.dart';
 
 /// Needs the sshd fixture (test/fixtures/sshd) and PERISCOPE_SSHD=host:port.
@@ -12,12 +14,42 @@ void main() {
     const f = PortForward(
       kind: ForwardKind.remote,
       listenPort: 9000,
-      targetHost: '198.51.100.5',
+      targetHost: '192.0.2.5',
       targetPort: 8080,
     );
     expect(PortForward.fromJson(f.toJson()), f);
     expect(PortForward.fromJson(<String, Object?>{'kind': 'nope'}), isNull);
-    expect(f.summary, 'server:9000 → 198.51.100.5:8080');
+  });
+
+  test('kinds and summaries come from the translations', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    expect(
+      <String>[for (final k in ForwardKind.values) k.label(l)],
+      <String>['Local', 'Remote', 'SOCKS'],
+    );
+    const remote = PortForward(
+      kind: ForwardKind.remote,
+      listenPort: 9000,
+      targetHost: '192.0.2.5',
+      targetPort: 8080,
+    );
+    expect(remote.summary(l), 'server:9000 → 192.0.2.5:8080');
+    const local = PortForward(
+      kind: ForwardKind.local,
+      listenPort: 8080,
+      targetPort: 80,
+    );
+    expect(local.summary(l), '8080 → localhost:80');
+    const socks = PortForward(kind: ForwardKind.dynamic, listenPort: 1080);
+    expect(socks.summary(l), 'SOCKS on 1080');
+    expect(
+      l.tunnelsTraffic(1, '2 KB', '3 KB'),
+      '1 connection, 2 KB in, 3 KB out',
+    );
+    expect(
+      const RemoteListenRefused(9000).toString(),
+      'The server refused to listen on port 9000.',
+    );
   });
 
   final target = Platform.environment['PERISCOPE_SSHD'];
