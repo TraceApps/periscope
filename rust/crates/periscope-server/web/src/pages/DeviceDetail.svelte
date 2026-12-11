@@ -700,15 +700,17 @@
     {#if d.manage}<ShareLinks id={d.id} name={d.name} />{/if}
   {/if}
 
-  <section>
-    <h2>{t('deviceAccess')}</h2>
-    <dl class="facts">
-      <div><dt>{t('deviceOwner')}</dt><dd>{d.owner}</dd></div>
-      {#if !d.temporary}
+  <!-- Who it belongs to and who it's shared with: not a help session's,
+       which is no one's to keep or share (its card says whose it is). -->
+  {#if !d.temporary}
+    <section>
+      <h2>{t('deviceAccess')}</h2>
+      <dl class="facts">
+        <div><dt>{t('deviceOwner')}</dt><dd>{d.owner}</dd></div>
         <div><dt>{t('deviceSharedWith')}</dt><dd>{d.shared_names?.length ? d.shared_names.join(', ') : t('deviceNobody')}</dd></div>
-      {/if}
-    </dl>
-  </section>
+      </dl>
+    </section>
+  {/if}
 
   {#if d.manage}
     <section>

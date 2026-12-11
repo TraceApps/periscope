@@ -1902,6 +1902,21 @@ void main() {
     );
   });
 
+  testWidgets("a help session's page has no Access: it's no one's to keep "
+      'or share (the web\'s tests/device-access.test.mjs)', (tester) async {
+    await open(
+      tester,
+      const _Launcher(),
+      before: (f) => f.deskPage = <String, Object?>{'temporary': true},
+    );
+    await tester.tap(find.text('Desk Page'));
+    await settle(tester);
+    expect(find.text('Help Session'), findsOneWidget);
+    expect(find.text('Access'), findsNothing);
+    expect(find.text('Owner'), findsNothing);
+    expect(find.text('Shared With'), findsNothing);
+  });
+
   testWidgets("a computer's page keeps itself current, and says when that "
       'fails over what it last had', (tester) async {
     final failing = <String>{};
