@@ -1,5 +1,5 @@
 // A saved host's files: an SSH or SFTP host's over its own port, said with
-// it, a desktop's over SSH on port 22 ("· SSH"), as the app's (files_host.dart
+// it, a desktop's over SSH on port 22 (", SSH"), as the app's (files_host.dart
 // filesHostFor, Protocol.overSsh) and the server's (gateway.rs). The command
 // bar draws each host with its kind's icon (KIND_ICONS, the app's kindIcon).
 import test from 'node:test';
@@ -20,7 +20,7 @@ test('SSH and SFTP hosts go over their own port', () => {
 test("the files page names the host's own port, and SSH only for a desktop", () => {
   const s = src('pages/HostFiles.svelte');
   assert.match(s, /describeNetworkError\(m\.error, host\?\.address \?\? '', overSsh\(host\) \? host\.port : 22\)/);
-  assert.match(s, /\{overSsh\(host\) && host\.port !== 22 \? `:\$\{host\.port\}` : ''\}\{overSsh\(host\) \? '' : ' · SSH'\}/);
+  assert.match(s, /\{overSsh\(host\) && host\.port !== 22 \? `:\$\{host\.port\}` : ''\}\{overSsh\(host\) \? '' : ', SSH'\}/);
   assert.doesNotMatch(s, /host\.protocol === 'ssh' \? host\.port : 22/);
 });
 

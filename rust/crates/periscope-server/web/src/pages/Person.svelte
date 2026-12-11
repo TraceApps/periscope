@@ -156,7 +156,7 @@
         {#if activity.length}
           <ul class="list">
             {#each activity as { e, text, count } (e.id)}
-              <li><span class="grow">{text}{#if count > 1}<span class="muted"> · {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
+              <li><span class="grow">{text}{#if count > 1}<span class="muted">, {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
             {/each}
           </ul>
           {#if moreActivity}

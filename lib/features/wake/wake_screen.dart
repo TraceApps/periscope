@@ -196,7 +196,7 @@ class _WakeScreenState extends State<WakeScreen> {
           const SizedBox(width: Tk.s2),
           Flexible(
             child: Text(
-              relay == null ? mac : '$mac  ·  ${l.wakeVia(relay.label)}',
+              relay == null ? mac : '$mac, ${l.wakeVia(relay.label)}',
               overflow: TextOverflow.ellipsis,
               style: monoStyle(context, color: c.textFaint),
             ),

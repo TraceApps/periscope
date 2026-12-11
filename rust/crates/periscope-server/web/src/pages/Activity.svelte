@@ -172,7 +172,7 @@
         {@const xs = activityExtras(e, count > 1 ? span(oldest, e.at) : time(e.at))}
         <li class:warn={say.warn}>
           <span class="icon" aria-hidden="true"><Icon name={say.icon} size={17} /></span>
-          <span class="text">{say.text}{#if count > 1}<span class="times">· {t('activityTimes', { count })}</span>{/if}
+          <span class="text">{say.text}{#if count > 1}<span class="times">, {t('activityTimes', { count })}</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <!-- Undo, then the extras in one order on every side: Undone,
                where from, the time (admin-words.js). -->
@@ -231,7 +231,7 @@
   .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: var(--fs-meta); color: var(--text-2);
     font-variant-numeric: tabular-nums; }
   .ip { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; color: var(--text-3); }
-  .times { color: var(--text-3); margin-left: 6px; }
+  .times { color: var(--text-3); }
   .more { display: flex; justify-content: center; margin: var(--s2) 0 var(--s5); }
 
   /* A phone: what happened, then the extras on a line under it, beside
@@ -240,7 +240,7 @@
     .search { width: 100%; }
     li { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: var(--s3); row-gap: 2px; align-items: start; }
     .meta { grid-column: 2; flex-wrap: wrap; gap: var(--s1) var(--s2); }
-    .meta .ip:not(:last-child)::after, .meta time:not(:last-child)::after { content: ' ·'; }
+    .meta .ip:not(:last-child)::after, .meta time:not(:last-child)::after { content: ','; }
     .meta .button { order: 9; margin-top: var(--s1); }
   }
 </style>

@@ -4939,7 +4939,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       _ => l.sessionConnectionGood,
     };
     final rtt = q.rttMs;
-    return rtt == null ? level : '$level · ${rttText(rtt)}';
+    return rtt == null ? level : '$level, ${rttText(rtt)}';
   }
 
   String _pathLabel(AppLocalizations l, String path) => switch (path) {

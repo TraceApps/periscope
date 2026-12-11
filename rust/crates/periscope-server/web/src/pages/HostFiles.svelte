@@ -50,7 +50,7 @@
         if (gone) return;
         host = r;
         username = r.username;
-        document.title = `${r.label} · ${t('navFiles')}`;
+        document.title = `${r.label}, ${t('navFiles')}`;
       })
       .catch((e) => { if (!gone) error = e.message; });
     return () => { gone = true; close(); };
@@ -166,7 +166,7 @@
 {#if host && (stage === 'form' || stage === 'prompts')}
   <!-- An SSH or SFTP host's files come over its own port; a remote desktop
        host's over SSH on port 22 of the same machine. -->
-  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{overSsh(host) && host.port !== 22 ? `:${host.port}` : ''}{overSsh(host) ? '' : ' · SSH'}</p>
+  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{overSsh(host) && host.port !== 22 ? `:${host.port}` : ''}{overSsh(host) ? '' : ', SSH'}</p>
 {/if}
 {#if !host}
   {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}

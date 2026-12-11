@@ -191,7 +191,7 @@ class _DeployScreenState extends State<DeployScreen>
                   size: 30,
                 ),
                 title: '${d['name']}',
-                subtitle: '${deployInfo(l, d)} · ${deployState(l, d)}',
+                subtitle: '${deployInfo(l, d)}, ${deployState(l, d)}',
                 // Each one updated on its own, as the web's rows.
                 trailing: d['state'] == 'behind'
                     ? OutlinedButton(
@@ -310,7 +310,7 @@ class _DeployScreenState extends State<DeployScreen>
             )
           else
             Text(
-              '${l.deployBuildHash(_short('${b['sha256']}'))} · '
+              '${l.deployBuildHash(_short('${b['sha256']}'))}, '
               '${l.deployBuildInfo(formatBytes((b['size'] as num?)?.toInt() ?? 0), _date((b['modified'] as num?)?.toInt()))}',
               style: meta,
             ),
@@ -378,7 +378,7 @@ class _DeployScreenState extends State<DeployScreen>
                               : l.deployKeyRanOut
                         else
                           l.deployKeyNoEnd,
-                      ].join(' · '),
+                      ].join(', '),
                       style: TypeRoles.meta.style(c.textSecondary),
                     ),
                   ],

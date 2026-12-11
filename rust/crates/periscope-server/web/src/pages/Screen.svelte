@@ -280,7 +280,7 @@
         auth = host.auth || 'auto';
         options = { ...(host.options ?? {}) };
         useDrive = options.drive !== false;
-        document.title = `${host.label} · ${t('settingsRemoteDesktop')}`;
+        document.title = `${host.label}, ${t('settingsRemoteDesktop')}`;
       } else {
         error = t('sessionHostGone');
       }
@@ -422,7 +422,7 @@
   // ended screens, as the app shows them.
   const lastPicture = $derived(host?.picture ? `/api/hosts/${id}/picture?t=${host.picture}` : null);
   const hostOs = $derived(host?.options?.os?.id ? { id: host.options.os.id, kernel: host.options.os.kernel, name: host.options.os.name ?? '' } : null);
-  const endpoint = $derived(host ? `${host.protocol.toUpperCase()} · ${host.username ? `${host.username}@` : ''}${host.address}${host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}` : '');
+  const endpoint = $derived(host ? `${host.protocol.toUpperCase()}, ${host.username ? `${host.username}@` : ''}${host.address}${host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}` : '');
 
   // Again, with what was typed (kept in this tab only, as for a dropped
   // connection), or the form when nothing was.

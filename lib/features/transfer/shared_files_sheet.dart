@@ -471,7 +471,7 @@ class _SharedFilesState extends State<_SharedFiles> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${formatBytes(stat.size)} · ${timeAgo(stat.modified, l)}',
+                            '${formatBytes(stat.size)}, ${timeAgo(stat.modified, l)}',
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,

@@ -323,7 +323,7 @@ class StatsOverlay extends StatelessWidget {
                           <String>[
                             ?now.codec,
                             if (now.width > 0) '${now.width}×${now.height}',
-                          ].join(' · '),
+                          ].join(', '),
                           style: label,
                         ),
                       ),

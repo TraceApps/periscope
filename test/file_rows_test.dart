@@ -95,7 +95,7 @@ void main() {
   test('a row says its size and age, a folder its age alone', () {
     String bytes(int n) => '$n B';
     String ago(DateTime d) => 'then';
-    expect(rowMeta(entries[2], bytes: bytes, ago: ago), '3 B · then');
+    expect(rowMeta(entries[2], bytes: bytes, ago: ago), '3 B, then');
     expect(rowMeta(entries[0], bytes: bytes, ago: ago), 'then');
     expect(rowMeta(entries[6], bytes: bytes, ago: ago), '0 B');
   });

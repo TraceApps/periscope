@@ -317,7 +317,7 @@ class _FoundTile extends StatelessWidget {
                           <String>[
                             if (host.name != null) host.address,
                             ?host.mac,
-                          ].join('  ·  '),
+                          ].join(', '),
                           style: monoStyle(context, color: c.textFaint),
                         ),
                       ],
@@ -578,7 +578,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                                   text: <String>[
                                     d.address,
                                     if (d.os.isNotEmpty) d.os,
-                                  ].join('  ·  '),
+                                  ].join(', '),
                                   style: monoStyle(context, color: c.textFaint),
                                 ),
                                 // Saved under another name here: which.

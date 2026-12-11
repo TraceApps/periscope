@@ -189,7 +189,7 @@ class _HostActions extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${host.endpoint} · ${host.protocol.label}',
+                          '${host.endpoint}, ${host.protocol.label}',
                           style: monoStyle(
                             context,
                             size: 12,

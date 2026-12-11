@@ -119,7 +119,7 @@ void main() {
     expect(find.text('Size'), findsWidgets);
     expect(find.text('Modified'), findsWidgets);
     expect(find.text('2.3 MB'), findsOneWidget);
-    expect(find.text('3.0 MB · 5 min ago'), findsNothing);
+    expect(find.text('3.0 MB, 5 min ago'), findsNothing);
     const names = <String>['Documents', 'Projects', 'notes.txt', 'photo.jpg', 'report.pdf'];
     expect(order(tester, names), names);
     // Size: the biggest first, folders still first; again, the smallest.
@@ -139,7 +139,7 @@ void main() {
 
   testWidgets('a phone has two lines a row, the details in the normal font, and Sort', (tester) async {
     await open(tester, const Size(390, 844));
-    final meta = tester.widget<Text>(find.text('2.3 MB · 5 min ago'));
+    final meta = tester.widget<Text>(find.text('2.3 MB, 5 min ago'));
     expect(meta.style?.fontFamily, isNot(Tk.monoFont));
     expect(find.text('Size'), findsNothing);
     // Sort, by its menu: Modified, the newest first.

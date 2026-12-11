@@ -374,7 +374,7 @@ class _PersonScreenState extends State<PersonScreen>
           SettingsRow(
             icon: describeEvent(l, a.e).icon,
             title: a.count > 1
-                ? '${describeEvent(l, a.e).text} · ${l.activityTimes(a.count)}'
+                ? '${describeEvent(l, a.e).text}, ${l.activityTimes(a.count)}'
                 : describeEvent(l, a.e).text,
             subtitle: agoText(context, (a.e['at'] as num?)?.toInt()),
           ),

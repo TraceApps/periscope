@@ -2515,7 +2515,7 @@ void main() {
       findsOneWidget,
     );
     // Twice in a row, one row with a count, from its first time to its last.
-    expect(find.text('Wrong password for “root” · 2 times'), findsOneWidget);
+    expect(find.text('Wrong password for “root”, 2 times'), findsOneWidget);
     expect(find.textContaining(' to '), findsWidgets);
     // Under its day, not a date on every row.
     expect(find.textContaining('2026'), findsNothing);

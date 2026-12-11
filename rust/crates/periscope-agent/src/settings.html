@@ -242,7 +242,7 @@ function show(s) {
   const a = s.about || {};
   $('uninstallWhat').textContent = 'Takes Periscope Agent off this computer: nobody can connect to it with Periscope any more.'
     + (s.server ? ` It also leaves ${s.server}, which drops it from its list.` : '');
-  $('computer').textContent = [a.host, a.name].filter(Boolean).join(' · ');
+  $('computer').textContent = [a.host, a.name].filter(Boolean).join(', ');
   $('dot').classList.toggle('on', !!s.viewer);
   $('now').textContent = s.viewer
     ? `${s.viewer} is connected, and sees this screen.`
@@ -352,7 +352,7 @@ function logDetail(l) {
   }
   if (l.bytes != null) parts.push(`${Math.max(1, Math.round(l.bytes / 1024))} KB`);
   if (l.detailed) parts.push('Detailed');
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 async function logText(id) {
   const res = await fetch(`/api/log?id=${encodeURIComponent(id)}`, { headers: { 'X-Periscope-Token': TOKEN } });
@@ -371,7 +371,7 @@ async function showLogs() {
     const what = document.createElement('div');
     what.className = 'what';
     const b = document.createElement('b');
-    b.textContent = logTitle(l) + (l.kind === 'session' && !l.ended ? ' · Now' : '');
+    b.textContent = logTitle(l) + (l.kind === 'session' && !l.ended ? ', Now' : '');
     const span = document.createElement('span');
     span.textContent = logDetail(l);
     what.append(b, span);

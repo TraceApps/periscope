@@ -530,7 +530,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return _ActivityRow(
       icon: line.icon,
       warn: line.warn,
-      title: count > 1 ? '${line.text} · ${l.activityTimes(count)}' : line.text,
+      title: count > 1 ? '${line.text}, ${l.activityTimes(count)}' : line.text,
       diff: diff,
       extras: activityExtras(l, e, when),
       onUndo: e['undoable'] == true ? () => unawaited(_undo(e)) : null,
@@ -634,7 +634,7 @@ class _ActivityRow extends StatelessWidget {
                       children: <Widget>[
                         text,
                         const SizedBox(height: 2),
-                        Text(extras.join(' · '), style: meta),
+                        Text(extras.join(', '), style: meta),
                         if (undo != null) ...<Widget>[
                           const SizedBox(height: Tk.s2),
                           undo,

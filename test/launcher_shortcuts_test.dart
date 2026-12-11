@@ -95,7 +95,7 @@ void main() {
       final list = (data['hosts']! as List<Object?>)
           .cast<Map<String, Object?>>();
       expect(list.map((h) => h['label']), <String>['C', 'A', 'B']);
-      expect(list[0]['subtitle'], '10.0.0.1 · SSH');
+      expect(list[0]['subtitle'], '10.0.0.1, SSH');
       expect(list[2]['mac'], '00:00:5e:00:53:11');
       expect(list[1]['mac'], isNull);
       expect(list[2]['relay'], isFalse);

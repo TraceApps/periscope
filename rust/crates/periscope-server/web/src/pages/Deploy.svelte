@@ -156,7 +156,7 @@
         <div class="build">
           <span class="arch">{b.label ?? b.arch}</span>
           {#if b.sha256}
-            <span class="sub">{t('deployBuildHash', { sha: short(b.sha256) })} · {t('deployBuildInfo', { size: bytes(b.size), when: date(b.modified) })}</span>
+            <span class="sub">{t('deployBuildHash', { sha: short(b.sha256) })}, {t('deployBuildInfo', { size: bytes(b.size), when: date(b.modified) })}</span>
           {:else}
             {@const [before, after] = cut(t('deployNoBuildPut', { file: MARK }))}
             <span class="sub">{before}<code>{b.file}</code>{after}</span>
@@ -210,8 +210,8 @@
               <div class="stack">
                 <span class="name">{k.name}</span>
                 <span class="sub">
-                  {k.group} · {k.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')} ·
-                  {k.max_uses ? t('deployKeyUsesOf', { uses: k.uses, max: k.max_uses }) : t('deployKeyUses', { uses: k.uses })} ·
+                  {k.group}, {k.access === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')},
+                  {k.max_uses ? t('deployKeyUsesOf', { uses: k.uses, max: k.max_uses }) : t('deployKeyUses', { uses: k.uses })},
                   {k.revoked ? t('deployKeyOff') : k.expires ? (k.expires > Date.now() / 1000 ? t('deployKeyExpires', { when: until(k.expires) }) : t('deployKeyRanOut')) : t('deployKeyNoEnd')}
                 </span>
               </div>

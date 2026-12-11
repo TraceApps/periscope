@@ -8,6 +8,8 @@
 - **Settings search finds Hardware Video Decoding and Video Codec on Linux and Windows,** where those settings show; it found them only on Android.
 - **A sign-in provider that doesn't answer now says where to fix it:** "An admin can check its address in Server > Sign-In", not "in Settings", where it isn't.
 - **Sync's description says what happens to a host changed on two devices:** the server's version stays until you choose, as Changes to Review shows, instead of "both are kept".
+- **Details on one line are joined with commas everywhere, as the rest of Periscope:** "3.0 MB, 5 min ago", "Shared by Alex, 30 min left", "Connection: Good, 24 ms" and the other rows that still used middle dots, the same in the app, the web console, the browser viewer and the agent's settings page. An imported host reads "SSH, root@192.0.2.10:2222, Lab" in the app as in the web console (the app now shows the user before the address, and the group).
+- **A remote port forward the server won't open says so plainly:** "The server refused to listen on port 9000." instead of a half sentence after "Couldn't listen on port 9000:".
 
 ## [1.0.0-dev17] - 2026-12-11
 
