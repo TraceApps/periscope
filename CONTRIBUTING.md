@@ -10,7 +10,7 @@ Thanks for your interest in Periscope.
   Periscope computer), what you expected, and what you saw.
 - A log helps most: in the app, **Settings > About > Diagnostics**, turn on
   **Diagnostic Logging**, reproduce, then share the log. A computer's own log
-  is on its page in the web console (**Get Logs**). Read it before posting
+  is on its page, in the app or the web console (**Get Logs**). Read it before posting
   publicly: it names your computers and their addresses.
 
 ## Suggesting features
@@ -28,10 +28,17 @@ Thanks for your interest in Periscope.
 - **The app and the web console are one product:** a change to something
   both have is made on both, with the same words, icons and states (see
   [ARCHITECTURE.md](ARCHITECTURE.md)).
-- Run what CI doesn't: `flutter analyze`, `flutter test`,
-  `cd rust && cargo test --workspace`, and `npm test` in
-  `rust/crates/periscope-server/web`. Don't run `cargo fmt`; the code keeps
-  long lines.
+- Run what CI doesn't (CI only builds the releases): `flutter analyze`,
+  `flutter test`, `cd rust && cargo check --workspace && cargo test
+  --workspace`, and `npm run build && npm test` in
+  `rust/crates/periscope-server/web`. A change to Windows-only agent code
+  also needs `tool/build_agent_windows.sh check`, and a change to
+  `rust/Cargo.lock` or the web's `package-lock.json` needs
+  `python3 tool/rust_licenses.py`. Don't run `cargo fmt`; the code keeps long
+  lines.
+- A change to the web console or the browser viewer (`viewer.html`) is
+  opened in a real browser before it's done: tests alone have let a page
+  that doesn't load through.
 - Update `CHANGELOG.md` under Unreleased if your change is user-visible, and
   the user guide in `docs/` where it describes what you changed.
 - No DCO or CLA required.
@@ -104,7 +111,9 @@ from a handshake that succeeded and delivered nothing.
 
 README screenshots live in `docs/screenshots/` (numbered prefix for sort
 order), rendered by the visual test harness in `test_visual/` with demo data,
-never taken from real machines. If your PR changes the UI shown in one,
+never taken from real machines: `flutter test test_visual/shots_test.dart
+--update-goldens` writes them to `test_visual/shots/` (not committed), to be
+copied across. If your PR changes the UI shown in one,
 render it again at the same size and theme (dark).
 
 ## License
