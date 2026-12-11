@@ -232,5 +232,16 @@ void main() {
     expect(key(LogicalKeyboardKey.keyD, modifiers: true), DrawKey.none);
     expect(key(LogicalKeyboardKey.escape, on: true, toComputer: true), DrawKey.leave);
     expect(key(LogicalKeyboardKey.escape), DrawKey.none, reason: 'not in Draw: Esc is the computer\'s');
+    // The color picker open: Esc closes it first, the next leaves.
+    expect(
+      drawKeyFor(LogicalKeyboardKey.escape, on: true, offered: true, keysToComputer: false, modifiers: false, picking: true),
+      DrawKey.closePicker,
+    );
+    expect(
+      drawKeyFor(LogicalKeyboardKey.escape, on: true, offered: true, keysToComputer: false, modifiers: true, picking: true),
+      DrawKey.none,
+      reason: 'with a modifier held, not Draw\'s',
+    );
+    expect(key(LogicalKeyboardKey.escape, on: true, modifiers: true), DrawKey.none);
   });
 }
