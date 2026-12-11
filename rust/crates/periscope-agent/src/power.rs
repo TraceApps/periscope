@@ -23,6 +23,9 @@ use serde_json::{Value, json};
 pub enum Action {
     Sleep,
     Restart,
+    /// Windows, from the service: Safe Mode with Networking, once (see
+    /// win/safe_mode.rs).
+    RestartSafe,
     ShutDown,
 }
 
@@ -32,6 +35,7 @@ impl Action {
         match word {
             "sleep" => Some(Action::Sleep),
             "restart" => Some(Action::Restart),
+            "restart_safe" => Some(Action::RestartSafe),
             "shutdown" => Some(Action::ShutDown),
             _ => None,
         }
@@ -42,6 +46,7 @@ impl Action {
         match self {
             Action::Sleep => "sleep",
             Action::Restart => "restart",
+            Action::RestartSafe => "restart_safe",
             Action::ShutDown => "shutdown",
         }
     }
@@ -51,6 +56,7 @@ impl Action {
         match self {
             Action::Sleep => "Periscope is putting this computer to sleep now.",
             Action::Restart => "Periscope is restarting this computer now.",
+            Action::RestartSafe => "Periscope is restarting this computer in Safe Mode now.",
             Action::ShutDown => "Periscope is shutting this computer down now.",
         }
     }
@@ -89,6 +95,13 @@ pub enum Plan {
     /// window handle was taken for "hibernate" and a pointer's byte for
     /// "no wake events", with rundll32 ending happily whatever happened.
     WindowsSuspend,
+    /// Restart in Safe Mode: the service listed for Safe Mode with
+    /// Networking and the next start set to it (win/safe_mode.rs), then
+    /// shutdown's countdown with the notice; both undone if that can't
+    /// start.
+    WindowsSafeRestart(Vec<String>),
+    /// Nothing this system has (Safe Mode anywhere but Windows).
+    Nothing,
 }
 
 impl std::fmt::Display for Plan {
@@ -96,6 +109,8 @@ impl std::fmt::Display for Plan {
         match self {
             Plan::Run(program, args) => write!(f, "{program} {}", args.join(" ")),
             Plan::WindowsSuspend => f.write_str("SetSuspendState(FALSE, FALSE, FALSE)"),
+            Plan::WindowsSafeRestart(args) => write!(f, "bcdedit /set {{current}} safeboot network; shutdown {}", args.join(" ")),
+            Plan::Nothing => f.write_str("nothing"),
         }
     }
 }
@@ -118,6 +133,8 @@ pub fn plan(action: Action, system: System) -> Plan {
         // can't).
         (System::Windows, Action::Sleep) => Plan::WindowsSuspend,
         (System::Windows, Action::Restart) => words("shutdown", &["/r", "/t", "10", "/c", action.notice()]),
+        (System::Windows, Action::RestartSafe) => Plan::WindowsSafeRestart(["/r", "/t", "10", "/c", action.notice()].iter().map(|a| (*a).to_owned()).collect()),
+        (System::Linux | System::Mac, Action::RestartSafe) => Plan::Nothing,
         (System::Windows, Action::ShutDown) => words("shutdown", &["/s", "/t", "10", "/c", action.notice()]),
         (System::Mac, Action::Sleep) => words("pmset", &["sleepnow"]),
         (System::Mac, Action::Restart) => words("shutdown", &["-r", "now"]),
@@ -165,7 +182,7 @@ pub fn verdict(can: Option<&str>, service: bool) -> Result<(), Refusal> {
 pub fn can_method(action: Action) -> &'static str {
     match action {
         Action::Sleep => "CanSuspend",
-        Action::Restart => "CanReboot",
+        Action::Restart | Action::RestartSafe => "CanReboot",
         Action::ShutDown => "CanPowerOff",
     }
 }
@@ -194,6 +211,9 @@ fn can(action: Action) -> Option<String> {
 /// says yes, `Ok(false)` when it can't be asked (then the command's own
 /// verdict decides), or the refusal.
 fn precheck(action: Action, service: bool) -> Result<bool, Refusal> {
+    if action == Action::RestartSafe {
+        safe_verdict(System::this(), service)?;
+    }
     match System::this() {
         System::Linux => {
             let said = can(action);
@@ -201,6 +221,17 @@ fn precheck(action: Action, service: bool) -> Result<bool, Refusal> {
         }
         System::Mac => mac_verdict(action, service).map(|()| true),
         System::Windows => windows_precheck(action),
+    }
+}
+
+/// Restart in Safe Mode: Windows only (nowhere else has it), and only from
+/// the service, which alone is started in Safe Mode (so the computer comes
+/// back to Periscope) and may change how it starts.
+pub fn safe_verdict(system: System, service: bool) -> Result<(), Refusal> {
+    match (system, service) {
+        (System::Windows, true) => Ok(()),
+        (System::Windows, false) => Err(Refusal::NeedsService),
+        _ => Err(Refusal::Unsupported),
     }
 }
 
@@ -274,6 +305,14 @@ fn run(action: Action) -> Result<(), String> {
     if !dry {
         notify(action);
     }
+    // A normal restart from Safe Mode (Restart Normally): the setting the
+    // service cleared as it started is cleared again, in case that failed.
+    #[cfg(windows)]
+    if action == Action::Restart && !dry && crate::boot::safe_mode()
+        && let Err(e) = crate::win::safe_mode::clear()
+    {
+        logln!("{e:#}");
+    }
     perform(plan(action, System::this()), dry)
 }
 
@@ -286,9 +325,16 @@ fn perform(step: Plan, dry: bool) -> Result<(), String> {
     let (program, args) = match step {
         Plan::Run(program, args) => (program, args),
         Plan::WindowsSuspend => return windows_suspend(),
+        Plan::WindowsSafeRestart(args) => return windows_safe_restart(args),
+        Plan::Nothing => return Err("this computer has no Safe Mode".to_owned()),
     };
+    spawn_and_wait(program, &args)
+}
+
+/// Runs [program] and waits a moment for it to fail (see [run]).
+fn spawn_and_wait(program: &str, args: &[String]) -> Result<(), String> {
     let mut cmd = Command::new(program);
-    cmd.args(&args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
+    cmd.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -324,6 +370,19 @@ fn windows_suspend() -> Result<(), String> {
 #[cfg(not(windows))]
 fn windows_suspend() -> Result<(), String> {
     Err("Windows' sleep is only on Windows".to_owned())
+}
+
+/// Safe Mode set for the next start, then shutdown's countdown; Safe Mode
+/// undone if the restart can't be started.
+#[cfg(windows)]
+fn windows_safe_restart(args: Vec<String>) -> Result<(), String> {
+    crate::win::safe_mode::arm().map_err(|e| format!("{e:#}"))?;
+    spawn_and_wait("shutdown", &args).inspect_err(|_| crate::win::safe_mode::disarm())
+}
+
+#[cfg(not(windows))]
+fn windows_safe_restart(_: Vec<String>) -> Result<(), String> {
+    Err("Safe Mode is only on Windows".to_owned())
 }
 
 /// Windows' own sleep, called directly (Plan::WindowsSuspend).
@@ -533,6 +592,28 @@ mod tests {
         // Windows counts down ten seconds: shutdown's own verdict first.
         assert!(!answers_first(Action::Restart, System::Windows, true));
         assert!(!answers_first(Action::ShutDown, System::Windows, true));
+    }
+
+    #[test]
+    fn safe_mode_is_windows_from_the_service_and_once() {
+        assert_eq!(Action::parse("restart_safe"), Some(Action::RestartSafe));
+        assert_eq!(Action::RestartSafe.word(), "restart_safe");
+        // Safe Mode set for the next start, then the same countdown as a
+        // restart, never a shutdown.
+        assert_eq!(
+            line(Action::RestartSafe, System::Windows),
+            "bcdedit /set {current} safeboot network; shutdown /r /t 10 /c Periscope is restarting this computer in Safe Mode now."
+        );
+        // Nowhere else has it: nothing would run.
+        assert_eq!(plan(Action::RestartSafe, System::Linux), Plan::Nothing);
+        assert_eq!(plan(Action::RestartSafe, System::Mac), Plan::Nothing);
+        assert_eq!(safe_verdict(System::Windows, true), Ok(()));
+        assert_eq!(safe_verdict(System::Windows, false), Err(Refusal::NeedsService));
+        assert_eq!(safe_verdict(System::Linux, true), Err(Refusal::Unsupported));
+        assert_eq!(safe_verdict(System::Mac, true), Err(Refusal::Unsupported));
+        // Windows counts down first: shutdown's own verdict is waited for.
+        assert!(!answers_first(Action::RestartSafe, System::Windows, true));
+        assert_eq!(perform(Plan::Nothing, false), Err("this computer has no Safe Mode".to_owned()));
     }
 
     #[test]

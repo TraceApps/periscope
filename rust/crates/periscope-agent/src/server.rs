@@ -254,7 +254,11 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     read_timeout(&mut ws, Duration::from_secs(1));
     // A write held up as long as the server may stay silent: the connection is gone.
     write_timeout(&mut ws, SILENT_FOR);
-    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help) });
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
+        // Which start of the computer this is (Restart and Reconnect waits
+        // for a new one), whether it's Safe Mode, and whether Restart in
+        // Safe Mode can be asked (boot.rs).
+        "boot": crate::boot::id(), "safe_mode": crate::boot::safe_mode(), "safe_boot": crate::boot::can_restart_safe(help) });
     // What can be done here, as it is now: a controller driver installed
     // since this started shows on the computer's page from the next hello.
     ws.send(Message::text(

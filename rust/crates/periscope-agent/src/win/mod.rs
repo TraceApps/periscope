@@ -18,6 +18,7 @@ pub mod input;
 pub mod lock;
 pub mod machine;
 pub mod paths;
+pub mod safe_mode;
 pub mod service;
 pub mod session;
 pub mod system;

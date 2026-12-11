@@ -428,6 +428,8 @@ pub fn uninstall(forget: bool) -> Result<()> {
     }
     let _ = super::service::set_tray_run(None);
     remove_firewall_rules();
+    // Not started in Safe Mode any more (Restart in Safe Mode listed it).
+    super::safe_mode::forget_key();
     // Its program. Run from there, this process can't remove its own file:
     // a copy elsewhere does it once this one has exited.
     let here = std::env::current_exe().and_then(|e| e.canonicalize()).ok();
@@ -614,6 +616,9 @@ unsafe extern "system" fn control_handler(control: u32, _event: u32, _data: *mut
 }
 
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
+    // Started in Safe Mode (Restart in Safe Mode): the next start is normal
+    // again, before anything else that could fail (safe_mode.rs).
+    let cleared = super::safe_mode::clear_if_active();
     let name = wide(SERVICE_NAME);
     // SAFETY: registering this process's control handler.
     let Ok(handle) = (unsafe { RegisterServiceCtrlHandlerExW(PCWSTR(name.as_ptr()), Some(control_handler), None) }) else {
@@ -624,6 +629,11 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     paths::set_service_mode();
     super::service::log_to_file();
     logln!("service: starting (v{})", env!("CARGO_PKG_VERSION"));
+    match cleared {
+        Ok(true) => logln!("service: started in Safe Mode; the next start is normal again"),
+        Ok(false) => {}
+        Err(e) => logln!("service: started in Safe Mode, and {e:#}"),
+    }
     if let Err(e) = allow_through_firewall(&paths::system_exe()) {
         logln!("service: couldn't let viewers in through Windows Firewall: {e:#}");
     }
