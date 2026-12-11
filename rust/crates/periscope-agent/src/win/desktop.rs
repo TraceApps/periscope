@@ -86,7 +86,7 @@ pub fn follow_input() -> bool {
 
 /// The input desktop's name ("Default", "Winlogon", "Screen-saver"), or
 /// "?" when it can't be opened.
-fn input_name() -> String {
+pub(crate) fn input_name() -> String {
     // SAFETY: opened, named and closed here; the buffer's length is given.
     unsafe {
         let Ok(input) = OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(0x0001)) else {

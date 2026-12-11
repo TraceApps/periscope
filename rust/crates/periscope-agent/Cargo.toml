@@ -53,6 +53,8 @@ pipewire = { version = "0.10", features = ["v0_3_65"] }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+# The layer at the computer (src/stage): an overlay surface on each output.
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 libc = "0.2"
 # The screen and input of an X11 session, for the system service at a
 # sign-in screen (src/capture/x11.rs): shared-memory grabs, the pointer's
