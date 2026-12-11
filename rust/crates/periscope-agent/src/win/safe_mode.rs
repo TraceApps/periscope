@@ -119,3 +119,37 @@ pub fn forget_key() {
     // SAFETY: deleting a key by name; one that isn't there is an error ignored.
     let _ = unsafe { RegDeleteKeyW(HKEY_LOCAL_MACHINE, PCWSTR(key.as_ptr())) };
 }
+
+/// On a Windows test machine, as an administrator, never in Safe Mode
+/// (they set and clear this computer's next start):
+/// `periscope_agent-*.exe --ignored --test-threads=1 safe_mode`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn next_start_is_safe() -> bool {
+        let out = bcdedit().args(["/enum", "{current}"]).output().unwrap();
+        assert!(out.status.success(), "bcdedit /enum needs an administrator");
+        String::from_utf8_lossy(&out.stdout).lines().any(|l| l.trim_start().starts_with("safeboot"))
+    }
+
+    fn listed() -> bool {
+        Command::new("reg").args(["query", &format!(r"HKLM\{}", safe_boot_key())]).output().unwrap().status.success()
+    }
+
+    #[test]
+    #[ignore = "sets and clears this computer's next start: a test VM only"]
+    fn arm_sets_both_and_disarm_takes_both_away() {
+        assert!(!active(), "not in Safe Mode");
+        assert!(!next_start_is_safe(), "no Safe Mode set before");
+        arm().unwrap();
+        assert!(next_start_is_safe(), "bcdedit: safeboot on the current entry");
+        assert!(listed(), "the service listed for Safe Mode with Networking");
+        disarm();
+        assert!(!next_start_is_safe(), "bcdedit: safeboot gone");
+        assert!(!listed(), "the listing gone");
+        // Nothing to clear is fine, and clearing when not in Safe Mode does nothing.
+        clear().unwrap();
+        assert!(!clear_if_active().unwrap());
+    }
+}

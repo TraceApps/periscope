@@ -505,6 +505,21 @@ pub fn restart() -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    /// A restart that can't start leaves nothing set: on a Windows test
+    /// machine as an administrator (see win::safe_mode's tests).
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "sets and clears this computer's next start: a test VM only"]
+    fn a_safe_restart_that_cannot_start_is_undone() {
+        // shutdown refuses an unknown switch, after Safe Mode was set.
+        let e = windows_safe_restart(vec!["/no-such-switch".into()]).unwrap_err();
+        assert!(!e.is_empty());
+        let out = std::process::Command::new("bcdedit").args(["/enum", "{current}"]).output().unwrap();
+        assert!(!String::from_utf8_lossy(&out.stdout).lines().any(|l| l.trim_start().starts_with("safeboot")), "safeboot undone");
+        let key = format!(r"HKLM\{}", crate::win::safe_mode::safe_boot_key());
+        assert!(!std::process::Command::new("reg").args(["query", &key]).output().unwrap().status.success(), "listing undone");
+    }
+
     use super::*;
 
     fn line(action: Action, system: System) -> String {
