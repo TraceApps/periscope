@@ -6118,7 +6118,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String hostsSyncedBodyApp(String server) {
-    return 'Hosts with the sync mark are kept in step with the web console on $server, so changes made there come back here. Change this in Account > Sync.';
+    return 'Hosts with the sync mark are kept in step with the web console on $server, so changes made there come back here. Change this in Account > Synced Connections.';
   }
 
   @override
@@ -8155,14 +8155,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWrongPassphrase =>
-      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Sync.';
+      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Account > Synced Connections.';
 
   @override
   String get syncDamaged => 'What the server keeps couldn\'t be read.';
 
   @override
   String get syncNeedsPassphrase =>
-      'Enter the sync passphrase again in Account > Sync.';
+      'Enter the sync passphrase again in Account > Synced Connections.';
 
   @override
   String get syncOff => 'This server doesn\'t keep synced connections.';
@@ -8634,7 +8634,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWebOfferBody =>
-      'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Sync.';
+      'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Account > Synced Connections.';
 
   @override
   String get syncWebOfferNo => 'Not Now';

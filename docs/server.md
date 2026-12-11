@@ -159,14 +159,14 @@ setting is yours to change again.
 | `PERISCOPE_AGENTS` | The folder of agent builds that install links hand out (default `/opt/periscope/agents`, where the image has them). |
 | `PERISCOPE_RELAY_PORT` | The relay's UDP port, when it isn't the same number as `PERISCOPE_PORT`. Forward this one on your router. |
 | `PERISCOPE_STUN` | The public address services both ends ask, for connecting straight across the internet: comma-separated `host:port`, or `off` for none (default Cloudflare's `stun.cloudflare.com:3478` and Google's `stun.l.google.com:19302`). |
-| `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. |
+| `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. The others count only with `PERISCOPE_SMTP_HOST` set; alone they're ignored and Server's Email stays as saved. |
 | `PERISCOPE_OIDC_ISSUER` `_CLIENT_ID` `_CLIENT_SECRET` | A [single sign-on](#single-sign-on) provider (all three make it). `_CLIENT_SECRET_FILE` reads the secret from a file. |
 | `PERISCOPE_OIDC_NAME` | What its button says (default Single Sign-On). |
 | `PERISCOPE_OIDC_SCOPES` | Default `openid profile email`. |
 | `PERISCOPE_OIDC_LINK_BY_EMAIL` | On by default: a verified email that's one person's signs them in. |
-| `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
+| `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member (an admin when the admin claim below matches). Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
-| `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
+| `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (1 to 1440, default 5). The others count only with `PERISCOPE_ALERT_WEBHOOK` set, so email alone can't come from the environment: set it in Server. |
 | `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in the server's time zone (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Server Backups. |
 | `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
 | `TZ` | The server's time zone, such as `Europe/Berlin`: scheduled backups run at their time there (default: the system's; UTC in the container). A name the server doesn't know leaves it on UTC, and its log says so. |
@@ -208,8 +208,10 @@ password. The setup code is part of the link (after `#`, so it never reaches
 a proxy or an access log) and is filled in for you; on any other address,
 enter the code from the log.
 The code works only until an admin exists, so nobody who finds the server
-first can take it. Give the server a name in **Server**; it's shown on
-the sign-in page, in invites, in the app and on the computers' prompts.
+first can take it. Give the server a name in **Server > General > Server
+Name**; it's shown on the sign-in page, in invites and on install pages, in
+the app, in alerts and emails, and as the account's name in an
+authenticator app.
 
 ### Getting around
 
@@ -217,7 +219,9 @@ The web console and the app are laid out the same way. The sidebar has
 **Computers**, **Sessions** and **Files**, and for admins **Activity**,
 **People**, **Deploy** and **Server** (the server's own settings). Your name
 at the foot of the sidebar opens **Account** (you on this server),
-**Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**.
+**Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**;
+the gear beside your name opens Settings in one click (or **Ctrl+,**), and
+**?** lists the keyboard shortcuts.
 On a phone, the first three are tabs along the bottom, and a fourth,
 **You**, lists the rest. On a wide window the sidebar starts open, with
 names beside its icons, and a page opened from another (a computer, a
@@ -232,7 +236,7 @@ window) it's a list of its sections, each a page further in with a way back
 to Server, and Overview's row says how many things need you. On a wide
 window each setting is edited in its card, with **Save**; on a phone a row
 opens it (Server Name, Email and Alerts). **Overview** shows the server's version, how many
-people and how many computers are online, and a line for each thing worth
+people and how many computers are online (and how many are in use), and a line for each thing worth
 checking, what needs you first, each opening where it's fixed:
 
 - **Server Backups:** the schedule and when the last one was made. No
@@ -248,7 +252,20 @@ checking, what needs you first, each opening where it's fixed:
   relay says when a connection last went through it since the server
   started, from what it passed on (nothing is sent outside to test it).
 - **Password Policy**, **Agent Downloads** (none at all needs you) and
-  **Disk Space** on the data folder (under 1 GB or 5% free needs you).
+  **Disk Space**, for whichever of the data folder and the backups folder
+  has less room (under 1 GB or 5% free needs you).
+
+The other tabs, in order, and what each holds:
+
+| Tab | Cards |
+|---|---|
+| **General** | **Server Name** |
+| **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
+| **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
+| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures) and [**Block Keyboard and Mouse**](#sessions) |
+| **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
+| **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
+| **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
 
 ## People
 
@@ -276,7 +293,7 @@ Undo.
   working too, and whoever is connected through one is disconnected. The
   question before it says how many of each.
 
-**Password policy** (Server): **Standard** needs at least 10 characters;
+**Password Policy** (Server > Sign-In > Passwords): **Standard** needs at least 10 characters;
 **Strong** also turns down passwords that are easy to guess (common words,
 patterns, the person's own name). A meter shows how strong a password is as
 it's typed, in the web console and in the app (setting up, accepting an
@@ -291,14 +308,16 @@ Appearance settings do: **System**, **Light** or **Dark** (each shown as a
 small picture of the page in it), an
 accent color (Brass, the Trace apps' twelve and Graphite, or any color,
 picked by hue, saturation and brightness or typed as hex or RGB, as in the app), **Pure Black**
-for the dark theme on OLED screens (offered while the theme is dark), **Text Size**, **Tight Spacing**, and
+for the dark theme on OLED screens (it applies while the theme is dark), **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
 On a wide window, Settings lists its sections on the left (Appearance, Wake,
 Remote Desktop, Terminal, Trusted Servers, Support, About) with a search over
 them, and shows the one chosen beside it, as the app's Settings do; on a phone
 they're one list, the search on top. **Settings > Wake** has **Confirm Before
-Waking**, for this browser, and a way to your Wake Routers under Account.
+Waking** (kept in step with the app's, like the look: see
+[The look follows you](#hosts-and-the-web-terminal)), and a way to your Wake
+Routers under Account.
 
 ### Support and About
 
@@ -354,7 +373,7 @@ in with): Account says so instead.
 ### Two-step verification
 
 Anyone with a password can turn it on for their own account in **Account > Two-Step
-Verification > Set Up**: scan the QR code with an authenticator app (or
+Verification > Turn On**: scan the QR code with an authenticator app (or
 type its key; on a phone, **Open in Authenticator App** hands it over), and
 enter the code it shows. Signing in, on the web and in
 the app, then asks for the current code after the password; it goes as
@@ -369,7 +388,8 @@ can't turn it on (its provider asks for its own second step); one that had it
 on from before can turn it off without a password.
 
 An admin can turn it off for someone who's locked out (their phone lost,
-with their recovery codes): the shield button beside them in **People**.
+with their recovery codes): **Turn Off Two-Step** on their page in
+**People**. The People list shows who has it on.
 
 ### Signed-in devices
 
@@ -393,7 +413,7 @@ out.
 
 ### Email
 
-Email is optional. With an SMTP server set up (Server > **Email**: server,
+Email is optional. With an SMTP server set up (Server > Notifications > **Email**: server,
 port, TLS, username, password and a From address), people can reset a
 forgotten password themselves (**Forgot Password?** on the sign-in page
 sends a link to the address on their account), an admin's reset link also
@@ -403,7 +423,7 @@ Without one, all of these are links an admin hands over, as before, and
 for a reset link (they make one from your page in People), or, for the only
 admin, see [Locked out](#locked-out).
 
-Everyone adds their address under Account (Email). **Send Test** tries the
+Everyone adds their address under Account (Email); a change is recorded in Activity. **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you
 commit to it. The password is never sent back out of the server: the form
 shows it hidden, with a **Change** button. It only ever goes to the server
@@ -448,8 +468,8 @@ docker exec -u 1000 periscope periscope-server reset-password <username>
 
 It uses the same data folder as the server (`PERISCOPE_DATA`), prints a
 one-time reset link good for 24 hours (with the server's address in front
-when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
-opened Server at), and records it in Activity as made on the server itself.
+when it knows it: `PERISCOPE_PUBLIC_URL`, or the address email was set up
+from, or the one an admin first opened Server at), and records it in Activity as made on the server itself.
 Add `--two-step-off` to turn off two-step verification for that account as
 well. The server can keep running meanwhile. A username nobody has lists the
 admins' usernames instead. Run from somewhere with no Periscope database
@@ -462,7 +482,7 @@ and the server restarted.
 
 ### Single sign-on
 
-Server > **Single Sign-On** lets people sign in with an account they
+Server > Sign-In > **Single Sign-On** lets people sign in with an account they
 already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any
 provider that speaks OpenID Connect. Register Periscope with the provider
 first (the dialog shows the redirect address to give it, which is your
@@ -504,8 +524,9 @@ How someone is found when they come back from the provider, in order:
    here already has is never given a second account: that sign-in is refused
    and says so.
 3. **Added as new:** with **Add New People** on (off by default), anyone
-   the provider lets in gets a member account with no password (and their
-   address, if the provider says it's verified).
+   the provider lets in gets an account with no password (and their
+   address, if the provider says it's verified): a member, or an admin when
+   the provider's admin claim (under **More**, below) says so.
 
 Nobody else gets in, and the page says why.
 
@@ -546,7 +567,9 @@ connects right away; both can be changed on the computer's page later.
 **Another Computer** and **Many Computers** are under it.
 
 The app shows the same page to an admin signed in to a server with no
-computers yet (its **A Machine Without the Agent** adds a saved host instead).
+computers yet. **A Machine Without the Agent**, under them, adds a saved host
+instead (in the web console while [the web terminal](#hosts-and-the-web-terminal)
+is on).
 
 After that, **Computers > Add > Add Computer** makes an install link:
 
@@ -577,10 +600,13 @@ everyone") and its tags, which wrap onto more lines rather than being cut
 off; click a tag to show only what has it. Click it to connect; asleep, it's woken first (if you manage it); off, its page
 opens. Its menu has the rest, in the same order in the app and the web
 console: **Connect**, **Files**, **Wake** and **Power** first, then
-**Computer Page**, **Share**, **Update Agent**, **Select** and **Remove** for a
-computer (Connect only while it's on, Update Agent not while an update is
-under way, and Remove asks with the computer's name, as its page does); **Add to Favorites**, **Edit**, **Duplicate** and **Delete** for a
-saved host.
+**Computer Page**, **Move to Group**, **Share**, **Update Agent** (admins),
+**Select** and **Remove** for a computer (Connect only while it's on, Update
+Agent not while an update is under way, and Remove asks with the computer's
+name, as its page does). A saved host of your own has **Set Up Wake-on-LAN**
+in place of Wake until it has a MAC address, then **Add to Favorites**,
+**Move to Group** and **Select**, then **Edit**, **Duplicate** and
+**Share**, and **Delete** last.
 
 Narrow the list with the search box, **Status** (All, Online, In Use,
 Asleep, Offline), **Kind** (only the kinds you have, each with its icon,
@@ -593,10 +619,11 @@ with its status in words and **Connect** or **Wake** at the end;
 **Automatic** is Grid where there's room and List on a phone), with
 **Screen Previews** and **Show Groups** to turn on or off. On a phone,
 Status and Tags are menus and Sort and View share one. **Clear Filters**
-shows whenever a filter is on, and **Recheck** sits at the end of the
-filters (under **More** on a phone). A computer's box to select it shows
+shows whenever a filter is on, and **Recheck All Hosts** sits at the end of the
+filters (under **More** on a phone, with **Export Hosts**). A computer's box to select it shows
 once you're selecting (or when you point at a card). **Wake**, at the top,
-shows only when something can be woken, and opens **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
+shows when something can be woken or one of your saved hosts has no MAC
+address yet, and opens **Wake-on-LAN**: what you can wake, each with **Wake**, and saved
 hosts that still need a MAC address, with **Add MAC** (see
 [Wake-on-LAN](wake.md)). A search that finds nothing says what to try, with
 **Clear Filters**. A group's
@@ -608,27 +635,43 @@ everything: "11 computers, 5 online, 2 asleep".
 A computer's name opens **its page**, the same in the app and the web
 console, with the way back to Computers above its name. On a wide window
 it's two columns, its settings on the left and About This Computer and the
-agent on the right; on a phone, top to bottom:
+agent on the right; on a phone, top to bottom (a help session shows no
+Settings):
 
-- **Its name and how it's doing** ("Asleep, last seen 16 min ago"; the dot
-  pulses while it's being woken), then the ways in: **Connect** (**Wake and Connect** when it's asleep), **Files** and
+- **Its name and how it's doing** ("Asleep, last seen 16 min ago"; a
+  computer that hasn't answered for 45 seconds is offline; the dot pulses
+  while it's being woken), with a pencil to rename it for its owner and
+  admins, then the ways in: **Connect** (**Wake and Connect** when it's
+  asleep), **Files** (while it's online and set to Connect Right Away) and
   **Share**.
-- **About This Computer**: the system, desktop, who's signed in, how long
-  it's been on and a laptop's battery; its maker and model, processor,
-  graphics, memory and disks (and how full they are); its networks, wired or
-  Wi-Fi, with their addresses and MAC addresses.
+- **About This Computer**, in groups (Software, Hardware, Storage, Network,
+  Streaming): the system and its build, desktop, computer name, who's signed
+  in, how long it's been on and a laptop's battery; its maker and model,
+  processor, graphics, memory and disks (and how full they are); its
+  networks, wired or Wi-Fi, with their addresses and MAC addresses, and
+  where it connects from; the video encoder it streams with.
+- **Periscope Agent**: its build (**Update Agent** for admins when it's
+  behind, with how the update is going), what it can do (Files, Game
+  Controllers, Virtual Display), how it runs (**Runs As: Service**, from
+  startup and at the sign-in and lock screens, or **This Person**, limited,
+  with **Upgrade to Full Access** for admins on Windows: someone at the
+  computer approves it in Windows' prompt, and the page waits for it; on
+  Linux the page gives the command to run there), and **Power**. On Windows,
+  **Controller Support** and **Virtual Display** say whether their driver is
+  installed, with **Install** or **Update** for admins while it's online
+  (see [Drivers on Windows](agent.md#drivers-on-windows)).
 - **Settings**, one list: its group, tags, **Connecting** (Connect Right Away
-  or Ask Every Time), Offline Alerts, Connection Notices, Wake Through
-  (**Automatic**, or a router or SSH host on its network, said under it),
+  or Ask Every Time), Offline Alerts, Connection Notices,
+  [Lock on Disconnect](agent.md#lock-on-disconnect) (off unless turned on),
+  Wake Through (**Automatic**, or a router or SSH host on its network, said
+  under it; for its owner and admins, once it has reported a MAC address),
   Detailed Logging (**Off**, **For an Hour** or **Keep On**), its logs and
   notes. A tag is typed in place (Enter adds it); notes are edited in place
   on a wide window, and from a row on a phone. Then its **Share Link**.
-- **Periscope Agent**: its version, what it can do and how it runs (**Runs As:
-  Service**, from startup and at the sign-in and lock screens, or **This
-  Person**, limited, with **Upgrade to Full Access** for admins on Windows;
-  see [the agent](agent.md)).
 - **Access** (its owner, who it's shared with) and, for its owner and admins,
-  its **History** (connections, updates, changes).
+  its **History** (connections, updates, changes; the latest eight, with
+  **Show All**). Its notes and who it's shared with show only to those who
+  manage it.
 - **Remove This Computer** at the end, apart (or **End This Help Session**).
 
 The page keeps itself current while it's in sight (every 5 seconds, every
@@ -697,7 +740,7 @@ a bulk **Wake**, the cards it went for say Waking until they're online, and
 one notice says how it ended: all awake, or which haven't answered, with
 **Wake Again**.
 
-When a computer is off, its page offers **Wake** (for one that reported a
+When a computer is off, its page offers **Wake and Connect** (for one that reported a
 network address and was left set to wake from the network) to its owner and
 admins; someone it's shared with sees who can wake it instead. A wake that
 couldn't be sent says why, with **Try Again**, and a computer that came
@@ -718,8 +761,9 @@ computers are online and on which networks.
 
 **Waking a saved host** works as in the app: each saved host shows whether it
 answers the server (a dot: online, asleep when it has a MAC address, offline).
-Wake sends the wake, then keeps checking for a minute and a half and says when it's
-up (with Connect). Opening a host that is asleep, or a session that couldn't reach
+Wake sends the wake, resends it every 15 seconds for up to two minutes, and says
+when it's up (with Connect); close the dialog early and the list keeps checking
+for a minute and a half. Opening a host that is asleep, or a session that couldn't reach
 one or lost it (the host stopped answering, not refused), offers **Wake and Connect**, as the app does: it wakes the host, resends every 15 seconds, and
 connects by itself once its SSH, RDP or VNC port answers (up to two minutes, then
 Keep Trying or Connect Anyway).
@@ -734,7 +778,7 @@ the LAN sides when it can't tell) and runs whichever tool the host has
 (`ether-wake`, `wakeonlan`, `wol` or Python), then says which one worked. It is in
 Activity with the interfaces it used.
 
-**Wake Through for agent computers** (a computer's page, under Network, for one that
+**Wake Through for agent computers** (a row in a computer's page's Settings, for one that
 reported a MAC address; the app's Computer page has the same picker): pick one of your
 own SSH hosts, a router say, and every wake of that computer goes through it first,
 the same way as a saved host's. The choice is yours alone: someone else who can wake the
@@ -743,7 +787,7 @@ picked) is the usual order below. Bulk Wake skips a computer with one, as its si
 typed for one computer at a time.
 
 **Response Time, Ping and Check From the Network** (a computer's page, under
-Network, in the app and the web console): an online computer shows how long it takes to
+About This Computer > Network, in the app and the web console): an online computer shows how long it takes to
 answer the server, with a line of the last hour (a lost ping marked in red), and **Ping**
 sends ten through its connection and gives each one's time, the lowest, average and
 highest, and how many were lost. An offline or asleep one has **Check From the
@@ -787,13 +831,15 @@ VirtualBox and VMware adapters as **Virtual**, so a wake never goes to their MAC
 address (a Hyper-V external switch that carries the computer's own network still
 counts as wired).
 
-Whoever manages a computer also has **Diagnostics** on its page: turn on
-**Detailed Logging** **For an Hour** (it turns itself off after) or **Keep
-On** (until you turn it off, through the agent's restarts and updates), and
-**Get Logs** lists its agent's logs, one for each session and one for the
-time between them (256 KB at most each), from anywhere, each to filter,
-copy or download. Both are
-noted in Activity, since logs name people and addresses. From its row:
+Whoever manages a computer also has two rows for diagnosing it in its
+page's Settings: turn on **Detailed Logging** **For an Hour** (it turns
+itself off after) or **Keep On** (until you turn it off, through the agent's
+restarts and updates), and **Logs** > **Get Logs** lists its agent's logs,
+one for each session and one for the time between them (256 KB at most
+each), from anywhere, each to filter, copy or download. Both are noted in
+Activity, since logs name people and addresses.
+
+From its card's menu or its page:
 
 - **Connect** opens it in the browser.
 - **Share** lets other people on the server see and connect to it, and
@@ -852,7 +898,8 @@ their account. Ending a session is recorded in Activity.
 
 A computer's owner and admins can **Block Keyboard and Mouse** from a
 session's menu, so only their input works at the computer while they help
-(on Windows with the agent installed as a service, and on Linux on X11).
+(on Windows and Linux with the agent installed as the service; on Linux, on
+X11).
 Someone it's shared with can't, nor can anyone on a computer someone is being
 helped on. Ctrl+Alt+Del at the computer always gives them back. **Server >
 Features > Block Keyboard and Mouse** turns it off for everyone; it's on to
@@ -936,8 +983,8 @@ any other, and they can uninstall it whenever they like.
 The person gets help through the Periscope app:
 **Get Help** (on You, and in Settings) takes the code and your server's
 address, or the /help page opened on the phone has **Open in Periscope**
-(and **Get Periscope** for a phone without it, downloaded from your server:
-see [Agent builds](#agent-builds)). They tap **Start**, and
+(and **Get Periscope** to install it, downloaded from your server when it
+has the app, otherwise from the releases: see [Agent builds](#agent-builds)). They tap **Start**, and
 when you connect they're asked first, with the same check code on both
 screens; then Android asks to share the screen, and shows that it's being
 shared (with **Stop** in the notification) for as long as it is. The
@@ -1014,12 +1061,14 @@ plays, never its microphone or a call. A phone's clipboard isn't shared.
 
 ## Hosts and the web terminal
 
-The terminal has the app's conveniences: **Find** in the scrollback, **A− and A+**
+The terminal has the app's conveniences: **Find in Terminal** (Ctrl+Shift+F,
+with Match Case and Older and Newer) in the scrollback, **Snippets** to type a
+saved command, **A− and A+**
 for the text size, the same seven **color schemes** as the app (Periscope, Midnight,
 Solarized Dark and Light, Gruvbox, Nord, Paper), **Copy**, **Paste**, **Clear** and
-**Full Screen**, and on a touch screen a key row with sticky **Ctrl** and **Alt**,
-Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury,
-then Copy and Paste. On a phone the terminal has the whole page: one bar with
+**Full Screen**, and on a touch screen a key row: Snippets, Esc, Tab, sticky **Ctrl** and
+**Alt**, the arrows, the characters phone keyboards bury, Home, End and
+paging, then Copy and Paste. On a phone the terminal has the whole page: one bar with
 back, the sessions and **+**; text size, color scheme and Clear behind **Aa**;
 and the terminal sized to the room above the keyboard. Two fingers pinch the
 text size, as in the app. The text size and scheme are remembered per browser,
@@ -1042,7 +1091,7 @@ dot for how it's doing. What you typed to sign in to a host stays in this page's
 memory (and is gone when you leave it), so another session to that host opens
 without asking again.
 
-**Files:** the **Files** button browses the host over SFTP, through the same
+**Files:** the **Browse Files** button browses the host over SFTP, through the same
 connection, starting in the folder the shell is in (as the app's: from the shell's
 own report where it sends one, otherwise asked of a Linux machine): open folders,
 download, upload (up to 1 GB), make folders, rename and
@@ -1061,15 +1110,17 @@ Off by default. An admin turns it on under Server > Features > **Web Terminal an
 they appear in Computers beside the computers. Each person saves machines there (SSH, SFTP, RDP or VNC, as four tiles; name, address, port, username) and opens an **SSH
 terminal** to one in the browser (an SFTP host opens at its files). The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
-do that. The password or private key is typed each time and goes to the server
-only to sign in; nothing is kept. When a host turns a sign-in down, the page
+do that. The password or private key is typed each time (a password manager can
+fill it, and **Choose Key File** reads a key from a file) and goes to the
+server only to sign in; nothing is kept. A host that asks its own questions
+at sign-in (a verification code, say) shows them on the page to answer. When a host turns a sign-in down, the page
 says what it takes (a key only, or a password too), and a host that wants a
 key and then a password (`AuthenticationMethods publickey,password`) asks for
 the password after the key. Each person can have up to 20 web terminals and
 file sessions open at once; the next says "You have 20 terminals and file
 sessions open. Close one to open another." An idle terminal stays open
 behind a reverse proxy: the server pings the page every 25 seconds, so a
-proxy that cuts quiet connections after a minute leaves it alone. **Delete** (also **Delete Host** at the bottom of its editor) removes a saved host (from the app too) after asking, and says what goes with it: its trusted key, notes and tags, and that anyone it's shared with loses it. The host's key is remembered the first time
+proxy that cuts quiet connections after a minute leaves it alone. **Delete** (also **Delete Host** at the bottom of its editor) removes a saved host (from the app too) after asking, and says what goes with it: its trusted key, notes and tags, that anyone it's shared with loses it, and which hosts and computers wake through it. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again, seeing the key trusted before beside the new one,
 as in the app. Opening a terminal is recorded in Activity (the
@@ -1080,7 +1131,8 @@ same client the app uses and sends the picture to the page (small changes
 sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
 **Ctrl+Alt+Del** going back, and the desktop following the window's size where
 the server allows. An RDP desktop plays the computer's **sound** (**Play Sound**
-in its toolbar; uncompressed, about 1.4 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
+in the host's Connection Options, and **Mute** or **Unmute** in the session's
+More; uncompressed, about 1.5 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
 Periscope and in a **Shared Files** panel on the page, where you send, download and
 delete files (up to 200 MB each, 1 GB in all; a file of the same name already
 there is asked about first: Skip, Keep Both or Replace). It's deleted when you
@@ -1090,7 +1142,8 @@ that slept or lost its network) is ended after 30 seconds.
 
 The desktop is asked for in your screen's own pixels, so it's sharp on a dense
 screen, and an RDP computer draws at your screen's scale unless the host has a
-**Text Size** of its own. Its toolbar opens when the mouse reaches the tab at
+**Text Size on the Computer** of its own (a web console choice; the app
+doesn't carry it). Its toolbar opens when the mouse reaches the tab at
 the top edge (or with a click or tap, or **Ctrl+Alt+Home** from the keyboard,
 which also focuses its first button; **Esc** closes it) and folds away 3
 seconds after the pointer or the keyboard leaves it. **Full Screen** in Chrome and Edge also sends your
@@ -1125,7 +1178,7 @@ voice passes through the server without being kept.
 
 **The look follows you:** with the app's **Sync App Settings** and **Show My Hosts in
 the Web Console** on, the theme (system, light or dark), the accent, pure black, less
-motion and the terminal's color scheme are the same in the app and the web console:
+motion, the terminal's color scheme and **Confirm Before Waking** are the same in the app and the web console:
 choose one in either and the other takes it, the newest choice winning. They're kept
 on the server as plain choices (nothing secret). Text size and spacing stay per
 device.
@@ -1156,12 +1209,23 @@ for one only that device can reach (the server makes the connection itself, so i
 has to be able to reach each address) or one you'd rather the server not list;
 marking a host that was shown takes it off the server and keeps it on the device.
 
+In the web console, mirrored hosts in no group are under **Synced Hosts**
+(saying when the app last synced), and the app marks its mirrored hosts
+with the sync mark; **Move All to a Group** in that heading's **…** gives
+them one.
+
+**Import and export:** **Add > Import Hosts** in the web console reads the same
+files as the app's import: Microsoft `.rdp` files, Remmina profiles, an
+OpenSSH `~/.ssh/config` and Periscope's own host list. **Export Hosts** (under
+**More** at the end of the filters) saves your saved hosts as Periscope's
+host list, a JSON file, without passwords or keys (the server has none).
+
 **What a mirrored host carries:** the same on both sides, so a host looks and
 works alike in the app and the web console: name, address, port, username, group,
 authentication, the display options (quality, desktop size, keyboard layout,
 desktop effects), how it connects (Remote Desktop Gateway and its user, sound,
 shared files, view only), its **MAC address** (a **Wake** button on the
-web) and **Wake Through** (the SSH host, a router say, that sends it), the **favorite** (kept at the top
+web) and **Wake Through** (the SSH host, a router say, that sends it), **Send Microphone**, the **favorite** (kept at the top
 of its group), **tags**, **notes**, and the system it runs (shown as its logo,
 found out by the app). Notes, tags, the favorite, the MAC address and Wake Through are yours alone,
 not shown to people a host is shared with. Passwords, keys, jump hosts and
@@ -1203,8 +1267,7 @@ it one of your own hosts on that device.
 ## Files in the browser
 
 A computer's page has **Files** (for a computer that lets people in right
-away): browse its folders, download, upload (up to 100 MB at a time, sizes
-in powers of 1024 as everywhere), make folders, rename and delete, without
+away): browse its folders, download, upload (up to 100 MB at a time, counted in powers of 1024), make folders, rename and delete, without
 opening its screen. Uploads still going when the agent loses its connection
 to the server are stopped there and their partial files removed. The server asks the
 computer's agent, which reads and writes as the person signed in there (never
@@ -1234,7 +1297,8 @@ connected through it is told at once ("This Link No Longer Works"). By default s
 each viewer, with the same code check as any connection; turn that off for a
 computer nobody sits at. When the time is up, or you turn the link off, new
 opens are refused and a session made through it ends. Links and their use are
-in Activity. Only the computer's owner and admins can make them.
+in Activity. Only the computer's owner and admins can make them, and not
+for a help session.
 
 ## Syncing connections
 
@@ -1277,9 +1341,10 @@ a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
 the computer is removed. **Server > Features > Computer Pictures** turns
-this off, which deletes every picture. The Android app sends one too, from
-a session with a computer on the server (when it ends and every few minutes
-while it runs).
+this off, which deletes every picture. The app sends one too, on every
+platform, from a session with a computer on the server, or with one of your
+saved hosts the web console has too (when it ends or drops, and every minute
+while it's in view).
 
 ## Keeping agents up to date
 
@@ -1302,17 +1367,23 @@ every update, put your own changes to it in a drop-in
 If the new build is in place but the service couldn't be restarted on it,
 Deploy says that instead of a failed update. A Linux service installed by an agent of 1.0.0-dev15 or earlier can't update
 itself: its update fails with "Read-only file system". Run the install
-command from Add a Computer on that computer once (or
+command from Add Computer on that computer once (or
 `sudo periscope-agent install-service` with the new agent), and later
 updates work.
 
-**Deploy** shows each build (its size and the day it was made), each
-computer's agent version, and the deploy keys, each with its install
+On Windows, an update that can't finish leaves the build that was running in
+place, and on both systems a download that gets no answer gives up after a
+minute. An agent running as the service also restarts itself after an
+internal failure, rather than staying offline.
+
+**Deploy** shows each build (its size, the day it was made and its build
+hash), each computer's agent version ("Version unknown, offline" for one that
+never said) with **Update** for one that's behind, and the deploy keys, each with its install
 command ready to copy; **Update All** and **New Deploy Key** sit beside
 their headings. After you update the server's image, **Update All** (its count is the online computers that are
 behind: only they can be told) sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
-itself. In **Computers**, a computer whose agent is older than the server's
+itself. Help sessions aren't listed: there's no agent there to update. In **Computers**, a computer whose agent is older than the server's
 says so on its card: admins get **Update Agent** there (pointing at it
 says the version it has), which then shows how the update is going
 (**Updating…**, after the session if someone is connected, and **Update
@@ -1330,13 +1401,14 @@ change never overwrites a newer one.
 connected to which computer and for how long, help sessions, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
 Ctrl+Alt+Del at the computer, or as the viewer left), computers added and
-removed, people invited, and settings changed, each with the address it came
-from. Who gains power is always there, however it happened: someone a sign-in
+removed, people invited, email addresses changed, and settings changed
+(a computer's Connection Notices and Lock on Disconnect included), each with
+the address it came from. Who gains power is always there, however it happened: someone a sign-in
 provider added ("joined, as a member, added by Example ID"), someone a
 provider's admin claim made an admin, and every backup downloaded (a backup is
 the whole database, password hashes and secrets included), as well as one
 fetched with the token for copies elsewhere.
-Filter it by kind, or search it. It's grouped by day (Today, Yesterday, then
+Filter it by kind, or search it; **Load More** at the end reaches further back. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
 ("Wrong password for root · 6 times") and the times from first to last, the
 same in the app and the web console. People, invites and deploy keys say when
@@ -1347,7 +1419,7 @@ in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 **Server > Diagnostics > Server Log** in the web console and the app (admins): the latest lines the server
 wrote to its output (2,000 at most, and 256 KB at most, so it can be read whole),
 newest at the bottom, with a filter, **Wake Only**, **Copy**,
-**Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
+**Save** (Save or Share in the app) and **Refresh**. It's kept in memory only,
 so a restart starts it empty, and `docker logs` has the same lines.
 
 Every wake writes a set of `wake:` lines: who asked, the computer or host, its MAC
@@ -1380,6 +1452,16 @@ allow (both ends learn their public address from a public service, STUN).
 Where that isn't possible, it goes through the server's relay, still
 encrypted end to end. **Session Info** in a session says which it is.
 
+Where only web traffic gets through (a network that blocks UDP, such as a
+hotel's, an office's or a phone hotspot, or a server behind a Cloudflare
+Tunnel with no UDP port), a connection that can't go direct or through the
+relay over UDP goes over HTTPS instead, through the server's own address,
+with nothing more to open: the app and the agent reach the relay over a
+WebSocket, still encrypted end to end, and a browser that can't connect
+within 8 seconds gets the session through the server. Session Info then
+says **Through the server's relay, over HTTPS**. It's slower than the other
+ways, and a browser needs the server's `https://` address for it.
+
 **Server > Connection** shows the server's address, the relay's port and
 address, and whether it's on.
 
@@ -1399,19 +1481,30 @@ without it, it says to ask an admin for one.
 ### The remote desktop in the browser
 
 A saved VNC or RDP host opens in a full-window viewer built like the app's
-session screen: a tab at the top folds the toolbar away; the toolbar has the
-**Special Keys** row (for a touch screen), **Play Sound**, full screen (Alt+Tab and the Windows key
-go to the computer) and a menu with View Only, Send Ctrl+Alt+Del, Send My
-Clipboard, Shared Files, Save Screenshot and Session Info. On a touch screen
+session screen: a tab at the top folds the toolbar away. The toolbar has the
+touch mode (on a touch screen), **Actual Size** or **Fit to Window**, **Full
+Screen** (Alt+Tab and the Windows key go to the computer), **Show Keyboard**
+and **Show Special Keys** (on a touch screen), **Picture-in-Picture** where the
+browser has it, and **More**: View Only (or **Take Control**), the
+microphone's mute, **Capture Mouse**, Send Ctrl+Alt+Del (or **Ctrl+Alt+End**),
+Type Clipboard Text, Send My Clipboard, Copy the Computer's Clipboard, Send
+Files, Browse Files and Shared Files (with an RDP session's drive), **Mute**
+(RDP), Save Screenshot, **Record Session** (saved as a WebM file when you
+stop), Show Performance, Session Info, Power and Disconnect. On a touch screen
 the screen works as a trackpad (drag to move, tap to click, two fingers to
-right-click or scroll) or directly. Zoomed in (pinch, or Actual Size on a
+right-click or scroll) or directly, three fingers bring up the keyboard, and
+with **Magnifier** on (Settings > Remote Desktop) a press and hold shows a
+close-up under your finger on a desktop drawn small. Zoomed in (pinch, or Actual Size on a
 desktop bigger than the window), an overview in the corner shows where you
 are, as in the app; drag on it to move. **Show Performance** has frames a
 second, bandwidth and the round trip, your browser to the server plus the
 server to the computer. An RDP host's **Authentication**
 (Automatic, TLS only or NLA) is shared with the app's.
-**Display Options** (quality, desktop size, text size on the computer, keyboard
-layout and the desktop effects) are kept on the host or chosen for one session.
+**Display Options** (quality, desktop size up to 3840x2160, or the
+**Server's Own Size** for VNC, text size on the computer, keyboard layout and
+the desktop effects) and **Connection Options** (a Remote Desktop Gateway and
+its user, Play Sound, Shared Files, Send Microphone, and **View Only** to
+start without control) are kept on the host or chosen for one session.
 
 ### Home and remote addresses
 
@@ -1420,8 +1513,8 @@ the same server: **Home** (on your home network, for example
 `http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
 `https://periscope.example.com`). Change either whenever you like. With both
 set, the app uses Home whenever the server answers there and Remote when it
-doesn't, checking when the app opens, when you come back to it and every few
-seconds while the list is showing, so it moves by itself as you come and go.
+doesn't, checking when the app opens, when you come back to it and at most
+every 15 seconds while the list refreshes, so it moves by itself as you come and go.
 A **Home** or **Remote** pill beside the address, and on the server's heading
 in the Computers list, says which is in use. Leave Home blank to always use Remote.
 Your sign-in and synced connections stay the same across both.
@@ -1434,21 +1527,21 @@ can wake offers **Wake** there too, and every computer has a **Computer Page**.
 
 ### Managing the server from the app
 
-(**Open Web Console** next to it opens the same server in your browser.)
-
 Once signed in, the app has the web console's places (Android, Linux and
 Windows), in the same sidebar, with what your role can do on the web. On a
 phone, **You** lists the ones its four tabs leave out:
 
 - **Everyone:** **Account** (in the menu under you; name, email, password, two-step verification with
   its QR code and recovery codes, the single sign-on accounts you can
-  sign in with, added through the browser, and Signed-In Devices) and **Computers** (search, add a
-  computer with an install link, and open one to rename it, change its group,
-  tags, notes and whether it asks first, share it with Control, Files and
-  Clipboard rights, wake it, turn on detailed logging, save its log, see its
-  history and remove it; long-press to select several and Wake, Move, Tag,
-  Untag, Update Agent or Remove them together; for now under **Server** for
-  admins and under **Account** for everyone else).
+  sign in with, added through the browser, and Signed-In Devices, with
+  **Open Web Console** to open the same server in your browser) and the
+  server's computers in **Computers**, beside your saved hosts (search, add a
+  computer with an install link, and open its **Computer Page** to rename it,
+  change its group, tags, notes and whether it asks first, share it with
+  Control, Files and Clipboard rights, wake it, turn on detailed logging,
+  save its log, see its history and remove it; **Select** in a card's menu
+  (a long press opens it) picks several to Wake, Move, Add Tag, Remove Tag,
+  Update Agent or Remove together).
 - **Admins also:** **People** (invite, with an email if the server can send
   one, and each person's page: make admin or member, reset a password, turn
   off someone's two-step, remove), **Deploy** (agent builds, which computers

@@ -17,7 +17,7 @@ Use it instead of RDP or VNC when you want:
 
 ## What it runs on
 
-Linux and Windows (macOS is next).
+Linux and Windows.
 
 **Windows** (10 and 11, x64): installs as a **Windows service** for the
 whole computer, asking for an administrator's approval once; without that
@@ -74,13 +74,15 @@ What it does and doesn't do as SYSTEM:
 - The agent's **settings page** (`http://127.0.0.1:8740/settings`) opens for
   an administrator only; from a standard account it refuses. The
   command-line settings (`periscope-agent password`, `code`, `devices`,
-  `join`) act on the service's settings when it's installed, and need an
+  `unpair`, `ask-every-time`, `join`) act on the service's settings when it's installed, and need an
   administrator's prompt.
 - **A tray icon** for whoever signs in (it starts at sign-in, and the
   service starts it for someone signed in already, after an install, an
   upgrade or an update; `periscope-agent tray`): it shows who's connected,
   the agent's notices appear as its notifications, and **Settings** opens
-  the service's page (administrators only). Windows 11 would tuck a new icon
+  the service's page (administrators only). It has no **One-Time Code…** or
+  **Uninstall…** (those are on the settings page), and its **Quit** only
+  closes the icon: the service keeps running. Windows 11 would tuck a new icon
   under the taskbar's arrow; this one is kept on the taskbar, unless you
   hide it. Without it, notices are message boxes. The service shows no icon
   of its own.
@@ -105,7 +107,9 @@ a turned monitor) goes through memory as before, and if something goes wrong it
 switches back by itself. Other graphics cards always go through memory. To turn
 it off, make an empty file named `no-gpu-path` in the agent's settings folder
 (`C:\ProgramData\Periscope Agent` for the service, `%APPDATA%\Periscope Agent`
-for one person) and restart it (`Restart-Service PeriscopeAgent`).
+for one person) and restart it (`Restart-Service PeriscopeAgent` for the
+service; for one person, **Quit** from its tray icon and start it again from
+the Start menu).
 
 **Windows Firewall:** the service lets viewers in through it, with rules for
 its program it sets each time it starts: **Periscope Agent (UDP)**, the
@@ -144,7 +148,7 @@ it's installed, and checked for newer releases every week.
 
 **Linux as a service** (for a computer you need to reach before anyone signs in,
 at the sign-in screen, or after a reboot): `periscope-agent install-service`
-in a terminal at the computer (it asks for your password through sudo; add
+in a terminal at the computer (sudo or pkexec asks for your password; add
 `--join <install link>` to join a server at the same time). Linux still
 installs per person by default, until the service does everything the
 per-person agent does (the clipboard, Wayland desktops beyond the kernel's
@@ -166,8 +170,15 @@ not tried yet. `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
 a computer. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
-`sudo periscope-agent uninstall-service`. Sound is taken from the signed-in person's PipeWire (tried again as people come
-and go; none at the sign-in screen). The clipboard isn't carried by the service yet.
+`sudo periscope-agent uninstall-service` (`--forget` to drop its identity too). Sound is taken from the signed-in person's PipeWire (tried again as people come
+and go; none at the sign-in screen). The clipboard isn't carried by the service yet. A
+computer with its own X server that logind doesn't describe (a headless
+Xvfb, say) can be given one with `PERISCOPE_X11_DISPLAY` (and
+`PERISCOPE_X11_AUTH` for its authority file) in the service's environment
+(see [Environment variables](#environment-variables)).
+
+Installed as the service, on either system, the agent restarts itself after
+an internal failure rather than staying offline.
 
 **Linux** needs:
 
@@ -226,15 +237,16 @@ computer in the app as a host of type **Agent** (port 8740), and connect.
 The first time a device connects, the agent needs to know it's welcome.
 The app offers whichever of these the computer allows:
 
-- **Pair This Device:** the computer shows a six-digit code; type it in the
-  app. From then on that device connects on its own. Pairing uses the code
+- **Pair This Device:** the computer shows a six-digit code, good for a
+  minute; type it in the app. From then on that device connects on its own. Pairing uses the code
   for a key exchange, so the code itself never travels over the network.
 - **Just This Once:** someone at the computer presses **Allow** on a
   notification, for this connection only.
 - **Password:** a password set on the computer. Nobody needs to be there.
   Tick **Pair This Device** to skip the password next time.
-- **One-Time Code:** a code made on the computer (its tray icon, **One-Time
-  Code…**), good for one connection within 10 minutes. Handy when you're
+- **One-Time Code:** a nine-digit code made on the computer (its tray
+  icon's **One-Time Code…**, the settings page's **Make a Code**, or
+  `periscope-agent code`), good for one connection within 10 minutes. Handy when you're
   helping someone over the phone.
 - **Ask Every Time:** someone at the computer allows every connection, even
   from paired devices, with the password or with a one-time code.
@@ -246,8 +258,9 @@ shows a question with a code to check (a notification on Linux, a box on
 top of everything on Windows), with four choices: **Allow** (this
 connection), **Allow 10 Min** (that device's connections for ten minutes,
 without asking again), **View Only** (they watch, with no pointer,
-keyboard, files or clipboard) and **Deny**. Nobody answering within a
-minute counts as Deny; the Windows box counts down to it.
+keyboard, files or clipboard) and **Deny**. Someone who may only watch
+anyway gets three: Allow (to watch), Allow 10 Min and Deny. Nobody answering
+within a minute counts as Deny; the Windows box counts down to it.
 
 Every connection also shows a **matching code** on both ends when someone
 at the computer is asked, so they can see it's really you.
@@ -277,38 +290,71 @@ point at it:
 when they leave, as notifications; a viewer whose connection drops and comes
 straight back isn't announced twice. Turn it off on the settings page, or on
 the computer's page in the app or the web console (not while someone is
-being helped on the computer).
+being helped on the computer); a change from there is in the server's
+Activity.
 
-Its menu has:
+A click on the icon opens the settings page. Its menu starts with what's
+going on, in words ("Jay is connected and recording", "Nobody is connected;
+can't reach the Periscope Server"), then:
 
-- **Settings…** opens the agent's settings page in your browser (also at
-  `http://127.0.0.1:8740/settings`, from the computer only): who's connected
-  now, paired devices (and unpairing them), Ask Every Time, Connection
-  Notices, Chat Sound, the password,
-  one-time codes and this computer's details.
 - **Chat…** (while someone's connected) opens the chat card (see
   [At the computer](#at-the-computer)).
+- **Settings…** opens the agent's settings page in your browser (also at
+  `http://127.0.0.1:8740/settings`, from the computer only).
 - **One-Time Code…** makes a code and shows it in a notification.
 - **Uninstall…** opens the settings page at its Uninstall section.
-- **Quit** stops the agent until you start it again from the app menu, or
-  it starts with your next desktop session.
+- **Quit** stops the agent until you start it again from the app menu
+  (`periscope-agent start`), or it starts with your next desktop session.
+
+With the Windows service, the icon has no One-Time Code… or Uninstall…, and
+Quit only closes the icon (see above).
+
+The settings page has, in order:
+
+- **Right Now:** who's connected.
+- **Paired Devices**, each with **Remove** to unpair it.
+- **Ways In:** **Ask Every Time**, **Connection Notices**, **Chat Sound**,
+  the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
+  (**Make a Code**, then **Cancel Code** while it's good).
+- **Diagnostics:** **Detailed Logging** (Off, For an Hour, Keep On) and the
+  **Logs** (see [Logs](#logs)).
+- **This Computer:** its details, and **Runs As**, with **Upgrade to Full
+  Access** on a Windows computer the agent runs on for one person.
+- **Uninstall** (see [Uninstalling it](#uninstalling-it)).
 
 While someone sends files to the computer or downloads them from it, the
-menu also lists them under **Files on Their Way**, each as **Stop Receiving**
+menu also lists them (above Chat…) under **Files on Their Way**, each as **Stop Receiving**
 or **Stop Sending** with its name and how far it's come ("Stop Receiving
 report.pdf (3.2 MB of 10.0 MB)"). Stopping one ends it at once: nothing of a
 file being received is kept, and the person connected sees it as Stopped.
 On Windows, the notice that files have started says so too, and opening the
 menu takes that notice down so it doesn't cover the menu.
 
-The same settings are on the command line: `periscope-agent help` lists
-them.
+The same settings are on the command line; `periscope-agent help` lists
+every command:
+
+| Command | What it does |
+|---|---|
+| `periscope-agent install` | Install for you: it runs always, starting with your desktop session. |
+| `periscope-agent uninstall` | Take it off this computer (`--forget`: its settings too). |
+| `periscope-agent install-service` | Run as the service for the whole computer (needs an administrator; `--join <install link>` joins a server too). |
+| `periscope-agent uninstall-service` | Take the service off (`--forget`: its settings too). |
+| `periscope-agent start` | On again, after **Quit**. |
+| `periscope-agent serve [port]` | Run now, in this terminal (port 8740). |
+| `periscope-agent join <link>` | Join a Periscope Server with its install link. |
+| `periscope-agent get-help <link>` | Be helped, from a help link; nothing is installed. |
+| `periscope-agent devices` | The paired devices, numbered. |
+| `periscope-agent unpair <n>` | Unpair one, by its number in that list. |
+| `periscope-agent password [--clear]` | Set the password (at least 8 characters), or remove it. |
+| `periscope-agent code` | A one-time code, for one connection. |
+| `periscope-agent ask-every-time on\|off` | Ask at the computer for every connection, or let paired devices in. |
+| `periscope-agent tray` | Windows, with the service: start the tray icon for the person signed in (it starts by itself at sign-in). |
 
 ## Connecting from the app
 
 A computer with the agent is a host like any other: tap it to connect. From
-a Periscope Server, your computers appear in their own section of the host
-list once you've signed in (**Sign In to a Server**, in the menu under you or
+a Periscope Server, your computers appear in **Computers** beside your saved
+hosts, in their groups, once you've signed in (**Sign In to a Server**, in the menu under you or
 on a phone's **You** tab).
 
 In a session:
@@ -369,8 +415,8 @@ In a session:
 - **Block Keyboard and Mouse** (the session menu) stops the keyboard and
   mouse at the computer while you help, so only your input works there;
   **Unblock Keyboard and Mouse** gives them back. It's offered only to the
-  computer's owner and admins, on Windows with the agent installed as a
-  service and on Linux on X11 (not on Wayland or a login screen yet), and
+  computer's owner and admins, with the agent installed as the service: on
+  Windows, and on Linux on X11 (not on Wayland or a login screen yet), and
   never on a computer someone is being helped on. Ctrl+Alt+Del at the
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
@@ -409,9 +455,9 @@ comes to it next doesn't find that session open.
   reconnect keeps that choice.
 - **When it locks:** **Disconnect**, or **End Session** from Sessions, locks
   at once. Closing or reloading the browser tab counts as a drop (a reload
-  comes straight back). A dropped connection locks about 50 seconds after it
-  goes: the agent notices a drop after about 20 seconds, then gives the
-  viewer 30 more to come back. Someone who may only watch taking over within
+  comes straight back). A dropped connection locks once the agent has
+  noticed the drop (which can take some seconds) and given the viewer 30
+  seconds more to come back. Someone who may only watch taking over within
   that wait doesn't stop it, and neither does the agent restarting.
 - **When it doesn't:** never after someone who may only watch, never in a
   help session, and not at the sign-in screen, where there's nothing to lock
@@ -557,7 +603,8 @@ dropped between them. A line repeated straight after itself is counted
   `~/.local/state/periscope-agent/logs`.
 
 On Linux each line goes to the journal too (`journalctl --user -u
-periscope-agent`).
+periscope-agent`, or `journalctl -u periscope-agent-system` for the
+service).
 
 For more detail (each second's numbers: the picture, input, sound and the
 network), turn on **Diagnostics > Detailed Logging** in the agent's
@@ -578,7 +625,9 @@ long it held one before decoding.
 
 To keep detailed logging on for testing without either page, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
-`systemctl --user restart periscope-agent`.
+`systemctl --user restart periscope-agent` (for the Linux service,
+`/var/lib/periscope-agent/environment` and
+`sudo systemctl restart periscope-agent-system`).
 
 ### Environment variables
 
@@ -591,6 +640,7 @@ same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
 | `PERISCOPE_AGENT_DIR` | Where the agent keeps its settings, instead of its usual folder. |
 | `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
 | `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
+| `PERISCOPE_X11_DISPLAY=:N` | Linux service: capture this X display (a headless Xvfb, say) instead of the session logind names; `PERISCOPE_X11_AUTH` is its authority file. |
 | `PERISCOPE_CAPTURE=drm` | Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session. |
 | `PERISCOPE_NO_CHAT_CARD=1` | No chat card: chat messages show as notifications, with the conversation on a page in your browser. |
 | `PERISCOPE_DRY_LOCK=1` | For testing only: Lock on Disconnect only logs what it would do (see above). |
