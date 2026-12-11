@@ -21,7 +21,7 @@ them.
 ## Windows and antivirus warnings
 
 Periscope, Periscope Agent and Periscope Help aren't signed with a
-code-signing certificate yet, so Windows and some antivirus programs don't
+code-signing certificate, so Windows and some antivirus programs don't
 know them.
 
 **The browser says a download isn't commonly downloaded, or Windows says
@@ -37,8 +37,8 @@ doesn't come up there.
 programs are often flagged, because scammers misuse them, and an unsigned
 one more so. Check the file is the released one
 ([Checking a download](install.md#checking-a-download)); the Windows agent
-comes from your own server. From 1.0, each release is checked with
-VirusTotal before it's published. If yours still flags it, report it to
+comes from your own server. Each release is checked with VirusTotal before
+it's published. If yours still flags it, report it to
 the antivirus vendor as a false positive (most have a form for that), and
 open an issue with the antivirus program's name and what it said.
 
@@ -53,6 +53,9 @@ out and connect again.
 **"The server closed the connection right after sign-in" with KDE.** Set **Authentication** to **TLS Only**
 in Edit Host, and check the username and password set in KDE's Remote
 Desktop settings.
+
+**A host can't have both a Remote Desktop Gateway and Connect Through.**
+Choose one in Edit Host.
 
 **Windows says the credentials didn't work.** Set **Authentication** to
 **NLA**. For a Microsoft account, sign in with its email address
@@ -84,6 +87,19 @@ send a log (see [Sending a log](#sending-a-log)).
 **A Mac says it needs a username.** Enter the Mac's own username and
 password in Edit Host. See [VNC and Macs](vnc.md).
 
+**UltraVNC's Windows sign-in (MS-Logon II)** protects the password only
+weakly and doesn't encrypt the session. Use it on a network you trust, or
+connect through an SSH host (Edit Host > Network > Connect Through).
+
+**Accented letters, other scripts or emoji paste wrong over VNC.** The
+server lacks the extended clipboard and takes Latin-1 only (see
+[VNC](vnc.md)). An x11vnc built on libvncserver 0.9.14 or older drops such
+text.
+
+**Pasting into an x11vnc desktop right after connecting pastes what the
+computer already had.** x11vnc ignores a viewer's clipboard for its first
+15 seconds. Wait a moment and paste again.
+
 **"Asks for a kind of sign-in Periscope doesn't support."** Some servers
 only offer encrypted types (VeNCrypt, RealVNC's). Set a plain VNC password
 on the server, or connect through SSH (Edit Host > Network).
@@ -113,7 +129,7 @@ session bus for the agent to reach the desktop through. The agent takes the
 screen again the next time someone connects.
 
 **The clipboard isn't shared.** The agent needs the desktop's data control
-protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
+protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't.
 **Type Clipboard Text** in the session menu types what you copied instead.
 
 **The picture is soft or the frame rate drops.** The agent keeps the
@@ -144,7 +160,7 @@ the app's log (see [Sending a log](#sending-a-log)).
 
 **Block Keyboard and Mouse isn't in the menu.** It's only for the computer's
 owner and admins, on Windows with the agent installed as a service, or Linux
-on X11 (not on Wayland or a login screen yet), and never on a computer
+on X11 (not on Wayland or a login screen), and never on a computer
 someone is being helped on. An admin may also have turned it off in
 **Server > Features**. If it's blocked and you need it back at the computer,
 press **Ctrl+Alt+Del**.
@@ -204,6 +220,39 @@ on a connection that stops answering within seconds and try again. Restart
 the agent (or the computer) once, so it connects, then update it (on the
 server, **Deploy > Update All**).
 
+**An agent stops connecting, and its log says the server "doesn't know this
+computer any more".** The server answered it as if the computer had been
+removed. If it's still listed there, a sign-in proxy in front of the server
+(Authelia, Authentik, Cloudflare Access) answered instead, and the agent
+stopped trying. Take the login page off Periscope Server (see
+[No login page in front of it](server.md#no-login-page-in-front-of-it)), then
+restart the agent.
+
+**An agent can't join a server on a private certificate authority.** The
+agent trusts only the public certificate authorities it carries, not the
+computer's own list, so a certificate from your own authority (or a
+self-signed one) is refused. Give the server a certificate from a public
+authority (Caddy and most reverse proxies get one from Let's Encrypt by
+themselves).
+
+**On a Linux computer with firewalld or ufw, sessions go through the
+relay** on the same network. Those firewalls drop UDP that comes in unasked,
+as Windows Firewall does, and the agent doesn't open them for itself, so a
+session uses the slower relay. It works; to connect straight across, let in
+UDP from your own network (in firewalld, add your network to the `trusted`
+zone; in ufw, `sudo ufw allow from <your network> proto udp`).
+
+**The Linux system service shows a black or empty sign-in screen on
+NVIDIA's own driver.** The service reads the screen itself before anyone
+signs in, and that needs a graphics card VA-API opens (AMD or Intel, or
+NVIDIA with its VA-API driver). Sign in at the computer, and the session
+after that comes through the desktop as usual.
+
+**Power says a Windows PC can't go to sleep** ("its system says it has no
+way to"). Many newer laptops and some desktops have only Modern Standby,
+which leaves no sleep a program can ask for. Restart and Shut Down still
+work. This is built but hasn't been tried on such a PC.
+
 ## The app
 
 **Saving a host asks "Save Without the Password?"** (Linux). There's no
@@ -240,6 +289,21 @@ them in the notification center without a banner. On Linux the desktop
 needs a notification service (KDE Plasma and GNOME have one; i3, sway or
 Hyprland need one such as mako or dunst). The chime and the badge on
 **Chat** come either way.
+
+**The Linux AppImage doesn't start on an older system.** It needs glibc
+2.39 or later: Ubuntu 24.04, Debian 13, Fedora 40, Raspberry Pi OS on
+Debian 13, or newer. On Debian 12, Ubuntu 22.04 or Raspberry Pi OS Bookworm,
+use Periscope from the browser (your server's web console), or upgrade the
+system.
+
+**Round trip in Performance is empty in the Windows app** (RDP and VNC).
+The app reads the network's round trip from the system only on Android and
+Linux.
+
+**On the same network, a browser sharing its screen (Share My Screen) comes
+through the relay** in the app. A browser hides its address behind a
+`.local` name, which the app can't use, so it goes through your server. It
+works, a little slower than straight across.
 
 **"The sync passphrase was changed on …"** Another device used **Change Sync
 Passphrase**. Turn syncing off and on again on this device with the new
@@ -284,7 +348,7 @@ the service. A firewall of your own (a security suite) needs the same: let
 `C:\Program Files\Periscope Agent\periscope-agent.exe` take incoming UDP.
 
 **Pulling the image fails with "unauthorized".** The image is a private
-package for now: sign in to the registry on the server once (`docker login
+package: sign in to the registry on the server once (`docker login
 ghcr.io`).
 
 **Locked out by two-step verification.** Use one of your recovery codes
@@ -315,10 +379,10 @@ address. Browsers share a screen only from an `https://` page (or the
 server's own machine), and only on a computer: send the person your
 server's `https://` address. Phone browsers can't share a screen at all;
 an Android phone uses the Periscope app (**Get Periscope** on the same
-page), and an iPhone or iPad can't be helped yet.
+page), and an iPhone or iPad can't be helped.
 
 **The browser says Periscope Help isn't commonly downloaded, or Windows
-says it protected the PC.** Periscope Help isn't signed yet, so Microsoft
+says it protected the PC.** Periscope Help isn't signed, so Microsoft
 Defender SmartScreen doesn't know it (see
 [Windows and antivirus warnings](#windows-and-antivirus-warnings)). In Edge, the person opens the
 download's **...** menu and chooses **Keep**, then **Keep anyway** (other
@@ -362,6 +426,32 @@ video decoders stop when the picture changes size; the viewer notices and
 reconnects by itself within a few seconds. Updating the agent and server
 makes switching instant.
 
+**Uploading from the web console's Files says "The computer didn't finish
+writing it."** on a slow link to the computer. The server gives the
+computer about a minute plus a second for each MB, so a big file over a
+link slower than about 0.6 MB a second runs out of time. Connect to the
+computer and use **Send Files**, or use the app.
+
+**"Up to 100 MB at a time."** The web console's Files sends up to 100 MB a
+file to a computer with Periscope Agent (1 GB to a saved host over SFTP).
+For a bigger file, connect to the computer and use **Send Files** or drop it
+on the picture, or use the app's Files.
+
+**Files on a computer that asks first.** The web console's Files doesn't
+open a computer set to ask someone there before letting people in ("asks
+someone there to allow each connection"), since it would skip that
+question. Connect to it, then use **Browse Files** in the session.
+
+**"That's more than Shared Files can hold."** Shared Files in the web
+console's remote desktop takes up to 200 MB a file and 1 GB in all for one
+session. Send bigger files over SSH with Files, or with Periscope Agent's
+Send Files. Its folder is deleted when the session ends, so save what you
+want to keep before you disconnect.
+
+**The web console's terminal and desktops don't use Connect Through, port
+forwards or agent forwarding.** Those stay in the app; the web console
+connects from the server straight to the host's address.
+
 ## Wake-on-LAN
 
 **Nothing happens when I wake it.** Check the machine's firmware and network
@@ -373,6 +463,11 @@ card settings in [Wake-on-LAN](wake.md). From outside its network, a
 it.
 
 ## Files
+
+**Hosts imported from Remmina ask for their password.** Remmina locks
+saved passwords to the machine that made them, so they can't come along.
+Type each once when you connect, and save it. aRDP and bVNC exports bring
+theirs.
 
 **"This host doesn't offer file access."** The machine needs SSH (and its
 SFTP part) turned on. See [Files](files.md#file-browser).
