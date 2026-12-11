@@ -231,14 +231,6 @@ impl App {
         LogicalSize::new(f64::from(card.x + l + r), f64::from(card.y + t + b))
     }
 
-    /// The shadow's room in pixels at [scale]: left, right, top, bottom (as
-    /// _GTK_FRAME_EXTENTS has them).
-    #[cfg(target_os = "linux")]
-    fn room_pixels(&self, scale: f64) -> [u32; 4] {
-        let px = |v: f32| (f64::from(v) * scale).round() as u32;
-        [px(self.room[0]), px(self.room[2]), px(self.room[1]), px(self.room[3])]
-    }
-
     /// Where the window goes for the card's bottom right corner to be at
     /// [anchor] (the shadow's room beyond it), in pixels.
     #[cfg(target_os = "linux")]
@@ -332,7 +324,6 @@ impl App {
                 if !focus {
                     super::present::x11::no_focus_on_map(id);
                 }
-                super::present::x11::prepare(id, self.room_pixels(scale));
                 Presenter::X11(super::present::x11::Present::new(id)?)
             }
             #[cfg(target_os = "linux")]
@@ -341,7 +332,6 @@ impl App {
                 if !focus {
                     super::present::x11::no_focus_on_map(id);
                 }
-                super::present::x11::prepare(id, self.room_pixels(scale));
                 Presenter::X11(super::present::x11::Present::new(id)?)
             }
             #[cfg(target_os = "linux")]
@@ -480,7 +470,15 @@ impl App {
         if !o.shown {
             o.shown = true;
             #[cfg(target_os = "linux")]
+            let room = room_pixels(self.room, o.window.scale_factor());
+            #[cfg(target_os = "linux")]
             if !o.window.is_visible().unwrap_or(true) {
+                // Said just before it's shown rather than as it's made: these
+                // go on a connection of their own, and winit may not have
+                // sent the window to the X server yet then.
+                if let Presenter::X11(p) = &o.presenter {
+                    super::present::x11::prepare(p.window(), room);
+                }
                 o.window.set_visible(true);
                 // Asked again now it's there (see present::x11::prepare).
                 o.window.set_window_level(WindowLevel::AlwaysOnTop);
@@ -706,6 +704,14 @@ impl ApplicationHandler<Wake> for App {
             None => ControlFlow::Wait,
         });
     }
+}
+
+/// The shadow's room in pixels at [scale]: left, right, top, bottom (as
+/// _GTK_FRAME_EXTENTS has them).
+#[cfg(target_os = "linux")]
+fn room_pixels(room: [f32; 4], scale: f64) -> [u32; 4] {
+    let px = |v: f32| (f64::from(v) * scale).round() as u32;
+    [px(room[0]), px(room[2]), px(room[1]), px(room[3])]
 }
 
 #[cfg(all(test, target_os = "linux"))]

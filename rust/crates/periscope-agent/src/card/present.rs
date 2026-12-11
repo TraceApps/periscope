@@ -41,6 +41,10 @@ pub mod x11 {
             Ok(Self { conn, window, gc, depth, bytes: Vec::new(), input: None })
         }
 
+        pub fn window(&self) -> u32 {
+            self.window
+        }
+
         /// Only [rect] (x, y, width, height in pixels) takes the mouse: the
         /// rest (the shadow's room) lets clicks through to what's
         /// underneath (the Shape extension's input region).
@@ -140,6 +144,10 @@ pub mod x11 {
     /// itself, not the room, within the screen and places it by that.
     pub fn prepare(window: u32, room: [u32; 4]) {
         let Ok((conn, _)) = x11rb::connect(None) else { return };
+        if conn.get_geometry(window).ok().and_then(|c| c.reply().ok()).is_none() {
+            logln!("the chat card's window wasn't there to be kept above other windows");
+            return;
+        }
         let atom = |name: &[u8]| conn.intern_atom(false, name).ok().and_then(|a| a.reply().ok()).map(|a| a.atom);
         let (Some(state), Some(above)) = (atom(b"_NET_WM_STATE"), atom(b"_NET_WM_STATE_ABOVE")) else { return };
         let mut states: Vec<u32> = conn
@@ -157,7 +165,8 @@ pub mod x11 {
         {
             let _ = conn.change_property32(x11rb::protocol::xproto::PropMode::REPLACE, window, extents, x11rb::protocol::xproto::AtomEnum::CARDINAL, &room);
         }
-        let _ = conn.flush();
+        // Through before the window is shown.
+        let _ = conn.get_input_focus().ok().and_then(|c| c.reply().ok());
     }
 
     use x11rb::wrapper::ConnectionExt as _;
