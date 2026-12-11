@@ -2354,7 +2354,8 @@ fn stream(
                         } else if let InputEvent::Draw(json) = ev {
                             // Drawing: watching only too (a guest, a View
                             // Only share): it's never input.
-                            let who = status.lock().unwrap().viewer.clone().unwrap_or_default();
+                            // By their name alone ("Jay", not "Jay (Chrome on Android)").
+                            let who = crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0;
                             if draw_in(&cap, view, &v.key(), &who, &json) {
                                 drawn_by = Some(v.key());
                             }

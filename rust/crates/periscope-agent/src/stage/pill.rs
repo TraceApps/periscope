@@ -85,3 +85,22 @@ impl Pill {
         px.picture(clip, at.l, at.t, self.canvas.width, self.canvas.height, &self.canvas.pixels, alpha);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pill is solid: its middle fully covers what's under it, and
+    /// its words show on it.
+    #[test]
+    fn the_pill_is_solid() {
+        let mut p = Pill::default();
+        p.render("Jodie", "#3dd9a4", 1.0);
+        let (w, h) = (p.canvas.width, p.canvas.height);
+        let at = |x: usize, y: usize| p.canvas.pixels[y * w + x];
+        let mid = at(w / 2, (ROOM - 8.0 + HEIGHT / 2.0) as usize);
+        eprintln!("{w}x{h} middle {mid:?} corner {:?}", at(0, 0));
+        assert_eq!(mid[3], 255, "solid ({mid:?})");
+        assert!(at(0, 0)[3] < 10);
+    }
+}

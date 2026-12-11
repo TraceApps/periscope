@@ -330,7 +330,7 @@ impl State {
 }
 
 /// "Jay (Chrome on Android)": Jay, and Chrome on Android.
-fn split_name(name: &str) -> (String, Option<String>) {
+pub(crate) fn split_name(name: &str) -> (String, Option<String>) {
     let short = name.split(" (").next().unwrap_or(name).trim().to_owned();
     let device = name
         .rsplit_once(" (")

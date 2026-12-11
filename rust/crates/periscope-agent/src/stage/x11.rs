@@ -3,7 +3,7 @@
 //! monitor, raised above the others, with an empty input shape so every
 //! click goes to what's under it. With a compositor it's a 32-bit window
 //! whose clear pixels show the desktop; without one (no see-through
-//! windows), its bounding shape is cut to what's drawn.
+//! windows), its bounding shape is cut to what's drawn, shown solid.
 
 use anyhow::{Context as _, Result};
 use x11rb::connection::Connection as _;
@@ -17,6 +17,11 @@ use x11rb::wrapper::ConnectionExt as _;
 
 use super::raster::{Pixels, Px};
 use super::{Backend, Rect, Surface};
+
+/// Without a compositor, how covered a pixel must be to be shown (as
+/// solid): the highlighter's .35 is, the laser's soft halo and most of a
+/// shadow aren't.
+const SOLID: u8 = 0x50;
 
 struct Win {
     id: u32,
@@ -87,7 +92,7 @@ impl Layer {
         let mut bits = vec![0u8; stride * w.h];
         for y in 0..w.h {
             for x in 0..w.w {
-                if px.data[(y * px.width + x) * 4 + 3] > 0x40 {
+                if px.data[(y * px.width + x) * 4 + 3] > SOLID {
                     bits[y * stride + x / 8] |= if lsb { 1 << (x % 8) } else { 0x80 >> (x % 8) };
                 }
             }
@@ -111,7 +116,7 @@ impl Backend for Layer {
             let id = self.conn.generate_id()?;
             let (depth, visual, aux) = match self.argb {
                 Some((v, cmap)) => (32, v, CreateWindowAux::new().background_pixel(0).border_pixel(0).colormap(cmap)),
-                None => (self.root_depth, self.root_visual, CreateWindowAux::new().background_pixel(0)),
+                None => (self.root_depth, self.root_visual, CreateWindowAux::new().background_pixmap(x11rb::NONE)),
             };
             let aux = aux.override_redirect(1).event_mask(EventMask::NO_EVENT);
             self.conn.create_window(depth, id, self.root, m.x as i16, m.y as i16, m.width as u16, m.height as u16, 0, WindowClass::INPUT_OUTPUT, visual, &aux)?;
@@ -145,6 +150,9 @@ impl Backend for Layer {
             let w = &self.windows[i];
             (w.id, w.gc, if self.argb.is_some() { 32 } else { self.root_depth })
         };
+        // Shaped first: what's drawn outside the shape isn't kept, and
+        // what the shape newly shows is cleared to the background.
+        self.shape(i, px)?;
         let d = dirty.meet(px.all());
         if !d.empty() {
             let (dw, dh) = ((d.r - d.l) as usize, (d.b - d.t) as usize);
@@ -154,12 +162,22 @@ impl Backend for Layer {
                 self.bytes.clear();
                 for y in y0..y0 + n {
                     let at = ((d.t as usize + y) * px.width + d.l as usize) * 4;
-                    self.bytes.extend_from_slice(&px.data[at..at + dw * 4]);
+                    let row = &px.data[at..at + dw * 4];
+                    if self.argb.is_some() {
+                        self.bytes.extend_from_slice(row);
+                    } else {
+                        // Nothing to blend with: each shown pixel in its
+                        // full color (the pixels are premultiplied).
+                        for p in row.chunks_exact(4) {
+                            let a = u16::from(p[3].max(1));
+                            let c = |v: u8| (u16::from(v) * 255 / a).min(255) as u8;
+                            self.bytes.extend_from_slice(&[c(p[0]), c(p[1]), c(p[2]), 255]);
+                        }
+                    }
                 }
                 self.conn.put_image(ImageFormat::Z_PIXMAP, id, gc, dw as u16, n as u16, d.l as i16, (d.t as usize + y0) as i16, 0, depth, &self.bytes)?;
             }
         }
-        self.shape(i, px)?;
         // Above whatever opened since.
         self.conn.configure_window(id, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE))?;
         self.conn.flush()?;
