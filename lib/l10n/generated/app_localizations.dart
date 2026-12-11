@@ -7390,6 +7390,114 @@ abstract class AppLocalizations {
   /// **'Chat'**
   String get sessionChat;
 
+  /// No description provided for @sessionDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get sessionDraw;
+
+  /// No description provided for @sessionDrawStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Drawing'**
+  String get sessionDrawStop;
+
+  /// No description provided for @drawHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing. Your clicks don\'t reach the computer.'**
+  String get drawHint;
+
+  /// No description provided for @drawHintTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing. Your taps don\'t reach the computer.'**
+  String get drawHintTouch;
+
+  /// No description provided for @drawHintEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc to stop'**
+  String get drawHintEsc;
+
+  /// No description provided for @drawLaser.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser'**
+  String get drawLaser;
+
+  /// No description provided for @drawPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get drawPen;
+
+  /// No description provided for @drawHighlighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighter'**
+  String get drawHighlighter;
+
+  /// No description provided for @drawArrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrow'**
+  String get drawArrow;
+
+  /// No description provided for @drawBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Box'**
+  String get drawBox;
+
+  /// No description provided for @drawColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Color'**
+  String get drawColor;
+
+  /// No description provided for @drawColorPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a Color'**
+  String get drawColorPick;
+
+  /// No description provided for @drawUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get drawUndo;
+
+  /// No description provided for @drawClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get drawClear;
+
+  /// No description provided for @drawKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get drawKeep;
+
+  /// No description provided for @drawKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawings stay until you turn Keep off.'**
+  String get drawKeepHint;
+
+  /// No description provided for @drawIsDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is drawing'**
+  String drawIsDrawing(String name);
+
+  /// No description provided for @drawPageOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can draw on this page. It shows here only, not over other windows: a browser limit.'**
+  String drawPageOnly(String name);
+
   /// No description provided for @sessionChatWith.
   ///
   /// In en, this message translates to:
@@ -18096,13 +18204,13 @@ abstract class AppLocalizations {
   /// No description provided for @getHelpPointTitle.
   ///
   /// In en, this message translates to:
-  /// **'Let {by} Point'**
+  /// **'Let {by} Point and Draw'**
   String getHelpPointTitle(String by);
 
   /// No description provided for @getHelpPointBody.
   ///
   /// In en, this message translates to:
-  /// **'{by} can circle things on your screen to show you where to tap. Nothing is tapped for you.'**
+  /// **'{by} can circle things and draw on your screen to show you where to tap. Android asks once. Nothing is tapped for you.'**
   String getHelpPointBody(String by);
 
   /// No description provided for @getHelpPointOpen.

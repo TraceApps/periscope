@@ -1231,6 +1231,36 @@
   {
    "meaning": "Lock on Disconnect (the computer locks when the viewer leaves)",
    "glyph": "lock-key"
+  },
+  {
+   "meaning": "Draw on the computer's screen (the mode, in the session bar)",
+   "glyph": "scribble",
+   "fill": true
+  },
+  {
+   "meaning": "Draw: Laser (a pointer with a fading trail)",
+   "glyph": "crosshair-simple"
+  },
+  {
+   "meaning": "Draw: Pen",
+   "glyph": "pen"
+  },
+  {
+   "meaning": "Draw: Highlighter",
+   "glyph": "highlighter"
+  },
+  {
+   "meaning": "Draw: Arrow",
+   "glyph": "arrow-line-up-right"
+  },
+  {
+   "meaning": "Draw: Box",
+   "glyph": "bounding-box"
+  },
+  {
+   "meaning": "Draw: Keep (drawings stay until it's off)",
+   "glyph": "push-pin-simple",
+   "fill": true
   }
  ]
 }

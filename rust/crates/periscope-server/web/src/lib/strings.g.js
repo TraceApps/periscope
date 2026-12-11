@@ -651,6 +651,8 @@ export const STRINGS = {
   "deviceWatchBody": "A message goes out if it stays offline for a while, and when it's back.",
   "deviceWatchBodyAdmin": "A message goes out if it stays offline for a while, and when it's back (Server > Notifications).",
   "deviceWatchOff": "No message if it goes offline.",
+  "drawIsDrawing": "{name} is drawing",
+  "drawPageOnly": "{name} can draw on this page. It shows here only, not over other windows: a browser limit.",
   "editorAdd": "Add",
   "editorAddTitle": "Add Host",
   "editorAddress": "Address",
