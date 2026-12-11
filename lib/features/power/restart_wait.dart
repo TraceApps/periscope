@@ -20,7 +20,11 @@ enum RestartStep { done, now, todo }
 
 /// Each step for the server's [phase].
 List<RestartStep> restartSteps(String? phase) => switch (phase) {
-  'back' => const <RestartStep>[RestartStep.done, RestartStep.done, RestartStep.now],
+  'back' => const <RestartStep>[
+    RestartStep.done,
+    RestartStep.done,
+    RestartStep.now,
+  ],
   'starting' || 'late' => const <RestartStep>[
     RestartStep.done,
     RestartStep.now,
@@ -53,7 +57,9 @@ List<String> agentPowerTiles({
   bool safeMode = false,
 }) {
   if (!online) return const <String>[];
-  if (!power) return runsAs == 'service' ? const <String>['restart'] : const <String>[];
+  if (!power) {
+    return runsAs == 'service' ? const <String>['restart'] : const <String>[];
+  }
   if (safeMode) return const <String>['sleep', 'restart_normally', 'shutdown'];
   return safeBoot
       ? const <String>['sleep', 'restart', 'restart_safe', 'shutdown']
@@ -361,6 +367,9 @@ class SafeModeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final l = context.l10n;
+    // A phone's bar has room for the icon only (the tip says the rest), as
+    // the browser viewer's.
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     return Tooltip(
       message: l.safeModeTip(host),
       child: Material(
@@ -370,21 +379,30 @@ class SafeModeChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+            padding: narrow
+                ? const EdgeInsets.all(5)
+                : const EdgeInsets.fromLTRB(8, 4, 10, 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(PsIcons.toolbox, size: 14, color: c.accent),
-                const SizedBox(width: 6),
-                Text(
-                  l.safeModeChip,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 16 / 12,
-                    fontWeight: FontWeight.w600,
-                    color: c.accent,
-                  ),
+                Icon(
+                  PsIcons.toolbox,
+                  size: 14,
+                  color: c.accent,
+                  semanticLabel: narrow ? l.safeModeChip : null,
                 ),
+                if (!narrow) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Text(
+                    l.safeModeChip,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 16 / 12,
+                      fontWeight: FontWeight.w600,
+                      color: c.accent,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
