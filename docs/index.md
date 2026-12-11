@@ -16,7 +16,7 @@ foldables and tablets as much as phones.
 
 It also comes with its own remote access platform, for computers behind
 someone else's router or when you want more than a protocol gives you:
-**[Periscope Agent](agent.md)** on the computer (Linux and Windows; macOS next),
+**[Periscope Agent](agent.md)** on the computer (Linux and Windows),
 **[Periscope Server](server.md)** on a machine of yours in Docker, and any
 **[browser](browser.md)** as the viewer.
 
@@ -31,8 +31,11 @@ someone else's router or when you want more than a protocol gives you:
 - :material-monitor-dashboard: **[Periscope Agent](agent.md)**: fast, sharp remote access to your own computers.
 - :material-server: **[Periscope Server](server.md)**: your own hub: people, computers, install links, a relay.
 - :material-web: **[In a Browser](browser.md)**: any computer with the agent, from any browser.
+- :material-gesture-tap: **[Touch, keyboard and mouse](input.md)**: trackpad mode, the key bar, hardware keyboards and system keys.
 - :material-folder-sync: **[Files](files.md)**: two panes, drag and drop, copy and paste.
 - :material-power: **[Wake-on-LAN](wake.md)**: wake machines that are asleep.
+- :material-shield-lock: **[Security and backups](security.md)**: what's kept where, the app lock, sync and backups.
+- :material-update: **[Updates](updates.md)**: how the app keeps itself current.
 - :material-lifebuoy: **[Troubleshooting](troubleshooting.md)**: what to try, and how to send a log.
 
 </div>
@@ -45,6 +48,11 @@ someone else's router or when you want more than a protocol gives you:
   clipboard that carries pictures and files, in the app or a browser.
 - **All three protocols in one Computers list**, with live previews of each
   desktop, favorites, tags, and the operating system's logo on every card.
+- **Help someone with nothing installed**: [Help Someone](server.md#help-someone)
+  gives a link and a code; they share their screen from a browser, an Android
+  phone or Periscope Help for Windows, and nothing stays behind.
+- **The web console is a full client**: computers, remote desktops, terminals
+  and files from any browser, and it installs as an app.
 - **Sessions stay open** in tabs while you switch between them or leave the
   app.
 - **Made for touch**: a trackpad mode for precise clicking on a small screen,
