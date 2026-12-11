@@ -101,7 +101,7 @@ the top of the Computers screen and choose **Connect to** it.
 ## Links
 
 Periscope opens `ssh://`, `vnc://` and `rdp://` links, such as
-`ssh://sam@192.0.2.4` or Microsoft's `rdp://full%20address=s:desk:3389`
+`ssh://jay@192.0.2.10` or Microsoft's `rdp://full%20address=s:desk:3389`
 form. A link to a machine you've saved connects to it; any other link opens
 in Quick Connect so you can check it first. On Android, links open
 Periscope directly. On Linux, it offers itself for them once installed (set
@@ -115,10 +115,11 @@ looks for SSH, RDP and VNC servers:
 
 - **This Network** scans the network you're on.
 - **Tailscale** lists your Tailscale devices, from the Tailscale client on a
-  computer, or through a Tailscale API access token on a phone.
+  computer, or through a Tailscale **API Access Token** on a phone (Tailscale's
+  access tokens last at most 90 days; **Forget Token** clears it).
 
 Tap **Add** next to one to start a host from it. One you've saved already
-says so ("Saved as Office Desktop"), with its system's mark where Periscope
+says so ("Saved as Desk"), with its system's mark where Periscope
 knows what it runs, and offers **Connect** instead.
 
 ## Import from other apps
@@ -144,8 +145,21 @@ Periscope reads:
   and key included. A config picked on a phone comes without its keys, which stay on
   the computer.
 
+- **Periscope host lists**, the JSON file the app's or the web console's
+  **Export Hosts** saves.
+
+**Settings > Backup and Import > Import Hosts** picks the files (on Linux,
+**Import from Remmina** there brings in every connection saved in Remmina).
 Import shows what it found before adding anything, and skips hosts you
-already have.
+already have. Passwords come along only from aRDP and bVNC exports (into
+this device's keychain); Remmina keeps its own locked to the machine that
+made them, so those hosts ask when you connect. A host that goes through a
+[Remote Desktop Gateway](rdp.md#remote-desktop-gateway) keeps it.
+
+**Export Hosts** (in the same place, and in the web console) saves your
+hosts as a Periscope host list, to bring into the web console or another
+device. It has no passwords, keys, jump hosts or tunnels; to keep
+everything, use [Save a Backup File](security.md#backup-and-restore).
 
 ## The Computers list
 
@@ -163,8 +177,8 @@ desktop that isn't known to be Windows is pinged first and its port tried
 only when the ping goes unanswered: KDE's RDP server, among others, starts
 a screen-sharing session for anything that connects, so a status check
 would fill that desktop's tray with sessions nobody opened. Hosts are
-checked that way when the list opens (the app: **Settings > Check Hosts
-Automatically**, on unless turned off; pull down or **Recheck All Hosts**
+checked that way when the list opens (the app: **Settings > Connections >
+Check Hosts Automatically**, on unless turned off; pull down or **Recheck All Hosts**
 asks again, at the end of the filters, or under **More** on a phone, in
 the app and the web console). Each minute while the list is showing, and when you come back
 to it, they're checked again more gently: a ping where ping works, and the
@@ -190,9 +204,11 @@ on.
 - **Add** offers **Add Computer** (installing Periscope, signed in to a
   server), **Add Host** (SSH, SFTP, RDP or VNC), **Import Hosts** and **Find on This
   Network**. **Help Someone** sits beside it when you're signed in.
-- **Select** in a server computer's menu picks it; pick more with a tap
-  (**Select All** takes every one shown), and a bar acts on them together: **Wake**, **Move**, **Add Tag**, **Remove
-  Tag**, **Update Agent** (admins) and **Remove**, as on the web.
+- **Select** in a host's or a server computer's menu picks it; pick more
+  with a tap (**Select All** takes every one shown), and a bar acts on them
+  together: **Wake** (computers), **Move**, **Add Tag**, **Remove Tag**,
+  **Update Agent** (computers, for admins), and **Remove** for computers or
+  **Delete** for hosts (pick only one kind to remove them), as on the web.
 - A group's **Rename** renames it for your hosts and computers in it alike.
 - Tap a server's computer to connect; asleep, it's woken first (if you
   manage it); off, its page opens. Its menu has **Share**, **Update Agent**
@@ -221,8 +237,9 @@ on.
   and model: ASUS, Ubiquiti, MikroTik, pfSense, OPNsense, Synology, QNAP,
   Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and
   others.
-- **Favorites** stay at the top. Sort by recent use, name, status or when
-  added; ties go by name, the same rule as the web console's.
+- **Favorites** stay at the top. **Sort** by **Recently Used**, **Name**,
+  **Online First** or **Order Added**; ties go by name, the same rule as
+  the web console's.
 - On a phone, Status and Tags are menus and Sort and View share one;
   **Clear Filters** shows whenever a filter is on. With eight tags or fewer,
   each is a chip under the filters. **Wake** at the top shows only when
@@ -232,11 +249,21 @@ on.
   computer, ready to copy, waiting for it to check in, then **Connect**.
 - **Connected** shows on a card while a session to it is open, and its menu
   then offers **Go to Session** and **Disconnect**.
-- **A card's menu** (the ⋮ button, or right-click on a computer) has
-  everything else: Wake-on-LAN, Browse Files, port forwards, duplicate
-  (a copy that isn't a favorite, said as "Duplicated as …" with **Edit**), favorite, delete, and **Add to
-  Home Screen** on Android. Long-press a card
-  to edit it.
+- **A card's menu** (the ⋮ button, a right-click, or a long press) has
+  everything else: **Connect**, **Wake** (or **Set Up Wake-on-LAN**),
+  **Files**, **Power**, **Port Forwards** (SSH), **Favorite**, **Move to
+  Group**, **Select**, **Edit**, **Duplicate** (a copy that isn't a
+  favorite, said as "Duplicated as …" with **Edit**), **Share** (signed in
+  to a server), **Add to Home Screen** on Android, and **Delete**.
+- **Shared with you:** a host someone shared through the server shows
+  "Shared by Alex"; you connect with your own password, and **Save a Copy**
+  in its menu makes it one of your own hosts on this device. Sharing hosts
+  and whole groups is in
+  [Hosts and the web terminal](server.md#hosts-and-the-web-terminal).
+- **The same machine twice:** when a saved host is the same machine as one
+  of the server's computers (by address, MAC address or name), the host's
+  menu offers **Connect Through** the server (while that computer is on,
+  from anywhere), and the computer's offers **Also Saved on This Device**.
 
 On Android, the app icon's shortcuts list your recent hosts, and a Quick
 Settings tile wakes a machine.
@@ -247,7 +274,7 @@ Each connection opens in a tab, so you can have several machines open and
 switch between them. On a computer or an unfolded foldable, the sidebar's
 top button (or Ctrl+B) opens it out to list your open sessions under
 **Sessions**, one click from anywhere, and your favorite hosts, one click
-to connect. Sessions stay connected while you use other apps; a
+to connect. Sessions stay connected while you use other apps; on Android a
 notification shows what's open, with **Disconnect All**. If a connection
 drops, Periscope reconnects on its own (**Settings > Connections >
 Reconnect Automatically**).
