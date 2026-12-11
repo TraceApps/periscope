@@ -515,6 +515,24 @@ the system as that person would, and the system may say no (someone else is
 signed in, or it would ask for a password), which Periscope then says. See
 [Sleep, restart and shut down](wake.md#sleep-restart-and-shut-down).
 
+Each time it connects, the agent tells the server which start of the
+computer it's on (Linux's boot id, or Windows' count of starts), and whether
+Windows started in Safe Mode. That's how a session waiting through **Restart**
+knows the computer is back from a new start, and how it shows **Safe Mode**
+([Restart and Reconnect](wake.md#restart-and-reconnect)).
+
+**Restart in Safe Mode** (Windows, the agent installed as the service): the
+agent lists its service for Safe Mode with Networking
+(`HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Network\PeriscopeAgent`),
+sets the next start to it (`bcdedit /set {current} safeboot network`) and
+restarts with Windows' ten-second notice ("Periscope is restarting this
+computer in Safe Mode now."). If the restart can't be started, both are
+undone. Whenever the service or its worker starts in Safe Mode, the first
+thing it does is `bcdedit /deletevalue {current} safeboot`, so the start after
+is normal whatever happens next; **Restart Normally** clears it again before
+restarting, in case that failed. `uninstall-service` removes the Safe Mode
+listing.
+
 ## In a browser
 
 No app needed: open your server's web page, find the computer in

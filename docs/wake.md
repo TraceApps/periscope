@@ -149,6 +149,53 @@ falls back to a saved SSH host at the computer's own address on its network
 (the one Wake uses), as below, when you have one. Never one at the server's
 address: that is the server's machine.
 
+### Restart and Reconnect
+
+**Restart** on one of your server's computers keeps you connected. A session
+to it (in the app, the browser viewer or the web console) stays open on a
+**Restarting Desk** page instead of closing: a turning ring, how long it's
+been, and three steps, **Shutting down**, **Starting up** and **Connecting
+again**, with **Stop Waiting** to leave it. Once the computer is back, the
+session connects again by itself, to the sign-in screen if nobody has signed
+in yet (the agent installed as the service is there before anyone signs in).
+This is for every session that was on the computer, not only the one that
+asked: a session that drops because the computer is restarting (from
+another device, or from its card) shows the same page. In a session, the
+Restart tile says **You stay connected.** and the panel says that Sleep and
+Shut Down close open sessions first, while after a restart they come back by
+themselves.
+
+Periscope knows a new start from the old one still going down: the agent
+tells the server which start of the computer it is on, so a computer that
+reconnects for a moment as it shuts down isn't taken for one that's back.
+It waits up to 5 minutes. After that the session says **Desk hasn't come
+back after 5 minutes.** with **Reconnect**. On its card and page in the app
+and the web console the same restart shows as it goes ("Restarting:
+Starting up", the steps and the time on its page), then **Desk is back.**
+with **Connect**. An agent from before this restarts the computer as before
+and is waited for the same way, by it going offline and coming back.
+
+### Restart in Safe Mode
+
+A Windows computer with Periscope Agent installed as the service (the
+default on Windows) also has **Restart in Safe Mode** in Power, in the app,
+the web console and the browser viewer. Windows starts in Safe Mode with
+Networking, only what it needs, which is how you fix a driver or a program
+that stops it starting normally. It's once: the next restart is normal again,
+and the agent clears the setting the moment it starts in Safe Mode, before
+anything else, so a computer can't get stuck restarting into Safe Mode. Before
+it goes, Periscope asks, and says what to expect: **sign in with your
+password** (a PIN doesn't work in Safe Mode), and **Wi-Fi may not work**, so a
+wired connection is safest.
+
+You come back to it as after any restart, at Windows' sign-in screen. While
+it's in Safe Mode a **Safe Mode** chip shows in the session's bar and on its
+card and page, and Power offers **Restart Normally** in place of Restart.
+Restart in Safe Mode is recorded in Activity ("Jay restarted Desk in Safe
+Mode"). It isn't offered for the agent installed for one person (Windows
+doesn't start it in Safe Mode), on Linux (which has no Safe Mode) or on a
+Mac. See [Troubleshooting](troubleshooting.md#restart-and-safe-mode).
+
 **A saved host** signs in over SSH: the host itself when it's an SSH host, otherwise a
 saved SSH host for the same machine (at the same address, and not one
 whose key says it's another machine behind the same router). With neither, the panel offers **Add

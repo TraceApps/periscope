@@ -250,4 +250,6 @@ top button (or Ctrl+B) opens it out to list your open sessions under
 to connect. Sessions stay connected while you use other apps; a
 notification shows what's open, with **Disconnect All**. If a connection
 drops, Periscope reconnects on its own (**Settings > Connections >
-Reconnect Automatically**).
+Reconnect Automatically**). After **Power > Restart** on one of your
+server's computers, the session waits for it instead, and connects again
+once it's back ([Restart and Reconnect](wake.md#restart-and-reconnect)).

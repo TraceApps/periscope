@@ -636,7 +636,12 @@ second while an update or a driver install runs); if a refresh fails, it
 says so above what it last showed, with **Try Again**. **Power** (for
 whoever manages the computer) puts it to sleep, restarts it or shuts it
 down through its agent, as its card's menu does: see
-[Sleep, restart and shut down](wake.md#sleep-restart-and-shut-down).
+[Sleep, restart and shut down](wake.md#sleep-restart-and-shut-down). While it
+restarts, the page shows the steps and the time, then **Desk is back.** with
+**Connect** (its card says "Restarting: Starting up" meanwhile, and the
+computers list says when it's back). A computer in Windows' Safe Mode has a
+**Safe Mode** chip by its status; see
+[Restart in Safe Mode](wake.md#restart-in-safe-mode).
 
 ### Agent builds
 

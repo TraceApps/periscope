@@ -372,6 +372,34 @@ card settings in [Wake-on-LAN](wake.md). From outside its network, a
 [Wake-on-LAN](wake.md#mac-addresses); **Set Up Wake-on-LAN** lets you enter
 it.
 
+## Restart and Safe Mode
+
+**The session waited 5 minutes, then said the computer hasn't come back.**
+Periscope waits that long for a new start. A computer that takes longer
+(installing updates as it restarts, checking a disk), or that stops before
+Windows or its system loads (a BitLocker recovery screen, a boot menu, a
+firmware prompt), needs someone at it, or **Reconnect** once it's up. The
+computer's card and page say when it's back. A Linux computer comes back to
+the sign-in screen only with the agent installed as the system service;
+installed for one person, it comes back once that person signs in.
+
+**Restart in Safe Mode isn't in Power.** It's only for a Windows computer
+with Periscope Agent installed as the service, which Windows starts in Safe
+Mode. Installed for one person, **Upgrade to Full Access** on its page makes
+it the service. Linux and Macs have no Safe Mode.
+
+**I can't sign in to Windows in Safe Mode.** Safe Mode doesn't take a PIN,
+fingerprint or face: sign in with the account's password (for a Microsoft
+account, its Microsoft password).
+
+**The computer didn't come back from Safe Mode.** Safe Mode with Networking
+often has no Wi-Fi (many Wi-Fi drivers don't load), so a computer on Wi-Fi
+may not reach the server until it restarts normally; a wired connection is
+safest. Its next start is normal again by itself: restarting it at the
+computer (or switching it off and on) brings it back to normal Windows, and
+to Periscope. Some graphics drivers aren't loaded in Safe Mode either, so the
+picture comes from Windows' basic display at a fixed size.
+
 ## Files
 
 **"This host doesn't offer file access."** The machine needs SSH (and its
