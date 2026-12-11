@@ -44,3 +44,10 @@ export function tileAction(tile) {
 export function restartWaiting(r) {
   return r?.phase === 'shutting_down' || r?.phase === 'starting';
 }
+
+/** Where a watched restart has got to, from the computer's listing: the
+ *  server's [restart] phase, or once the server has let it go (restart
+ *  null), back if the computer is [online] and late if not. */
+export function restartPhaseNow(restart, online) {
+  return restart == null ? (online ? 'back' : 'late') : restart.phase;
+}

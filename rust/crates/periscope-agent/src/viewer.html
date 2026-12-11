@@ -773,15 +773,21 @@
   #drawHint { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%); z-index: 2;
     max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
     background: rgb(29 32 37 / 0.84); color: var(--text); font: 600 12px/16px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    pointer-events: none; transition: opacity var(--quick) var(--ease); }
+    pointer-events: none; opacity: 1; translate: 0 0;
+    transition: opacity var(--quick) var(--ease), translate var(--quick) var(--ease), display var(--quick) allow-discrete; }
   #drawHint span { color: var(--text-3); }
-  #drawHint.under { opacity: 0; }
+  /* Out of the way of a notice there (the app's the same). */
+  #drawHint.under { opacity: 0; transition-timing-function: var(--exit); }
   #drawBar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 2px; padding: 5px;
     border-radius: 14px; border: 1px solid var(--border-strong); background: rgb(29 32 37 / 0.9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); touch-action: none; opacity: 1;
-    transition: opacity 180ms var(--ease), translate 180ms var(--ease), display 180ms allow-discrete; translate: 0 0; }
-  @starting-style { #drawBar { opacity: 0; translate: 0 8px; } #drawHint { opacity: 0; } }
-  #drawBar .icon { width: 34px; height: 34px; border-radius: 8px; color: var(--text-2); }
+    transition: opacity var(--quick) var(--ease), translate var(--quick) var(--ease), display var(--quick) allow-discrete; translate: 0 0; }
+  /* In and out as the app's: the bar up from a quarter of its height below,
+     the hint down from a quarter above, fading, over --quick (--ease in,
+     --exit out). */
+  @starting-style { #drawBar { opacity: 0; translate: 0 25%; } #drawHint { opacity: 0; translate: 0 -25%; } }
+  /* Full strength, as the session bar's icons (and the app's). */
+  #drawBar .icon { width: 34px; height: 34px; border-radius: 8px; color: var(--text); }
   #drawBar .icon:hover { background: var(--high); color: var(--text); }
   #drawBar .icon svg { width: 20px; height: 20px; }
   #drawBar .icon[aria-pressed="true"] { background: var(--accent-muted); color: var(--accent); }
@@ -798,7 +804,9 @@
   }
   /* A phone's bar: Draw is in More, and Stop Drawing takes the bar while
      drawing, as the app's. */
-  @media (max-width: 519.98px) { #bar #drawBtn:not(.on) { display: none; } }
+  @media (max-width: 519.98px) {
+    #bar #drawBtn:not(.on), body.drawing #bar #viewOnlyBtn, body.drawing #bar #chatBtn { display: none; }
+  }
   #drawColors { position: fixed; z-index: 4; padding: 10px 10px 8px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--raised);
     box-shadow: var(--shadow-md); }
   #drawColors h3 { margin: 0 2px 8px; font: 600 12px/16px var(--font); color: var(--text-2); }
@@ -810,6 +818,8 @@
   #drawColors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (pointer: coarse) { #drawColors button { width: var(--min-tap); height: var(--min-tap); } #drawColors button i { width: 26px; height: 26px; } }
   #drawBar[hidden], #drawHint[hidden], #drawColors[hidden], body.stated #drawBar, body.stated #drawHint, body.stated #drawColors { display: none; }
+  #drawBar[hidden] { opacity: 0; translate: 0 25%; transition-timing-function: var(--exit); }
+  #drawHint[hidden] { opacity: 0; translate: 0 -25%; transition-timing-function: var(--exit); }
   @media (prefers-reduced-motion: reduce) { #drawBar, #drawHint { transition: none; } }
   :root[data-calm] #drawBar, :root[data-calm] #drawHint { transition: none; }
 </style>
@@ -3467,7 +3477,9 @@ function phoneRows() {
     ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture', act: togglePip }] : []),
     // Draw (wireDraw), while it's off: on, Stop Drawing is on the bar.
     ...(shown(document.getElementById('drawBtn')) && !document.body.classList.contains('drawing') ? [{ label: 'Draw', icon: 'scribble', act: () => document.getElementById('drawBtn').click() }] : []),
-    ...(shown(chat) && (viewOnly || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
+    // Chat when the bar's one button for the moment isn't it: only
+    // watching, drawing (Stop Drawing has it), or nothing new.
+    ...(shown(chat) && (viewOnly || document.body.classList.contains('drawing') || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
   ];
   // A phone's own buttons, being helped (the rest are in More below).
   const phone = phoneKeys() ? PHONE_KEYS.map(([word, label, icon]) => ({ label, icon, act: () => document.getElementById(`phone-${word}`).click() })) : [];
@@ -3733,12 +3745,24 @@ function tileAction(tile) {
 function restartWaiting(r) {
   return r?.phase === 'shutting_down' || r?.phase === 'starting';
 }
+function restartPhaseNow(restart, online) {
+  return restart == null ? (online ? 'back' : 'late') : restart.phase;
+}
 // </restart-logic>
 
 // Each wait for a restart, so one given up on (Stop Waiting) stops.
 let restartRound = 0;
 const restartEl = document.getElementById('restarting');
 const restartShown = () => !restartEl.hidden;
+// A definite end on a try once it's back (turned away, In Use, nobody
+// answered, no screen, refused for good): the wait is over, so that end's
+// own page shows rather than this one trying on over it. A try that only
+// didn't get in yet keeps waiting, as the app's sessionEndFinal.
+function endRestartWait() {
+  if (!restartShown()) return;
+  restartRound++;
+  restartEl.hidden = true;
+}
 // The computer as the server lists it, or null.
 const deviceNow = () => fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
 // Started in Safe Mode: the chip in the bar, which opens Power.
@@ -3781,6 +3805,8 @@ async function waitForRestart(first) {
   let readAt = Date.now();
   let read = 0;
   let tried = 0;
+  // Safe Mode as the server last said it (the app's RestartWatch.safeMode).
+  let safeNow = false;
   const draw = () => {
     document.getElementById('restartTitle').textContent = r?.safe ? `Restarting ${COMPUTER} in Safe Mode` : `Restarting ${COMPUTER}`;
     document.getElementById('restartClock').textContent = restartClock(restartElapsed(r?.elapsed ?? 0, readAt, Date.now()));
@@ -3805,16 +3831,25 @@ async function waitForRestart(first) {
         ]);
         if (gone()) { try { next.pc.close(); } catch {} return; }
         restartEl.hidden = true;
-        // In Safe Mode or out of it as asked, until the server says.
-        showSafeMode(r?.safe === true);
+        // In Safe Mode or out of it as the server last said, and asked
+        // again once it's showing (the app's the same).
+        showSafeMode(safeNow);
         await takeOver(next);
         const d = await deviceNow();
-        showSafeMode(d?.safe_mode === true);
+        if (d) showSafeMode(d.safe_mode === true);
         return;
-      } catch {
-        // Its agent may still be starting: again in a moment.
+      } catch (e) {
         if (pendingPc && pendingPc !== conn?.pc) { try { pendingPc.close(); } catch {} pendingPc = null; }
         if (gone()) return;
+        // Refused for good (signed out, not theirs, the link gone): over.
+        if (e?.final) {
+          endRestartWait();
+          say('');
+          if (e.gone) linkGone(e.message);
+          else showEnded(e.message, 'Disconnected', 'Reconnect');
+          return;
+        }
+        // Its agent may still be starting: again in a moment.
       }
     }
     await new Promise(ok => setTimeout(ok, 1000));
@@ -3825,7 +3860,8 @@ async function waitForRestart(first) {
       if (gone()) return;
       // Forgotten by the server (long after): back if it's online.
       if (d) {
-        r = d.restart ?? { ...r, phase: d.online ? 'back' : 'late' };
+        safeNow = d.safe_mode === true;
+        r = d.restart ?? { ...r, phase: restartPhaseNow(null, d.online) };
         readAt = Date.now();
       }
     }
@@ -4990,9 +5026,18 @@ function wireDraw() {
   }, true);
 
   // The hint under the toolbar, out of the way of a notice there.
-  hint.innerHTML = '';
-  hint.append(touchScreen ? "Drawing. Your taps don't reach the computer." : "Drawing. Your clicks don't reach the computer.");
-  if (!touchScreen) hint.append(' ', Object.assign(document.createElement('span'), { textContent: 'Esc to stop' }));
+  // Its words follow the pointer last pressed on the picture (a touch
+  // screen's to start with): a finger taps, a mouse clicks with Esc to
+  // stop; a pen leaves them be. The app's the same.
+  let hintTouch = null;
+  function hintWords(touchy) {
+    if (touchy === hintTouch) return;
+    hintTouch = touchy;
+    hint.innerHTML = '';
+    hint.append(touchy ? "Drawing. Your taps don't reach the computer." : "Drawing. Your clicks don't reach the computer.");
+    if (!touchy) hint.append(' ', Object.assign(document.createElement('span'), { textContent: 'Esc to stop' }));
+  }
+  hintWords(touchScreen);
   new MutationObserver(() => hint.classList.toggle('under', !noticeEl.hidden)).observe(noticeEl, { attributes: true, attributeFilter: ['hidden'] });
 
   // At the bottom of the picture: 44 px above its lower edge (where it's
@@ -5129,6 +5174,7 @@ function wireDraw() {
   const two = () => { const [a, b] = [...fingers.values()]; return { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
   function down(e) {
     e.preventDefault();
+    if (e.pointerType === 'touch' || e.pointerType === 'mouse') hintWords(e.pointerType === 'touch');
     closePop();
     if (!bar.hidden) closeBar();
     if (e.pointerType === 'touch') {
@@ -5184,7 +5230,8 @@ function wireDraw() {
   // D turns it on and off while keys stay here (watching only); Esc leaves.
   const swallowed = new Set();
   addEventListener('keydown', e => {
-    if (!offered || e.ctrlKey || e.altKey || e.metaKey || cardUp()) return;
+    // With any modifier held, neither D nor Esc is Draw's (the app's the same).
+    if (!offered || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || cardUp()) return;
     const t = e.target instanceof Element ? e.target : null;
     if (t && t.closest('input, textarea, select, [contenteditable], #chatPanel, #files, #auth')) return;
     if (e.key === 'Escape' && on) {
@@ -5195,7 +5242,7 @@ function wireDraw() {
       if (!pop.hidden) { closePop(); swatchBtn.focus({ preventScroll: true }); } else setOn(false);
       return;
     }
-    if (e.code === 'KeyD' && !e.shiftKey && (viewOnly || limits.has('control'))) {
+    if (e.code === 'KeyD' && (viewOnly || limits.has('control'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
       swallowed.add(e.code);
@@ -6463,6 +6510,7 @@ function inputLabel() {
 // or the person backed out: over, not tried again some other way (through
 // the server, which would only ask again), and said with Try Again.
 function joinEnded(c, why, title = "Couldn't Connect", button = 'Try Again') {
+  endRestartWait();
   leaving = true;
   failEarly = null;
   clearTimeout(connectDeadline);
@@ -6918,6 +6966,7 @@ async function open(ready, bridge = useBridge) {
       // screen share refused there): over, and said as the app says it,
       // rather than tried again and again.
       else if ((line === 'e screen' || line.startsWith('e screen ')) && (conn === c || pendingPc === pc)) {
+        endRestartWait();
         leaving = true;
         clearTimeout(connectDeadline);
         if (pendingPc === pc) pendingPc = null;
@@ -7488,7 +7537,7 @@ const signedIn = !!CONFIG.offer?.startsWith('/api/devices/');
 let mayPower = false;
 if (signedIn && CONFIG.device && !GUEST) {
   fetch(`/api/devices/${CONFIG.device}`, { credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null))
-    .then(d => { mayPower = !!(d?.manage && !d.temporary); showSafeMode(d?.safe_mode === true && d.online); }).catch(() => {});
+    .then(d => { mayPower = !!(d?.manage && !d.temporary); showSafeMode(d?.safe_mode === true); }).catch(() => {});
 }
 const stateParts = id => document.getElementById(id);
 let stateSlow = null;

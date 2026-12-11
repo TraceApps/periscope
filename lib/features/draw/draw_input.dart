@@ -7,20 +7,22 @@ import 'package:flutter/services.dart';
 import 'draw_session.dart';
 
 /// What a key does to Draw.
-enum DrawKey { none, toggle, leave }
+enum DrawKey { none, toggle, leave, closePicker }
 
 /// D toggles Draw where keys don't reach the computer ([keysToComputer]
-/// false: only watching); Esc leaves it. With Ctrl, Alt, Meta or Shift
-/// held, neither.
+/// false: only watching); Esc closes the color picker while it's open
+/// ([picking]), else leaves Draw. With Ctrl, Alt, Meta or Shift held,
+/// neither. The browser viewer's keys do the same.
 DrawKey drawKeyFor(
   LogicalKeyboardKey key, {
   required bool on,
   required bool offered,
   required bool keysToComputer,
   required bool modifiers,
+  bool picking = false,
 }) {
   if (modifiers) return DrawKey.none;
-  if (key == LogicalKeyboardKey.escape && on) return DrawKey.leave;
+  if (key == LogicalKeyboardKey.escape && on) return picking ? DrawKey.closePicker : DrawKey.leave;
   if (key == LogicalKeyboardKey.keyD && offered && !keysToComputer) return DrawKey.toggle;
   return DrawKey.none;
 }

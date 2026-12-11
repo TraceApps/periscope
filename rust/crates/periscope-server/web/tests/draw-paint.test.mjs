@@ -94,3 +94,60 @@ test("the viewer's Draw button is in its bar before Chat, and not hidden for a s
   for (const k of ['sessionDraw', 'sessionDrawStop', 'drawHint', 'drawHintTouch', 'drawHintEsc', 'drawLaser', 'drawPen', 'drawHighlighter', 'drawArrow', 'drawBox',
     'drawColor', 'drawColorPick', 'drawUndo', 'drawClear', 'drawKeep', 'drawKeepHint']) assert.ok(viewerSource.includes(arb[k]), `${k}: ${arb[k]}`);
 });
+
+// dev18 parity round (fixes18c): the viewer's Draw as the app's.
+const appDraw = readFileSync(new URL('../../../../../lib/features/session/session_draw.dart', import.meta.url), 'utf8');
+const appBar = readFileSync(new URL('../../../../../lib/features/session/widgets/draw_bar.dart', import.meta.url), 'utf8');
+const appSession = readFileSync(new URL('../../../../../lib/features/session/remote_session_screen.dart', import.meta.url), 'utf8');
+
+test('a phone: Stop Drawing takes the bar\'s one free button while drawing, Chat goes to More', () => {
+  assert.match(viewerSource, /@media \(max-width: 519\.98px\) \{\n\s+#bar #drawBtn:not\(\.on\), body\.drawing #bar #viewOnlyBtn, body\.drawing #bar #chatBtn \{ display: none; \}/);
+  assert.match(viewerSource, /shown\(chat\) && \(viewOnly \|\| document\.body\.classList\.contains\('drawing'\) \|\| !\(chat\.dataset\.unread/);
+  // The app's: Stop Drawing first in the one slot, Chat in More when it isn't there.
+  assert.ok(appSession.includes('? (_draw.on ? drawBtn : null) ??\n              viewOnlyBtn ??'));
+  assert.ok(appSession.includes('if (chatBtn != null && contextual != chatBtn)'));
+});
+
+test('Keep turned on is said on both, not only in its tip', () => {
+  assert.match(viewerSource, /if \(keep\) notice\('Drawings stay until you turn Keep off\.'\);/);
+  assert.match(appDraw, /onKeepOn: \(\) => _s\._notices\n\s+\.\.hideCurrentSnackBar\(\)\n\s+\.\.showSnackBar\(SnackBar\(content: Text\(context\.l10n\.drawKeepHint\)\)\),/);
+});
+
+test('Esc closes the color picker first, then leaves; D and Esc with any modifier are not Draw\'s', () => {
+  assert.match(viewerSource, /if \(!offered \|\| e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey \|\| e\.shiftKey \|\| cardUp\(\)\) return;/);
+  assert.match(viewerSource, /if \(!pop\.hidden\) \{ closePop\(\); swatchBtn\.focus\(\{ preventScroll: true \}\); \} else setOn\(false\);/);
+  assert.match(appDraw, /case DrawKey\.closePicker:\n\s+_draw\.setPicking\(false\);/);
+});
+
+test('one size and color for the bar\'s icons, as each side\'s session bar; touch-sized colors', () => {
+  assert.match(viewerSource, /#drawBar \.icon \{ width: 34px; height: 34px; border-radius: 8px; color: var\(--text\); \}/);
+  assert.match(viewerSource, /#drawBar \.icon svg \{ width: 20px; height: 20px; \}/);
+  assert.match(viewerSource, /#bar \.icon svg \{ width: 20px; height: 20px; \}/);
+  assert.match(viewerSource, /#drawBar \.icon svg \{ width: 22px; height: 22px; \}/);
+  assert.match(appBar, /static double iconSize\(bool touch\) => touch \? 22 : 20;/);
+  assert.match(appBar, /IconThemeData\(size: DrawBar\.iconSize\(touch\), color: selected \? c\.accent : c\.textPrimary\)/);
+  assert.match(viewerSource, /@media \(pointer: coarse\) \{ #drawColors button \{ width: var\(--min-tap\); height: var\(--min-tap\); \} #drawColors button i \{ width: 26px; height: 26px; \} \}/);
+  assert.match(appBar, /static double swatchFor\(\{required bool touch\}\) => touch \? Tk\.minTap : 34;/);
+  assert.match(appBar, /size: touch \? 26 : 22,/);
+});
+
+test('the same motion: a quarter of its height over --quick, in and out, the hint faded under a notice', () => {
+  assert.match(viewerSource, /@starting-style \{ #drawBar \{ opacity: 0; translate: 0 25%; \} #drawHint \{ opacity: 0; translate: 0 -25%; \} \}/);
+  assert.match(viewerSource, /#drawBar\[hidden\] \{ opacity: 0; translate: 0 25%; transition-timing-function: var\(--exit\); \}/);
+  assert.match(viewerSource, /#drawHint\[hidden\] \{ opacity: 0; translate: 0 -25%; transition-timing-function: var\(--exit\); \}/);
+  const bar = viewerSource.slice(viewerSource.indexOf('  #drawBar { position'), viewerSource.indexOf('@starting-style { #drawBar'));
+  assert.match(bar, /transition: opacity var\(--quick\) var\(--ease\), translate var\(--quick\) var\(--ease\), display var\(--quick\) allow-discrete;/);
+  assert.doesNotMatch(bar, /180ms/);
+  assert.match(viewerSource, /#drawHint\.under \{ opacity: 0;/);
+  assert.match(viewerSource, /@media \(prefers-reduced-motion: reduce\) \{ #drawBar, #drawHint \{ transition: none; \} \}/);
+  assert.match(appDraw, /begin: Offset\(0, fromBelow \? 0\.25 : -0\.25\)/);
+  assert.match(appDraw, /final motion = MediaQuery\.disableAnimationsOf\(context\) \? Duration\.zero : Tk\.quick;/);
+  assert.match(appDraw, /valueListenable: _s\._notices\.current,\n\s+builder: \(context, notice, hint\) => AnimatedOpacity\(/);
+});
+
+test('the hint\'s words follow the pointer pressed on the picture, on both', () => {
+  assert.match(viewerSource, /if \(e\.pointerType === 'touch' \|\| e\.pointerType === 'mouse'\) hintWords\(e\.pointerType === 'touch'\);/);
+  assert.match(viewerSource, /hintWords\(touchScreen\);/);
+  assert.match(appDraw, /if \(e is PointerDownEvent\) _drawPointerKind\(e\.kind\);/);
+  assert.match(appDraw, /DrawHint\(key: const ValueKey<String>\('draw-hint'\), touch: _drawTouchWords\)/);
+});

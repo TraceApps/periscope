@@ -25,8 +25,25 @@ mixin _SessionDraw on State<_RemoteSession> {
     agent.agentDraw(textureId: id, json: json);
   }
 
-  /// A drawing session's words for its touch screens and its keys.
+  /// A touch screen's bar: a finger's size (by platform, as the session
+  /// bar's).
   static bool get _drawTouchScreen => Platform.isAndroid || Platform.isIOS;
+
+  /// The hint's words, "taps" (and no "Esc to stop") or "clicks": by the
+  /// pointer last used on the picture, a touch screen's to start with, so a
+  /// touch laptop says taps once touched; the browser viewer's the same.
+  late bool _drawTouchWords = _drawTouchScreen;
+
+  /// The hint's words follow the pointer pressed on the picture: a finger
+  /// taps, a mouse or a trackpad clicks (a pen leaves them be).
+  void _drawPointerKind(PointerDeviceKind kind) {
+    final touch = switch (kind) {
+      PointerDeviceKind.touch => true,
+      PointerDeviceKind.mouse || PointerDeviceKind.trackpad => false,
+      _ => _drawTouchWords,
+    };
+    if (touch != _drawTouchWords) setState(() => _drawTouchWords = touch);
+  }
 
   /// The computer's About: whether it shows strokes, and whether they're in
   /// its picture.
@@ -80,13 +97,19 @@ mixin _SessionDraw on State<_RemoteSession> {
       offered: _draw.offered && _s._hasFrame,
       keysToComputer: !_s._viewOnly,
       modifiers: keys.isControlPressed || keys.isAltPressed || keys.isMetaPressed || keys.isShiftPressed,
+      picking: _draw.picking,
     );
     if (what == DrawKey.none) return false;
     _s._swallowUp.add(event.physicalKey);
-    if (what == DrawKey.leave) {
-      setState(() => _draw.setOn(false));
-    } else {
-      _toggleDraw();
+    switch (what) {
+      // The picker first, then Draw, as the viewer's Esc.
+      case DrawKey.closePicker:
+        _draw.setPicking(false);
+      case DrawKey.leave:
+        setState(() => _draw.setOn(false));
+      case DrawKey.toggle:
+        _toggleDraw();
+      case DrawKey.none:
     }
     return true;
   }
@@ -103,6 +126,7 @@ mixin _SessionDraw on State<_RemoteSession> {
   /// so goes nowhere else).
   bool _drawPointerEvent(PointerEvent e) {
     if (!_drawInput.handle(e)) return false;
+    if (e is PointerDownEvent) _drawPointerKind(e.kind);
     // Nothing to the computer; the top edge still brings the toolbar.
     if (e is PointerHoverEvent && e.localPosition.dy < 36) _s._pokeChrome();
     return true;
@@ -172,7 +196,19 @@ mixin _SessionDraw on State<_RemoteSession> {
         left: Tk.s3,
         right: Tk.s3,
         child: Center(
-          child: appear(shown ? DrawHint(key: const ValueKey<String>('draw-hint'), touch: _drawTouchScreen) : null, fromBelow: false),
+          // Out of the way of a notice there (faded while it shows), as the
+          // viewer's.
+          child: ValueListenableBuilder<SnackBar?>(
+            valueListenable: _s._notices.current,
+            builder: (context, notice, hint) => AnimatedOpacity(
+              key: const ValueKey<String>('draw-hint-under'),
+              opacity: notice == null ? 1 : 0,
+              duration: motion,
+              curve: notice == null ? Tk.ease : Tk.exit,
+              child: hint,
+            ),
+            child: appear(shown ? DrawHint(key: const ValueKey<String>('draw-hint'), touch: _drawTouchWords) : null, fromBelow: false),
+          ),
         ),
       ),
       Positioned(
@@ -191,6 +227,11 @@ mixin _SessionDraw on State<_RemoteSession> {
                         touch: _drawTouchScreen,
                         maxWidth: box.maxWidth,
                         onColor: (c) => unawaited(AppScope.of(context).settings.setDrawColor(c)),
+                        // Said, not only in Keep's tip: a touch screen has
+                        // no hover (the viewer says it too).
+                        onKeepOn: () => _s._notices
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(content: Text(context.l10n.drawKeepHint))),
                       ),
                     )
                   : null,

@@ -14,7 +14,7 @@
   import { wakingThrough } from '../lib/host-delete.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { agentPowerFor, computerPowerHost } from '../lib/power.js';
-  import { restartWaiting } from '../lib/restart.js';
+  import { restartWaiting, restartPhaseNow } from '../lib/restart.js';
   import { addHostWords } from '../lib/hosts-gateway.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -375,10 +375,11 @@
     const since = Date.now();
     while (Date.now() - since < 32 * 60_000) {
       await new Promise((ok) => setTimeout(ok, 2000));
-      const r = await api('GET', `/devices/${d.id}`).then((x) => x.restart, () => undefined);
-      if (r === undefined || restartWaiting(r)) continue;
+      const x = await api('GET', `/devices/${d.id}`).catch(() => undefined);
+      if (!x || restartWaiting(x.restart)) continue;
       loadDevices();
-      if (r?.phase === 'back' || r === null) toast(t('restartBack', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`, d.id) } });
+      // Let go of by the server: back only if it's online (the app's the same).
+      if (restartPhaseNow(x.restart, x.online) === 'back') toast(t('restartBack', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`, d.id) } });
       else toast(t('restartLate', { host: d.name }), { ms: 10000, error: true });
       return;
     }

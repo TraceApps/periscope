@@ -11,6 +11,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/features/draw/draw_logic.dart';
 import 'package:periscope/features/draw/draw_session.dart';
 import 'package:periscope/features/session/widgets/draw_bar.dart';
@@ -34,12 +35,12 @@ void main() {
       ..setOn(true);
   }
 
-  Future<void> pumpBar(WidgetTester t, DrawSession d, {bool touch = false, double? maxWidth, ValueChanged<String>? onColor}) async {
+  Future<void> pumpBar(WidgetTester t, DrawSession d, {bool touch = false, double? maxWidth, ValueChanged<String>? onColor, VoidCallback? onKeepOn}) async {
     await t.pumpWidget(_app(Align(
       alignment: Alignment.bottomCenter,
       child: ListenableBuilder(
         listenable: d,
-        builder: (_, _) => DrawBar(draw: d, touch: touch, maxWidth: maxWidth, onColor: onColor ?? (_) {}),
+        builder: (_, _) => DrawBar(draw: d, touch: touch, maxWidth: maxWidth, onColor: onColor ?? (_) {}, onKeepOn: onKeepOn),
       ),
     )));
   }
@@ -120,6 +121,44 @@ void main() {
     expect(cell.height, 44);
     expect(cell.width, inInclusiveRange(40, 44));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Keep turned on is said (a touch screen has no tip), turned off is not', (t) async {
+    final d = session();
+    var said = 0;
+    await pumpBar(t, d, onKeepOn: () => said++);
+    await t.tap(find.byKey(const ValueKey<String>('draw-keep')));
+    await t.pump();
+    expect((d.keep, said), (true, 1));
+    await t.tap(find.byKey(const ValueKey<String>('draw-keep')));
+    await t.pump();
+    expect((d.keep, said), (false, 1));
+  });
+
+  testWidgets("icons as the session bar's: 20 with a mouse, 22 on touch, full strength", (t) async {
+    double size() => t.widget<RichText>(find.descendant(of: find.byKey(const ValueKey<String>('draw-pen')), matching: find.byType(RichText))).text.style!.fontSize!;
+    Color? color() => t.widget<RichText>(find.descendant(of: find.byKey(const ValueKey<String>('draw-undo')), matching: find.byType(RichText))).text.style!.color;
+    await pumpBar(t, session());
+    expect(size(), 20);
+    expect(color(), PsColors.dark.textPrimary);
+    await pumpBar(t, session(), touch: true);
+    expect(size(), 22);
+  });
+
+  testWidgets("the colors a finger's size on touch (44), 34 with a mouse; within a 390 phone's bar", (t) async {
+    t.view.physicalSize = const Size(390, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final d = session()..setPicking(true);
+    await pumpBar(t, d, touch: true, maxWidth: 390 - 16);
+    await t.pump();
+    expect(t.getSize(find.byKey(const ValueKey<String>('draw-color-#c58bff'))).width, 44);
+    expect(t.takeException(), isNull);
+    final bar = t.getRect(find.byType(DrawBar));
+    expect(bar.width, lessThanOrEqualTo(374));
+    await pumpBar(t, d);
+    await t.pump();
+    expect(t.getSize(find.byKey(const ValueKey<String>('draw-color-#c58bff'))).width, 34);
   });
 
   testWidgets('the hint: clicks with Esc to stop on a computer, taps on a touch screen', (t) async {

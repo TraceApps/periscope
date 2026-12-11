@@ -104,6 +104,15 @@ AgentPower agentPowerFor({
   return runsAs == 'service' ? AgentPower.restartOnly : AgentPower.tooOld;
 }
 
+/// The action Power's [tile] (agentPowerTiles) asks for: Restart Normally
+/// is a restart. The web console's and the browser viewer's tileAction.
+PowerAction tileAction(String tile) => switch (tile) {
+  'sleep' => PowerAction.sleep,
+  'restart_safe' => PowerAction.restartSafe,
+  'shutdown' => PowerAction.shutDown,
+  _ => PowerAction.restart,
+};
+
 /// The server's word for [action] (POST /devices/{id}/power).
 String powerWord(PowerAction action) => switch (action) {
   PowerAction.sleep => 'sleep',

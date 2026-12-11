@@ -18,7 +18,7 @@ import 'draw_layer.dart';
 Color _glass(PsColors c, double alpha) => c.surface.withValues(alpha: alpha);
 
 class DrawBar extends StatelessWidget {
-  const DrawBar({required this.draw, required this.touch, required this.onColor, this.maxWidth, super.key});
+  const DrawBar({required this.draw, required this.touch, required this.onColor, this.onKeepOn, this.maxWidth, super.key});
 
   final DrawSession draw;
 
@@ -27,6 +27,13 @@ class DrawBar extends StatelessWidget {
 
   /// A color picked (remembered on this device).
   final ValueChanged<String> onColor;
+
+  /// Keep turned on (the session says what it does).
+  final VoidCallback? onKeepOn;
+
+  /// Its icons, as the session bar's: 20 with a mouse, 22 on a touch
+  /// screen (the browser viewer's the same).
+  static double iconSize(bool touch) => touch ? 22 : 20;
 
   /// The room there is across.
   final double? maxWidth;
@@ -60,6 +67,7 @@ class DrawBar extends StatelessWidget {
       selected: draw.tool == t,
       width: cell,
       height: height,
+      touch: touch,
       onTap: () => draw.setTool(t),
       child: Icon(icon),
     );
@@ -75,6 +83,7 @@ class DrawBar extends StatelessWidget {
         selected: false,
         width: cell,
         height: height,
+        touch: touch,
         onTap: () => draw.setPicking(!draw.picking),
         onLongPress: () => draw.setPicking(true),
         child: _Swatch(color: DrawPainter.colorOf(draw.color), ring: c.accent, edge: c.surface),
@@ -85,6 +94,7 @@ class DrawBar extends StatelessWidget {
         selected: false,
         width: cell,
         height: height,
+        touch: touch,
         onTap: draw.undo,
         child: const Icon(PsIcons.arrowUUpLeft),
       ),
@@ -94,6 +104,7 @@ class DrawBar extends StatelessWidget {
         selected: false,
         width: cell,
         height: height,
+        touch: touch,
         onTap: draw.clear,
         child: const Icon(PsIcons.xCircle),
       ),
@@ -105,7 +116,12 @@ class DrawBar extends StatelessWidget {
         toggle: true,
         width: cell,
         height: height,
-        onTap: () => draw.setKeep(!draw.keep),
+        touch: touch,
+        onTap: () {
+          final keep = !draw.keep;
+          draw.setKeep(keep);
+          if (keep) onKeepOn?.call();
+        },
         child: Icon(draw.keep ? PsIcons.pushPinSimpleFill : PsIcons.pushPinSimple),
       ),
     ];
@@ -125,14 +141,19 @@ class DrawBar extends StatelessWidget {
     );
     // The picker hangs over the swatch (the sixth button).
     final swatchCenter = 1 + _pad + 5 * (cell + _gap) + cell / 2;
+    final pickerWidth = _ColorPicker.widthFor(touch: touch);
+    // Kept within the bar's width, so it never widens the bar's column.
+    final barWidth = 2 + 2 * _pad + _cells * cell + (_cells - 1) * _gap;
+    final pickerLeft = (swatchCenter - pickerWidth / 2).clamp(0.0, math.max(0.0, barWidth - pickerWidth)).toDouble();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (draw.picking)
           Padding(
-            padding: EdgeInsets.only(left: math.max(0, swatchCenter - _ColorPicker.width / 2), bottom: Tk.s2),
+            padding: EdgeInsets.only(left: pickerLeft, bottom: Tk.s2),
             child: _ColorPicker(
+              touch: touch,
               current: draw.color,
               title: l.drawColorPick,
               onPick: (color) {
@@ -147,26 +168,29 @@ class DrawBar extends StatelessWidget {
   }
 }
 
-/// The six colors, the current one ringed.
+/// The six colors, the current one ringed: 34 px each with a mouse, a
+/// finger's size (44, the disc 26) on a touch screen, as the viewer's.
 class _ColorPicker extends StatelessWidget {
-  const _ColorPicker({required this.current, required this.title, required this.onPick});
+  const _ColorPicker({required this.current, required this.title, required this.onPick, this.touch = false});
 
   final String current;
   final String title;
   final ValueChanged<String> onPick;
+  final bool touch;
 
-  static const double _swatch = 32;
-  static const double width = 6 * _swatch + 5 * 4 + 2 * 10 + 2;
+  static double swatchFor({required bool touch}) => touch ? Tk.minTap : 34;
+  static double widthFor({required bool touch}) => 6 * swatchFor(touch: touch) + 5 * 4 + 2 * 10 + 2;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    final swatch = swatchFor(touch: touch);
     return _Glass(
       radius: 14,
       alpha: 0.95,
       blur: 12,
       child: SizedBox(
-        width: width - 2,
+        width: widthFor(touch: touch) - 2,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
           child: Column(
@@ -188,15 +212,15 @@ class _ColorPicker extends StatelessWidget {
                       child: InkResponse(
                         key: ValueKey<String>('draw-color-$hex'),
                         onTap: () => onPick(hex),
-                        radius: _swatch / 2,
+                        radius: swatch / 2,
                         child: SizedBox.square(
-                          dimension: _swatch,
+                          dimension: swatch,
                           child: Center(
                             child: _Swatch(
                               color: DrawPainter.colorOf(hex),
                               ring: hex == current ? c.accent : null,
                               edge: c.surface,
-                              size: 22,
+                              size: touch ? 26 : 22,
                             ),
                           ),
                         ),
@@ -248,8 +272,11 @@ class _DrawButton extends StatelessWidget {
     this.onLongPress,
     this.hint,
     this.toggle = false,
+    this.touch = false,
     super.key,
   });
+
+  final bool touch;
 
   final String label;
   final String? hint;
@@ -291,7 +318,7 @@ class _DrawButton extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: IconTheme.merge(
-                    data: IconThemeData(size: 18, color: selected ? c.accent : c.textPrimary),
+                    data: IconThemeData(size: DrawBar.iconSize(touch), color: selected ? c.accent : c.textPrimary),
                     child: Center(child: child),
                   ),
                 ),
