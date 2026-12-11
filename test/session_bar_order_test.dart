@@ -2,7 +2,7 @@
 // console's desktop page and the agent's browser viewer: the signal, View
 // Only while watching, Touch Mode (touch screens), the view (Monitors,
 // Fit, Full Screen), the keyboard and Special Keys, then
-// Picture-in-Picture, Chat and the microphone (parity17 R6). On a
+// Picture-in-Picture, Draw, Chat and the microphone (parity17 R6, dev18). On a
 // phone the bar keeps only the quality, one button for the moment, Special
 // Keys and More, and More lists what it left out in that same order.
 //
@@ -38,9 +38,9 @@ void main() {
 
   test('the app: the wide bar, and a phone\'s More in the same order', () {
     final wide = between(app, 'return <Widget>[\n      ?qualityBtn', 'more,\n    ];');
-    expectInOrder(wide, <String>['?qualityBtn', '?viewOnlyBtn', '?touchBtn', '?monitorsBtn', 'fitBtn', 'FullScreenButton', '?keyboardBtn', 'keysBtn', 'pictureInpicture', '?chatBtn', '?micBtn'], 'app bar');
+    expectInOrder(wide, <String>['?qualityBtn', '?viewOnlyBtn', '?touchBtn', '?monitorsBtn', 'fitBtn', 'FullScreenButton', '?keyboardBtn', 'keysBtn', 'pictureInpicture', '?drawBtn', '?chatBtn', '?micBtn'], 'app bar');
     final phone = between(app, "// On a phone, what the bar leaves out", "// A phone's own buttons");
-    expectInOrder(phone, <String>['_SessionAction.touchMode', '_SessionAction.monitors', '_SessionAction.fit', '_SessionAction.fullScreen', '_SessionAction.keyboard', '_SessionAction.pictureInPicture', '_SessionAction.chat', '_SessionAction.microphone'], 'app phone More');
+    expectInOrder(phone, <String>['_SessionAction.touchMode', '_SessionAction.monitors', '_SessionAction.fit', '_SessionAction.fullScreen', '_SessionAction.keyboard', '_SessionAction.pictureInPicture', '_SessionAction.draw', '_SessionAction.chat', '_SessionAction.microphone'], 'app phone More');
   });
 
   test('the web console\'s desktop page, the same', () {

@@ -100,6 +100,13 @@ import 'widgets/stats_overlay.dart';
 import 'package:share_plus/share_plus.dart';
 import '../hosts/model/same_machine.dart';
 import '../../core/widgets/dialog_motion.dart';
+import '../draw/draw_input.dart';
+import '../draw/draw_logic.dart';
+import '../draw/draw_session.dart';
+import 'widgets/draw_bar.dart';
+import 'widgets/draw_layer.dart';
+
+part 'session_draw.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -205,6 +212,7 @@ class _RemoteSession extends StatefulWidget {
 }
 
 class _RemoteSessionScreenState extends State<_RemoteSession>
+    with _SessionDraw
     implements TouchActions {
   final FocusNode _focus = FocusNode(debugLabel: 'session');
 
@@ -2306,7 +2314,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     if (event is! rust.BridgeEvent_Stats &&
         event is! rust.BridgeEvent_CursorShape &&
         event is! rust.BridgeEvent_CursorDefault &&
-        event is! rust.BridgeEvent_AgentPointer) {
+        event is! rust.BridgeEvent_AgentPointer &&
+        event is! rust.BridgeEvent_AgentDraw) {
       debugPrint(
         event is rust.BridgeEvent_Error
             ? 'SESSIONEVENT ${event.runtimeType}: ${event.message}'
@@ -2435,6 +2444,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _agentOsId = osId;
           _aboutHeard = true;
         });
+        _drawAbout(event);
         _lockOnLeaveSaid(lockOnDisconnect);
         // Controllers touched before it said whether it takes them.
         if (_padsToSay.isNotEmpty) {
@@ -2589,6 +2599,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
+        _drawReset();
         // Nothing to send the mouse to: it's let go, reconnecting or not.
         unawaited(_captureMouse(false));
         // What was recorded is saved, whether or not it connects again.
@@ -2810,7 +2821,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _chat.seen(id);
       case rust.BridgeEvent_AgentChatTyping(:final typing):
         _chat.typing(typing);
+      case rust.BridgeEvent_AgentDraw(:final json):
+        _drawRemote(json);
       case rust.BridgeEvent_AgentReconnecting():
+        _drawReset();
         // Said again by the agent if it's still up once back.
         setState(() {
           _resuming = true;
@@ -3491,6 +3505,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final input = _input;
     if (input == null) return KeyEventResult.ignored;
     if (_imeFocus.hasFocus) return _onSoftKey(input, event);
+    if (_drawKey(event)) return KeyEventResult.handled;
     // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
     // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
     // Windows, and Ctrl+Alt+Home for the toolbar (its connection bar), with
@@ -4117,6 +4132,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _toggleMicrophone();
       case _SessionAction.pictureInPicture:
         await _enterPictureInPicture();
+      case _SessionAction.draw:
+        _toggleDraw();
       case _SessionAction.viewOnly:
         _setViewOnly(!_viewOnly);
       case _SessionAction.gameMode:
@@ -5128,6 +5145,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             onPressed: () => _setViewOnly(false),
           )
         : null;
+    final drawBtn = _drawButton(l);
     final touchBtn = _isTouchPlatform
         ? IconButton(
             tooltip: touchMode == TouchMode.trackpad
@@ -5200,7 +5218,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           )
         : null;
     final Widget? contextual = narrow
-        ? viewOnlyBtn ??
+        ? (_draw.on ? drawBtn : null) ??
+              viewOnlyBtn ??
               (_chat.unread > 0 || _chatShown ? chatBtn : null) ??
               micBtn
         : null;
@@ -5265,6 +5284,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   PsIcons.pictureInpicture,
                   l.sessionPictureInPicture,
                 ),
+              if (drawBtn != null && contextual != drawBtn)
+                item(_SessionAction.draw, PsIcons.scribble, l.sessionDraw),
               if (chatBtn != null && contextual != chatBtn)
                 item(_SessionAction.chat, PsIcons.chatCircle, l.sessionChat),
               if (micBtn != null && contextual != micBtn)
@@ -5475,6 +5496,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           icon: const Icon(PsIcons.pictureInpicture),
           onPressed: _hasFrame ? _enterPictureInPicture : null,
         ),
+      ?drawBtn,
       ?chatBtn,
       ?micBtn,
       more,
@@ -5949,6 +5971,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                         ),
                       ),
                     ),
+                  ..._drawOverlays(
+                    context,
+                    top: top,
+                    chrome: showChrome,
+                    live: stage == SessionStage.live,
+                  ),
                   // What the session says, below the toolbar.
                   Positioned(
                     top: top + 60,
@@ -6066,9 +6094,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               // well would put two pointers on screen.
               // Only watching, this mouse is a plain arrow: never
               // invisible, and never taken for the computer's pointer.
-              cursor: _viewOnly || _remoteCursor.mode == RemoteCursorMode.system
-                  ? SystemMouseCursors.basic
-                  : SystemMouseCursors.none,
+              cursor: _drawCursor ??
+                  (_viewOnly || _remoteCursor.mode == RemoteCursorMode.system
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.none),
               // Captured or only watching, the pointer's drawn where the
               // computer has it.
               onExit: (e) {
@@ -6085,6 +6114,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                if (_drawPointerEvent(e)) return;
                 // Captured on a computer, the mouse speaks through its raw
                 // input alone (Android's never reaches here).
                 if (_mouseCaptured && !_isTouch(e)) return;
@@ -6104,6 +6134,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerMove: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                if (_drawPointerEvent(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
                   _touch.move(e.pointer, e.localPosition);
@@ -6114,6 +6145,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerUp: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
+                if (_drawPointerEvent(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 _pointIfTapped(e);
                 if (_isTouch(e)) {
@@ -6125,12 +6157,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerCancel: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
+                if (_drawPointerEvent(e)) return;
                 if (_isTouch(e)) {
                   _touch.cancel(e.pointer);
                   _loupeUp(e);
                 }
               },
               onPointerHover: (e) {
+                if (_drawPointerEvent(e)) return;
                 if (!_mouseCaptured) {
                   _mouseMove(
                     e.localPosition,
@@ -6139,6 +6173,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 }
               },
               onPointerSignal: (e) {
+                if (_drawSignal()) return;
                 if (e is PointerScrollEvent && !_mouseCaptured) _onScroll(e);
               },
               onPointerPanZoomStart: (e) {
@@ -6147,6 +6182,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               // A trackpad's scroll goes as the wheel, already, while it's
               // captured; and the view stays as it is.
               onPointerPanZoomUpdate: (e) {
+                if (_drawPanZoom(e)) return;
                 if (!_mouseCaptured) _onPanZoomUpdate(e);
               },
               child: ClipRect(
@@ -6162,6 +6198,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                             : FilterQuality.medium,
                       ),
                     ),
+                    ?_drawLayer(rect),
                     if (showCursor)
                       Positioned.fill(
                         child: RemoteCursorView.at(
@@ -6506,6 +6543,7 @@ enum _SessionAction {
   chat,
   microphone,
   pictureInPicture,
+  draw,
   viewOnly,
   phoneBack,
   phoneHome,
