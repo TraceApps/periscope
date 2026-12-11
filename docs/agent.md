@@ -353,8 +353,8 @@ every command:
 ## Connecting from the app
 
 A computer with the agent is a host like any other: tap it to connect. From
-a Periscope Server, your computers appear in their own section of the host
-list once you've signed in (**Sign In to a Server**, in the menu under you or
+a Periscope Server, your computers appear in **Computers** beside your saved
+hosts, in their groups, once you've signed in (**Sign In to a Server**, in the menu under you or
 on a phone's **You** tab).
 
 In a session:
@@ -415,8 +415,8 @@ In a session:
 - **Block Keyboard and Mouse** (the session menu) stops the keyboard and
   mouse at the computer while you help, so only your input works there;
   **Unblock Keyboard and Mouse** gives them back. It's offered only to the
-  computer's owner and admins, on Windows with the agent installed as a
-  service and on Linux on X11 (not on Wayland or a login screen yet), and
+  computer's owner and admins, with the agent installed as the service: on
+  Windows, and on Linux on X11 (not on Wayland or a login screen yet), and
   never on a computer someone is being helped on. Ctrl+Alt+Del at the
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
@@ -455,9 +455,9 @@ comes to it next doesn't find that session open.
   reconnect keeps that choice.
 - **When it locks:** **Disconnect**, or **End Session** from Sessions, locks
   at once. Closing or reloading the browser tab counts as a drop (a reload
-  comes straight back). A dropped connection locks about 50 seconds after it
-  goes: the agent notices a drop after about 20 seconds, then gives the
-  viewer 30 more to come back. Someone who may only watch taking over within
+  comes straight back). A dropped connection locks once the agent has
+  noticed the drop (which can take some seconds) and given the viewer 30
+  seconds more to come back. Someone who may only watch taking over within
   that wait doesn't stop it, and neither does the agent restarting.
 - **When it doesn't:** never after someone who may only watch, never in a
   help session, and not at the sign-in screen, where there's nothing to lock
@@ -603,7 +603,8 @@ dropped between them. A line repeated straight after itself is counted
   `~/.local/state/periscope-agent/logs`.
 
 On Linux each line goes to the journal too (`journalctl --user -u
-periscope-agent`).
+periscope-agent`, or `journalctl -u periscope-agent-system` for the
+service).
 
 For more detail (each second's numbers: the picture, input, sound and the
 network), turn on **Diagnostics > Detailed Logging** in the agent's
@@ -624,7 +625,9 @@ long it held one before decoding.
 
 To keep detailed logging on for testing without either page, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
-`systemctl --user restart periscope-agent`.
+`systemctl --user restart periscope-agent` (for the Linux service,
+`/var/lib/periscope-agent/environment` and
+`sudo systemctl restart periscope-agent-system`).
 
 ### Environment variables
 
@@ -637,6 +640,7 @@ same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
 | `PERISCOPE_AGENT_DIR` | Where the agent keeps its settings, instead of its usual folder. |
 | `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
 | `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
+| `PERISCOPE_X11_DISPLAY=:N` | Linux service: capture this X display (a headless Xvfb, say) instead of the session logind names; `PERISCOPE_X11_AUTH` is its authority file. |
 | `PERISCOPE_CAPTURE=drm` | Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session. |
 | `PERISCOPE_NO_CHAT_CARD=1` | No chat card: chat messages show as notifications, with the conversation on a page in your browser. |
 | `PERISCOPE_DRY_LOCK=1` | For testing only: Lock on Disconnect only logs what it would do (see above). |
