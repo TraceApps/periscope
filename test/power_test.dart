@@ -75,6 +75,7 @@ void main() {
       expect(PowerAction.values.map(powerWord), <String>[
         'sleep',
         'restart',
+        'restart_safe',
         'shutdown',
       ]);
     });
@@ -92,8 +93,10 @@ void main() {
   });
 
   test('routers only restart; network gear gets nothing', () {
-    expect(powerActionsFor(null), PowerAction.values);
-    expect(powerActionsFor(_os('arch')), PowerAction.values);
+    // Never Safe Mode over SSH: only through the agent.
+    expect(powerActionsFor(null), powerBasics);
+    expect(powerActionsFor(_os('arch')), powerBasics);
+    expect(powerActionsFor(_os('windows')), isNot(contains(PowerAction.restartSafe)));
     expect(powerActionsFor(_os('asus')), <PowerAction>[PowerAction.restart]);
     expect(powerActionsFor(_os('synology')), <PowerAction>[
       PowerAction.restart,

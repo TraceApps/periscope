@@ -185,11 +185,13 @@ export function describe(e) {
       if (d.answered === false) {
         const asked = d.action === 'sleep' ? t('evPowerSleepAsked', { who, pc })
           : d.action === 'restart' ? t('evPowerRestartAsked', { who, pc })
+          : d.action === 'restart_safe' ? t('evPowerRestartSafeAsked', { who, pc })
           : t('evPowerShutDownAsked', { who, pc });
         return { icon: 'plug-charging', text: asked, warn: true };
       }
       const text = d.action === 'sleep' ? t('evPowerSleep', { who, pc })
         : d.action === 'restart' ? t('evPowerRestart', { who, pc })
+        : d.action === 'restart_safe' ? t('evPowerRestartSafe', { who, pc })
         : t('evPowerShutDown', { who, pc });
       return { icon: 'plug-charging', text, warn: true };
     }

@@ -817,10 +817,14 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         .unwrap()
         // A newer connection may have said more since: never back in time.
         .execute("UPDATE devices SET last_seen = MAX(last_seen, ?1) WHERE id = ?2", params![last, id]);
+    // Restarting: it's gone down (restart.rs).
+    if let Some(r) = app.restarts.lock().unwrap().get_mut(&id) {
+        r.offline();
+    }
     crate::log_line!("device #{id} offline");
 }
 
-fn handle(app: &App, id: i64, text: &str) {
+pub(crate) fn handle(app: &App, id: i64, text: &str) {
     let Ok(message) = serde_json::from_str::<Value>(text) else { return };
     match message["type"].as_str() {
         Some("probe_result") => {
@@ -856,6 +860,12 @@ fn handle(app: &App, id: i64, text: &str) {
                 }
                 message["agent"]["runs_as"] == "service" && pending
             };
+            // Restarting: back once this is a new start (restart.rs).
+            if let Some(r) = app.restarts.lock().unwrap().get_mut(&id)
+                && r.hello(message["agent"]["boot"].as_str(), now())
+            {
+                crate::log_line!("device #{id} is back from its restart");
+            }
             let until: Option<i64> = {
                 let db = app.db.lock().unwrap();
                 // Back on a different build than it last said: it updated.

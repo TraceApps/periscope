@@ -3,7 +3,8 @@
 //! as with NVIDIA's own driver or in a virtual machine); on Windows NVIDIA's
 //! NVENC, AMD's AMF, or
 //! Media Foundation (whatever encoder the card's maker installed, and
-//! Microsoft's own in software when there's none). Tuned for latency rather
+//! Microsoft's own in software when there's none), and OpenH264 when none of
+//! those opens (Safe Mode turns Media Foundation off). Tuned for latency rather
 //! than size: no B-frames, one frame in flight, and a small rate buffer so a
 //! frame never waits on the ones after it.
 
@@ -59,9 +60,9 @@ pub struct Encoder {
     /// The video processor, for frames already on the GPU.
     #[cfg(target_os = "linux")]
     vpp: Option<crate::gpu::Vpp>,
-    /// OpenH264 in software, where VA-API isn't there; [sw_frame] is then
-    /// YUV 4:2:0 for it, and [ctx] unused.
-    #[cfg(target_os = "linux")]
+    /// OpenH264 in software, where VA-API isn't there (Linux) or no
+    /// encoder of Windows' own opens; [sw_frame] is then YUV 4:2:0 for it,
+    /// and [ctx] unused.
     soft: Option<(openh264::encoder::Encoder, Instant)>,
     /// FFmpeg's name for the encoder in use ("h264_vaapi", "h264_nvenc").
     name: &'static str,
@@ -208,7 +209,6 @@ impl Encoder {
     /// screens and latency (a keyframe only at the start and when asked),
     /// held to the bitrate, which OpenH264 does only by skipping a frame
     /// now and then: better than a burst the connection can't carry.
-    #[cfg(target_os = "linux")]
     fn build_soft(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32)) -> Result<Self> {
         use openh264::encoder::{BitRate, EncoderConfig, FrameRate, IntraFramePeriod, RateControlMode, UsageType};
         let (ow, oh) = fit(width, height, max);
@@ -247,6 +247,7 @@ impl Encoder {
                 pkt: av_packet_alloc(),
                 width,
                 out: (ow, oh),
+                #[cfg(target_os = "linux")]
                 vpp: None,
                 soft: Some((soft, Instant::now())),
                 name: "openh264",
@@ -257,7 +258,6 @@ impl Encoder {
 
     /// The BGRA to [format] converter, [width] × [height] to [out], split
     /// across cores (a frame's rows in slices, each on its own thread).
-    #[cfg(target_os = "linux")]
     unsafe fn converter(width: u32, height: u32, out: (u32, u32), format: AVPixelFormat) -> Result<*mut SwsContext> {
         let (ow, oh) = out;
         unsafe {
@@ -456,12 +456,22 @@ impl Encoder {
                         pkt: unsafe { av_packet_alloc() },
                         width,
                         out: (ow, oh),
+                        soft: None,
                         name,
                         codec,
                     });
                 }
                 Err(e) => tried.push(format!("{name}: {e}")),
             }
+        }
+        // None of Windows' own (Safe Mode turns Media Foundation off and
+        // loads no graphics driver): H.264 in software, as on Linux.
+        if !h265 {
+            static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !SAID.swap(true, Ordering::Relaxed) {
+                logln!("no H.264 encoder of Windows' own would open ({}): encoding in software (OpenH264)", tried.join("; "));
+            }
+            return Self::build_soft(width, height, fps, bitrate, max);
         }
         bail!("no {} encoder would open ({})", codec.label(), tried.join("; "))
     }
@@ -535,6 +545,7 @@ impl Encoder {
                 pkt: av_packet_alloc(),
                 width,
                 out: (width, height),
+                soft: None,
                 name,
                 codec,
             })
@@ -628,7 +639,6 @@ impl Encoder {
         pts: i64,
         keyframe: bool,
     ) -> Result<EncodeStats> {
-        #[cfg(target_os = "linux")]
         if self.soft.is_some() {
             return self.encode_soft(bgra, stride, keyframe);
         }
@@ -755,7 +765,6 @@ impl Encoder {
     }
 
     /// Converts and encodes one BGRA frame with OpenH264.
-    #[cfg(target_os = "linux")]
     fn encode_soft(&mut self, bgra: &[u8], stride: i32, keyframe: bool) -> Result<EncodeStats> {
         let t0 = Instant::now();
         let (ow, oh) = self.out;
@@ -1022,7 +1031,8 @@ mod tests {
         out
     }
 
-    #[cfg(target_os = "linux")]
+    // Linux without VA-API, and Windows without an encoder of its own
+    // (Safe Mode): the same OpenH264.
     #[test]
     fn without_va_api_h264_is_made_in_software() {
         // Room for the test pattern's moving box.
@@ -1052,6 +1062,7 @@ mod tests {
         assert_eq!(enc.output_size(), (2560, 1440));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn gpu_frames_are_encoded_in_software_where_the_driver_cant() {
         // A card whose driver has no H.264 encoder (Fedora's Mesa) still

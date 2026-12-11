@@ -199,7 +199,7 @@ the agent and server are newer, working daily, and changing fast.
 |---|---|
 | Agent on Linux (Wayland, KDE Plasma tested; the desktop's remote desktop portal) | Working |
 | Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working, 60 fps at 1080p and up to the monitor's rate (120 Hz tested) |
-| H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines) | Working (OpenH264) |
+| H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines), or on Windows no encoder of its own (Safe Mode) | Working (OpenH264) |
 | Every monitor, or one at a time, picked while connected | Working |
 | Sound, with mute | Working |
 | Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
@@ -228,7 +228,9 @@ the agent and server are newer, working daily, and changing fast.
 | Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
 | Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone (this release's notifications, chat replies from them, and control turning itself off afterward: tested, not yet tried on a phone) |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
-| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Windows built, not yet tried on a PC |
+| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not yet tried on a PC |
+| Restart and Reconnect: the session waits through a restart and connects again by itself, for every viewer that was on it (app, browser viewer, web console card and page) | New; tried on Linux and on a Windows 11 virtual machine |
+| Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | New; tried on a Windows 11 virtual machine, not yet on a PC |
 | Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not yet tried on a PC |
 | Activity log, with undo for what changed | Working |
 | Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | New |

@@ -93,6 +93,8 @@ inside them while they're open, and **Esc** closes them.
   PgUp, PgDn, Ins, Del, F1 to F12, PrtSc and Ctrl+Alt+Del. Ctrl, Alt, Shift
   and the system key stay down for the next key, from the row or from your keyboard (tap
   **Ctrl**, then type **c**, for Ctrl+C), and are let go after it.
+- **Safe Mode:** a chip beside the computer's name while it's in Windows'
+  Safe Mode; it opens Power, with **Restart Normally**.
 - **More:** View Only or Take Control, Capture Mouse (Release Mouse while
   it's captured), Send Ctrl+Alt+Del, Type Clipboard Text, Block Keyboard and
   Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
@@ -100,9 +102,11 @@ inside them while they're open, and **Esc** closes them.
   computer's owner and admins: the computer locks when this session leaves),
   Copy the Computer's Clipboard, Send Files, Browse Files, Game Mode, Mute,
   Save Screenshot, Record Session, Show Performance, Session Info, Frame
-  Pacing, Video, **Power** (Sleep, Restart or Shut Down, asking before
-  Restart and Shut Down; when you're signed in to the server and may use
-  it) and Disconnect. Disconnect goes back to your computers when
+  Pacing, Video, **Power** (Sleep, Restart, Restart in Safe Mode on a
+  Windows computer with the agent installed as the service, or Shut Down,
+  asking before all but Sleep; when you're signed in to the server and may
+  use it; after Restart the page waits on **Restarting** and connects again
+  by itself, see [Restart and Reconnect](wake.md#restart-and-reconnect)) and Disconnect. Disconnect goes back to your computers when
   you're signed in to the server (a share link's guest, or the computer's own
   page on the network, gets the page saying it ended, with Reconnect and
   **Details** for the reason). **Ctrl+Alt+End** sends Ctrl+Alt+Del from your

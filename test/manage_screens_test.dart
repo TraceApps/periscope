@@ -115,6 +115,10 @@ class _Fake {
   /// What the server answers a Power request with.
   Map<String, Object?> powerAnswer = <String, Object?>{'ok': true};
 
+  /// The restart the server is watching once one is asked (restart.rs):
+  /// still going down, as it would be the moment after.
+  Map<String, Object?>? restart;
+
   /// A Power request isn't answered until this completes.
   Completer<void>? holdPower;
 
@@ -317,6 +321,7 @@ class _Fake {
       case ('GET', '/api/devices/1'):
         return ok({
           ...desk,
+          'restart': ?restart,
           'machine': {
             'model': 'Desktop PC',
             'cpu': 'Ryzen 9',
@@ -365,6 +370,10 @@ class _Fake {
           ],
         });
       case ('POST', '/api/devices/1/power'):
+        if ((jsonDecode(r.body) as Map)['action'] case 'restart' ||
+            'restart_safe' when powerAnswer['answered'] != false) {
+          restart = <String, Object?>{'phase': 'shutting_down', 'elapsed': 0};
+        }
         return ok(powerAnswer);
       case ('GET', '/api/sessions'):
         return ok({
@@ -1537,7 +1546,10 @@ void main() {
       unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
       await settle(tester);
       expect(
-        find.text('Open sessions to this machine close first.'),
+        find.text(
+          'Sleep and Shut Down close open sessions to it first. After a '
+          'restart, they come back by themselves.',
+        ),
         findsNothing,
         reason: 'no session to Desk itself is open',
       );
@@ -1547,7 +1559,10 @@ void main() {
       unawaited(showPower(tester.element(find.byType(HostsScreen)), desk));
       await settle(tester);
       expect(
-        find.text('Open sessions to this machine close first.'),
+        find.text(
+          'Sleep and Shut Down close open sessions to it first. After a '
+          'restart, they come back by themselves.',
+        ),
         findsOneWidget,
         reason: 'a saved host that is Desk',
       );
@@ -1563,7 +1578,8 @@ void main() {
       expect(fake.changes.where((c) => c.$2.endsWith('/power')), hasLength(1));
       final left = scope.sessions.sessions.map((s) => s.id).toList();
       expect(left, contains(boxSession.id));
-      expect(left, isNot(contains(deskSession.id)));
+      // Its own session stays on its Restarting page, which reconnects.
+      expect(left, contains(deskSession.id));
       expect(left, isNot(contains(rdpSession.id)));
       await tester.pump(const Duration(seconds: 12));
     });

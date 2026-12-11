@@ -8,6 +8,7 @@ mod controller_support;
 mod display_support;
 mod block;
 mod boost;
+mod boot;
 mod access;
 use periscope_stream::adapt;
 mod capture;
@@ -166,7 +167,15 @@ fn run(args: &[String]) -> Result<()> {
         Some("service-run") => win::system::run_service()?,
         #[cfg(windows)]
         Some("serve-system") => {
+            // Started in Safe Mode: the next start is normal again, first
+            // (win/safe_mode.rs), and said once the log is open.
+            let cleared = win::safe_mode::clear_if_active();
             win::system::prepare_worker()?;
+            match cleared {
+                Ok(true) => logln!("worker: started in Safe Mode; the next start is normal again"),
+                Ok(false) => {}
+                Err(e) => logln!("worker: started in Safe Mode, and {e:#}"),
+            }
             update::startup_check();
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }

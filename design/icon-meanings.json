@@ -1231,6 +1231,10 @@
   {
    "meaning": "Lock on Disconnect (the computer locks when the viewer leaves)",
    "glyph": "lock-key"
+  },
+  {
+   "meaning": "Safe Mode (Restart in Safe Mode, and the session's Safe Mode chip)",
+   "glyph": "toolbox"
   }
  ]
 }

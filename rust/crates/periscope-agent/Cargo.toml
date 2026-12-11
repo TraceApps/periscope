@@ -43,10 +43,14 @@ base64 = "0.22"
 # agent itself, on the CPU (no GPU or GL needed), in a winit window.
 egui = "0.38"
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# H.264 in software where there's no VA-API (NVIDIA's own driver, most
-# virtual machines): OpenH264 built from source, as the app's RDP decoder is.
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+# H.264 in software where there's no hardware or system encoder (Linux
+# without VA-API: NVIDIA's own driver, most virtual machines; Windows in
+# Safe Mode, where Media Foundation is off, or without a working one):
+# OpenH264 built from source, as the app's RDP decoder is.
 openh264 = { version = "0.9", features = ["source"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast", "remote_desktop"] }
 pipewire = { version = "0.10", features = ["v0_3_65"] }
 # The clipboard, through Wayland's data-control protocol (src/clipboard.rs).

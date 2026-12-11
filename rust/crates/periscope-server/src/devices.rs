@@ -547,6 +547,18 @@ struct Listed {
     /// Its agent takes Power (Sleep, Restart, Shut Down): false from one
     /// too old to know the request, and for a help session.
     power: bool,
+    /// Which start of the computer its agent last said it was on (none
+    /// from an agent before boot ids): Restart and Reconnect knows a new
+    /// start by it.
+    boot: Option<String>,
+    /// Online, and started in Safe Mode (Windows): its sessions say so, and
+    /// Power offers Restart Normally.
+    safe_mode: bool,
+    /// Its agent takes Restart in Safe Mode (Windows, as the service).
+    safe_boot: bool,
+    /// Restarted through Power, until it's back (restart.rs): where it has
+    /// got to, for every viewer that was on it and its card and page.
+    restart: Option<Value>,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -584,7 +596,14 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let db = app.db.lock().unwrap();
     let agents = app.agents.lock().unwrap();
     let upgrades = app.upgrades.lock().unwrap();
-    listed_in(&db, &agents, &upgrades, &builds, user, only)
+    let mut listed = listed_in(&db, &agents, &upgrades, &builds, user, only)?;
+    // Restarts: where each has got to, and forgotten once no use.
+    let mut restarts = app.restarts.lock().unwrap();
+    restarts.retain(|_, r| !r.gone(now()));
+    for d in &mut listed {
+        d.restart = restarts.get(&d.id).map(|r| r.view(d.online, now()));
+    }
+    Ok(listed)
 }
 
 /// The server's agent builds, by platform.
@@ -648,6 +667,10 @@ fn listed_in(
                 agent_version: agent["version"].as_str().map(str::to_owned),
                 runs_as: agent["runs_as"].as_str().map(str::to_owned),
                 power: !temporary && agent["power"] == true,
+                boot: agent["boot"].as_str().map(str::to_owned),
+                safe_mode: live.is_some() && agent["safe_mode"] == true,
+                safe_boot: !temporary && agent["safe_boot"] == true,
+                restart: None,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
@@ -1183,6 +1206,7 @@ pub async fn restart(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path
         };
         let _ = live.tx.send(json!({ "type": "restart", "by": user.name }).to_string());
     }
+    watch_restart(&app, id, false, &user.name, &agent);
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "restart_asked", Some((id, &name)), json!({}), &ip);
     Ok(Json(json!({ "ok": true })))
 }
@@ -1192,6 +1216,8 @@ pub async fn restart(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path
 pub(crate) enum PowerAction {
     Sleep,
     Restart,
+    /// Windows, from the service: Safe Mode with Networking, once.
+    RestartSafe,
     ShutDown,
 }
 
@@ -1200,6 +1226,7 @@ impl PowerAction {
         match word {
             "sleep" => Some(Self::Sleep),
             "restart" => Some(Self::Restart),
+            "restart_safe" => Some(Self::RestartSafe),
             "shutdown" => Some(Self::ShutDown),
             _ => None,
         }
@@ -1210,6 +1237,7 @@ impl PowerAction {
         match self {
             Self::Sleep => "sleep",
             Self::Restart => "restart",
+            Self::RestartSafe => "restart_safe",
             Self::ShutDown => "shutdown",
         }
     }
@@ -1219,6 +1247,7 @@ impl PowerAction {
         match self {
             Self::Sleep => "go to sleep",
             Self::Restart => "restart",
+            Self::RestartSafe => "restart in Safe Mode",
             Self::ShutDown => "shut down",
         }
     }
@@ -1235,6 +1264,15 @@ pub(crate) enum PowerRoute {
 }
 
 pub(crate) fn power_route(name: &str, agent: &Value, action: PowerAction) -> Result<PowerRoute, String> {
+    // Only a Windows computer whose agent runs as the service (and knows
+    // the request) restarts in Safe Mode.
+    if action == PowerAction::RestartSafe && agent["safe_boot"] != true {
+        return Err(if agent["power"] == true {
+            format!("{name} can't restart in Safe Mode from here: only a Windows computer with Periscope Agent installed as the service can.")
+        } else {
+            format!("{name}'s agent is too old for this. Update the agent, then try again.")
+        });
+    }
     if agent["power"] == true {
         return Ok(PowerRoute::Ask);
     }
@@ -1329,8 +1367,9 @@ pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(i
     match power_route(&name, &agent, action).map_err(|why| ApiError::new(StatusCode::CONFLICT, why))? {
         PowerRoute::OldRestart => {
             let _ = tx.send(json!({ "type": "restart", "by": user.name }).to_string());
+            let restart = watch_restart(&app, id, false, &user.name, &agent);
             record(&app, true);
-            return Ok(Json(json!({ "ok": true })));
+            return Ok(Json(json!({ "ok": true, "restart": restart })));
         }
         PowerRoute::Ask => {}
     }
@@ -1344,7 +1383,10 @@ pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(i
         PowerHeard::Answer(answer) => answer,
         PowerHeard::Gone => {
             record(&app, false);
-            return Ok(Json(json!({ "ok": true, "answered": false })));
+            // Gone without a word: watched as a restart all the same (it
+            // most likely is one; if not, the wait says it's late).
+            let restart = matches!(action, PowerAction::Restart | PowerAction::RestartSafe).then(|| watch_restart(&app, id, action == PowerAction::RestartSafe, &user.name, &agent));
+            return Ok(Json(json!({ "ok": true, "answered": false, "restart": restart })));
         }
         PowerHeard::Silent => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer."))),
     };
@@ -1352,7 +1394,19 @@ pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(i
         return Err(ApiError::new(StatusCode::CONFLICT, power_refusal(&name, action, answer["why"].as_str().unwrap_or(""), answer["detail"].as_str().unwrap_or(""))));
     }
     record(&app, true);
-    Ok(Json(json!({ "ok": true })))
+    let restart = matches!(action, PowerAction::Restart | PowerAction::RestartSafe).then(|| watch_restart(&app, id, action == PowerAction::RestartSafe, &user.name, &agent));
+    Ok(Json(json!({ "ok": true, "restart": restart })))
+}
+
+/// Watches computer [id], just asked to restart by [by] (in Safe Mode:
+/// [safe]) from the start its [agent] last said, until it's back
+/// (restart.rs); where it has got to, as its listing shows it.
+fn watch_restart(app: &App, id: i64, safe: bool, by: &str, agent: &Value) -> Value {
+    let r = crate::restart::Restart::new(now(), safe, by, agent["boot"].as_str());
+    let online = app.agents.lock().unwrap().contains_key(&id);
+    let view = r.view(online, now());
+    app.restarts.lock().unwrap().insert(id, r);
+    view
 }
 
 pub async fn upgrade(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
@@ -3633,6 +3687,23 @@ mod power_tests {
     }
 
     #[test]
+    fn safe_mode_only_from_an_agent_that_says_it_can() {
+        let windows_service = json!({ "power": true, "runs_as": "service", "safe_boot": true });
+        assert_eq!(power_route("Desk", &windows_service, PowerAction::RestartSafe), Ok(PowerRoute::Ask));
+        // Linux, or Windows with the agent for the person signed in.
+        let no = "Desk can't restart in Safe Mode from here: only a Windows computer with Periscope Agent installed as the service can.";
+        assert_eq!(power_route("Desk", &json!({ "power": true, "runs_as": "service", "safe_boot": false }), PowerAction::RestartSafe), Err(no.to_owned()));
+        assert_eq!(power_route("Desk", &json!({ "power": true, "runs_as": "person" }), PowerAction::RestartSafe), Err(no.to_owned()));
+        // Before Safe Mode: never the old restart in its place.
+        let told = "Desk's agent is too old for this. Update the agent, then try again.";
+        assert_eq!(power_route("Desk", &json!({ "runs_as": "service" }), PowerAction::RestartSafe), Err(told.to_owned()));
+        assert_eq!(PowerAction::parse("restart_safe"), Some(PowerAction::RestartSafe));
+        assert_eq!(PowerAction::RestartSafe.word(), "restart_safe");
+        assert_eq!(power_refusal("Desk", PowerAction::RestartSafe, "needs_service", "").split(':').next(), Some("Desk wouldn't restart in Safe Mode"));
+        assert_eq!(power_refusal("Desk", PowerAction::RestartSafe, "failed", "bcdedit couldn't set Safe Mode for the next start: Access is denied."), "Desk couldn't restart in Safe Mode: bcdedit couldn't set Safe Mode for the next start: Access is denied.");
+    }
+
+    #[test]
     fn an_agent_too_old_is_told_to_update_but_a_service_one_still_restarts() {
         let old_service = json!({ "runs_as": "service", "version": "1.0.0-dev15" });
         assert_eq!(power_route("Desk", &old_service, PowerAction::Restart), Ok(PowerRoute::OldRestart));
@@ -3679,6 +3750,39 @@ mod power_tests {
 
     fn person(id: i64, role: &str) -> User {
         User { id, name: format!("u{id}"), username: format!("u{id}"), role: role.into(), two_step: false }
+    }
+
+    #[test]
+    fn a_restart_shows_on_the_listing_until_a_new_start_says_hello() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-restart-listing-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Vic', 'vic', 'x', 'admin', 0)", []).unwrap();
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary, agent) VALUES (1, 'Desk', 1, '', 'ask', 'f1', 's', 0, 0, 0, '{\"power\":true,\"runs_as\":\"service\",\"boot\":\"b1\",\"safe_boot\":true}')",
+                [],
+            )
+            .unwrap();
+        }
+        let vic = person(1, "admin");
+        let desk = |app: &App| serde_json::to_value(listed(app, &vic, Some(1)).ok().unwrap()).unwrap()[0].clone();
+        // Nothing restarting: no restart, the start it's on, Safe Mode offered.
+        let d = desk(&app);
+        assert_eq!((d["restart"].clone(), d["boot"].clone(), d["safe_boot"].clone(), d["safe_mode"].clone()), (Value::Null, json!("b1"), json!(true), json!(false)));
+        // Asked to restart in Safe Mode; it's offline (gone down).
+        let agent: Value = serde_json::from_str(r#"{"boot":"b1"}"#).unwrap();
+        let view = watch_restart(&app, 1, true, "Vic", &agent);
+        assert_eq!((view["phase"].clone(), view["safe"].clone(), view["by"].clone()), (json!("starting"), json!(true), json!("Vic")));
+        assert_eq!(desk(&app)["restart"]["phase"], "starting");
+        // The old start saying hello again isn't back.
+        crate::agents::handle(&app, 1, r#"{"type":"hello","about":{},"agent":{"power":true,"runs_as":"service","boot":"b1"}}"#);
+        assert_eq!(desk(&app)["restart"]["phase"], "starting");
+        // A new start is.
+        crate::agents::handle(&app, 1, r#"{"type":"hello","about":{},"agent":{"power":true,"runs_as":"service","boot":"b2","safe_mode":true,"safe_boot":true}}"#);
+        let d = desk(&app);
+        assert_eq!((d["restart"]["phase"].clone(), d["boot"].clone()), (json!("back"), json!("b2")));
+        // Safe Mode is said only while it's online (it isn't connected here).
+        assert_eq!(d["safe_mode"], false);
     }
 
     #[test]

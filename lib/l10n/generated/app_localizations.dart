@@ -18590,6 +18590,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the computer\'s firmware and network settings. Check From the Network tells asleep or off from on with its agent not connected.'**
   String get wakeTimedOutFirmwareComputer;
+
+  /// No description provided for @powerRestartSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart in Safe Mode'**
+  String get powerRestartSafe;
+
+  /// No description provided for @powerRestartSafeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'With networking, once.'**
+  String get powerRestartSafeBody;
+
+  /// No description provided for @powerRestartStayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You stay connected.'**
+  String get powerRestartStayBody;
+
+  /// No description provided for @powerRestartNormally.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Normally'**
+  String get powerRestartNormally;
+
+  /// No description provided for @powerRestartNormallyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves Safe Mode.'**
+  String get powerRestartNormallyBody;
+
+  /// No description provided for @powerRestartSafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart {host} in Safe Mode?'**
+  String powerRestartSafeTitle(String host);
+
+  /// No description provided for @powerRestartSafeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows starts with only what it needs, and the next restart is normal again. Sign in with your password: a PIN doesn\'t work in Safe Mode. Wi-Fi may not either, so a wired connection is safest.'**
+  String get powerRestartSafeConfirm;
+
+  /// No description provided for @powerRestartingSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is restarting in Safe Mode.'**
+  String powerRestartingSafe(String host);
+
+  /// No description provided for @powerRestartSafeAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart in Safe Mode was asked; {host} went offline before answering.'**
+  String powerRestartSafeAsked(String host);
+
+  /// No description provided for @evPowerRestartSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} restarted {pc} in Safe Mode'**
+  String evPowerRestartSafe(String who, String pc);
+
+  /// No description provided for @evPowerRestartSafeAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to restart in Safe Mode; it went offline before answering'**
+  String evPowerRestartSafeAsked(String who, String pc);
+
+  /// No description provided for @restartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting {host}'**
+  String restartTitle(String host);
+
+  /// No description provided for @restartSafeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting {host} in Safe Mode'**
+  String restartSafeTitle(String host);
+
+  /// No description provided for @restartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll be back in as soon as it\'s up.'**
+  String get restartBody;
+
+  /// No description provided for @restartStepDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutting down'**
+  String get restartStepDown;
+
+  /// No description provided for @restartStepUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting up'**
+  String get restartStepUp;
+
+  /// No description provided for @restartStepConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting again'**
+  String get restartStepConnect;
+
+  /// No description provided for @restartStopWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Waiting'**
+  String get restartStopWaiting;
+
+  /// No description provided for @restartStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped waiting for {host} to restart.'**
+  String restartStopped(String host);
+
+  /// No description provided for @restartLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} hasn\'t come back after 5 minutes. It may still be starting, or be stopped before its system has loaded.'**
+  String restartLate(String host);
+
+  /// No description provided for @restartBack.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is back.'**
+  String restartBack(String host);
+
+  /// No description provided for @restartCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting'**
+  String get restartCard;
+
+  /// No description provided for @powerSessionsWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep and Shut Down close open sessions to it first. After a restart, they come back by themselves.'**
+  String get powerSessionsWait;
+
+  /// No description provided for @safeModeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe Mode'**
+  String get safeModeChip;
+
+  /// No description provided for @safeModeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} started in Safe Mode. Restart Normally from Power to leave it.'**
+  String safeModeTip(String host);
 }
 
 class _AppLocalizationsDelegate

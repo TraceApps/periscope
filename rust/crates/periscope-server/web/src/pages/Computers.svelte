@@ -14,6 +14,7 @@
   import { wakingThrough } from '../lib/host-delete.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
   import { agentPowerFor, computerPowerHost } from '../lib/power.js';
+  import { restartWaiting } from '../lib/restart.js';
   import { addHostWords } from '../lib/hosts-gateway.js';
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
@@ -130,7 +131,8 @@
   // Computers every 5 s (each second while an agent updates, so each step
   // shows); saved hosts every minute and on coming back to the tab. Never in
   // a hidden tab, nor while something's being edited.
-  const updateRunning = $derived((devices ?? []).some((d) => d.agent === 'behind' && agentUpdating(d, updating[d.id])));
+  // And each second while one restarts (restart.js), so each step shows.
+  const updateRunning = $derived((devices ?? []).some((d) => (d.agent === 'behind' && agentUpdating(d, updating[d.id])) || restartWaiting(d.restart)));
   $effect(() => {
     loadDevices();
     const every = setInterval(() => { if (!document.hidden) loadDevices(); }, updateRunning ? 1000 : 5000);
@@ -364,6 +366,21 @@
     else if (result === 'up' || result === 'anyway' || result === 'connect') {
       if (result !== 'anyway') reach = { ...reach, [h.id]: true };
       onOpenHost(h, f.view);
+    }
+  }
+  // Restarted from its card: its card shows the steps, and once it's back
+  // that's said with Connect, or that it hasn't come back (the server's
+  // word, restart.rs; the app's the same).
+  async function watchRestart(d) {
+    const since = Date.now();
+    while (Date.now() - since < 32 * 60_000) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      const r = await api('GET', `/devices/${d.id}`).then((x) => x.restart, () => undefined);
+      if (r === undefined || restartWaiting(r)) continue;
+      loadDevices();
+      if (r?.phase === 'back' || r === null) toast(t('restartBack', { host: d.name }), { action: { label: t('commonConnect'), run: () => openSession(`/connect/${d.id}`, d.id) } });
+      else toast(t('restartLate', { host: d.name }), { ms: 10000, error: true });
+      return;
     }
   }
   // After a wake whose dialog was closed early: checks every couple of
@@ -856,6 +873,14 @@
   {:else if b}
     <span class="badge" title={b.tip ?? undefined}>{b.text}</span>
   {/if}
+  <!-- Restarting through Power, and Safe Mode (restart.js; the app's card
+       the same). -->
+  {#if restartWaiting(d?.restart)}
+    <span class="badge">{t('restartCard')}: {d.restart.phase === 'starting' ? t('restartStepUp') : t('restartStepDown')}</span>
+  {/if}
+  {#if d?.safe_mode}
+    <span class="badge" title={t('safeModeTip', { host: d.name })}><Icon name="toolbox" size={14} />{t('safeModeChip')}</span>
+  {/if}
 {/snippet}
 
 <PageHead title={t('navHosts')} intro={summary}>
@@ -1167,7 +1192,8 @@
 
 
 {#if powering}
-  <PowerDialog host={powering} device={poweringDevice} onClose={() => (powering = null)} onDone={(_, text) => { powering = null; if (text) toast(text); loadDevices(); }} />
+  <PowerDialog host={powering} device={poweringDevice} onClose={() => (powering = null)}
+    onDone={(_, text, restart) => { const d = poweringDevice; powering = null; if (text) toast(text); loadDevices(); if (restart && d) watchRestart(d); }} />
 {/if}
 <style>
   .tools { display: flex; align-items: center; gap: 10px var(--s3); margin-bottom: 14px; flex-wrap: wrap; }

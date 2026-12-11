@@ -1,0 +1,43 @@
+// Restart and Reconnect on every side: the web console's restart.js and the
+// browser viewer's copy of it, against the cases the app's test reads too
+// (design/restart-cases.json, test/restart_wait_test.dart).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as web from '../src/lib/restart.js';
+
+const cases = JSON.parse(readFileSync(new URL('../../../../../design/restart-cases.json', import.meta.url), 'utf8'));
+const viewerSource = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
+const block = viewerSource.slice(viewerSource.indexOf('// <restart-logic>'), viewerSource.indexOf('// </restart-logic>'));
+const viewer = new Function(`${block}\nreturn { restartSteps, restartClock, restartElapsed, agentPowerTiles, tileAction, restartWaiting };`)();
+const sides = [['the web console', web], ['the viewer', viewer]];
+
+for (const [side, r] of sides) {
+  test(`${side}: the three steps for each phase`, () => {
+    for (const [phase, want] of cases.steps) assert.deepEqual(r.restartSteps(phase || undefined), want, phase);
+  });
+  test(`${side}: the clock`, () => {
+    for (const [s, want] of cases.clock) assert.equal(r.restartClock(s), want, String(s));
+  });
+  test(`${side}: counted on from the server's word, never back`, () => {
+    for (const [e, at, now, want] of cases.elapsed) assert.equal(r.restartElapsed(e, at, now), want, JSON.stringify([e, at, now]));
+  });
+  test(`${side}: Power's tiles through the agent, Safe Mode where it can`, () => {
+    for (const [d, want] of cases.tiles) assert.deepEqual(r.agentPowerTiles(d), want, JSON.stringify(d));
+    assert.equal(r.tileAction('restart_normally'), 'restart');
+    assert.equal(r.tileAction('restart_safe'), 'restart_safe');
+  });
+  test(`${side}: waiting only while it shuts down or starts`, () => {
+    assert.equal(r.restartWaiting(null), false);
+    assert.equal(r.restartWaiting({ phase: 'shutting_down' }), true);
+    assert.equal(r.restartWaiting({ phase: 'starting' }), true);
+    assert.equal(r.restartWaiting({ phase: 'back' }), false);
+    assert.equal(r.restartWaiting({ phase: 'late' }), false);
+  });
+}
+
+test("the viewer's Restart waits in the session, and a drop asks the server first", () => {
+  assert.match(viewerSource, /if \(r\.body\?\.restart\) \{ waitForRestart\(r\.body\.restart\); return; \}/);
+  assert.match(viewerSource, /if \(!asked && await restartTakesOver\(\)\) return;/);
+  assert.match(viewerSource, /const can = agentPowerTiles\(\{ \.\.\.d, online: true \}\);/);
+});

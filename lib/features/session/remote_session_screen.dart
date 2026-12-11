@@ -92,6 +92,8 @@ import '../lock/app_lock.dart';
 import 'captured_input.dart';
 import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
+import '../power/power.dart' show PowerAction;
+import '../power/restart_wait.dart';
 import 'widgets/desktop_minimap.dart';
 import 'widgets/agent_auth_dialog.dart';
 import 'widgets/magnifier_loupe.dart';
@@ -307,6 +309,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
 
   SessionStage get _stage => _hasFrame
       ? SessionStage.live
+      : _restartWatch != null
+      ? SessionStage.restarting
       : _ended
       ? SessionStage.ended
       : _pendingStage;
@@ -1479,6 +1483,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   @override
   void dispose() {
     _disposed = true;
+    _restartWatch?.dispose();
     _notices.dispose();
     final edge = _edgeFrame;
     if (edge != null) WidgetsBinding.instance.cancelFrameCallbackWithId(edge);
@@ -1835,6 +1840,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   bool _maybeReconnect(String why) {
     // It dropped: whatever it was building towards a clean slate is void.
     _stableTimer?.cancel();
+    // Restarting: its page waits for the new start (Restart and Reconnect).
+    if (_restartWatch != null) return true;
+    // One of the server's computers may have been restarted (from here,
+    // another device, or its page): its page then takes over.
+    if (_host.fromServer && mounted) unawaited(_checkRestart());
     if (!mounted || !_wasLive || !AppScope.of(context).settings.autoReconnect) {
       return false;
     }
@@ -1868,6 +1878,126 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       _reconnect(retrying: true);
     });
     return true;
+  }
+
+  // Restart and Reconnect (restart_wait.dart) -------------------------------
+
+  /// Restarted through Power: where it has got to, until it's back.
+  RestartWatch? _restartWatch;
+
+  /// When connecting was last tried once it was back.
+  DateTime? _restartTried;
+
+  /// Safe Mode, as the server said when the picture came (and once back).
+  bool? _safeModeSaid;
+
+  /// The computer started in Safe Mode: the bar says so.
+  bool get _inSafeMode =>
+      _host.fromServer &&
+      (_safeModeSaid ??
+          AppScope.of(context).server?.deviceFor(_host)?.safeMode ??
+          false);
+
+  /// Whether it's in Safe Mode, asked of the server.
+  Future<void> _readSafeMode() async {
+    final server = AppScope.of(context).server;
+    final id = server?.deviceFor(_host)?.id;
+    if (server == null || id == null) return;
+    try {
+      final d = await server.api('GET', '/devices/$id');
+      if (mounted && d is Map) setState(() => _safeModeSaid = d['safe_mode'] == true);
+    } on Object {
+      // Said again next time.
+    }
+  }
+
+  /// Dropped: if the server says the computer is restarting (from here,
+  /// another device or its page), its Restarting page takes over.
+  Future<void> _checkRestart() async {
+    final server = AppScope.of(context).server;
+    final id = server?.deviceFor(_host)?.id;
+    if (server == null || id == null) return;
+    try {
+      final d = await server.api('GET', '/devices/$id');
+      final r = d is Map ? (d['restart'] as Map?)?.cast<String, Object?>() : null;
+      if (mounted && !_hasFrame && restartWaiting(r)) _beginRestart(first: r);
+    } on Object {
+      // The countdown carries on as before.
+    }
+  }
+
+  /// Leaves the picture for the Restarting page, which waits for the
+  /// computer's new start and then connects again by itself.
+  void _beginRestart({Map<String, Object?>? first}) {
+    final server = AppScope.of(context).server;
+    final id = server?.deviceFor(_host)?.id;
+    if (server == null || id == null || _restartWatch != null) return;
+    _reconnectTimer?.cancel();
+    _pictureWatch.cancel();
+    _teardown();
+    _restartTried = null;
+    _restartWatch = RestartWatch(server, id, first: first)
+      ..addListener(_restartMoved);
+    setState(() {
+      _hasFrame = false;
+      _ended = false;
+      _retrying = false;
+      _unreachable = false;
+      _technical = null;
+    });
+  }
+
+  void _restartMoved() {
+    final watch = _restartWatch;
+    if (watch == null || !mounted) return;
+    if (_hasFrame) return _endRestart();
+    if (watch.late) {
+      _endRestart();
+      _teardown();
+      setState(() {
+        _ended = true;
+        _status = context.l10n.restartLate(_host.label);
+      });
+      return;
+    }
+    // Back: connecting again, and again every few seconds while a try
+    // doesn't get in (its agent may still be starting its services).
+    final tried = _restartTried;
+    if (watch.back &&
+        (tried == null ||
+            (DateTime.now().difference(tried) > const Duration(seconds: 12) &&
+                (_ended || _pendingStage == SessionStage.connecting)))) {
+      _restartTried = DateTime.now();
+      _safeModeSaid = watch.safeMode;
+      _reconnectAttempts = 0;
+      _reconnect(retrying: true);
+      return;
+    }
+    setState(() {});
+  }
+
+  /// No longer waiting (back, or given up on).
+  void _endRestart() {
+    final watch = _restartWatch;
+    if (watch == null) return;
+    _restartWatch = null;
+    // Often called from its own listener: disposed after that round.
+    watch
+      ..removeListener(_restartMoved)
+      ..stop();
+    scheduleMicrotask(watch.dispose);
+    if (mounted) setState(() {});
+  }
+
+  /// Stop Waiting: the session is left ended, with Reconnect.
+  void _stopWaitingForRestart() {
+    _endRestart();
+    _teardown();
+    setState(() {
+      _ended = true;
+      _retrying = false;
+      _status = context.l10n.restartStopped(_host.label);
+    });
   }
 
   void _applyDefaultScaling() {
@@ -2347,6 +2477,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _hasFrame = true;
           _status = tr.sshConnected;
         });
+        // Back from a restart: the wait is over, and whether it's Safe
+        // Mode is asked again.
+        _endRestart();
+        if (_host.fromServer) unawaited(_readSafeMode());
         if (_isVnc) _followWindowSize();
         // Only now, with a picture to show, does the window cover every
         // monitor; a session that never connects leaves it where it was.
@@ -4182,7 +4316,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         await settings.setShowStats(!settings.showStats);
         if (mounted) setState(() {});
       case _SessionAction.power:
-        await showPower(context, _host);
+        final done = await showPower(context, _host, inSession: true);
+        // Restarted through its agent: this session waits for it.
+        if (_host.fromServer &&
+            (done == PowerAction.restart || done == PowerAction.restartSafe)) {
+          _beginRestart();
+        }
       case _SessionAction.disconnect:
         // Asked first when Confirm Before Disconnecting is on, as closing
         // its tab is (and as the web console and the viewer ask).
@@ -5757,6 +5896,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                         .previewFor(widget.host.id),
                               os: _host.os,
                               stage: stage,
+                              restartPhase: _restartWatch?.phase,
+                              restartElapsed: _restartWatch?.elapsed ?? 0,
+                              restartSafe: _restartWatch?.safe ?? false,
+                              onStopWaiting: _stopWaitingForRestart,
                               retrying: _retrying,
                               hostLabel: _host.label,
                               endpoint: _host.endpoint,
@@ -5834,6 +5977,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                 },
                                 child: SessionToolbar(
                                   hostLabel: _host.label,
+                                  badge: _inSafeMode
+                                      ? SafeModeChip(
+                                          host: _host.label,
+                                          onTap: serverPower(context, _host)
+                                              ? () => unawaited(
+                                                  _onAction(
+                                                    _SessionAction.power,
+                                                  ),
+                                                )
+                                              : null,
+                                        )
+                                      : null,
                                   live: _hasFrame,
                                   touch: _isTouchPlatform,
                                   focus: _barScope,

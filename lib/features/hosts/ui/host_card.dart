@@ -12,6 +12,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/widgets/launch_reveal.dart';
 import '../../../core/widgets/periscope_mark.dart';
 import '../../backup/host_mirror.dart';
+import '../../power/restart_wait.dart';
 import '../../server/manage/agent_update.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
@@ -1607,8 +1608,19 @@ class _MetaLine extends StatelessWidget {
             admin: server!.role == 'admin',
             updating: server.updatingAgent(d.id),
           );
+    // Restarting through Power, and Safe Mode (restart_wait.dart; the web
+    // console's card the same).
+    final restarting = restartCardText(l, d?.restart);
     final parts = <Widget>[
       if (connected) _Tag(label: l.hostCardConnected, live: true),
+      if (restarting != null) _Tag(label: restarting, accent: true),
+      if (d != null && d.safeMode)
+        _Tag(
+          label: l.safeModeChip,
+          accent: true,
+          icon: PsIcons.toolbox,
+          tooltip: l.safeModeTip(host.label),
+        ),
       if (activeTunnels > 0)
         _Tag(label: l.hostCardForwards(activeTunnels), accent: true),
       if (badge != null)

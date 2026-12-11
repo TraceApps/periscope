@@ -21,7 +21,9 @@ import '../../hosts/data/tags.dart';
 import '../../hosts/model/host.dart';
 import '../../hosts/ui/os_badge.dart';
 import '../../hosts/ui/status_dot.dart';
+import '../../power/power.dart';
 import '../../power/power_sheet.dart';
+import '../../power/restart_wait.dart';
 import '../../sessions/session_manager.dart';
 import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
@@ -88,9 +90,14 @@ class _ComputerScreenState extends State<ComputerScreen>
   int _ticks = 0;
   bool _loading = false;
 
+  /// The page, taken back to its top when a restart starts, where the
+  /// Restarting banner is.
+  final _scroll = ScrollController();
+
   @override
   void dispose() {
     _poll?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -101,7 +108,9 @@ class _ComputerScreenState extends State<ComputerScreen>
         c is Map && c['state'] != 'done' && c['state'] != 'failed';
     return (u is Map && u['state'] != 'failed' && d['agent'] == 'behind') ||
         installing(d['controller_support']) ||
-        installing(d['display_support']);
+        installing(d['display_support']) ||
+        // Restarting: each second, so each step shows.
+        restartWaiting((d['restart'] as Map?)?.cast<String, Object?>());
   }
 
   PeriscopeServer get _server => AppScope.of(context).server!;
@@ -364,6 +373,14 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (device == null || host == null) return;
     final done = await showPower(context, host, device: device);
     if (done != null && mounted) await reload();
+    // Restarting: its banner is at the top.
+    if ((done == PowerAction.restart || done == PowerAction.restartSafe) &&
+        mounted &&
+        _scroll.hasClients) {
+      unawaited(
+        _scroll.animateTo(0, duration: Tk.move, curve: Tk.ease),
+      );
+    }
   }
 
   /// Installs or updates the driver game controllers need on Windows, only
@@ -560,12 +577,24 @@ class _ComputerScreenState extends State<ComputerScreen>
           // what it is first, then its settings.
           final wide = box.maxWidth >= 1000;
           return SingleChildScrollView(
+            controller: _scroll,
             padding: pad,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 ?head,
                 ?failed,
+                // Restarted through Power: the steps, then Connect once
+                // it's back (restart_wait.dart; the web's page the same).
+                if ((d['restart'] as Map?)?.cast<String, Object?>()
+                    case final restart?) ...<Widget>[
+                  RestartBanner(
+                    host: d['name'] as String,
+                    restart: restart,
+                    onConnect: () => unawaited(_connect()),
+                  ),
+                  const SizedBox(height: Tk.s4),
+                ],
                 if (wide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,6 +738,15 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ),
                 ),
               ),
+              // Started in Safe Mode: Power has Restart Normally (the
+              // web's page the same).
+              if (d['safe_mode'] == true) ...<Widget>[
+                const SizedBox(width: Tk.s2),
+                SafeModeChip(
+                  host: d['name'] as String,
+                  onTap: manage && !temporary ? () => unawaited(_power()) : null,
+                ),
+              ],
               // As the web's page marks it.
               if (temporary) ...<Widget>[
                 const SizedBox(width: Tk.s2),

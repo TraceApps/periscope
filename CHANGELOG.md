@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Restart and Reconnect: Restart keeps you in the session and brings you back by itself.** Restart from a session (Power in More, the app or the browser viewer) no longer closes it: it waits on a **Restarting** page with a turning ring, the time so far and three steps (Shutting down, Starting up, Connecting again), with **Stop Waiting**, and connects again by itself once the computer is back, to the sign-in screen when nobody has signed in yet. Every session that was on the computer does the same, not only the one that asked: one that drops because the computer is restarting from another device or its card shows the same page. The agent now tells the server which start of the computer it's on, so the old start still going down is never taken for the new one. It waits up to 5 minutes, then says the computer hasn't come back, with Reconnect. A computer's card and page in the app and the web console show the restart as it goes ("Restarting: Starting up"), then "Desk is back." with Connect. Linux restarts and reconnects the same way with the agent installed as the system service.
+- **Restart in Safe Mode for Windows computers,** with the agent installed as the service: Power has **Restart in Safe Mode** (Safe Mode with Networking, once) in the app, the web console and the browser viewer, asked first with what to expect (sign in with your password, as a PIN doesn't work in Safe Mode; Wi-Fi may not work either). The agent starts in Safe Mode and clears the setting the moment it does, before anything else, so the next restart is normal and a computer can never get stuck in Safe Mode. While it's in Safe Mode a **Safe Mode** chip shows in the session's bar and on its card and page, and Power offers **Restart Normally**. Recorded in Activity ("Jay restarted Desk in Safe Mode"). Uninstalling the service removes its Safe Mode listing.
+- **Windows encodes in software where it has no encoder of its own:** when neither the graphics card's encoder nor Media Foundation opens (Safe Mode turns Media Foundation off and loads no graphics driver), the agent encodes H.264 with OpenH264, as Linux does without VA-API, instead of showing no picture.
+
 ### Fixed
 
 - **A fresh install of a dev build is offered the next dev build:** Update Channel started on Stable, and with every release so far a pre-release, Check for Updates never found anything. A dev build now follows Dev until you choose a channel; choosing Stable sticks.

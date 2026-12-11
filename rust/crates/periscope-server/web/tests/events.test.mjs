@@ -23,6 +23,8 @@ test('a failure with no reason ends at the failure, not a colon', () => {
 test('Power through a computer\'s agent reads as Power over SSH does, and a late failure says so', () => {
   assert.equal(line('computer_power', { action: 'sleep' }), 'Jay put WIN-DESKTOP to sleep');
   assert.equal(line('computer_power', { action: 'restart' }), 'Jay restarted WIN-DESKTOP');
+  assert.equal(line('computer_power', { action: 'restart_safe' }), 'Jay restarted WIN-DESKTOP in Safe Mode');
+  assert.equal(line('computer_power', { action: 'restart_safe', answered: false }), 'Jay asked WIN-DESKTOP to restart in Safe Mode; it went offline before answering');
   assert.equal(line('computer_power', { action: 'shutdown' }), 'Jay shut down WIN-DESKTOP');
   assert.equal(line('computer_power', { action: 'sleep', answered: false }), 'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
   assert.equal(line('computer_power', { action: 'shutdown', answered: false }), 'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
