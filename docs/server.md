@@ -159,14 +159,14 @@ setting is yours to change again.
 | `PERISCOPE_AGENTS` | The folder of agent builds that install links hand out (default `/opt/periscope/agents`, where the image has them). |
 | `PERISCOPE_RELAY_PORT` | The relay's UDP port, when it isn't the same number as `PERISCOPE_PORT`. Forward this one on your router. |
 | `PERISCOPE_STUN` | The public address services both ends ask, for connecting straight across the internet: comma-separated `host:port`, or `off` for none (default Cloudflare's `stun.cloudflare.com:3478` and Google's `stun.l.google.com:19302`). |
-| `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. |
+| `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. The others count only with `PERISCOPE_SMTP_HOST` set; alone they're ignored and Server's Email stays as saved. |
 | `PERISCOPE_OIDC_ISSUER` `_CLIENT_ID` `_CLIENT_SECRET` | A [single sign-on](#single-sign-on) provider (all three make it). `_CLIENT_SECRET_FILE` reads the secret from a file. |
 | `PERISCOPE_OIDC_NAME` | What its button says (default Single Sign-On). |
 | `PERISCOPE_OIDC_SCOPES` | Default `openid profile email`. |
 | `PERISCOPE_OIDC_LINK_BY_EMAIL` | On by default: a verified email that's one person's signs them in. |
-| `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
+| `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member (an admin when the admin claim below matches). Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
-| `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
+| `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (1 to 1440, default 5). The others count only with `PERISCOPE_ALERT_WEBHOOK` set, so email alone can't come from the environment: set it in Server. |
 | `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in the server's time zone (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Server > Server Backups. |
 | `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
 | `TZ` | The server's time zone, such as `Europe/Berlin`: scheduled backups run at their time there (default: the system's; UTC in the container). A name the server doesn't know leaves it on UTC, and its log says so. |
@@ -208,8 +208,10 @@ password. The setup code is part of the link (after `#`, so it never reaches
 a proxy or an access log) and is filled in for you; on any other address,
 enter the code from the log.
 The code works only until an admin exists, so nobody who finds the server
-first can take it. Give the server a name in **Server**; it's shown on
-the sign-in page, in invites, in the app and on the computers' prompts.
+first can take it. Give the server a name in **Server > General > Server
+Name**; it's shown on the sign-in page, in invites and on install pages, in
+the app, in alerts and emails, and as the account's name in an
+authenticator app.
 
 ### Getting around
 
@@ -217,7 +219,9 @@ The web console and the app are laid out the same way. The sidebar has
 **Computers**, **Sessions** and **Files**, and for admins **Activity**,
 **People**, **Deploy** and **Server** (the server's own settings). Your name
 at the foot of the sidebar opens **Account** (you on this server),
-**Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**.
+**Settings** (how it looks here, About and Support), **Keyboard Shortcuts** and **Sign Out**;
+the gear beside your name opens Settings in one click (or **Ctrl+,**), and
+**?** lists the keyboard shortcuts.
 On a phone, the first three are tabs along the bottom, and a fourth,
 **You**, lists the rest. On a wide window the sidebar starts open, with
 names beside its icons, and a page opened from another (a computer, a
@@ -232,7 +236,7 @@ window) it's a list of its sections, each a page further in with a way back
 to Server, and Overview's row says how many things need you. On a wide
 window each setting is edited in its card, with **Save**; on a phone a row
 opens it (Server Name, Email and Alerts). **Overview** shows the server's version, how many
-people and how many computers are online, and a line for each thing worth
+people and how many computers are online (and how many are in use), and a line for each thing worth
 checking, what needs you first, each opening where it's fixed:
 
 - **Server Backups:** the schedule and when the last one was made. No
@@ -248,7 +252,20 @@ checking, what needs you first, each opening where it's fixed:
   relay says when a connection last went through it since the server
   started, from what it passed on (nothing is sent outside to test it).
 - **Password Policy**, **Agent Downloads** (none at all needs you) and
-  **Disk Space** on the data folder (under 1 GB or 5% free needs you).
+  **Disk Space**, for whichever of the data folder and the backups folder
+  has less room (under 1 GB or 5% free needs you).
+
+The other tabs, in order, and what each holds:
+
+| Tab | Cards |
+|---|---|
+| **General** | **Server Name** |
+| **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
+| **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
+| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures) and [**Block Keyboard and Mouse**](#sessions) |
+| **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
+| **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
+| **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
 
 ## People
 
@@ -276,7 +293,7 @@ Undo.
   working too, and whoever is connected through one is disconnected. The
   question before it says how many of each.
 
-**Password policy** (Server): **Standard** needs at least 10 characters;
+**Password Policy** (Server > Sign-In > Passwords): **Standard** needs at least 10 characters;
 **Strong** also turns down passwords that are easy to guess (common words,
 patterns, the person's own name). A meter shows how strong a password is as
 it's typed, in the web console and in the app (setting up, accepting an
@@ -291,14 +308,16 @@ Appearance settings do: **System**, **Light** or **Dark** (each shown as a
 small picture of the page in it), an
 accent color (Brass, the Trace apps' twelve and Graphite, or any color,
 picked by hue, saturation and brightness or typed as hex or RGB, as in the app), **Pure Black**
-for the dark theme on OLED screens (offered while the theme is dark), **Text Size**, **Tight Spacing**, and
+for the dark theme on OLED screens (it applies while the theme is dark), **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
 On a wide window, Settings lists its sections on the left (Appearance, Wake,
 Remote Desktop, Terminal, Trusted Servers, Support, About) with a search over
 them, and shows the one chosen beside it, as the app's Settings do; on a phone
 they're one list, the search on top. **Settings > Wake** has **Confirm Before
-Waking**, for this browser, and a way to your Wake Routers under Account.
+Waking** (kept in step with the app's, like the look: see
+[The look follows you](#hosts-and-the-web-terminal)), and a way to your Wake
+Routers under Account.
 
 ### Support and About
 
@@ -354,7 +373,7 @@ in with): Account says so instead.
 ### Two-step verification
 
 Anyone with a password can turn it on for their own account in **Account > Two-Step
-Verification > Set Up**: scan the QR code with an authenticator app (or
+Verification > Turn On**: scan the QR code with an authenticator app (or
 type its key; on a phone, **Open in Authenticator App** hands it over), and
 enter the code it shows. Signing in, on the web and in
 the app, then asks for the current code after the password; it goes as
@@ -369,7 +388,8 @@ can't turn it on (its provider asks for its own second step); one that had it
 on from before can turn it off without a password.
 
 An admin can turn it off for someone who's locked out (their phone lost,
-with their recovery codes): the shield button beside them in **People**.
+with their recovery codes): **Turn Off Two-Step** on their page in
+**People**. The People list shows who has it on.
 
 ### Signed-in devices
 
@@ -393,7 +413,7 @@ out.
 
 ### Email
 
-Email is optional. With an SMTP server set up (Server > **Email**: server,
+Email is optional. With an SMTP server set up (Server > Notifications > **Email**: server,
 port, TLS, username, password and a From address), people can reset a
 forgotten password themselves (**Forgot Password?** on the sign-in page
 sends a link to the address on their account), an admin's reset link also
@@ -403,7 +423,7 @@ Without one, all of these are links an admin hands over, as before, and
 for a reset link (they make one from your page in People), or, for the only
 admin, see [Locked out](#locked-out).
 
-Everyone adds their address under Account (Email). **Send Test** tries the
+Everyone adds their address under Account (Email); a change is recorded in Activity. **Send Test** tries the
 form as it's typed, without saving it, so you can try a server before you
 commit to it. The password is never sent back out of the server: the form
 shows it hidden, with a **Change** button. It only ever goes to the server
@@ -448,8 +468,8 @@ docker exec -u 1000 periscope periscope-server reset-password <username>
 
 It uses the same data folder as the server (`PERISCOPE_DATA`), prints a
 one-time reset link good for 24 hours (with the server's address in front
-when it knows it: `PERISCOPE_PUBLIC_URL`, or the address an admin last
-opened Server at), and records it in Activity as made on the server itself.
+when it knows it: `PERISCOPE_PUBLIC_URL`, or the address email was set up
+from, or the one an admin first opened Server at), and records it in Activity as made on the server itself.
 Add `--two-step-off` to turn off two-step verification for that account as
 well. The server can keep running meanwhile. A username nobody has lists the
 admins' usernames instead. Run from somewhere with no Periscope database
@@ -462,7 +482,7 @@ and the server restarted.
 
 ### Single sign-on
 
-Server > **Single Sign-On** lets people sign in with an account they
+Server > Sign-In > **Single Sign-On** lets people sign in with an account they
 already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any
 provider that speaks OpenID Connect. Register Periscope with the provider
 first (the dialog shows the redirect address to give it, which is your
@@ -504,8 +524,9 @@ How someone is found when they come back from the provider, in order:
    here already has is never given a second account: that sign-in is refused
    and says so.
 3. **Added as new:** with **Add New People** on (off by default), anyone
-   the provider lets in gets a member account with no password (and their
-   address, if the provider says it's verified).
+   the provider lets in gets an account with no password (and their
+   address, if the provider says it's verified): a member, or an admin when
+   the provider's admin claim (under **More**, below) says so.
 
 Nobody else gets in, and the page says why.
 
@@ -1125,7 +1146,7 @@ voice passes through the server without being kept.
 
 **The look follows you:** with the app's **Sync App Settings** and **Show My Hosts in
 the Web Console** on, the theme (system, light or dark), the accent, pure black, less
-motion and the terminal's color scheme are the same in the app and the web console:
+motion, the terminal's color scheme and **Confirm Before Waking** are the same in the app and the web console:
 choose one in either and the other takes it, the newest choice winning. They're kept
 on the server as plain choices (nothing secret). Text size and spacing stay per
 device.
