@@ -116,6 +116,16 @@ pub enum InputEvent {
     /// (`u x y`, fractions of the picture): a circle shows there for a
     /// moment. Nothing is pressed. A computer ignores it.
     Point { x: f64, y: f64 },
+    /// Drawing on the computer's screen, by a viewer in Draw (watching only
+    /// too): "D" and a JSON object, as it's drawn, about every 33 ms. A
+    /// stroke's points as whole numbers from 0 to 10000 across and down the
+    /// shown picture, {"s": id, "t": "laser"|"pen"|"highlighter"|"arrow"|
+    /// "box", "c": "#rrggbb", "w": width in 1/10000 of the picture's height,
+    /// "p": [x, y, ...] (new points; an arrow or box both its ends), "e": 1
+    /// once it's done}; or {"undo": id}, {"clear": 1}, {"keep": true|false}.
+    /// Kept as its JSON text: the agent's stage/draw.rs reads it (and the
+    /// shared rules are design/draw-cases.json). Agents from before ignore it.
+    Draw(String),
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -310,6 +320,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         }
         return Some(InputEvent::Point { x: x.clamp(0.0, 1.0), y: y.clamp(0.0, 1.0) });
     }
+    if kind == "D" {
+        return draw_json(msg).map(InputEvent::Draw);
+    }
     if kind == "c" {
         let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
         if let Some(id) = v["ack"].as_str() {
@@ -493,7 +506,41 @@ pub enum AgentMessage {
     /// Someone being helped from a browser started Periscope Help, so the
     /// helper can control their computer: it's this server device ("H 12").
     Handoff(i64),
+    /// Another viewer's drawing ("D" and its JSON, as [InputEvent::Draw],
+    /// with "from": who drew it, a key of the agent's, and "name"), for
+    /// every viewer of the session to draw too.
+    Draw(String),
 }
+
+/// The longest "D" message taken: a 33 ms batch is far less.
+pub const DRAW_MOST: usize = 16_384;
+
+/// A "D" line's JSON object, when it is one.
+fn draw_json(msg: &str) -> Option<String> {
+    let json = msg.get(2..)?.trim();
+    if json.len() > DRAW_MOST {
+        return None;
+    }
+    serde_json::from_str::<serde_json::Value>(json).ok().filter(serde_json::Value::is_object).map(|_| json.to_owned())
+}
+
+/// A drawing message, either way ([json]: its object).
+pub fn draw_message(json: &str) -> String {
+    format!("D {json}")
+}
+
+/// A drawing message with who drew it ("from", a key; "name", as shown).
+pub fn drawn_by(json: &str, from: &str, name: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(json) {
+        Ok(serde_json::Value::Object(mut m)) => {
+            m.insert("from".into(), from.into());
+            m.insert("name".into(), name.into());
+            serde_json::Value::Object(m).to_string()
+        }
+        _ => json.to_owned(),
+    }
+}
+
 
 /// The keyboard and mouse at the computer, as the agent says ("B 1",
 /// "B 0", "B t", "B x <why>").
@@ -680,6 +727,17 @@ pub struct About {
     /// phone being helped does (which says so by its id, from before this)
     /// and a browser sharing its screen for help.
     pub points: bool,
+    /// Strokes drawn by a viewer in Draw ("D") show at the computer, over
+    /// everything: a see-through layer the agent makes (see its stage/), or
+    /// a phone's overlay. False where none can be made (a system service on
+    /// Wayland, no display); a viewer offers Draw only when it's true.
+    pub draws: bool,
+    /// The strokes shown at the computer are in the picture too (Linux, a
+    /// phone, Windows before 10 2004): a viewer's own strokes are drawn by
+    /// it only until the picture has them, and others' come from there. On
+    /// Windows 10 2004 and later the layer is left out of the capture, so
+    /// each viewer draws every stroke itself, from the wire.
+    pub draws_in_picture: bool,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -749,6 +807,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             }
         }
         "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
+        "D" => draw_json(msg).map(AgentMessage::Draw),
         "H" => Some(AgentMessage::Handoff(parts.next()?.parse().ok().filter(|d| *d > 0)?)),
         "B" => Some(AgentMessage::InputBlock(match parts.next()? {
             "1" => InputBlock::On,
@@ -1159,5 +1218,26 @@ mod tests {
         assert_eq!(xt_to_evdev(0xC8), Some(103)); // Up
         assert_eq!(xt_to_evdev(0xDB), Some(125)); // Meta
         assert_eq!(xt_to_evdev(0), None);
+    }
+
+    /// Draw: a viewer's strokes kept as their JSON either way; anything
+    /// that isn't an object, or too long, isn't taken; About says whether
+    /// the computer shows them and whether the picture has them.
+    #[test]
+    fn draw_goes_both_ways() {
+        let line = draw_message(r##"{"s":3,"t":"pen","c":"#e2b451","w":40,"p":[1200,3400,1210,3410]}"##);
+        assert_eq!(parse(&line), Some(InputEvent::Draw(r##"{"s":3,"t":"pen","c":"#e2b451","w":40,"p":[1200,3400,1210,3410]}"##.to_owned())));
+        assert_eq!(parse(r#"D {"clear":1}"#), Some(InputEvent::Draw(r#"{"clear":1}"#.to_owned())));
+        assert_eq!(parse("D [1,2]"), None);
+        assert_eq!(parse("D nope"), None);
+        let long = format!(r#"D {{"p":[{}]}}"#, vec!["1"; DRAW_MOST].join(","));
+        assert_eq!(parse(&long), None);
+        let echo = r#"{"s":3,"t":"laser","p":[1,2],"from":"v1","name":"Sam"}"#;
+        assert_eq!(parse_agent(&draw_message(echo)), Some(AgentMessage::Draw(echo.to_owned())));
+        assert_eq!(drawn_by(r#"{"undo":2}"#, "v1", "Sam"), r#"{"from":"v1","name":"Sam","undo":2}"#);
+        let about: About = serde_json::from_str(r#"{"draws":true,"draws_in_picture":true}"#).unwrap();
+        assert!(about.draws && about.draws_in_picture);
+        let old: About = serde_json::from_str("{}").unwrap();
+        assert!(!old.draws && !old.draws_in_picture);
     }
 }

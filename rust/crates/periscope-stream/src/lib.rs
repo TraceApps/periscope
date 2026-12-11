@@ -155,6 +155,9 @@ pub enum StreamUpdate {
     /// Pictures are shown straight from the graphics card (the sink's card
     /// texture), or through memory again.
     PicturesOnCard(bool),
+    /// Another viewer's drawing (wire::AgentMessage::Draw): its JSON, with
+    /// "from" and "name", for the app's draw layer.
+    Draw(String),
 }
 
 /// What the app asks of a session, beyond input.
@@ -204,6 +207,9 @@ pub enum Control {
     ChatSeen(String),
     /// The person here is typing, or stopped (chat_live only).
     ChatTyping(bool),
+    /// Drawing on the computer's screen (wire::InputEvent::Draw): a batch
+    /// of a stroke, an undo, a clear or Keep, as its JSON object.
+    Draw(String),
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
@@ -863,6 +869,7 @@ fn session(
                             }
                             wire::AgentMessage::ChatSeen(id) => on_update(StreamUpdate::ChatSeen(id)),
                             wire::AgentMessage::ChatTyping(on) => on_update(StreamUpdate::ChatTyping(on)),
+                            wire::AgentMessage::Draw(json) => on_update(StreamUpdate::Draw(json)),
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -1301,6 +1308,7 @@ fn session(
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
                 Control::Nav(nav) => wire::nav_message(nav),
                 Control::Point { x, y } => wire::point_message(x, y),
+                Control::Draw(json) => wire::draw_message(&json),
                 // Kept while paused, and sent on coming back.
                 Control::Gamepad { pad, buttons, sticks, triggers } => {
                     let say = format!(

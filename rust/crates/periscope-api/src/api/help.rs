@@ -74,6 +74,9 @@ pub enum HelpEvent {
     TransferStopped { id: u32 },
     /// The helper points at [x], [y] (fractions of the screen).
     Point { x: f64, y: f64 },
+    /// The helper draws on the screen: the "D" message's JSON with "from"
+    /// and "name" (see lib/features/draw/draw_logic.dart), for the overlay.
+    Draw { json: String },
 }
 
 /// A file on its way: the helper sending it here ([incoming]), or fetching
@@ -241,6 +244,7 @@ fn event(e: HostEvent) -> HelpEvent {
                 .collect(),
         },
         HostEvent::Point { x, y } => HelpEvent::Point { x, y },
+        HostEvent::Draw(json) => HelpEvent::Draw { json },
         HostEvent::Gesture(g) => match g {
             Gesture::Tap { x, y } => HelpEvent::Tap { x, y },
             Gesture::LongPress { x, y, ms } => HelpEvent::LongPress { x, y, ms },
