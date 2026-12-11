@@ -17,10 +17,13 @@
   import SshPrompts from './SshPrompts.svelte';
   import PowerTiles from './PowerTiles.svelte';
   import { powerRouteFor, powerActionsFor, agentPowerFor, powerFailureText } from './power.js';
+  import { agentPowerTiles, tileAction } from './restart.js';
   import { t } from './i18n.js';
 
   // onBeforeRun: the sessions to the machine close first (they'd only drop);
-  // onDone(action): it accepted.
+  // onDone(action, text, restart): it accepted (restart: where a restart
+  // has got to, as the server's listing words it, for Restart and Restart
+  // in Safe Mode through the agent).
   // device: the server's computer this is (as its list gives it).
   let { host, device = null, onClose, onBeforeRun = () => {}, onDone = () => {} } = $props();
 
@@ -56,15 +59,19 @@
 
   const route = $derived(hosts ? powerRouteFor(hosts, host) : null);
   const os = $derived(host?.options?.os?.id ?? route?.options?.os?.id ?? null);
-  const actions = $derived(agent === 'all' ? ['sleep', 'restart', 'shutdown'] : agent === 'restart' ? ['restart'] : powerActionsFor(os));
+  // Through the agent, the tiles its computer has (restart.js): Restart in
+  // Safe Mode where it can, Restart Normally in Safe Mode.
+  const actions = $derived(viaAgent ? agentPowerTiles(device) : powerActionsFor(os));
   const label = $derived(host?.label ?? '');
   const TILES = {
     sleep: { title: t('powerSleep'), icon: 'moon', tint: 'sleep' },
     restart: { title: t('powerRestart'), icon: 'repeat', tint: 'accent' },
+    restart_normally: { title: t('powerRestartNormally'), icon: 'repeat', tint: 'accent' },
+    restart_safe: { title: t('powerRestartSafe'), icon: 'toolbox', tint: 'accent' },
     shutdown: { title: t('powerShutDown'), icon: 'power', tint: 'danger' },
   };
-  const askedText = (a) => ({ sleep: t('powerSleepAsked', { host: label }), restart: t('powerRestartAsked', { host: label }), shutdown: t('powerShutDownAsked', { host: label }) })[a];
-  const doneText = (a) => ({ sleep: t('powerSleeping', { host: label }), restart: t('powerRestarting', { host: label }), shutdown: t('powerShuttingDown', { host: label }) })[a];
+  const askedText = (a) => ({ sleep: t('powerSleepAsked', { host: label }), restart: t('powerRestartAsked', { host: label }), restart_safe: t('powerRestartSafeAsked', { host: label }), shutdown: t('powerShutDownAsked', { host: label }) })[a];
+  const doneText = (a) => ({ sleep: t('powerSleeping', { host: label }), restart: t('powerRestarting', { host: label }), restart_safe: t('powerRestartingSafe', { host: label }), shutdown: t('powerShuttingDown', { host: label }) })[a];
 
   async function load() {
     try {
@@ -94,7 +101,8 @@
     adding = false;
   }
 
-  function pick(a) {
+  function pick(tile) {
+    const a = tileAction(tile);
     action = a;
     if (a === 'sleep') go();
     else stage = 'confirm';
@@ -118,11 +126,12 @@
       // Gone offline before answering: asked, but whether it's going isn't
       // known, so its sessions are left alone.
       if (r?.answered === false) {
-        onDone(action, askedText(action));
+        onDone(action, askedText(action), r?.restart ?? null);
         return;
       }
-      onBeforeRun();
-      onDone(action, doneText(action));
+      // A restart keeps its sessions: they wait on their Restarting page.
+      if (action !== 'restart' && action !== 'restart_safe') onBeforeRun();
+      onDone(action, doneText(action), r?.restart ?? null);
     } catch (e) {
       failure = e.message;
       stage = 'failed';
@@ -235,7 +244,7 @@
   }
 
   const title = $derived(
-    stage === 'confirm' ? (action === 'restart' ? t('powerRestartTitle', { host: label }) : t('powerShutDownTitle', { host: label }))
+    stage === 'confirm' ? (action === 'restart' ? t('powerRestartTitle', { host: label }) : action === 'restart_safe' ? t('powerRestartSafeTitle', { host: label }) : t('powerShutDownTitle', { host: label }))
       : stage === 'signin' || stage === 'prompts' ? t('sshSignInTo', { host: route?.label ?? label })
       : stage === 'sudo' ? t('powerPasswordTitle')
       : t('powerTitle', { host: label }),
@@ -253,7 +262,8 @@
         {:else if device.runs_as !== 'service'}
           <p class="muted closes"><Icon name="warning" size={16} />{t('powerAgentPerson')}</p>
         {/if}
-        <p class="muted closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
+        <!-- Through the agent a restart keeps its sessions, which come back by themselves. -->
+        <p class="muted closes"><Icon name="warning" size={16} />{t('powerSessionsWait')}</p>
       {:else if !hosts}
         {#if loadError}<p class="error" role="alert">{loadError}</p><div class="row end"><button class="button" type="button" onclick={load}>{t('commonTryAgain')}</button></div>{:else}<Spinner />{/if}
       {:else if !route && agent}
@@ -274,10 +284,12 @@
         <p class="muted closes"><Icon name="warning" size={16} />{t('powerClosesSessions')}</p>
       {/if}
     {:else if stage === 'confirm'}
+      <!-- Safe Mode: what it is, and the sign-in and network it may need. -->
+      {#if action === 'restart_safe'}<p>{t('powerRestartSafeConfirm')}</p>{/if}
       <p>{t('powerConfirmBody')}</p>
       <div class="row end">
         <button class="button text" type="button" onclick={() => (stage = 'pick')}>{t('commonCancel')}</button>
-        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={go}>{action === 'restart' ? t('powerRestart') : t('powerShutDown')}</button>
+        <button class="button {action === 'shutdown' ? 'danger' : 'primary'}" type="button" onclick={go}>{action === 'restart' ? t('powerRestart') : action === 'restart_safe' ? t('powerRestartSafe') : t('powerShutDown')}</button>
       </div>
     {:else if stage === 'signin'}
       <SshSignIn plain bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="pw-{host.id}"

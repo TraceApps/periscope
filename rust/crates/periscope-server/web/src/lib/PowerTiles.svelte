@@ -4,22 +4,28 @@
   import Icon from './Icon.svelte';
   import { t } from './i18n.js';
 
-  // mac: the machine can be woken again (Sleep says so).
+  // mac: the machine can be woken again (Sleep says so). restart_safe
+  // (Restart in Safe Mode) and restart_normally (Restart, from Safe Mode)
+  // are an agent's tiles (restart.js agentPowerTiles).
   let { actions, mac = false, onPick } = $props();
 
   const TILES = {
     sleep: { title: t('powerSleep'), icon: 'moon', tint: 'sleep' },
     restart: { title: t('powerRestart'), icon: 'repeat', tint: 'accent' },
+    restart_normally: { title: t('powerRestartNormally'), icon: 'repeat', tint: 'accent' },
+    restart_safe: { title: t('powerRestartSafe'), icon: 'toolbox', tint: 'accent' },
     shutdown: { title: t('powerShutDown'), icon: 'power', tint: 'danger' },
   };
   const body = (a) => ({
     sleep: mac ? t('powerSleepBody') : t('powerSleepNoWakeBody'),
     restart: t('powerRestartBody'),
+    restart_normally: t('powerRestartNormallyBody'),
+    restart_safe: t('powerRestartSafeBody'),
     shutdown: t('powerShutDownBody'),
   })[a];
 </script>
 
-<div class="tiles" class:across={actions.length > 1}>
+<div class="tiles" class:across={actions.length > 1} class:four={actions.length === 4}>
   {#each actions as a (a)}
     <button class="tile" type="button" onclick={() => onPick(a)}>
       <span class="dot {TILES[a].tint}"><Icon name={TILES[a].icon} size={21} /></span>
@@ -34,6 +40,9 @@
   @media (min-width: 600px) {
     .tiles.across { flex-direction: row; }
     .tiles.across .tile { flex: 1 1 0; flex-direction: column; }
+    /* Four (with Safe Mode): two by two, as the app's. */
+    .tiles.across.four { flex-direction: row; flex-wrap: wrap; }
+    .tiles.across.four .tile { flex: 1 1 calc(50% - var(--s3)); }
   }
   .tile { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-md);
     background: var(--high); color: var(--text); font: inherit; text-align: left; cursor: pointer; }

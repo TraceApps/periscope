@@ -151,6 +151,8 @@ VIEWER_NAMES = [
     "warning-circle",
     "x-circle",
     "x",
+    # Restart and Reconnect: Safe Mode.
+    "toolbox",
 ]
 
 # Where phosphor_flutter's camelCase name isn't the file's name, kebab-cased.

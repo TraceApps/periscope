@@ -32,6 +32,8 @@
   import { aboutSections, computerWakeBy } from '../lib/facts.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
+  import RestartBanner from '../lib/RestartBanner.svelte';
+  import { restartWaiting } from '../lib/restart.js';
   import PingDialog from '../lib/PingDialog.svelte';
   import ProbeDialog from '../lib/ProbeDialog.svelte';
   import ResponseChart from '../lib/ResponseChart.svelte';
@@ -75,7 +77,9 @@
   const updateRunning = $derived(
     (!!d?.update && d.update.state !== 'failed') ||
       !!controllerSupportStatus(d?.controller_support, d?.name)?.running ||
-      !!displaySupportStatus(d?.display_support)?.running,
+      !!displaySupportStatus(d?.display_support)?.running ||
+      // Restarting (restart.js): each step as it goes.
+      restartWaiting(d?.restart),
   );
   $effect(() => {
     load();
@@ -399,6 +403,8 @@
           <StatusDot status="offline" announce={false} /><span class="muted">{seen(t('statusOffline'))}</span>
         {/if}
         {#if d.temporary}<span class="tag-pill accent">{t('computerHelpSession')}</span>{/if}
+        <!-- Started in Safe Mode: Power has Restart Normally (the app's the same). -->
+        {#if d.safe_mode}<span class="tag-pill accent" title={t('safeModeTip', { host: d.name })}><Icon name="toolbox" size={14} />{t('safeModeChip')}</span>{/if}
       </div>
     </div>
   </div>
@@ -430,6 +436,12 @@
   </div>
   {/snippet}
   </PageHead>
+
+  <!-- Restarted through Power: the steps, then Connect once it's back (the
+       app's page the same). -->
+  {#if d.restart}
+    <RestartBanner host={d.name} restart={d.restart} onConnect={() => openSession(`/connect/${d.id}`, d.id)} />
+  {/if}
 
   <!-- Wide: Settings on the left, what it is on the right, as the app's.
        A phone: what it is first, then its settings. -->
