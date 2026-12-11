@@ -649,7 +649,7 @@
   .preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
   .drawLayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .drawing { position: absolute; top: var(--s3); left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); box-sizing: border-box;
-    padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: rgb(29 32 37 / 0.84); color: #eceae4;
+    padding: 5px 12px; border-radius: 999px; border: 1px solid #30353d; background: rgb(29 32 37 / 0.84); color: #eceae4;
     font: 600 12px/16px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
     opacity: 0; transition: opacity var(--move) var(--ease); }
   .drawing.on { opacity: 1; }

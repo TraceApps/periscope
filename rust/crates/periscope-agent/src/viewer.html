@@ -4790,12 +4790,15 @@ function wireDraw() {
   if (!touchScreen) hint.append(' ', Object.assign(document.createElement('span'), { textContent: 'Esc to stop' }));
   new MutationObserver(() => hint.classList.toggle('under', !noticeEl.hidden)).observe(noticeEl, { attributes: true, attributeFilter: ['hidden'] });
 
-  // At the bottom of the picture: 44 px above it, or just above Special
-  // Keys while they show.
+  // At the bottom of the picture: 44 px above its lower edge (where it's
+  // letterboxed, the picture's own), or just above Special Keys while they
+  // show.
   function place() {
-    const below = Math.max(0, innerHeight - (video.offsetTop + video.offsetHeight));
+    const boxBottom = video.offsetTop + video.offsetHeight;
     const keys = !keyRow.hidden && keyRow.offsetHeight > 0;
-    dbar.style.bottom = `${below + (keys ? 10 : 44)}px`;
+    const r = pictureRect();
+    const edge = keys ? boxBottom : Math.min(boxBottom, r ? r.top + r.h : boxBottom);
+    dbar.style.bottom = `${Math.max(0, innerHeight - edge) + (keys ? 10 : 44)}px`;
     if (!pop.hidden) openPop();
   }
 
