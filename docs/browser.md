@@ -148,9 +148,22 @@ A message from them while the chat is closed slides down under the toolbar
 for 6 seconds with their name, its first line and **Open**, and Chat counts
 what's unread (up to 9, then 9+), with a dot on the toolbar's tab. A soft
 chime plays for it while the chat is closed or the tab isn't in front,
-unless the sound is muted. In the app on Android, a message while Periscope
-is in the background is a notification you can reply from; the desktop app
-chimes. A message sent as the connection drops goes when it's back, once.
+unless the sound is muted.
+
+While Periscope isn't in front (another window is, the app is in the
+background, or the session is a tab behind another), a message is also your
+system's notification, with their name, the message and **Open**, which
+brings the session forward with its chat open. In the app you can reply
+from it: on Android and in the notification on KDE Plasma there's a reply
+box, on Windows a box with **Send**; on other Linux desktops it has Open.
+The notification makes no sound of its own (the chime is the sound, so
+**Play Sound** off silences both), and none comes while the chat is open in
+front. Your system's notification settings for Periscope apply as for any
+app. In the browser the notification comes once you've allowed it: the
+browser asks the first time you send a message (only on a secure page, the
+server's https address or localhost); a browser's notification has no reply
+box, so clicking it brings the tab back with the chat open. A message sent
+as the connection drops goes when it's back, once.
 
 What's kept: on your side the conversation stays for as long as the
 session's tab or screen is open, through reconnects; nothing is written down

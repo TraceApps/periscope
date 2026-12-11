@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **A chat message while Periscope isn't in front is your system's notification, in the desktop app and the browsers too:** on Linux and Windows, as on Android, a message while another window is in front (or the session is a tab behind another) shows their name and message with **Open**, which brings the session forward with its chat open, and a reply box where the desktop has one (KDE Plasma's notifications, and a box with **Send** on Windows). The browser viewer and Share My Screen show one too once the browser allows it, asked the first time you send a message; clicking it brings the tab back. It makes no sound of its own (the chime plays, unless Play Sound is off), and none comes while the chat is open in front. A message to a session in a tab behind another no longer counts as Seen.
+
 ## [1.0.0-dev17] - 2026-12-10
 
 ### Security
