@@ -105,4 +105,16 @@ void main() {
       expect(seenToSend(list, c[1] as String?), c[2], reason: '$c');
     }
   });
+
+  test("a chime unless chat's open in front, a notification whenever it "
+      "isn't in front", () {
+    for (final c in rows('alert')) {
+      final got = chatAlert(
+        open: c[0]! as bool,
+        front: c[1]! as bool,
+        sound: c[2]! as bool,
+      );
+      expect((got.chime, got.notify), (c[3], c[4]), reason: '$c');
+    }
+  });
 }

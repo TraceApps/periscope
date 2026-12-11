@@ -4017,6 +4017,14 @@ function seenToSend(messages, lastSent) {
   }
   return null;
 }
+
+/// What a message from the other side brings: the chime unless the chat is
+/// open with its window (tab) in front, never without sound; the system's
+/// notification whenever it isn't in front, so never while the chat's open
+/// in front.
+function chatAlert({ open, front, sound }) {
+  return { chime: sound && !(open && front), notify: !front };
+}
 // </chat-logic>
 
 // Chat with whoever's at the computer, as the app's (lib/features/chat):
@@ -4123,6 +4131,28 @@ function wireChat() {
       }
     } catch { /* no sound here */ }
   }
+  // Out of sight (the tab behind, or the window): the system's notification,
+  // as the app's, once the browser allows it (asked on the first message
+  // sent, never by itself). Silent: the chime is the sound. A browser's has
+  // no reply box; clicking it comes back here with chat open.
+  let shownNote = null;
+  const canNotify = () => isSecureContext && 'Notification' in window;
+  function askToNotify() {
+    if (canNotify() && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  }
+  function notify(m) {
+    if (!canNotify() || Notification.permission !== 'granted') return;
+    try {
+      const many = unread > 1;
+      const n = new Notification(many ? `${unread} new messages` : m.from, {
+        body: many ? `${m.from}: ${m.text}` : m.text,
+        tag: 'periscope-chat', renotify: true, silent: true,
+      });
+      n.onclick = () => { focus(); n.close(); if (panel.hidden) open(); else saySeen(); };
+      shownNote = n;
+    } catch { /* a phone's browser shows them only from a service worker */ }
+  }
+  function unnotify() { shownNote?.close(); shownNote = null; }
   function hidePeek() { clearTimeout(peekTimer); peek.hidden = true; }
   function showPeek(m) {
     peek.querySelector('.av').textContent = (m.from.trim()[0] || '?').toUpperCase();
@@ -4153,6 +4183,7 @@ function wireChat() {
     setOpen(true);
     unread = 0;
     badge();
+    unnotify();
     render();
     list.scrollTop = list.scrollHeight;
     input.focus();
@@ -4171,6 +4202,7 @@ function wireChat() {
     messages.push({ id, mine: true, from: '', text, at: Date.now() / 1000, acked: false });
     unacked.set(id, text);
     say({ id, text });
+    askToNotify();
     input.value = '';
     input.style.height = '';
     typed();
@@ -4206,9 +4238,14 @@ function wireChat() {
     else if (e.key === 'Escape') { setOpen(false); }
   });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; typed(); });
-  // Back in front with chat open: what's there is Seen.
-  document.addEventListener('visibilitychange', saySeen);
-  addEventListener('focus', saySeen);
+  // Back in front with chat open: what's there is Seen, and the
+  // notification's done.
+  const backInFront = () => {
+    if (inSight()) { unread = 0; badge(); unnotify(); }
+    saySeen();
+  };
+  document.addEventListener('visibilitychange', backInFront);
+  addEventListener('focus', backInFront);
   // Docked on a wide window, a sheet on a narrow one, as it's resized; the
   // sheet rides above a phone's keyboard.
   addEventListener('resize', () => {
@@ -4255,12 +4292,14 @@ function wireChat() {
       const msg = { id: m.id, mine: false, from: m.from || COMPUTER, text: m.text, at: m.at || Date.now() / 1000, acked: true };
       messages.push(msg);
       typingUntil = typingAfter(typingUntil, 'message', Date.now());
+      if (panel.hidden || !inSight()) unread += 1;
       if (panel.hidden) {
-        unread += 1;
         badge();
         showPeek(msg);
       }
-      if (!inSight()) chime();
+      const alert = chatAlert({ open: !panel.hidden, front: document.visibilityState === 'visible' && document.hasFocus(), sound: !sound.muted });
+      if (alert.chime) chime();
+      if (alert.notify) notify(msg);
       render();
       saySeen();
     },

@@ -580,13 +580,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
   }
 
+  /// The window in front, and this session the one it shows (not a tab
+  /// behind another, nor behind the host list).
+  bool get _sessionInFront =>
+      appInFront() && mounted && isSessionVisible(context);
+
   /// Chat in sight and the app in front: what's there is Seen.
-  void _chatInSight() => _chat.shown = _chatShown && appInFront();
+  void _chatInSight() => _chat.shown = _chatShown && _sessionInFront;
 
   void _openChat() {
     _chatPeekTimer?.cancel();
     setState(() => _chatPeek = null);
-    unawaited(ChatAlerts.clear());
+    unawaited(ChatAlerts.clear(key: widget.host.id));
     if (MediaQuery.sizeOf(context).width >= 720) {
       setState(() => _chatBeside = true);
       _chatInSight();
@@ -687,13 +692,15 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       at: DateTime.fromMillisecondsSinceEpoch(at * 1000),
     );
     _chat.add(m);
-    final front = appInFront();
+    final alert = chatAlert(
+      open: _chatShown,
+      front: _sessionInFront,
+      sound: _soundOn,
+    );
     // A soft sound while it isn't in sight, as Play Sound allows.
-    if ((!_chatShown || !front) && _soundOn) {
-      unawaited(agent.chatChime());
-    }
-    // In the background: the system's notification, answered from there.
-    if (!front) {
+    if (alert.chime) unawaited(agent.chatChime());
+    // Out of sight: the system's notification, answered from there.
+    if (alert.notify) {
       final l = context.l10n;
       unawaited(
         ChatAlerts.show(
@@ -704,6 +711,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           channelName: l.sessionChat,
           reply: l.chatReplyTo(from),
           summary: l.chatNewMessages(_chat.unread),
+          send: l.sessionChatSend,
+          open: l.sessionChatOpen,
         ),
       );
     }
@@ -721,6 +730,30 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   void _chatReplied(String key, String text) {
     if (key != widget.host.id || text.trim().isEmpty) return;
     _sendChat(text.trim());
+  }
+
+  Future<void> _windowToFront() async {
+    try {
+      if (await windowManager.isMinimized()) await windowManager.restore();
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {
+      // Left where it is.
+    }
+  }
+
+  /// The notification's Open, for this session: its tab to the front, the
+  /// window too (a desktop), and its chat open.
+  void _chatOpened(String key) {
+    if (key != widget.host.id || !mounted) return;
+    if (SessionFrame.maybeOf(context) != null) {
+      AppScope.of(context).sessions.open(widget.host, SessionKind.desktop);
+    }
+    if (!kIsWeb && Platform.isWindows) unawaited(_windowToFront());
+    // Once the tab's shown, so chat opens at this window's width.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_chatShown) _openChat();
+    });
   }
 
   /// The agent's computer can make a virtual display for this screen: one
@@ -1271,11 +1304,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         if (state != AppLifecycleState.resumed) _releaseHeldKeys();
         _chatInSight();
         if (state == AppLifecycleState.resumed && _chatShown) {
-          unawaited(ChatAlerts.clear());
+          unawaited(ChatAlerts.clear(key: widget.host.id));
         }
       },
     );
-    ChatAlerts.listen(_chatReplied);
+    ChatAlerts.listen(_chatReplied, open: _chatOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
@@ -1366,6 +1399,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     // Also runs when this tab is shown or hidden: only the tab in front
     // polls the clipboard.
     _updateClipboardPolling();
+    // And its chat is only in sight (Seen) while it's the tab in front:
+    // after this frame, as the count it clears is drawn above.
+    isSessionVisible(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chatInSight();
+    });
   }
 
   /// The desktop to ask for: the host's fixed size, or this window in
@@ -1456,7 +1495,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     _chat.dispose();
     _chatDraft.dispose();
     _chatPeekTimer?.cancel();
-    ChatAlerts.forget(_chatReplied);
+    ChatAlerts.forget(_chatReplied, open: _chatOpened);
+    unawaited(ChatAlerts.clear(key: widget.host.id));
     if (_mouseCaptured) {
       mouseCaptured.value = false;
       unawaited(_mouseChannel.invokeMethod<bool>('capture', false));

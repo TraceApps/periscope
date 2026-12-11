@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/agent.dart';
+import 'api/chat_notice.dart';
 import 'api/diagnostics.dart';
 import 'api/help.dart';
 import 'api/rdp.dart';
@@ -41,6 +42,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<ChatNoticeEvent> dco_decode_StreamSink_chat_notice_event_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<HelpEvent> dco_decode_StreamSink_help_event_Sse(dynamic raw);
 
   @protected
@@ -63,6 +69,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeTransfer dco_decode_box_autoadd_bridge_transfer(dynamic raw);
+
+  @protected
+  ChatNotice dco_decode_box_autoadd_chat_notice(dynamic raw);
 
   @protected
   double dco_decode_box_autoadd_f_32(dynamic raw);
@@ -108,6 +117,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeTransfer dco_decode_bridge_transfer(dynamic raw);
+
+  @protected
+  ChatNotice dco_decode_chat_notice(dynamic raw);
+
+  @protected
+  ChatNoticeEvent dco_decode_chat_notice_event(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
@@ -234,6 +249,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<ChatNoticeEvent> sse_decode_StreamSink_chat_notice_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<HelpEvent> sse_decode_StreamSink_help_event_Sse(
     SseDeserializer deserializer,
   );
@@ -260,6 +280,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeTransfer sse_decode_box_autoadd_bridge_transfer(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ChatNotice sse_decode_box_autoadd_chat_notice(SseDeserializer deserializer);
 
   @protected
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
@@ -311,6 +334,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeTransfer sse_decode_bridge_transfer(SseDeserializer deserializer);
+
+  @protected
+  ChatNotice sse_decode_chat_notice(SseDeserializer deserializer);
+
+  @protected
+  ChatNoticeEvent sse_decode_chat_notice_event(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -454,6 +483,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_chat_notice_event_Sse(
+    RustStreamSink<ChatNoticeEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_help_event_Sse(
     RustStreamSink<HelpEvent> self,
     SseSerializer serializer,
@@ -486,6 +521,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_transfer(
     BridgeTransfer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_chat_notice(
+    ChatNotice self,
     SseSerializer serializer,
   );
 
@@ -555,6 +596,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_transfer(
     BridgeTransfer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_chat_notice(ChatNotice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_chat_notice_event(
+    ChatNoticeEvent self,
     SseSerializer serializer,
   );
 

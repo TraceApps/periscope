@@ -59,6 +59,9 @@ Root: HKCU; Subkey: "Software\Periscope\Capabilities"; ValueType: string; ValueN
 Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "ssh"; ValueData: "Periscope.Url"
 Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "vnc"; ValueData: "Periscope.Url"
 Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "rdp"; ValueData: "Periscope.Url"
+; Chat notifications' name and picture, which the app registers itself
+; (chat_notice.rs); gone with the app.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\app.periscope.remote"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Periscope"; ValueData: "Software\Periscope\Capabilities"; Flags: uninsdeletevalue
 
 [Icons]

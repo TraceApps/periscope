@@ -101,6 +101,38 @@ export function seenToSend(messages, lastSent) {
   return null;
 }
 
+/// What a message from the other side brings: the chime unless the chat is
+/// open with its window (tab) in front, never without sound; the system's
+/// notification whenever it isn't in front, so never while the chat's open
+/// in front.
+export function chatAlert({ open, front, sound }) {
+  return { chime: sound && !(open && front), notify: !front };
+}
+
+/// The system's notification for a message while the page is out of sight
+/// (the tab behind, or another window in front), as the app's: once the
+/// browser allows it, asked on the first message sent ([ask], a click),
+/// never by itself. Silent (the chime is the sound); a browser's has no
+/// reply box, so clicking it brings the page back ([onClick]).
+export function chatNotifier(onClick) {
+  let shown = null;
+  const can = () => typeof window !== 'undefined' && window.isSecureContext && 'Notification' in window;
+  return {
+    ask() {
+      if (can() && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    },
+    show(title, body) {
+      if (!can() || Notification.permission !== 'granted') return;
+      try {
+        const n = new Notification(title, { body, tag: 'periscope-chat', renotify: true, silent: true });
+        n.onclick = () => { window.focus(); n.close(); onClick?.(); };
+        shown = n;
+      } catch { /* a phone's browser shows them only from a service worker */ }
+    },
+    close() { shown?.close(); shown = null; },
+  };
+}
+
 let audio = null;
 /// A soft two-note chime for a message (E5, then A5), quiet, as the app's
 /// and the viewer's. Browsers allow it once the page has been used.

@@ -45,6 +45,9 @@ struct _MyApplication {
   // capture: the pointer grabbed (hidden), its raw movement, buttons and
   // wheel to Dart; see remote_session_screen.dart. X11 only for now.
   FlMethodChannel* mouse;
+  // The window brought forward from a chat notification's Open, with the
+  // desktop's activation token (lib/core/platform/chat_alerts.dart).
+  FlMethodChannel* window_channel;
   gboolean mouse_captured;
   // Raw events come on a connection of their own: GDK hands each one to its
   // filters twice, which would double every move and click.
@@ -1033,6 +1036,28 @@ static void monitors_method_cb(FlMethodChannel*, FlMethodCall* method_call,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// "present" [token]: the window to the front. A Wayland desktop only lets a
+// window take focus with a token from what the person clicked (here, the
+// notification), which GTK hands on as the startup id.
+static void window_method_cb(FlMethodChannel*, FlMethodCall* method_call,
+                             gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "present") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (self->window != nullptr) {
+      if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_STRING) {
+        gtk_window_set_startup_id(self->window, fl_value_get_string(args));
+      }
+      gtk_window_present(self->window);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -1135,6 +1160,11 @@ static void my_application_activate(GApplication* application) {
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "app.periscope/mouse", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->mouse, mouse_method_cb, self, nullptr);
+  self->window_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->window_channel,
+                                            window_method_cb, self, nullptr);
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
   g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
 
@@ -1193,6 +1223,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->monitors);
   release_mouse(self, FALSE);
   g_clear_object(&self->mouse);
+  g_clear_object(&self->window_channel);
   g_clear_pointer(&self->wl_constraints, zwp_pointer_constraints_v1_destroy);
   g_clear_pointer(&self->wl_relative_manager, zwp_relative_pointer_manager_v1_destroy);
   g_clear_pointer(&self->wl_seat, wl_seat_destroy);
@@ -1221,6 +1252,7 @@ static void my_application_init(MyApplication* self) {
   self->keyboard = nullptr;
   self->clipboard = nullptr;
   self->monitors = nullptr;
+  self->window_channel = nullptr;
   self->spanned = FALSE;
   self->floating = FALSE;
   self->capture_wanted = FALSE;
