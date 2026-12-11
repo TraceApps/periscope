@@ -11,6 +11,12 @@ release has the same set of files:
 | `Periscope-aarch64.AppImage` | Linux on ARM (Raspberry Pi 4 and 5, ARM laptops) |
 | `Periscope-Setup-x64.exe` | Windows 10 and 11: an installer with a Start menu entry |
 | `Periscope-windows-x64.zip` | Windows 10 and 11: a portable folder, no installer |
+| `periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` | [Periscope Agent](agent.md) on its own, for a Linux computer without the app (Debian 12 or later) |
+| `SHA256SUMS.txt` | Every file's checksum (see [Checking a download](#checking-a-download)) |
+
+Your Periscope Server hands out the agent for Linux and Windows itself
+(**Add > Add Computer**), so the agent files here are only for installing it by
+hand.
 
 ## Android
 
@@ -20,7 +26,10 @@ release has the same set of files:
 
 ## Linux
 
-The AppImage runs on its own, with nothing else to install:
+The AppImage runs on its own, with nothing else to install, on any Linux with
+glibc 2.39 or later: Ubuntu 24.04, Debian 13, Fedora 40, Raspberry Pi OS
+based on Debian 13, and newer. On older systems (Debian 12, Ubuntu 22.04) it
+doesn't start; the browser is the way in there (see [In a Browser](browser.md)).
 
 ```bash
 chmod +x Periscope-x86_64.AppImage
@@ -32,8 +41,9 @@ Periscope updates it in place.
 
 ## Windows
 
-Run `Periscope-Setup-x64.exe`. It installs for your account only, so it
-doesn't ask for administrator rights, and adds Periscope to the Start menu.
+Run `Periscope-Setup-x64.exe`. It installs for your account only (in
+`%LOCALAPPDATA%\Programs\Periscope`), so it doesn't ask for administrator
+rights, and adds Periscope to the Start menu.
 Prefer no installer? Unzip `Periscope-windows-x64.zip` anywhere and run
 `periscope.exe` from the `Periscope` folder.
 
