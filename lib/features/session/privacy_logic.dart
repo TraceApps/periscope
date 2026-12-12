@@ -93,6 +93,7 @@ String? privacyNoticeKey(String state, String? why, bool wasOn) =>
       'on' => wasOn ? null : 'privacyOn',
       'off' => wasOn ? 'privacyOff' : null,
       'taken' => 'privacyEndedThere',
+      'away' => 'privacyEndedAway',
       'showing' => 'privacyShowing',
       'covered' => null,
       'refused' => privacyWhyKey(why),
@@ -113,22 +114,51 @@ String privacyText(AppLocalizations l, String key, String host) =>
       'privacyOn' => l.privacyOn(host),
       'privacyOff' => l.privacyOff(host),
       'privacyEndedThere' => l.privacyEndedThere,
+      'privacyEndedAway' => l.privacyEndedAway(host),
       'privacyShowing' => l.privacyShowing,
       _ => l.privacyWhyOther(host),
     };
 
+/// Privacy Mode as this viewer knows it: [on] there, as the agent last
+/// said, and [was] on before a reconnect the agent hasn't said anything
+/// since (design/privacy-cases.json, steps).
+typedef PrivacyNow = ({bool on, bool was});
+
+const PrivacyNow privacyNone = (on: false, was: false);
+
+/// The agent said [state] ([why]): what's known now, and the notice's ARB
+/// key (null for none). The first answer after a reconnect is heard as if
+/// it were still on, so one that carries on isn't said again.
+({PrivacyNow now, String? notice}) privacyHeard(
+  PrivacyNow s,
+  String state,
+  String? why,
+) {
+  final on = switch (state) {
+    'on' || 'showing' || 'covered' => true,
+    'off' || 'taken' || 'away' || 'refused' => false,
+    _ => s.on,
+  };
+  return (
+    now: (on: on, was: false),
+    notice: privacyNoticeKey(state, why, s.on || s.was),
+  );
+}
+
+/// The connection dropped and a new one is made: shown off until the agent
+/// says, remembering it was on.
+PrivacyNow privacyReconnect(PrivacyNow s) => (on: false, was: s.on || s.was);
+
+/// The person turned it on or off: what's said next is about that.
+PrivacyNow privacyAsked(PrivacyNow s) => (on: s.on, was: false);
+
+/// The name the first-time confirm says: the one the computer's page shows
+/// for this viewer (About.privacy_name), "Someone" for none, as the page.
+String privacyConfirmName(String? pageName) {
+  final n = pageName?.trim() ?? '';
+  return n.isEmpty ? 'Someone' : n;
+}
+
 /// Why not, in words.
 String privacyWhyText(AppLocalizations l, String? why, String host) =>
     privacyText(l, privacyWhyKey(why), host);
-
-/// The notice for the agent's answer, or null.
-String? privacyNotice(
-  AppLocalizations l,
-  String state,
-  String? why,
-  bool wasOn,
-  String host,
-) {
-  final key = privacyNoticeKey(state, why, wasOn);
-  return key == null ? null : privacyText(l, key, host);
-}

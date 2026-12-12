@@ -102,7 +102,7 @@ inside them while they're open, and **Esc** closes them.
   Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
   computer's owner and admins, where it can), **Privacy Mode** (see
   [Privacy Mode](agent.md#privacy-mode); the same people, where it can, or
-  greyed with why; it asks first the first time in each browser), **Lock on Disconnect** (for the
+  grayed with why; it asks first the first time in each browser), **Lock on Disconnect** (for the
   computer's owner and admins: the computer locks when this session leaves),
   Copy the Computer's Clipboard, Send Files, Browse Files, Game Mode, Mute,
   Save Screenshot, Record Session, Show Performance, Session Info, Frame

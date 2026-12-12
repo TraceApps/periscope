@@ -578,7 +578,8 @@ pub fn input_block_message(state: &InputBlock) -> String {
 }
 
 /// Privacy Mode at the computer, as the agent says ("K 1", "K 0", "K t",
-/// "K x <why> <words>", "K s 1", "K s 0").
+/// "K x <why> <words>", "K s 1", "K s 0", "K e").
+/// A viewer from before "K e" leaves it unread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Privacy {
     /// On: the computer's monitors show the page, its input and sound held.
@@ -587,6 +588,10 @@ pub enum Privacy {
     Off,
     /// Someone at the computer ended it with Ctrl+Alt+Del; it locked.
     EndedThere,
+    /// It ended while this viewer was away (its connection didn't come back
+    /// in time, or Ctrl+Alt+Del there meanwhile), locked first: said once
+    /// to the same viewer as it connects again.
+    EndedAway,
     /// It couldn't be turned on, or stopped working: a word for why (see
     /// About::privacy_why: "windows", "service", "linux", "off", "rights",
     /// "layer", "input", "other"), and the same in English for a viewer
@@ -603,6 +608,7 @@ pub fn privacy_message(state: &Privacy) -> String {
         Privacy::On => "K 1".into(),
         Privacy::Off => "K 0".into(),
         Privacy::EndedThere => "K t".into(),
+        Privacy::EndedAway => "K e".into(),
         Privacy::Refused { why, words } => format!("K x {why} {words}"),
         Privacy::Showing(up) => format!("K s {}", u8::from(*up)),
     }
@@ -790,6 +796,11 @@ pub struct About {
     /// could be shown here). None when it can, and in a help session (not
     /// offered at all).
     pub privacy_why: Option<String>,
+    /// The name Privacy Mode's page at the computer would show for this
+    /// viewer ("Jay" in "Jay is working on this computer"), where it's
+    /// offered; the viewer's confirm says the same. None from an agent
+    /// from before it.
+    pub privacy_name: Option<String>,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -872,6 +883,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             "1" => Privacy::On,
             "0" => Privacy::Off,
             "t" => Privacy::EndedThere,
+            "e" => Privacy::EndedAway,
             "s" => Privacy::Showing(parts.next()? == "1"),
             "x" => {
                 let why = parts.next().unwrap_or("other").to_owned();
@@ -1244,6 +1256,7 @@ mod tests {
             Privacy::On,
             Privacy::Off,
             Privacy::EndedThere,
+            Privacy::EndedAway,
             Privacy::Showing(true),
             Privacy::Showing(false),
             Privacy::Refused { why: "windows".into(), words: "Privacy Mode needs Windows 10 (version 2004) or later.".into() },

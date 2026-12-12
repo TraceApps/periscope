@@ -327,7 +327,8 @@ sealed class BridgeEvent with _$BridgeEvent {
   }) = BridgeEvent_AgentInputBlock;
 
   /// Privacy Mode at an agent's computer: "on", "off", "taken" (ended at
-  /// the computer with Ctrl+Alt+Del, locked), "showing" (Windows shows
+  /// the computer with Ctrl+Alt+Del, locked), "away" (it ended while this
+  /// viewer was away, locked; said once as it comes back), "showing" (Windows shows
   /// something the page can't cover), "covered" (covered again), or
   /// "refused" with a word for why and the agent's English for it.
   const factory BridgeEvent.agentPrivacy({
@@ -455,6 +456,10 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// it can, or it isn't offered at all (a help session, watching
     /// only, an agent from before it).
     String? privacyWhy,
+
+    /// The name the computer's Privacy Mode page shows for this viewer
+    /// (for the confirm); None from an older agent.
+    String? privacyName,
   }) = BridgeEvent_AgentAbout;
 }
 

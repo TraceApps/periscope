@@ -58,6 +58,40 @@ void main() {
     }
   });
 
+  test('a reconnect carries on quietly, or says once that it ended', () {
+    // The agent's lines, as the bridge says them.
+    String state(String line) => switch (line) {
+      'K 1' => 'on',
+      'K 0' => 'off',
+      'K t' => 'taken',
+      'K e' => 'away',
+      _ => throw ArgumentError(line),
+    };
+    for (final c in rows('steps')) {
+      var s = privacyNone;
+      final said = <String>[];
+      for (final e in (c[1]! as List).cast<String>()) {
+        if (e == 'reconnect') {
+          s = privacyReconnect(s);
+        } else if (e == 'ask') {
+          s = privacyAsked(s);
+        } else {
+          final heard = privacyHeard(s, state(e), null);
+          s = heard.now;
+          if (heard.notice != null) said.add(heard.notice!);
+        }
+      }
+      expect(said, c[2], reason: '${c[0]}');
+      expect(s.on, c[3], reason: '${c[0]}');
+    }
+  });
+
+  test("the confirm names who the computer's page names", () {
+    for (final c in rows('name')) {
+      expect(privacyConfirmName(c[0] as String?), c[1], reason: '$c');
+    }
+  });
+
   test("each key's words are the ARB's", () {
     final l = lookupAppLocalizations(const Locale('en'));
     final keys = <String>{

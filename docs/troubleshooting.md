@@ -181,7 +181,7 @@ someone is being helped on. An admin may also have turned it off in
 **Server > Features**. If it's blocked and you need it back at the computer,
 press **Ctrl+Alt+Del**.
 
-**Privacy Mode is greyed in the menu.** The menu says why. It's for the
+**Privacy Mode is grayed in the menu.** The menu says why. It's for the
 computer's owner and admins, on Windows 10 (version 2004) and later with the
 agent installed as the service, and never on a computer someone is being
 helped on; an admin may have turned it off in **Server > Features**; an

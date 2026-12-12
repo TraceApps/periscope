@@ -518,7 +518,9 @@ at an office desk.
     back** within 30 seconds (it stays on meanwhile, and coming back carries
     on), **or the agent stops or crashes:** the computer is locked first,
     and only once the lock screen shows does the page go and the keyboard,
-    mouse and sound come back.
+    mouse and sound come back. Coming back within the 30 seconds carries
+    on without a new notice; coming back after it ended, you're told once:
+    "Privacy Mode ended while you were away, and Desk locked."
   - What it changed is written down while it's on, so the service puts it
     back and locks when its worker ends, and an agent that starts and finds
     one left over (the power going) does the same.
@@ -526,7 +528,7 @@ at an office desk.
   and never on a computer someone is being helped on, on Windows 10
   (version 2004) and later with the agent installed as the service. An
   admin can turn it off for everyone in **Server > Features**. Elsewhere the
-  menu shows it greyed with why ("Privacy Mode isn't available on Linux yet:
+  menu shows it grayed with why ("Privacy Mode isn't available on Linux yet:
   X11 can't leave a window out of the picture.", or "Update the agent on
   Desk for Privacy Mode." for an older agent). Each start and how it ended
   is in the server's Activity.
