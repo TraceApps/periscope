@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev18] - 2026-12-11
+
 ### Security
 
 - **Updated lettre, which sends the server's email, to 0.11.26,** which fixes five advisories (RUSTSEC-2026-0665 to 0669), among them line breaks in an address or header reaching the mail server as commands or headers of their own.
