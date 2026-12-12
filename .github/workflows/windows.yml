@@ -56,6 +56,12 @@ jobs:
       - name: Install NASM
         run: choco install nasm --no-progress -y
 
+      # flutter-action unpacks Flutter with unzip from Git Bash, which some
+      # runner images leave out (dev17 and dev18 failed there once each).
+      - name: Make sure unzip is there
+        shell: bash
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.2
