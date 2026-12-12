@@ -91,6 +91,9 @@ pub struct Present<'a> {
     /// It said it's leaving with Disconnect ("L 1"); its page closing ("L
     /// 2", maybe a reload) gets a drop's wait.
     pub left: bool,
+    /// It's in control (Together) and chose not to lock: someone's working
+    /// on the computer, so another's leaving doesn't lock it under them.
+    pub control: bool,
 }
 
 /// Who the computer will lock for, and since when they've been gone.
@@ -133,7 +136,7 @@ impl Watch {
             // taking over) doesn't stand in for the one with control who
             // went: that one's wait goes on, and the computer locks.
             match &self.armed {
-                Some((who, _)) if who != p.who => {}
+                Some((who, _)) if who != p.who && !p.control => {}
                 _ => {
                     self.waiting(None);
                     self.armed = None;
@@ -391,7 +394,7 @@ mod tests {
     use super::*;
 
     fn here<'a>(who: &'a str, locks: bool, left: bool) -> Option<Present<'a>> {
-        Some(Present { who, locks, left })
+        Some(Present { who, locks, left, control: false })
     }
 
     #[test]
@@ -453,6 +456,18 @@ mod tests {
         w.follow(here("Jay", true, false), t + Duration::from_secs(10));
         assert_eq!(w.follow(None, t + Duration::from_secs(11)), None);
         assert_eq!(w.follow(None, t + Duration::from_secs(39)), None);
+    }
+
+    #[test]
+    fn someone_in_control_who_chose_not_to_lock_stands_in() {
+        // Together: Jay (it locks for him) leaves while Ann, in control
+        // and with it off for her session, works on: no lock under her.
+        let t = Instant::now();
+        let mut w = Watch::default();
+        w.follow(here("Jay", true, false), t);
+        let ann = Some(Present { who: "Ann", locks: false, left: false, control: true });
+        assert_eq!(w.follow(ann, t), None);
+        assert_eq!(w.follow(Some(Present { who: "Ann", locks: false, left: false, control: true }), t + DROP_WAIT * 2), None);
     }
 
     #[test]

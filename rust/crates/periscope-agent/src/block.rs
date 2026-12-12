@@ -98,6 +98,9 @@ pub const NOT_HERE: &str = "This computer can't block its keyboard and mouse. It
 /// Why this viewer can't, said to them.
 pub const NOT_YOURS: &str = "Only the computer's owner or an admin can block its keyboard and mouse.";
 
+/// Why one watching can't (Together): it goes with control.
+pub const NOT_IN_CONTROL: &str = "Only whoever's in control can block the keyboard and mouse.";
+
 /// Ctrl+Alt+Del, as Linux key codes (what the X server's evdev key codes
 /// are, less 8): held together, they take the keyboard and mouse back.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]

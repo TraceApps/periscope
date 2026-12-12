@@ -106,29 +106,19 @@ fn clear_replaced(key: &str) {
     replaced().lock().unwrap().remove(key);
 }
 
-/// Who is watching now, for a viewer about to be let in in their place.
+/// Who is on now, for a viewer about to be let in beside them.
 pub struct Watching<'a> {
     pub key: &'a str,
     pub fingerprint: &'a str,
     pub who: &'a str,
-    /// What they may do there (see [rights]).
-    pub rights: u8,
+    /// As many people are on the computer as may be (Together): a newcomer
+    /// waits for one to leave.
+    pub full: bool,
 }
 
 /// A share link's guest, by the name the server lets it in as.
-fn is_guest(who: &str) -> bool {
+pub fn is_guest(who: &str) -> bool {
     who.starts_with("Guest (link ")
-}
-
-/// Whether a newcomer may take over from whoever is watching, as its person
-/// says: never someone who may do less there than they may (a share link's
-/// guest over anyone else, watching only over control, no files over
-/// files), however it asks. It waits for them to leave instead.
-pub fn may_take_over(new_rights: u8, new_guest: bool, watcher_rights: u8, watcher_guest: bool) -> bool {
-    if new_guest && !watcher_guest {
-        return false;
-    }
-    watcher_rights & !new_rights & rights::ALL == 0
 }
 
 /// How long a viewer held while another watches may wait (its person
@@ -142,7 +132,7 @@ struct Busy {
     key: String,
     fingerprint: String,
     who: String,
-    rights: u8,
+    full: bool,
 }
 
 /// Devices let in lately, by [key_of] (device and tab).
@@ -275,6 +265,9 @@ pub struct Vouched {
     /// What they may do (see [rights]): the server's word for how this
     /// computer was shared with them. Everything, for its owner and admins.
     pub rights: u8,
+    /// The server says they come in watching whoever's there, without
+    /// being asked to choose (a helper invited into a help session).
+    pub join: bool,
 }
 
 /// What a viewer may do, as bits. The server sets them per person a
@@ -298,6 +291,17 @@ pub mod rights {
     /// Its owner or an admin, but an admin turned Privacy Mode off on the
     /// server: said to them as why it isn't offered.
     pub const PRIVACY_OFF: u8 = 32;
+    /// The computer's owner or an admin (Together): takes control without
+    /// asking, and removes anyone. Never part of ALL. A server from before
+    /// it doesn't say; then BLOCK, PRIVACY or PRIVACY_OFF (only ever theirs)
+    /// say it, and someone come in straight (paired, the password) is the
+    /// computer's own person.
+    pub const MANAGE: u8 = 64;
+
+    /// Whether [have] is its owner's or an admin's (see [MANAGE]).
+    pub fn manages(have: u8) -> bool {
+        have & (MANAGE | BLOCK | PRIVACY | PRIVACY_OFF) != 0
+    }
 
     /// Adding, reshaping or removing a virtual display changes the
     /// computer's own desktop, so it goes with control: never for someone
@@ -349,6 +353,14 @@ pub struct Joining {
     held: bool,
     /// Who's watching now, as of this step.
     busy: Option<Busy>,
+    /// Its person said to join whoever's there, watching ("J 1").
+    join: bool,
+    /// Back within moments of its session dropping: in again as it was,
+    /// beside whoever's there, without being asked to choose.
+    back: bool,
+    /// Coming in with control (Take Over by its owner or an admin): the
+    /// stream gives it control as it's let in.
+    pub with_control: bool,
 }
 
 pub enum Step {
@@ -383,6 +395,9 @@ impl Joining {
             take: false,
             held: false,
             busy: None,
+            join: false,
+            back: false,
+            with_control: false,
         }
     }
 
@@ -398,35 +413,47 @@ impl Joining {
         self.busy.clone().filter(|b| b.key != me)
     }
 
-    /// Whether it may take over from [b], as its person says (see
-    /// [may_take_over]).
-    fn may_take(&self, b: &Busy) -> bool {
-        let guest = self.vouched.as_ref().is_some_and(|v| is_guest(&v.by));
-        may_take_over(self.viewer.rights, guest, b.rights, is_guest(&b.who))
-    }
-
-    /// Through its door: in, unless someone else is watching, when its
-    /// person is asked first (taking over ends the other's session), or,
-    /// when it may not take over from them, it waits for them to leave.
-    /// A viewer from before tab names (no "i=" in its channel's name) can't
-    /// be asked: it takes over as it always did, where it may.
+    /// Through its door: in, unless someone else is on, when its person is
+    /// asked first whether to join them (Together), or, with as many on as
+    /// may be, it waits for one to leave. A viewer from before tab names
+    /// (no "i=" in its channel's name) can't be asked: it joins, watching.
     fn admit(&mut self) -> Option<Step> {
         if let Some(b) = self.someone_else() {
-            let may = self.may_take(&b);
             let named = self.instance.as_deref().is_some_and(|i| !i.is_empty());
-            if !named && !may {
-                self.turn_away("in use by someone it may not take over from");
-                return None;
-            }
-            if named && !(self.take && may) {
+            let same = b.fingerprint == self.fingerprint;
+            // As many as may be are on: it waits for one to leave.
+            if b.full {
+                if !named {
+                    self.turn_away("as many people as may be are on this computer");
+                    return None;
+                }
                 if !self.held {
-                    logln!("viewer may come in, but {} is watching: {}", b.who, if may { "asking it first" } else { "it waits for them to leave" });
+                    logln!("viewer may come in, but as many people as may be are on: it waits for one to leave");
                 }
                 self.held = true;
-                let same = b.fingerprint == self.fingerprint;
-                self.say(&Hello::Busy { same, locked: !may, who: b.who });
+                // In, watching, as soon as there's room.
+                self.join = true;
+                self.say(&Hello::Busy { same, locked: true, who: b.who, joinable: false, manage: false });
                 return None;
             }
+            // Together: nobody is let go for a newcomer. It comes in
+            // watching, as its person said (Join, or an old viewer's Take
+            // Over); its owner's or an admin's Take Over comes in with
+            // control. Back from a drop, sent by the server to join (an
+            // invited helper), or a viewer from before tab names (which
+            // can't be asked): straight in, watching.
+            let manage = rights::manages(self.viewer.rights);
+            let invited = self.vouched.as_ref().is_some_and(|v| v.join);
+            if !(self.back || invited || !named || self.join || self.take) {
+                if !self.held {
+                    logln!("viewer may come in, but {} is on: asking its person to join", b.who);
+                }
+                self.held = true;
+                self.say(&Hello::Busy { same, locked: false, who: b.who, joinable: true, manage });
+                return None;
+            }
+            self.with_control = self.take && manage && self.viewer.rights & rights::CONTROL != 0;
+            logln!("viewer comes in beside {}{}", b.who, if self.with_control { ", with control" } else { ", watching" });
         }
         self.held = false;
         self.say(&Hello::Ok);
@@ -522,7 +549,7 @@ impl Joining {
         if self.leaving.is_some_and(|t| t.elapsed() > Duration::from_secs(2)) {
             return Step::Gone;
         }
-        self.busy = watching.map(|w| Busy { key: w.key.to_owned(), fingerprint: w.fingerprint.to_owned(), who: w.who.to_owned(), rights: w.rights });
+        self.busy = watching.map(|w| Busy { key: w.key.to_owned(), fingerprint: w.fingerprint.to_owned(), who: w.who.to_owned(), full: w.full });
         // Held while another watched, for long: let go with word that it
         // went unanswered (or they never left), not that it was refused.
         if self.held && self.leaving.is_none() && self.since.elapsed() > HELD_FOR {
@@ -530,8 +557,9 @@ impl Joining {
             self.send(false, wire::ended_message("unanswered").as_bytes());
             self.leaving = Some(Instant::now());
         }
-        // Held while someone else watched, and they've gone: in.
-        if self.held && self.leaving.is_none() && self.someone_else().is_none() {
+        // Held while someone else watched (or every place was taken), and
+        // they've gone: in.
+        if self.held && self.leaving.is_none() && self.someone_else().is_none_or(|b| !b.full && self.join) {
             logln!("viewer held while another watched: in now that they've gone");
             if let Some(step) = self.admit() {
                 return step;
@@ -639,9 +667,10 @@ impl Joining {
                 if self.take {
                     clear_replaced(&key);
                 } else if was_replaced(&key) && self.someone_else().is_some() {
-                    logln!("viewer another took over from connected again by itself: told so");
-                    let same = self.busy.as_ref().is_some_and(|b| b.fingerprint == self.fingerprint);
-                    self.send(false, wire::ended_message(if same { "replaced tab" } else { "replaced" }).as_bytes());
+                    // Removed by whoever's in control, its owner or an admin
+                    // (Together): told again, not let back by itself.
+                    logln!("viewer removed connected again by itself: told so");
+                    self.send(false, wire::ended_message("removed").as_bytes());
                     self.leaving = Some(Instant::now());
                     return None;
                 }
@@ -653,6 +682,7 @@ impl Joining {
                     logln!("viewer back: {}", self.who());
                     self.viewer.rights &= back.rights;
                     self.viewer.asked = back.asked;
+                    self.back = true;
                     return self.admit();
                 }
                 // Told "10 minutes" a moment ago: in again without asking.
@@ -689,6 +719,16 @@ impl Joining {
             }
             Event::ChannelData(d) => {
                 let Ok(text) = std::str::from_utf8(&d.data) else { return None };
+                // Its person said to join whoever's there, watching.
+                if text.lines().any(|l| l == wire::JOIN) {
+                    self.join = true;
+                    if self.held && self.leaving.is_none() {
+                        logln!("viewer's person said to join");
+                        if let Some(step) = self.admit() {
+                            return Some(step);
+                        }
+                    }
+                }
                 // Its person said to take over from whoever is watching.
                 if text.lines().any(|l| l == wire::TAKE) {
                     self.take = true;
@@ -941,7 +981,7 @@ mod back_tests {
     use super::*;
 
     fn link(by: &str, ask: bool, rights: u8) -> String {
-        grant_of(Some(&Vouched { by: by.to_owned(), ask, rights }))
+        grant_of(Some(&Vouched { by: by.to_owned(), ask, rights, join: false }))
     }
 
     #[test]
@@ -1022,8 +1062,8 @@ mod tab_tests {
         j
     }
 
-    fn busy(fingerprint: &str, instance: &str, who: &str, rights: u8) -> Option<Busy> {
-        Some(Busy { key: key_of(fingerprint, instance), fingerprint: fingerprint.into(), who: who.into(), rights })
+    fn busy(fingerprint: &str, instance: &str, who: &str, full: bool) -> Option<Busy> {
+        Some(Busy { key: key_of(fingerprint, instance), fingerprint: fingerprint.into(), who: who.into(), full })
     }
 
     /// A channel of its own, as the viewer's input channel opening.
@@ -1051,7 +1091,7 @@ mod tab_tests {
 
     #[test]
     fn another_tab_of_the_same_browser_is_not_back_again() {
-        let open = grant_of(Some(&Vouched { by: "Alex".into(), ask: false, rights: rights::ALL }));
+        let open = grant_of(Some(&Vouched { by: "Alex".into(), ask: false, rights: rights::ALL, join: false }));
         seen_now(&key_of("fp-tabs", "tab-a"), &open, rights::ALL, false);
         // The same tab on a new connection (another network): straight in.
         assert!(back_again(&key_of("fp-tabs", "tab-a"), &open, false).is_some());
@@ -1060,79 +1100,97 @@ mod tab_tests {
     }
 
     #[test]
-    fn someone_else_watching_is_asked_about_first() {
+    fn someone_else_on_is_asked_about_first_and_nobody_is_let_go() {
         let mut b = joining("fp-ask", "tab-b");
-        b.busy = busy("fp-ask", "tab-a", "Alex (Chrome on Linux)", rights::ALL);
-        // Through its door, but another tab watches: held, not in.
+        b.busy = busy("fp-ask", "tab-a", "Alex (Chrome on Linux)", false);
+        // Through its door, but another tab is on: held, asked to join.
         assert!(b.admit().is_none());
         assert!(b.held);
-        // Its person says to take over: in.
-        b.take = true;
+        // Its person says Join: in, watching.
+        b.join = true;
         assert!(matches!(b.admit(), Some(Step::In)));
+        assert!(!b.with_control);
         // The same tab back (a network change) is never asked.
         let mut a = joining("fp-ask", "tab-a");
-        a.busy = busy("fp-ask", "tab-a", "Alex", rights::ALL);
+        a.busy = busy("fp-ask", "tab-a", "Alex", false);
         assert!(matches!(a.admit(), Some(Step::In)));
-        // Nobody watching: in.
+        // Nobody on: in.
         let mut c = joining("fp-other", "x");
         assert!(matches!(c.admit(), Some(Step::In)));
     }
 
     #[test]
+    fn take_over_joins_with_control_only_for_the_owner_or_an_admin() {
+        // A viewer from before Together says Take Over: in, watching.
+        let mut s = joining("fp-share", "t1");
+        s.viewer.rights = rights::ALL;
+        s.busy = busy("fp-owner", "t", "Jay", false);
+        s.take = true;
+        assert!(matches!(s.admit(), Some(Step::In)));
+        assert!(!s.with_control);
+        // The owner or an admin: in, with control.
+        let mut o = joining("fp-admin", "t2");
+        o.viewer.rights = rights::ALL | rights::MANAGE;
+        o.busy = busy("fp-share", "t1", "Sam", false);
+        o.take = true;
+        assert!(matches!(o.admit(), Some(Step::In)));
+        assert!(o.with_control);
+        // Watching only (a share link's guest) never has control.
+        let mut g = joining("fp-guest", "t3");
+        g.viewer.rights = rights::MANAGE;
+        g.busy = busy("fp-share", "t1", "Sam", false);
+        g.take = true;
+        assert!(matches!(g.admit(), Some(Step::In)));
+        assert!(!g.with_control);
+    }
+
+    #[test]
+    fn with_as_many_on_as_may_be_one_waits_for_room() {
+        let mut b = joining("fp-full", "tab-b");
+        b.busy = busy("fp-x", "tab-a", "Alex", true);
+        assert!(b.admit().is_none());
+        assert!(b.held);
+        // Room again (one left): in, watching.
+        b.busy = busy("fp-x", "tab-a", "Alex", false);
+        assert!(matches!(b.admit(), Some(Step::In)));
+        // A viewer from before tab names can't be asked to wait: turned away.
+        let mut old = joining("fp-old", "");
+        old.busy = busy("fp-x", "tab-a", "Alex", true);
+        assert!(old.admit().is_none());
+        assert!(old.leaving.is_some());
+    }
+
+    #[test]
     fn a_held_viewer_comes_in_once_the_other_has_gone() {
         let mut b = joining("fp-held", "tab-b");
-        b.busy = busy("fp-held", "tab-a", "Alex", rights::ALL);
+        b.busy = busy("fp-held", "tab-a", "Alex", false);
         assert!(b.admit().is_none());
         assert!(matches!(b.step(Duration::ZERO, None, None), Step::In));
     }
 
     #[test]
-    fn who_may_do_less_never_takes_over_however_it_asks() {
-        // A share link's guest over anyone else; watching over control; no
-        // files over files.
-        assert!(!may_take_over(0, true, rights::ALL, false));
-        assert!(!may_take_over(rights::ALL, true, rights::ALL, false));
-        assert!(!may_take_over(0, false, rights::CONTROL, false));
-        assert!(!may_take_over(rights::CONTROL, false, rights::CONTROL | rights::FILES, false));
-        // The same, or more: it may (Block Input isn't compared).
-        assert!(may_take_over(rights::ALL, false, rights::ALL | rights::BLOCK, false));
-        assert!(may_take_over(rights::ALL, false, 0, true));
-        assert!(may_take_over(0, true, 0, true));
-        // A guest with take=1 (a crafted link) and its "T 1": held, waiting
-        // for the owner to leave, never in while they watch.
-        let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
-        let mut g = Joining::new(peer, "fp-guest".into(), "agent".into(), Some(Vouched { by: "Guest (link 3fK2)".into(), ask: false, rights: 0 }), "s".into());
-        g.busy = busy("fp-owner", "t", "Jay (Chrome on Linux)", rights::ALL | rights::BLOCK);
-        assert!(open(&mut g, "input?i=g1&take=1").is_none());
-        assert!(g.held);
-        assert!(g.admit().is_none());
-        // The owner leaves: in.
-        assert!(matches!(g.step(Duration::ZERO, None, None), Step::In));
-    }
-
-    #[test]
     fn a_viewer_from_before_tab_names_isnt_asked() {
-        // No "i=": it can't be asked, so it takes over as it always did.
+        // No "i=": it can't be asked, so it joins, watching.
         let mut old = joining("fp-old", "");
-        old.busy = busy("fp-other", "t", "Jay", rights::ALL);
+        old.busy = busy("fp-other", "t", "Jay", false);
         assert!(matches!(old.admit(), Some(Step::In)));
     }
 
     #[test]
-    fn one_taken_over_from_connecting_again_by_itself_is_told_again() {
+    fn one_removed_from_connecting_again_by_itself_is_told_again() {
         let key = key_of("fp-replaced", "tab-a");
         mark_replaced(&key);
         let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
-        let mut a = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL }), "s".into());
-        a.busy = busy("fp-new", "x", "Alex", rights::ALL);
-        // By itself (no take=1): told it was replaced, and let go.
+        let mut a = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL, join: false }), "s".into());
+        a.busy = busy("fp-new", "x", "Alex", false);
+        // By itself (no take=1): told it was removed, and let go.
         assert!(open(&mut a, "input?i=tab-a").is_none());
         assert!(a.leaving.is_some());
         assert!(was_replaced(&key));
         // Its person's Connect Here (take=1): the mark goes, and it's in.
         let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
-        let mut b = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL }), "s".into());
-        b.busy = busy("fp-new", "x", "Alex", rights::ALL);
+        let mut b = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL, join: false }), "s".into());
+        b.busy = busy("fp-new", "x", "Alex", false);
         assert!(matches!(open(&mut b, "input?i=tab-a&take=1"), Some(Step::In)));
         assert!(!was_replaced(&key));
     }

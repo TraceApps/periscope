@@ -145,6 +145,12 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
                 if let Ok(body) = r.body_mut().read_json::<serde_json::Value>() {
                     *status.lock().unwrap() = Status {
                         viewer: body["viewer"].as_str().map(str::to_owned),
+                        people: body["people"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|p| Some((p["name"].as_str()?.to_owned(), p["control"].as_bool().unwrap_or(false))))
+                            .collect(),
                         screen: body["screen"].as_bool().unwrap_or(false),
                         recording: body["recording"].as_bool().unwrap_or(false),
                         asking: body["asking"].as_bool().unwrap_or(false),

@@ -39,6 +39,9 @@ pub struct Status {
     /// The keyboard and mouse here are blocked by the one watching (see
     /// crate::block).
     pub blocked: bool,
+    /// Everyone on the computer (Together), by name, and whether each is
+    /// in control; [viewer] is whoever's in control, or the first on.
+    pub people: Vec<(String, bool)>,
 }
 
 /// What the tray icon shows, most pressing first: someone asking to come in
@@ -185,8 +188,10 @@ impl Settings {
                 .drain(..)
                 .map(|n| json!({ "title": n.title, "body": n.body, "open": n.open }))
                 .collect();
+            let people: Vec<_> = status.people.iter().map(|(name, control)| json!({ "name": name, "control": control })).collect();
             let body = json!({
                 "viewer": status.viewer,
+                "people": people,
                 "screen": status.screen,
                 "recording": status.recording,
                 "asking": status.asking,
@@ -518,8 +523,10 @@ impl Settings {
             let until = access.one_time.as_ref().map_or(0, |(_, u)| *u);
             json!({ "code": c, "left": until.saturating_sub(t), "for": ONE_TIME_FOR.as_secs() })
         });
+        let people: Vec<_> = status.people.iter().map(|(name, control)| json!({ "name": name, "control": control })).collect();
         let body = json!({
             "viewer": status.viewer,
+            "people": people,
             "screen": status.screen,
             "devices": devices,
             "askEveryTime": access.ask_every_time,
@@ -609,7 +616,7 @@ mod chat_route_tests {
         let chat: crate::chat::Chat = std::sync::Arc::default();
         let settings = std::sync::Arc::new(Settings::new(port, crate::about::about(), "fp".to_owned(), chat.clone()));
         // Someone's connected, so a reply is allowed.
-        chat.lock().unwrap().begin("AA", "Ann (Firefox on Linux)");
+        chat.lock().unwrap().begin("AA", "Ann (Firefox on Linux)", false);
         settings.status.lock().unwrap().viewer = Some("Ann".to_owned());
         let token = settings.token.clone();
         {

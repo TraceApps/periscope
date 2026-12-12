@@ -493,6 +493,8 @@ pub fn start_remote() -> Result<Capture> {
                 // A phone's buttons: nothing on a computer.
                 | InputEvent::Nav(_)
                 | InputEvent::Point { .. }
+                | InputEvent::PointGone
+                | InputEvent::Together(_)
                 // Drawn on the layer (see serve.rs), never input.
                 | InputEvent::Draw(_)
                 | InputEvent::Gamepad { .. }

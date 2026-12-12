@@ -49,6 +49,15 @@ pub fn load() -> Option<Enrollment> {
 /// takes it (see serve.rs).
 pub static DISCONNECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// One person's session to end (Together: the server's Remove, or their
+/// access taken away), by the name they connected as.
+static END_FOR: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Those whose sessions the server ended, taken.
+pub fn take_end_for() -> Vec<String> {
+    std::mem::take(&mut *END_FOR.lock().unwrap())
+}
+
 fn save(e: &Enrollment) -> Result<()> {
     crate::os::write_private(&path(), serde_json::to_string_pretty(e)?.as_bytes())
 }
@@ -276,7 +285,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         p if matches!(p.state, "" | "done" | "failed") => p.revision,
         _ => u64::MAX,
     };
-    let mut told: Option<Option<String>> = None;
+    let mut told: Option<(Option<String>, Vec<(String, bool)>)> = None;
     let mut told_upgrade = crate::upgrade::progress().revision;
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
@@ -320,11 +329,21 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         for t in crate::lock_leave::for_server() {
             ws.send(Message::text(json!({ "type": "locked", "by": t.by, "how": t.how, "dry_run": t.dry_run, "error": t.error }).to_string()))?;
         }
-        // Who's watching, whenever that changes.
-        let viewer = status.lock().unwrap().viewer.clone();
-        if told.as_ref() != Some(&viewer) {
-            ws.send(Message::text(json!({ "type": "status", "viewer": viewer }).to_string()))?;
-            told = Some(viewer);
+        // Who joined, left, asked for, gave or took control (Together),
+        // for Activity.
+        for g in crate::together::for_server() {
+            ws.send(Message::text(json!({ "type": "together", "e": g.e, "who": g.who, "by": g.by }).to_string()))?;
+        }
+        // Who's on (whoever's in control first, and everyone, Together),
+        // whenever that changes. A server from before reads "viewer" alone.
+        let now = {
+            let s = status.lock().unwrap();
+            (s.viewer.clone(), s.people.clone())
+        };
+        if told.as_ref() != Some(&now) {
+            let people: Vec<serde_json::Value> = now.1.iter().map(|(name, control)| json!({ "name": name, "control": control })).collect();
+            ws.send(Message::text(json!({ "type": "status", "viewer": now.0, "people": people }).to_string()))?;
+            told = Some(now);
         }
         let progress = crate::update::progress();
         if progress.revision != told_update {
@@ -515,7 +534,13 @@ fn handle(
                 // Someone being helped always says who comes in.
                 ask: help || m["ask"].as_bool().unwrap_or(true),
                 // A server from before says nothing, which is everything.
-                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & (crate::joining::rights::ALL | crate::joining::rights::BLOCK | crate::joining::rights::PRIVACY | crate::joining::rights::PRIVACY_OFF)),
+                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| {
+                    use crate::joining::rights::{ALL, BLOCK, MANAGE, PRIVACY, PRIVACY_OFF};
+                    r as u8 & (ALL | BLOCK | PRIVACY | PRIVACY_OFF | MANAGE)
+                }),
+                // Let in watching beside those on, without asking again
+                // there (a helper invited by the person being helped).
+                join: m["join"].as_bool().unwrap_or(false),
             };
             // Which public address services to ask (the server's choice).
             let stun: Vec<String> = m["stun"]
@@ -565,8 +590,12 @@ fn handle(
         // link turned off, access taken away). In a help session too: it
         // only drops the one watching, and the person still decides who
         // comes back.
+        // With "who": that one person only (Together), everyone else stays.
         "disconnect" => {
-            DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
+            match m["who"].as_str() {
+                Some(who) => END_FOR.lock().unwrap().push(who.to_owned()),
+                None => DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst),
+            }
             None
         }
         // Restart and Reconnect: the server (an admin, or the owner from the

@@ -121,11 +121,12 @@ impl State {
         }
     }
 
-    /// A viewer in: the conversation is with it, a new one if it's another.
-    /// What was written here before anyone came (a help session's first
-    /// lines) waits for them and goes now.
-    pub fn begin(&mut self, fingerprint: &str, name: &str) {
-        if self.with.as_deref().is_some_and(|w| w != fingerprint) {
+    /// A viewer in: the conversation is with it, a new one if it's another
+    /// and nobody else is on ([others]: people on with it, Together, who
+    /// share the one conversation). What was written here before anyone
+    /// came (a help session's first lines) waits for them and goes now.
+    pub fn begin(&mut self, fingerprint: &str, name: &str, others: bool) {
+        if !others && self.with.as_deref().is_some_and(|w| w != fingerprint) {
             self.end();
         }
         self.with = Some(fingerprint.to_owned());
@@ -170,10 +171,36 @@ impl State {
         self.viewer_name.as_deref().unwrap_or("Viewer")
     }
 
+    /// Who's on, by name alone, for the card's title ("Sam", "Sam and
+    /// Jodie", "Sam, Jodie and Ann"), when more than one is (Together).
+    pub fn present(&mut self, names: &[String]) {
+        if names.len() < 2 {
+            return;
+        }
+        let shown = match names {
+            [a, b] => format!("{a} and {b}"),
+            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+            [] => return,
+        };
+        if self.viewer_name.as_deref() != Some(shown.as_str()) || self.device.is_some() {
+            self.viewer_name = Some(shown);
+            self.device = None;
+            self.changed();
+        }
+    }
+
     /// A message from the viewer: Some when it's new (one sent again after a
     /// reconnect is taken once).
+    #[cfg(test)]
     pub fn from_viewer(&mut self, id: &str, text: &str) -> Option<Message> {
-        if self.guest {
+        let from = self.name().to_owned();
+        self.from_person(id, text, &from, self.guest)
+    }
+
+    /// A message from one of several people on (Together), by name alone; a
+    /// share link's guest ([guest]) isn't heard.
+    pub fn from_person(&mut self, id: &str, text: &str, from: &str, guest: bool) -> Option<Message> {
+        if guest {
             return None;
         }
         let text = clean(text)?;
@@ -181,7 +208,7 @@ impl State {
         if self.messages.iter().any(|m| !m.here && m.id == id) {
             return None;
         }
-        let m = Message { id, from: self.name().to_owned(), here: false, text, at: crate::access::now(), sent: true };
+        let m = Message { id, from: from.to_owned(), here: false, text, at: crate::access::now(), sent: true };
         self.messages.push(m.clone());
         self.unread += 1;
         // Their message ends their typing.
@@ -357,13 +384,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn several_people_share_one_conversation() {
+        let mut c = State::default();
+        c.begin("AA", "Sam (Chrome on Windows)", false);
+        c.from_here("Hi");
+        // Jodie joins: the conversation goes on, with both named.
+        c.begin("BB", "Jodie (Pixel 10)", true);
+        assert_eq!(c.messages.len(), 1);
+        c.present(&["Sam".into(), "Jodie".into()]);
+        assert_eq!(c.name(), "Sam and Jodie");
+        assert_eq!(c.device, None);
+        c.present(&["Sam".into(), "Jodie".into(), "Ann".into()]);
+        assert_eq!(c.name(), "Sam, Jodie and Ann");
+        // Each says who wrote it; a guest isn't heard.
+        assert_eq!(c.from_person("1", "Hello", "Jodie", false).unwrap().from, "Jodie");
+        assert!(c.from_person("2", "Hey", "Guest", true).is_none());
+        // Someone else on their own: a new conversation.
+        c.begin("CC", "Ann", false);
+        assert!(c.messages.is_empty());
+    }
+
+    #[test]
     fn a_share_link_s_guest_has_no_chat() {
         let mut c = State::default();
-        c.begin("fp", "Guest (link 3fK2)");
+        c.begin("fp", "Guest (link 3fK2)", false);
         assert!(c.guest());
         // What its page sends isn't taken (and so isn't acknowledged).
         assert!(c.from_viewer("m1", "hello").is_none());
-        c.begin("fp2", "Jay (Chrome on Linux)");
+        c.begin("fp2", "Jay (Chrome on Linux)", false);
         assert!(!c.guest());
         assert!(c.from_viewer("m2", "hello").is_some());
     }
@@ -371,7 +419,7 @@ mod tests {
     #[test]
     fn a_message_sent_again_is_taken_once() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay (Chrome on Android)");
+        chat.begin("AA", "Jay (Chrome on Android)", false);
         let m = chat.from_viewer("1", "  hello  ").unwrap();
         assert_eq!((m.from.as_str(), m.text.as_str()), ("Jay", "hello"));
         assert!(chat.from_viewer("1", "hello").is_none());
@@ -380,15 +428,15 @@ mod tests {
         chat.from_here("hi").unwrap();
         assert_eq!(chat.to_send.len(), 1);
         // The same viewer back: the same conversation; another: a new one.
-        chat.begin("AA", "Jay (Chrome on Android)");
+        chat.begin("AA", "Jay (Chrome on Android)", false);
         assert_eq!(chat.messages.len(), 2);
-        chat.begin("BB", "Ann");
+        chat.begin("BB", "Ann", false);
         assert!(chat.messages.is_empty() && chat.to_send.is_empty());
         // A share link's guest isn't heard, whatever their page sends.
-        chat.begin("CC", "Guest (link 3fK2) (Chrome on Linux)");
+        chat.begin("CC", "Guest (link 3fK2) (Chrome on Linux)", false);
         assert!(chat.from_viewer("9", "click this").is_none());
         // Someone called Guest who signed in is.
-        chat.begin("DD", "Guest (Chrome on Linux)");
+        chat.begin("DD", "Guest (Chrome on Linux)", false);
         assert!(chat.from_viewer("9", "hello").is_some());
     }
 
@@ -398,18 +446,18 @@ mod tests {
         chat.from_here("are you there?").unwrap();
         assert_eq!(chat.delivery(), Some(Delivery::Waiting));
         // The helper connects: the line is still there, and goes.
-        chat.begin("AA", "Jay (Chrome on Linux)");
+        chat.begin("AA", "Jay (Chrome on Linux)", false);
         assert_eq!(chat.to_send.len(), 1);
         assert_eq!(chat.delivery(), Some(Delivery::Sending));
         // Someone else after Jay: a new conversation.
-        chat.begin("BB", "Ann");
+        chat.begin("BB", "Ann", false);
         assert!(chat.messages.is_empty() && chat.to_send.is_empty());
     }
 
     #[test]
     fn sent_then_seen_under_the_last_message_only() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay (Chrome on Android)");
+        chat.begin("AA", "Jay (Chrome on Android)", false);
         assert_eq!(chat.delivery(), None);
         let a = chat.from_here("one").unwrap();
         let b = chat.from_here("two").unwrap();
@@ -446,7 +494,7 @@ mod tests {
     #[test]
     fn seen_is_said_once_for_the_newest_and_clears_unread() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay");
+        chat.begin("AA", "Jay", false);
         chat.from_viewer("v1", "hi").unwrap();
         chat.from_viewer("v2", "there").unwrap();
         assert_eq!(chat.unread, 2);
@@ -468,7 +516,7 @@ mod tests {
     #[test]
     fn typing_is_said_every_three_seconds_and_its_end_once() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay");
+        chat.begin("AA", "Jay", false);
         let t = Instant::now();
         chat.typing(true, t);
         chat.typing(true, t + Duration::from_secs(1));
@@ -496,7 +544,7 @@ mod tests {
     #[test]
     fn their_typing_goes_after_six_seconds_or_with_their_message() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay");
+        chat.begin("AA", "Jay", false);
         let t = Instant::now();
         chat.their_typing(true, t);
         assert!(chat.typing_now(t + Duration::from_secs(5)));
@@ -515,7 +563,7 @@ mod tests {
     #[test]
     fn a_burst_is_counted_in_its_notification() {
         let mut chat = State::default();
-        chat.begin("AA", "Jay (Chrome on Android)");
+        chat.begin("AA", "Jay (Chrome on Android)", false);
         assert_eq!(chat.note(), None);
         chat.from_viewer("v1", "hi").unwrap();
         assert_eq!(chat.note(), Some(("Message from Jay".to_owned(), "hi".to_owned())));

@@ -272,6 +272,37 @@ pub fn agent_draw(texture_id: i64, json: String) -> Result<(), String> {
     control(texture_id, Control::Draw(json))
 }
 
+/// Join those on the computer, watching (Together): the answer to its In
+/// Use question.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_join(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::Join)
+}
+
+/// Control among the people on the computer (Together): "ask", "take",
+/// "release", or "give", "no" (Not Now) or "remove" with [person].
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_together(texture_id: i64, action: String, person: Option<u32>) -> Result<(), String> {
+    use periscope_stream::wire::Together;
+    let t = match (action.as_str(), person) {
+        ("ask", _) => Together::Ask,
+        ("take", _) => Together::Take,
+        ("release", _) => Together::Release,
+        ("give", Some(p)) => Together::Give(p),
+        ("no", Some(p)) => Together::NotNow(p),
+        ("remove", Some(p)) => Together::Remove(p),
+        _ => return Err(format!("not a Together action: {action}")),
+    };
+    control(texture_id, Control::Together(t))
+}
+
+/// This device's pointer left the picture, while watching (Together): its
+/// named pointer goes for the others.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_point_gone(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::PointGone)
+}
+
 /// A soft two-note chime for a chat message, through this device's sound
 /// output (nothing where there's none).
 pub fn chat_chime() {
@@ -479,6 +510,12 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::ChatSeen(id) => BridgeEvent::AgentChatSeen { id },
         StreamUpdate::ChatTyping(typing) => BridgeEvent::AgentChatTyping { typing },
         StreamUpdate::Draw(json) => BridgeEvent::AgentDraw { json },
+        StreamUpdate::People(people) => BridgeEvent::AgentPeople { json: serde_json::to_string(&people).unwrap_or_default() },
+        StreamUpdate::PersonPointer { id, at } => {
+            let (x, y) = at.unwrap_or_default();
+            BridgeEvent::AgentPersonPointer { id, x: f64::from(x), y: f64::from(y), shown: at.is_some() }
+        }
+        StreamUpdate::Goings(g) => BridgeEvent::AgentGoings { json: serde_json::to_string(&g).unwrap_or_default() },
         StreamUpdate::Pointer(at) => {
             let (x, y) = at.unwrap_or_default();
             BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }

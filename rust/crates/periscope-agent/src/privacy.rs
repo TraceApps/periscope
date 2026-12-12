@@ -75,6 +75,7 @@ pub fn words(why: &str) -> &'static str {
         "rights" => "Only the computer's owner or an admin can use Privacy Mode.",
         "layer" => "Privacy Mode couldn't cover this computer's screens.",
         "input" => "Privacy Mode couldn't hold this computer's keyboard and mouse.",
+        "control" => "Only whoever's in control can turn on Privacy Mode.",
         _ => "Privacy Mode isn't available on this computer.",
     }
 }

@@ -3072,6 +3072,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _chat.typing(typing);
       case rust.BridgeEvent_AgentDraw(:final json):
         _drawRemote(json);
+      // Together: who's on, where they point, and what happens among them.
+      case rust.BridgeEvent_AgentPeople():
+      case rust.BridgeEvent_AgentPersonPointer():
+      case rust.BridgeEvent_AgentGoings():
+        break;
       case rust.BridgeEvent_AgentReconnecting():
         _drawReset();
         // Said again by the agent if it's still up once back.
