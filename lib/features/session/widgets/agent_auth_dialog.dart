@@ -5,6 +5,8 @@ import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
+import '../together_logic.dart';
+import '../together_words.dart';
 
 /// Where Periscope's agent has got to in letting this device in, as the
 /// session hears it: "ask" with the ways it offers, "wait" while someone at
@@ -31,6 +33,7 @@ class AgentAuthDialog extends StatefulWidget {
     required this.onPassword,
     required this.onCode,
     required this.onTake,
+    required this.onJoin,
     required this.onBusyCancel,
     super.key,
   });
@@ -43,8 +46,12 @@ class AgentAuthDialog extends StatefulWidget {
   final void Function(String password, bool remember) onPassword;
   final void Function(String code) onCode;
 
-  /// Connect Anyway: take over from whoever is watching.
+  /// Take Over (or Connect Anyway, with an agent from before Together):
+  /// take over from whoever is on.
   final VoidCallback onTake;
+
+  /// Join: come in watching beside whoever is on (Together).
+  final VoidCallback onJoin;
 
   /// Cancel while someone else is watching: not connected, and the session
   /// ends with Connect Here (as the browser viewer's does), not closed.
@@ -264,47 +271,87 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     );
   }
 
-  /// Someone else is watching: taking over ends their session, so the
-  /// person says (the browser viewer and the web console ask the same).
+  /// Someone else is on: join them (Together), take over (its owner or an
+  /// admin, or an agent from before Together, whose taking over ends their
+  /// session), or wait for room; the person says (the browser viewer and
+  /// the web console ask the same).
   Widget _busy(BuildContext context, List<String> said) {
     final l = context.l10n;
     final who = said.isEmpty ? '' : said.first;
-    final same = said.contains('same');
-    // May do less there than they may: it waits for them to leave.
-    final locked = said.contains('locked');
+    final q = togetherInUse(togetherBusyFlags(said));
+    final buttons = q.buttons;
+    final body = switch (q.body) {
+      'join' => l.sessionInUseJoin(who, widget.host),
+      'full' => l.sessionInUseFull(widget.host),
+      'wait' => l.sessionInUseWait(who, widget.host),
+      'tab' => l.sessionOpenHereBody(widget.host),
+      _ => l.sessionInUseBody(who, widget.host),
+    };
+    final theme = Theme.of(context);
     return AlertDialog(
-      title: DialogTitle(same && !locked
+      title: DialogTitle(q.body == 'tab'
             ? l.sessionOpenHereTitle(widget.host)
             : l.sessionInUseTitle(widget.host)),
-      content: Text(
-        locked
-            ? l.sessionInUseWait(who, widget.host)
-            : same
-            ? l.sessionOpenHereBody(widget.host)
-            : l.sessionInUseBody(who, widget.host),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(body),
+          // Its owner or an admin: Take Over, and what it does.
+          if (buttons.contains('take')) ...<Widget>[
+            const SizedBox(height: Tk.s3),
+            Text(
+              l.sessionInUseTakeOverNote,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: PsColors.of(context).textSecondary,
+              ),
+            ),
+          ],
+        ],
       ),
       actions: <Widget>[
         TextButton(
+          key: const ValueKey<String>('in-use-cancel'),
           onPressed: () {
             widget.onBusyCancel();
             Navigator.of(context).pop(false);
           },
           child: Text(l.commonCancel),
         ),
-        if (!locked)
+        if (buttons.contains('take'))
+          OutlinedButton(
+            key: const ValueKey<String>('in-use-take'),
+            onPressed: _sent ? null : _take,
+            child: Text(l.sessionTakeOver),
+          ),
+        if (buttons.contains('join'))
           FilledButton(
+            key: const ValueKey<String>('in-use-join'),
             onPressed: _sent
                 ? null
                 : () {
                     setState(() => _sent = true);
-                    widget.onTake();
+                    widget.onJoin();
                   },
+            child: Text(l.sessionJoin),
+          ),
+        if (buttons.contains('anyway'))
+          FilledButton(
+            key: const ValueKey<String>('in-use-anyway'),
+            onPressed: _sent ? null : _take,
             // This device's other session: connect here instead; someone
             // else's: connect anyway.
-            child: Text(same ? l.sessionConnectHere : l.sessionConnectAnyway),
+            child: Text(
+              q.body == 'tab' ? l.sessionConnectHere : l.sessionConnectAnyway,
+            ),
           ),
       ],
     );
+  }
+
+  void _take() {
+    setState(() => _sent = true);
+    widget.onTake();
   }
 
   Widget _waiting(BuildContext context, String code) {
