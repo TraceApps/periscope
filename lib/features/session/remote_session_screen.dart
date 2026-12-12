@@ -94,6 +94,8 @@ import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
 import '../power/power.dart' show PowerAction;
 import '../power/restart_wait.dart';
+import 'privacy_chip.dart';
+import 'privacy_logic.dart';
 import 'widgets/desktop_minimap.dart';
 import 'widgets/agent_auth_dialog.dart';
 import 'widgets/magnifier_loupe.dart';
@@ -475,6 +477,90 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// viewer (its owner or an admin, where the computer can), and are now.
   bool _agentBlockInput = false;
   bool _inputBlocked = false;
+
+  /// Privacy Mode: whether this viewer can turn it on there and why not
+  /// (the agent's About), and whether it's on (the agent's "K"). Through a
+  /// reconnect it's said again by the agent if it's still on ([_privacyWas]
+  /// keeps that from being a new notice).
+  bool _agentPrivacy = false;
+  String? _privacyWhy;
+  bool _privacyOn = false;
+  bool _privacyWas = false;
+
+  PrivacyMenu get _privacyMenu => privacyMenu(
+    agent: _isAgent,
+    phone: _isPhone,
+    viewOnly: _viewOnly,
+    on: _privacyOn,
+    privacy: _agentPrivacy,
+    privacyWhy: _privacyWhy,
+    blockInput: _agentBlockInput,
+    osId: _agentOsId,
+  );
+
+  Future<void> _privacy(bool on) async {
+    final id = _textureId;
+    if (id == null) return;
+    if (on) {
+      final settings = AppScope.of(context).settings;
+      if (!settings.privacyConfirmed) {
+        final name =
+            AppScope.of(context).server?.accountName ?? Platform.localHostname;
+        final go = await confirmPrivacy(
+          context,
+          host: _host.label,
+          name: name,
+        );
+        if (!go || !mounted) return;
+        unawaited(settings.setPrivacyConfirmed(true));
+      }
+    }
+    try {
+      agent.agentPrivacy(textureId: id, on_: on);
+    } catch (_) {
+      // The session's over: nothing to turn on or off.
+    }
+  }
+
+  /// Beside the computer's name in the bar: Safe Mode while it's in it,
+  /// Private while Privacy Mode is on (a tap turns it off), both when both.
+  Widget? _sessionBadges() {
+    final chips = <Widget>[
+      if (_inSafeMode)
+        SafeModeChip(
+          host: _host.label,
+          onTap: serverPower(context, _host)
+              ? () => unawaited(_onAction(_SessionAction.power))
+              : null,
+        ),
+      if (_privacyOn)
+        PrivacyChip(
+          host: _host.label,
+          onTap: () => unawaited(_privacy(false)),
+        ),
+    ];
+    if (chips.length < 2) return chips.firstOrNull;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[chips[0], const SizedBox(width: Tk.s1), chips[1]],
+    );
+  }
+
+  /// What the agent says of Privacy Mode there, said here.
+  void _privacySaid(String state, String? why) {
+    final was = _privacyOn || _privacyWas;
+    _privacyWas = false;
+    final on = switch (state) {
+      'on' || 'showing' || 'covered' => true,
+      _ => false,
+    };
+    setState(() => _privacyOn = on);
+    final say = privacyNotice(context.l10n, state, why, was, _host.label);
+    if (say == null) return;
+    _notices
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(say)));
+  }
 
   /// Lock on Disconnect for this session, as the agent says it (only to its
   /// owner or an admin with control; null otherwise), and as chosen here
@@ -2587,6 +2673,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final lockOnDisconnect,
         :final limits,
         :final points,
+        :final privacy,
+        :final privacyWhy,
       ):
         setState(() {
           _agentSystem = agentSystemText(osName, osVersion);
@@ -2600,6 +2688,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _chat.live = chatLive;
           _agentGameMode = gameMode;
           _agentBlockInput = blockInput;
+          _agentPrivacy = privacy;
+          _privacyWhy = privacyWhy;
           _agentOsId = osId;
           _aboutHeard = true;
         });
@@ -2965,6 +3055,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         setState(() => _picturesOnCard = fromCard);
       case rust.BridgeEvent_AgentInputBlock(:final state, :final why):
         _inputBlockSaid(state, why);
+      case rust.BridgeEvent_AgentPrivacy(:final state, :final why):
+        _privacySaid(state, why);
       case rust.BridgeEvent_AgentHandoff(:final device):
         unawaited(_handedOver(device));
       case rust.BridgeEvent_AgentChat(
@@ -2990,6 +3082,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _signInOutOfReach = false;
           // Let go of there as this viewer's connection dropped.
           _inputBlocked = false;
+          // Kept on there for a while to come back to: said again if so.
+          _privacyWas = _privacyOn || _privacyWas;
+          _privacyOn = false;
           // Said again once pictures come from the card again.
           _picturesOnCard = false;
         });
@@ -4299,6 +4394,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _setGameMode(!_gameMode);
       case _SessionAction.blockInput:
         _blockInput(!_inputBlocked);
+      case _SessionAction.privacy:
+        await _privacy(!_privacyOn);
       case _SessionAction.lockOnLeave:
         _lockOnLeave(!(_agentLockOnLeave ?? false));
       case _SessionAction.captureMouse:
@@ -5395,6 +5492,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           String label,
         ) => _MoreRow(a, icon, label);
         final settings = AppScope.of(context).settings;
+        final privacy = _privacyMenu;
         // In groups: keys, files, what you see, the machine, and leaving.
         final groups = <List<_MoreRow>>[
           // On a phone, what the bar leaves out (it has room for the
@@ -5512,6 +5610,19 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 _SessionAction.blockInput,
                 PsIcons.handPalm,
                 _inputBlocked ? l.sessionUnblockInput : l.sessionBlockInput,
+              ),
+            // Privacy Mode (privacy_logic.dart, as the viewer's menu):
+            // checked while on, shown off with why where it isn't offered.
+            if (privacy.show)
+              _MoreRow(
+                _SessionAction.privacy,
+                PsIcons.detective,
+                l.sessionPrivacyMode,
+                checked: privacy.checked,
+                enabled: privacy.enabled,
+                note: privacy.why == null
+                    ? null
+                    : privacyWhyText(l, privacy.why, _host.label),
               ),
             // Only the computer's owner or an admin with control (the agent
             // says it to them alone): the computer locks when this leaves.
@@ -5710,8 +5821,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           for (final row in g)
             PopupMenuItem<_SessionAction>(
               value: row.action,
+              enabled: row.enabled,
               height: _MoreRow.height,
-              padding: const EdgeInsets.symmetric(horizontal: Tk.s4),
+              padding: EdgeInsets.symmetric(
+                horizontal: Tk.s4,
+                vertical: row.note == null ? 0 : Tk.s2,
+              ),
               child: _MoreRowView(row: row),
             ),
         ],
@@ -6024,18 +6139,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                 },
                                 child: SessionToolbar(
                                   hostLabel: _host.label,
-                                  badge: _inSafeMode
-                                      ? SafeModeChip(
-                                          host: _host.label,
-                                          onTap: serverPower(context, _host)
-                                              ? () => unawaited(
-                                                  _onAction(
-                                                    _SessionAction.power,
-                                                  ),
-                                                )
-                                              : null,
-                                        )
-                                      : null,
+                                  badge: _sessionBadges(),
                                   live: _hasFrame,
                                   touch: _isTouchPlatform,
                                   focus: _barScope,
@@ -6574,12 +6678,23 @@ class _ArrowPainter extends CustomPainter {
 /// A row of More: what it does, its icon and words, and a check when it's
 /// a choice that's on.
 class _MoreRow {
-  const _MoreRow(this.action, this.icon, this.label, {this.checked = false});
+  const _MoreRow(
+    this.action,
+    this.icon,
+    this.label, {
+    this.checked = false,
+    this.enabled = true,
+    this.note,
+  });
 
   final _SessionAction action;
   final IconData icon;
   final String label;
   final bool checked;
+
+  /// Shown but not offered here (why under it: [note]).
+  final bool enabled;
+  final String? note;
 
   /// 44 px rows, 20 px icons, 15 px words, on every side.
   static const double height = 44;
@@ -6593,14 +6708,38 @@ class _MoreRowView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    final color = row.enabled ? c.textPrimary : c.textFaint;
+    final note = row.note;
     return Row(
+      crossAxisAlignment: note == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(row.icon, size: 20, color: c.textPrimary),
+        Padding(
+          padding: EdgeInsets.only(top: note == null ? 0 : 1),
+          child: Icon(row.icon, size: 20, color: color),
+        ),
         const SizedBox(width: 14),
         Expanded(
-          child: Text(
-            row.label,
-            style: TextStyle(fontSize: 15, height: 22 / 15, color: c.textPrimary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                row.label,
+                style: TextStyle(fontSize: 15, height: 22 / 15, color: color),
+              ),
+              // Why it isn't offered here, as the viewer's menu says it.
+              if (note != null)
+                Text(
+                  note,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 18 / 13,
+                    color: c.textSecondary,
+                  ),
+                ),
+            ],
           ),
         ),
         if (row.checked) ...<Widget>[
@@ -6692,11 +6831,17 @@ class _MoreSheet extends StatelessWidget {
                           Divider(height: Tk.s3, thickness: 1, color: c.border),
                         for (final row in g)
                           InkWell(
-                            onTap: () => onPick(row.action),
+                            onTap: row.enabled
+                                ? () => onPick(row.action)
+                                : null,
                             child: Container(
-                              height: _MoreRow.height,
-                              padding: const EdgeInsets.symmetric(
+                              constraints: const BoxConstraints(
+                                minHeight: _MoreRow.height,
+                              ),
+                              alignment: Alignment.centerLeft,
+                              padding: EdgeInsets.symmetric(
                                 horizontal: Tk.s4,
+                                vertical: row.note == null ? 0 : Tk.s2,
                               ),
                               child: _MoreRowView(row: row),
                             ),
@@ -6733,6 +6878,7 @@ enum _SessionAction {
   captureMouse,
   gameMode,
   blockInput,
+  privacy,
   lockOnLeave,
   sound,
   ctrlAltDel,

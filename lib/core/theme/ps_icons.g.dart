@@ -108,6 +108,7 @@ abstract final class PsIcons {
   static const IconData cursorText = IconData(0xe7d8, fontFamily: 'PhosphorRegular');
   static const IconData database = IconData(0xe1de, fontFamily: 'PhosphorRegular');
   static const IconData desktopTower = IconData(0xe562, fontFamily: 'PhosphorRegular');
+  static const IconData detective = IconData(0xe83e, fontFamily: 'PhosphorRegular');
   static const IconData deviceMobile = IconData(0xe1e0, fontFamily: 'PhosphorRegular');
   static const IconData devices = IconData(0xeba4, fontFamily: 'PhosphorRegular');
   static const IconData doorOpen = IconData(0xe7e6, fontFamily: 'PhosphorRegular');
