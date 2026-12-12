@@ -222,6 +222,14 @@ pub fn agent_block_input(texture_id: i64, blocked: bool) -> Result<(), String> {
     control(texture_id, Control::BlockInput(blocked))
 }
 
+/// Privacy Mode on or off at the computer (its monitors show a page while
+/// this viewer sees the desktop; its keyboard, mouse and sound held):
+/// answered with BridgeEvent::AgentPrivacy.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_privacy(texture_id: i64, on: bool) -> Result<(), String> {
+    control(texture_id, Control::Privacy(on))
+}
+
 /// Lock on Disconnect for this session: the computer locks when it leaves
 /// (only its owner or an admin may; answered with a fresh
 /// BridgeEvent::AgentAbout saying it).
@@ -452,6 +460,18 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             };
             BridgeEvent::AgentInputBlock { state: state.to_owned(), why }
         }
+        StreamUpdate::Privacy(state) => {
+            use periscope_stream::wire::Privacy;
+            let (state, why, words) = match state {
+                Privacy::On => ("on", None, None),
+                Privacy::Off => ("off", None, None),
+                Privacy::EndedThere => ("taken", None, None),
+                Privacy::Showing(true) => ("showing", None, None),
+                Privacy::Showing(false) => ("covered", None, None),
+                Privacy::Refused { why, words } => ("refused", Some(why), Some(words)),
+            };
+            BridgeEvent::AgentPrivacy { state: state.to_owned(), why, words }
+        }
         StreamUpdate::Handoff(device) => BridgeEvent::AgentHandoff { device },
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
@@ -542,6 +562,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             points: a.points,
             draws: a.draws,
             draws_in_picture: a.draws_in_picture,
+            privacy: a.privacy,
+            privacy_why: a.privacy_why,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

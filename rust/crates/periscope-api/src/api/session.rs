@@ -369,6 +369,11 @@ pub enum BridgeEvent {
     /// The keyboard and mouse at an agent's computer: "on" (blocked),
     /// "off", "taken" (someone there took them back), or "refused" and why.
     AgentInputBlock { state: String, why: Option<String> },
+    /// Privacy Mode at an agent's computer: "on", "off", "taken" (ended at
+    /// the computer with Ctrl+Alt+Del, locked), "showing" (Windows shows
+    /// something the page can't cover), "covered" (covered again), or
+    /// "refused" with a word for why and the agent's English for it.
+    AgentPrivacy { state: String, why: Option<String>, words: Option<String> },
     /// Someone helped from a browser started Periscope Help: their computer
     /// is this server device, to control there.
     AgentHandoff { device: i64 },
@@ -441,6 +446,13 @@ pub enum BridgeEvent {
         /// What's drawn there is in its picture too (else the viewer draws
         /// its own strokes over the picture).
         draws_in_picture: bool,
+        /// Privacy Mode can be turned on there by this viewer.
+        privacy: bool,
+        /// Why not, as a word (see the agent's privacy.rs): "windows",
+        /// "service", "linux", "other", "off", "rights", "layer". None when
+        /// it can, or it isn't offered at all (a help session, watching
+        /// only, an agent from before it).
+        privacy_why: Option<String>,
     },
 }
 

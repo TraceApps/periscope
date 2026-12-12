@@ -190,6 +190,15 @@ void agentBlockInput({
   blocked: blocked,
 );
 
+/// Privacy Mode on or off at the computer (its monitors show a page while
+/// this viewer sees the desktop; its keyboard, mouse and sound held):
+/// answered with BridgeEvent::AgentPrivacy.
+void agentPrivacy({required PlatformInt64 textureId, required bool on_}) =>
+    RustLib.instance.api.crateApiAgentAgentPrivacy(
+      textureId: textureId,
+      on_: on_,
+    );
+
 /// Lock on Disconnect for this session: the computer locks when it leaves
 /// (only its owner or an admin may; answered with a fresh
 /// BridgeEvent::AgentAbout saying it).

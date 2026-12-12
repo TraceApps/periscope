@@ -326,6 +326,16 @@ sealed class BridgeEvent with _$BridgeEvent {
     String? why,
   }) = BridgeEvent_AgentInputBlock;
 
+  /// Privacy Mode at an agent's computer: "on", "off", "taken" (ended at
+  /// the computer with Ctrl+Alt+Del, locked), "showing" (Windows shows
+  /// something the page can't cover), "covered" (covered again), or
+  /// "refused" with a word for why and the agent's English for it.
+  const factory BridgeEvent.agentPrivacy({
+    required String state,
+    String? why,
+    String? words,
+  }) = BridgeEvent_AgentPrivacy;
+
   /// Someone helped from a browser started Periscope Help: their computer
   /// is this server device, to control there.
   const factory BridgeEvent.agentHandoff({required PlatformInt64 device}) =
@@ -436,6 +446,15 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// What's drawn there is in its picture too (else the viewer draws
     /// its own strokes over the picture).
     required bool drawsInPicture,
+
+    /// Privacy Mode can be turned on there by this viewer.
+    required bool privacy,
+
+    /// Why not, as a word (see the agent's privacy.rs): "windows",
+    /// "service", "linux", "other", "off", "rights", "layer". None when
+    /// it can, or it isn't offered at all (a help session, watching
+    /// only, an agent from before it).
+    String? privacyWhy,
   }) = BridgeEvent_AgentAbout;
 }
 
