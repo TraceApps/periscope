@@ -1,7 +1,8 @@
 //! The layer at the computer: a see-through window over each monitor that
 //! never takes a click or the keyboard, shown only while something is on
-//! it, for what viewers put over the desktop: their drawing now (draw.rs),
-//! Privacy Mode's page and named pointers later. Each user of it is a
+//! it, for what viewers put over the desktop: their drawing (draw.rs),
+//! Privacy Mode's page (page.rs, under the drawing), and named pointers
+//! later. Each user of it is a
 //! [Scene]; the stage's own thread draws them all into each monitor's
 //! pixels (raster.rs) and hands those to the platform:
 //!
@@ -19,6 +20,7 @@
 //!   sign-in screen): none; viewers aren't offered Draw (About.draws).
 
 pub mod draw;
+pub mod page;
 mod pill;
 pub mod raster;
 #[cfg(windows)]
@@ -28,7 +30,7 @@ mod wayland;
 #[cfg(target_os = "linux")]
 mod x11;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -120,13 +122,15 @@ struct Shared {
     wake: Mutex<Option<mpsc::Sender<()>>>,
     /// No layer can be made here (said once in the log).
     failed: AtomicBool,
+    /// Whether it's up where the input is (see [covering]).
+    covering: AtomicU8,
 }
 
 static STAGE: OnceLock<Shared> = OnceLock::new();
 static EPOCH: OnceLock<Instant> = OnceLock::new();
 
 fn shared() -> &'static Shared {
-    STAGE.get_or_init(|| Shared { scenes: Mutex::new(Vec::new()), monitors: Mutex::new(Vec::new()), wake: Mutex::new(None), failed: AtomicBool::new(false) })
+    STAGE.get_or_init(|| Shared { scenes: Mutex::new(Vec::new()), monitors: Mutex::new(Vec::new()), wake: Mutex::new(None), failed: AtomicBool::new(false), covering: AtomicU8::new(HIDDEN) })
 }
 
 /// The stage's clock (ms).
@@ -151,6 +155,12 @@ pub fn possible() -> bool {
     }
 }
 
+/// Whether Windows leaves the layer out of the capture here (10 2004 and later).
+#[cfg(windows)]
+pub fn excluded_from_capture() -> bool {
+    win::excluded_from_capture()
+}
+
 /// Whether what's on the layer is in the screen's capture too: everywhere
 /// but Windows 10 2004 and later, which leaves the layer out.
 pub fn in_picture() -> bool {
@@ -164,9 +174,29 @@ pub fn in_picture() -> bool {
     }
 }
 
-/// [scene] on the layer from now on.
+/// [scene] on the layer from now on, above those before it.
 pub fn add(scene: Arc<dyn Scene>) {
     shared().scenes.lock().unwrap().push(scene);
+}
+
+/// [scene] on the layer from now on, under every other.
+fn add_under(scene: Arc<dyn Scene>) {
+    shared().scenes.lock().unwrap().insert(0, scene);
+}
+
+const HIDDEN: u8 = 0;
+const UP: u8 = 1;
+const CANT: u8 = 2;
+
+/// Whether the layer is up on the desktop that has the input: Some(true)
+/// once it's shown there, Some(false) when it couldn't be (made, or shown
+/// on that desktop), None while nothing's on it.
+pub fn covering() -> Option<bool> {
+    match shared().covering.load(Ordering::Relaxed) {
+        UP => Some(true),
+        CANT => Some(false),
+        _ => None,
+    }
 }
 
 /// The monitors to cover (the capture's, and a virtual display).
@@ -237,6 +267,7 @@ fn run(rx: mpsc::Receiver<()>) {
     let s = shared();
     let mut open: Option<Open> = None;
     let mut said = false;
+    let mut poked = true;
     loop {
         let now = now_ms();
         let scenes: Vec<Arc<dyn Scene>> = s.scenes.lock().unwrap().clone();
@@ -245,16 +276,23 @@ fn run(rx: mpsc::Receiver<()>) {
             if open.take().is_some() {
                 logln!("layer: hidden");
             }
+            s.covering.store(HIDDEN, Ordering::Relaxed);
             if rx.recv().is_err() {
                 return;
             }
             while rx.try_recv().is_ok() {}
+            poked = true;
             continue;
         }
         let monitors = s.monitors.lock().unwrap().clone();
         if open.as_ref().is_some_and(|o| o.monitors != monitors) {
             open = None;
         }
+        // Drawn again only when something changed: poked, made again, or
+        // something on it moving by itself now (a full-screen page drawn
+        // four times a second for nothing would be a waste).
+        let due = poked || open.is_none() || scenes.iter().any(|sc| sc.next_change(now).is_some_and(|t| t <= now));
+        poked = false;
         if open.is_none() && !monitors.is_empty() {
             match make().and_then(|mut b| b.open(&monitors).map(|surfaces| (b, surfaces))) {
                 Ok((backend, surfaces)) => {
@@ -284,7 +322,8 @@ fn run(rx: mpsc::Receiver<()>) {
                     open = Some(Open { backend, monitors: monitors.clone(), screens });
                 }
                 Err(e) => {
-                    logln!("no layer at the computer: {e:#}; viewers' drawing isn't shown here");
+                    logln!("no layer at the computer: {e:#}; viewers' drawing and Privacy Mode's page aren't shown here");
+                    s.covering.store(CANT, Ordering::Relaxed);
                     s.failed.store(true, Ordering::Relaxed);
                     *s.wake.lock().unwrap() = None;
                     return;
@@ -293,7 +332,7 @@ fn run(rx: mpsc::Receiver<()>) {
         }
         if let Some(o) = open.as_mut() {
             let mut broke = false;
-            for (i, (screen, px, last)) in o.screens.iter_mut().enumerate() {
+            for (i, (screen, px, last)) in o.screens.iter_mut().enumerate().filter(|_| due) {
                 let cover = scenes.iter().fold(NOTHING, |c, sc| c.union(sc.covers(screen, now)));
                 let dirty = cover.union(*last).meet(px.all());
                 if dirty.empty() {
@@ -310,6 +349,7 @@ fn run(rx: mpsc::Receiver<()>) {
                 }
                 *last = cover;
             }
+            s.covering.store(if broke { CANT } else { UP }, Ordering::Relaxed);
             if broke || o.backend.tick() {
                 open = None;
                 continue;
@@ -321,7 +361,10 @@ fn run(rx: mpsc::Receiver<()>) {
             None => STILL,
         };
         match rx.recv_timeout(wait) {
-            Ok(()) => while rx.try_recv().is_ok() {},
+            Ok(()) => {
+                while rx.try_recv().is_ok() {}
+                poked = true;
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -335,5 +378,15 @@ pub fn drawing() -> &'static Arc<draw::Drawing> {
         let d = Arc::new(draw::Drawing::default());
         add(d.clone());
         d
+    })
+}
+
+/// Privacy Mode's page, on the layer under the drawing (see crate::privacy).
+pub fn privacy_page() -> &'static Arc<page::Page> {
+    static PAGE: OnceLock<Arc<page::Page>> = OnceLock::new();
+    PAGE.get_or_init(|| {
+        let p = Arc::new(page::Page::default());
+        add_under(p.clone());
+        p
     })
 }

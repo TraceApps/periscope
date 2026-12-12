@@ -235,6 +235,26 @@ EventLine describeEvent(
       return EventLine(PsIcons.handPalm, l.evBlockInputOn(who));
     case 'block_input_off':
       return EventLine(PsIcons.handPalm, l.evBlockInputOff(who));
+    case 'privacy_started':
+      return EventLine(
+        PsIcons.detective,
+        l.evPrivacyStarted(s('viewer'), pc),
+      );
+    case 'privacy_ended':
+      return EventLine(
+        PsIcons.detective,
+        switch (d['how']) {
+          'computer' => l.evPrivacyEndedThere(pc),
+          'left' => l.evPrivacyEndedLeft(s('viewer'), pc),
+          'dropped' => l.evPrivacyEndedDropped(s('viewer'), pc),
+          'ended' => l.evPrivacyEndedStopped(pc),
+          _ => l.evPrivacyEnded(s('viewer'), pc),
+        },
+      );
+    case 'privacy_mode_on':
+      return EventLine(PsIcons.detective, l.evPrivacyModeOn(who));
+    case 'privacy_mode_off':
+      return EventLine(PsIcons.detective, l.evPrivacyModeOff(who));
     case 'pictures_on':
       return EventLine(PsIcons.image, l.evPicturesOn(who));
     case 'pictures_off':

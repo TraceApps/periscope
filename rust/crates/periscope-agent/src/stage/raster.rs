@@ -180,6 +180,21 @@ impl Pixels {
         }
     }
 
+    /// [rect] filled with [color] (RGB), opaque.
+    pub fn fill(&mut self, rect: Px, color: [u8; 3]) {
+        let r = rect.meet(self.all());
+        if r.empty() {
+            return;
+        }
+        let px = [color[2], color[1], color[0], 255];
+        for y in r.t..r.b {
+            let at = (y as usize * self.width + r.l as usize) * 4;
+            for d in self.data[at..at + (r.r - r.l) as usize * 4].chunks_exact_mut(4) {
+                d.copy_from_slice(&px);
+            }
+        }
+    }
+
     /// A picture of its own (premultiplied RGBA, [w] x [h]) over what's
     /// there with its top left at [x], [y], at [alpha], within [clip].
     pub fn picture(&mut self, clip: Px, x: i32, y: i32, w: usize, h: usize, rgba: &[[u8; 4]], alpha: f32) {

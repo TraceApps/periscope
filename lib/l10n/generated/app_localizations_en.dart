@@ -4513,6 +4513,85 @@ class AppLocalizationsEn extends AppLocalizations {
       'Someone at the computer took back its keyboard and mouse with Ctrl+Alt+Del.';
 
   @override
+  String get sessionPrivacyMode => 'Privacy Mode';
+
+  @override
+  String get privacyChip => 'Private';
+
+  @override
+  String privacyChipTip(String host) {
+    return 'Privacy Mode is on: $host\'s screens are hidden while you work. Turn it off here.';
+  }
+
+  @override
+  String get privacyConfirmTitle => 'Turn On Privacy Mode?';
+
+  @override
+  String privacyConfirmBody(String host, String name) {
+    return '$host\'s screens will say \"$name is working on this computer\" while you see the desktop as usual, and its keyboard, mouse and sound are held. If you leave with it on, $host locks first. Ctrl+Alt+Del at the computer ends it at once, and locks.';
+  }
+
+  @override
+  String get privacyConfirmOk => 'Turn On';
+
+  @override
+  String privacyOn(String host) {
+    return 'Privacy Mode is on. $host\'s screens are hidden, and its keyboard, mouse and sound are held.';
+  }
+
+  @override
+  String privacyOff(String host) {
+    return 'Privacy Mode is off. $host\'s screens show what you do again.';
+  }
+
+  @override
+  String get privacyEndedThere => 'They ended Privacy Mode at the computer.';
+
+  @override
+  String get privacyShowing => 'Their screen shows while Windows asks.';
+
+  @override
+  String get privacyWhyWindows =>
+      'Privacy Mode needs Windows 10 (version 2004) or later.';
+
+  @override
+  String privacyWhyService(String host) {
+    return 'Privacy Mode needs Periscope Agent installed for everyone (as a service) on $host.';
+  }
+
+  @override
+  String get privacyWhyLinux =>
+      'Privacy Mode isn\'t available on Linux yet: X11 can\'t leave a window out of the picture.';
+
+  @override
+  String privacyWhyOther(String host) {
+    return 'Privacy Mode isn\'t available on $host.';
+  }
+
+  @override
+  String get privacyWhyOff =>
+      'An admin turned off Privacy Mode on this server.';
+
+  @override
+  String get privacyWhyRights =>
+      'Only the computer\'s owner or an admin can use Privacy Mode.';
+
+  @override
+  String privacyWhyLayer(String host) {
+    return 'Privacy Mode couldn\'t cover $host\'s screens.';
+  }
+
+  @override
+  String privacyWhyInput(String host) {
+    return 'Privacy Mode couldn\'t hold $host\'s keyboard and mouse.';
+  }
+
+  @override
+  String privacyWhyUpdate(String host) {
+    return 'Update the agent on $host for Privacy Mode.';
+  }
+
+  @override
   String get sessionGameModeOn =>
       'Game Mode: smooth motion first, and the least delay.';
 
@@ -7951,6 +8030,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lets a computer\'s owner and admins block its keyboard and mouse while they help. Ctrl+Alt+Del at the computer always takes them back. Never on a computer someone is being helped on.';
 
   @override
+  String get adminPrivacyMode => 'Privacy Mode';
+
+  @override
+  String get adminPrivacyModeBody =>
+      'Lets a computer\'s owner and admins hide its screens while they work on it, holding its keyboard, mouse and sound. It locks when they leave, and Ctrl+Alt+Del at the computer always ends it. Windows 10 (2004) and later, with the agent as a service. Never on a computer someone is being helped on.';
+
+  @override
   String get adminPictures => 'Computer Pictures';
 
   @override
@@ -8457,6 +8543,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evBlockInputOff(String who) {
     return '$who turned off blocking keyboards and mice';
+  }
+
+  @override
+  String evPrivacyStarted(String viewer, String pc) {
+    return '$viewer turned on Privacy Mode at $pc';
+  }
+
+  @override
+  String evPrivacyEnded(String viewer, String pc) {
+    return '$viewer turned off Privacy Mode at $pc';
+  }
+
+  @override
+  String evPrivacyEndedThere(String pc) {
+    return 'Privacy Mode ended at $pc with Ctrl+Alt+Del there, and it locked';
+  }
+
+  @override
+  String evPrivacyEndedLeft(String viewer, String pc) {
+    return 'Privacy Mode ended as $viewer left $pc, which locked first';
+  }
+
+  @override
+  String evPrivacyEndedDropped(String viewer, String pc) {
+    return 'Privacy Mode ended as $viewer\'s connection to $pc dropped and didn\'t come back; it locked first';
+  }
+
+  @override
+  String evPrivacyEndedStopped(String pc) {
+    return 'Privacy Mode ended as the agent on $pc stopped; it locked first';
+  }
+
+  @override
+  String evPrivacyModeOn(String who) {
+    return '$who let owners and admins use Privacy Mode';
+  }
+
+  @override
+  String evPrivacyModeOff(String who) {
+    return '$who turned off Privacy Mode';
   }
 
   @override

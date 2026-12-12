@@ -194,6 +194,13 @@ impl Backend for Layer {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
+            // Above whatever came up since, while it's shown still too
+            // (Privacy Mode's page; a window of the person's made topmost
+            // after it). The shell's own bands (Start, notifications) sit
+            // higher still, for a program without uiAccess (see BACKLOG).
+            for w in &self.windows {
+                let _ = SetWindowPos(w.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
         }
         // Another desktop has the input (one this process can open): the
         // windows go there.

@@ -100,6 +100,36 @@ pub(crate) fn input_name() -> String {
     }
 }
 
+/// Whether the console's session is locked (None: nobody's signed in, or
+/// Windows doesn't say).
+pub fn console_locked() -> Option<bool> {
+    use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSINFOEXW, WTSQuerySessionInformationW, WTSSessionInfoEx};
+    use windows::core::PWSTR;
+    // SAFETY: Windows' own buffer, read once and freed.
+    unsafe {
+        let session = WTSGetActiveConsoleSessionId();
+        let mut buf = PWSTR::null();
+        let mut len = 0u32;
+        WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSSessionInfoEx, &mut buf, &mut len).ok()?;
+        if buf.is_null() {
+            return None;
+        }
+        let info = &*(buf.0 as *const WTSINFOEXW);
+        // WTS_SESSIONSTATE_LOCK 0, _UNLOCK 1, _UNKNOWN -1.
+        let locked = if info.Level == 1 {
+            match info.Data.WTSInfoExLevel1.SessionFlags {
+                0 => Some(true),
+                1 => Some(false),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        WTSFreeMemory(buf.0 as *mut _);
+        locked
+    }
+}
+
 /// What Windows says about the sessions, for a log line when the screen is
 /// refused: this process's session and the one on the monitor, how each is
 /// connected (at the computer or by Remote Desktop, locked or not), any

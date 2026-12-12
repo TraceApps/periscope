@@ -50,6 +50,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'help_ended',
     'input_blocked',
     'input_unblocked',
+    'privacy_started',
+    'privacy_ended',
     'computer_locked',
   ],
   'sign-ins': <String>[
@@ -130,6 +132,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'web_terminal_off',
     'block_input_on',
     'block_input_off',
+    'privacy_mode_on',
+    'privacy_mode_off',
     'terminal_opened',
     'files_opened',
     'remote_desktop_opened',

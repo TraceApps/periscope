@@ -7414,6 +7414,120 @@ abstract class AppLocalizations {
   /// **'Someone at the computer took back its keyboard and mouse with Ctrl+Alt+Del.'**
   String get sessionInputTakenBack;
 
+  /// No description provided for @sessionPrivacyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode'**
+  String get sessionPrivacyMode;
+
+  /// No description provided for @privacyChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get privacyChip;
+
+  /// No description provided for @privacyChipTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode is on: {host}\'s screens are hidden while you work. Turn it off here.'**
+  String privacyChipTip(String host);
+
+  /// No description provided for @privacyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On Privacy Mode?'**
+  String get privacyConfirmTitle;
+
+  /// No description provided for @privacyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}\'s screens will say \"{name} is working on this computer\" while you see the desktop as usual, and its keyboard, mouse and sound are held. If you leave with it on, {host} locks first. Ctrl+Alt+Del at the computer ends it at once, and locks.'**
+  String privacyConfirmBody(String host, String name);
+
+  /// No description provided for @privacyConfirmOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On'**
+  String get privacyConfirmOk;
+
+  /// No description provided for @privacyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode is on. {host}\'s screens are hidden, and its keyboard, mouse and sound are held.'**
+  String privacyOn(String host);
+
+  /// No description provided for @privacyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode is off. {host}\'s screens show what you do again.'**
+  String privacyOff(String host);
+
+  /// No description provided for @privacyEndedThere.
+  ///
+  /// In en, this message translates to:
+  /// **'They ended Privacy Mode at the computer.'**
+  String get privacyEndedThere;
+
+  /// No description provided for @privacyShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Their screen shows while Windows asks.'**
+  String get privacyShowing;
+
+  /// No description provided for @privacyWhyWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode needs Windows 10 (version 2004) or later.'**
+  String get privacyWhyWindows;
+
+  /// No description provided for @privacyWhyService.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode needs Periscope Agent installed for everyone (as a service) on {host}.'**
+  String privacyWhyService(String host);
+
+  /// No description provided for @privacyWhyLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode isn\'t available on Linux yet: X11 can\'t leave a window out of the picture.'**
+  String get privacyWhyLinux;
+
+  /// No description provided for @privacyWhyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode isn\'t available on {host}.'**
+  String privacyWhyOther(String host);
+
+  /// No description provided for @privacyWhyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin turned off Privacy Mode on this server.'**
+  String get privacyWhyOff;
+
+  /// No description provided for @privacyWhyRights.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the computer\'s owner or an admin can use Privacy Mode.'**
+  String get privacyWhyRights;
+
+  /// No description provided for @privacyWhyLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode couldn\'t cover {host}\'s screens.'**
+  String privacyWhyLayer(String host);
+
+  /// No description provided for @privacyWhyInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode couldn\'t hold {host}\'s keyboard and mouse.'**
+  String privacyWhyInput(String host);
+
+  /// No description provided for @privacyWhyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} for Privacy Mode.'**
+  String privacyWhyUpdate(String host);
+
   /// No description provided for @sessionGameModeOn.
   ///
   /// In en, this message translates to:
@@ -12790,6 +12904,18 @@ abstract class AppLocalizations {
   /// **'Lets a computer\'s owner and admins block its keyboard and mouse while they help. Ctrl+Alt+Del at the computer always takes them back. Never on a computer someone is being helped on.'**
   String get adminBlockInputBody;
 
+  /// No description provided for @adminPrivacyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode'**
+  String get adminPrivacyMode;
+
+  /// No description provided for @adminPrivacyModeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets a computer\'s owner and admins hide its screens while they work on it, holding its keyboard, mouse and sound. It locks when they leave, and Ctrl+Alt+Del at the computer always ends it. Windows 10 (2004) and later, with the agent as a service. Never on a computer someone is being helped on.'**
+  String get adminPrivacyModeBody;
+
   /// No description provided for @adminPictures.
   ///
   /// In en, this message translates to:
@@ -13563,6 +13689,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off blocking keyboards and mice'**
   String evBlockInputOff(String who);
+
+  /// No description provided for @evPrivacyStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} turned on Privacy Mode at {pc}'**
+  String evPrivacyStarted(String viewer, String pc);
+
+  /// No description provided for @evPrivacyEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} turned off Privacy Mode at {pc}'**
+  String evPrivacyEnded(String viewer, String pc);
+
+  /// No description provided for @evPrivacyEndedThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode ended at {pc} with Ctrl+Alt+Del there, and it locked'**
+  String evPrivacyEndedThere(String pc);
+
+  /// No description provided for @evPrivacyEndedLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode ended as {viewer} left {pc}, which locked first'**
+  String evPrivacyEndedLeft(String viewer, String pc);
+
+  /// No description provided for @evPrivacyEndedDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode ended as {viewer}\'s connection to {pc} dropped and didn\'t come back; it locked first'**
+  String evPrivacyEndedDropped(String viewer, String pc);
+
+  /// No description provided for @evPrivacyEndedStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode ended as the agent on {pc} stopped; it locked first'**
+  String evPrivacyEndedStopped(String pc);
+
+  /// No description provided for @evPrivacyModeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} let owners and admins use Privacy Mode'**
+  String evPrivacyModeOn(String who);
+
+  /// No description provided for @evPrivacyModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off Privacy Mode'**
+  String evPrivacyModeOff(String who);
 
   /// No description provided for @evPicturesOn.
   ///

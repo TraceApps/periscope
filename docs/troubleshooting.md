@@ -181,6 +181,29 @@ someone is being helped on. An admin may also have turned it off in
 **Server > Features**. If it's blocked and you need it back at the computer,
 press **Ctrl+Alt+Del**.
 
+**Privacy Mode is greyed in the menu.** The menu says why. It's for the
+computer's owner and admins, on Windows 10 (version 2004) and later with the
+agent installed as the service, and never on a computer someone is being
+helped on; an admin may have turned it off in **Server > Features**; an
+older agent needs updating first. It isn't on Linux yet: X11 can't leave a
+window out of the picture, so the page would hide the desktop from you too
+(KDE Plasma on Wayland may come later). If it's on and you're at the
+computer, press **Ctrl+Alt+Del**: it ends and the computer locks.
+
+**Privacy Mode: limits worth knowing.** A few things at the computer stay
+outside the page:
+- **The pointer:** Windows draws the mouse pointer above every window
+  (the graphics card's own pointer), so it shows over the page, moving
+  where you move it. Nothing under it shows.
+- **Windows' own bands:** the Start menu, search and some of
+  Windows' own pop-ups sit in a band above every program's windows that
+  only signed programs may use. Periscope Agent isn't code-signed yet, so
+  if one of those opens while Privacy Mode is on it can show above the page
+  for as long as it stays open.
+- **Ending by force:** if the agent is killed outright, its page goes with
+  it; the service notices at once and locks the computer, a fraction of a
+  second later.
+
 **Netflix (or another streaming service) plays as a black box.** Those
 services protect their video, and the computer then hands any screen
 capture a black area where the video plays, while the rest of the screen

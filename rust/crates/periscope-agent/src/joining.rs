@@ -292,6 +292,12 @@ pub mod rights {
     /// only for its owner or an admin, from the server, never part of ALL
     /// (a share can't give it).
     pub const BLOCK: u8 = 8;
+    /// Privacy Mode (see crate::privacy): for its owner or an admin, as
+    /// BLOCK, with an admin switch of its own; never part of ALL.
+    pub const PRIVACY: u8 = 16;
+    /// Its owner or an admin, but an admin turned Privacy Mode off on the
+    /// server: said to them as why it isn't offered.
+    pub const PRIVACY_OFF: u8 = 32;
 
     /// Adding, reshaping or removing a virtual display changes the
     /// computer's own desktop, so it goes with control: never for someone

@@ -395,6 +395,12 @@ class SettingsStore extends ChangeNotifier {
   String get filesSort => _get('filesSort', 'name:asc');
   Future<void> setFilesSort(String v) => _set('filesSort', v, filesSort);
 
+  /// Privacy Mode's confirm was answered Turn On on this device: it isn't
+  /// asked again here (the browser viewer keeps the same in its browser).
+  bool get privacyConfirmed => _get('privacyConfirmed', false);
+  Future<void> setPrivacyConfirmed(bool v) =>
+      _set('privacyConfirmed', v, privacyConfirmed);
+
   /// Draw's color picked on this device (one of the six), or null for the
   /// person's own (by their name), as the viewer keeps it in its browser.
   String? get drawColor => _get<String?>('drawColor', null);

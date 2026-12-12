@@ -16,6 +16,7 @@ mod carry;
 mod card;
 mod chat;
 mod power;
+mod privacy;
 mod decode;
 mod diagnostics;
 mod encode;

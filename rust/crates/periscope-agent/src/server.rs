@@ -312,6 +312,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         for t in crate::block::for_server() {
             ws.send(Message::text(json!({ "type": "input_block", "on": t.on, "by": t.by, "how": t.how }).to_string()))?;
         }
+        // Privacy Mode on or ended, for Activity.
+        for t in crate::privacy::for_server() {
+            ws.send(Message::text(json!({ "type": "privacy", "on": t.on, "by": t.by, "how": t.how }).to_string()))?;
+        }
         // Locked as the viewer left (Lock on Disconnect), for Activity.
         for t in crate::lock_leave::for_server() {
             ws.send(Message::text(json!({ "type": "locked", "by": t.by, "how": t.how, "dry_run": t.dry_run, "error": t.error }).to_string()))?;
@@ -511,7 +515,7 @@ fn handle(
                 // Someone being helped always says who comes in.
                 ask: help || m["ask"].as_bool().unwrap_or(true),
                 // A server from before says nothing, which is everything.
-                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & (crate::joining::rights::ALL | crate::joining::rights::BLOCK)),
+                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & (crate::joining::rights::ALL | crate::joining::rights::BLOCK | crate::joining::rights::PRIVACY | crate::joining::rights::PRIVACY_OFF)),
             };
             // Which public address services to ask (the server's choice).
             let stun: Vec<String> = m["stun"]
