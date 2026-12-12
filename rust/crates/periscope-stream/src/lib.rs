@@ -149,6 +149,8 @@ pub enum StreamUpdate {
     /// The keyboard and mouse at the computer, blocked or not (see
     /// wire::InputBlock).
     InputBlock(wire::InputBlock),
+    /// Privacy Mode at the computer (see wire::Privacy).
+    Privacy(wire::Privacy),
     /// Someone helped from a browser started Periscope Help: their computer
     /// is this server device, to control there.
     Handoff(i64),
@@ -196,6 +198,8 @@ pub enum Control {
     /// The keyboard and mouse at the computer blocked, or not (see
     /// wire::InputEvent::BlockInput).
     BlockInput(bool),
+    /// Privacy Mode on or off (see wire::InputEvent::Privacy).
+    Privacy(bool),
     /// Lock on Disconnect for this session ("X 1", "X 0").
     LockOnLeave(bool),
     /// A chat message to whoever's at the computer: its id (the app's,
@@ -858,6 +862,7 @@ fn session(
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
                             wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
                             wire::AgentMessage::InputBlock(state) => on_update(StreamUpdate::InputBlock(state)),
+                            wire::AgentMessage::Privacy(state) => on_update(StreamUpdate::Privacy(state)),
                             wire::AgentMessage::Handoff(device) => on_update(StreamUpdate::Handoff(device)),
                             wire::AgentMessage::Chat(m) => {
                                 chat_acks.push(m.id.clone());
@@ -1256,6 +1261,7 @@ fn session(
                 Control::Leave => "L 1".to_owned(),
                 Control::Take => wire::TAKE.to_owned(),
                 Control::BlockInput(on) => format!("B {}", u8::from(on)),
+                Control::Privacy(on) => format!("K {}", u8::from(on)),
                 Control::LockOnLeave(on) => format!("X {}", u8::from(on)),
                 Control::GameMode(on) => {
                     game = on;

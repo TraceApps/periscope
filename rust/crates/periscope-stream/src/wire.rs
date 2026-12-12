@@ -84,6 +84,12 @@ pub enum InputEvent {
     /// only where the computer can (About::block_input). Answered with
     /// [AgentMessage::InputBlock].
     BlockInput(bool),
+    /// Privacy Mode on or off ("K 1", "K 0"): every monitor at the computer
+    /// shows a page saying someone's working on it (left out of the
+    /// picture), and its keyboard, mouse and sound are held. Only one it's
+    /// owned by or an admin's, where the computer can (About::privacy).
+    /// Answered with [AgentMessage::Privacy].
+    Privacy(bool),
     /// Lock on Disconnect for this session ("X 1", "X 0"): the computer locks
     /// when this viewer leaves. Only one it's owned by or an admin's may
     /// change it (About::lock_on_disconnect is said to them); the agent says
@@ -306,6 +312,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     if kind == "B" {
         return Some(InputEvent::BlockInput(a == "1"));
     }
+    if kind == "K" {
+        return Some(InputEvent::Privacy(a == "1"));
+    }
     if kind == "X" {
         return Some(InputEvent::LockOnLeave(a == "1"));
     }
@@ -503,6 +512,8 @@ pub enum AgentMessage {
     SignInScreen(bool),
     /// The keyboard and mouse at the computer: blocked, or not ("B").
     InputBlock(InputBlock),
+    /// Privacy Mode at the computer ("K").
+    Privacy(Privacy),
     /// Someone being helped from a browser started Periscope Help, so the
     /// helper can control their computer: it's this server device ("H 12").
     Handoff(i64),
@@ -563,6 +574,37 @@ pub fn input_block_message(state: &InputBlock) -> String {
         InputBlock::Off => "B 0".into(),
         InputBlock::TakenBack => "B t".into(),
         InputBlock::Refused(why) => format!("B x {why}"),
+    }
+}
+
+/// Privacy Mode at the computer, as the agent says ("K 1", "K 0", "K t",
+/// "K x <why> <words>", "K s 1", "K s 0").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Privacy {
+    /// On: the computer's monitors show the page, its input and sound held.
+    On,
+    /// Off, as the viewer asked (the computer's screen shows again).
+    Off,
+    /// Someone at the computer ended it with Ctrl+Alt+Del; it locked.
+    EndedThere,
+    /// It couldn't be turned on, or stopped working: a word for why (see
+    /// About::privacy_why: "windows", "service", "linux", "off", "rights",
+    /// "layer", "input", "other"), and the same in English for a viewer
+    /// that doesn't know the word.
+    Refused { why: String, words: String },
+    /// Windows put something up the page can't cover (true), so the
+    /// computer's screen shows; or it's covered again (false).
+    Showing(bool),
+}
+
+/// What [state] is said as.
+pub fn privacy_message(state: &Privacy) -> String {
+    match state {
+        Privacy::On => "K 1".into(),
+        Privacy::Off => "K 0".into(),
+        Privacy::EndedThere => "K t".into(),
+        Privacy::Refused { why, words } => format!("K x {why} {words}"),
+        Privacy::Showing(up) => format!("K s {}", u8::from(*up)),
     }
 }
 
@@ -738,6 +780,16 @@ pub struct About {
     /// Windows 10 2004 and later the layer is left out of the capture, so
     /// each viewer draws every stroke itself, from the wire.
     pub draws_in_picture: bool,
+    /// Privacy Mode ("K") can be turned on here by this viewer. An agent
+    /// from before says nothing of it (no privacy_why either).
+    pub privacy: bool,
+    /// Why it can't, as a word each viewer says in its own words: "windows"
+    /// (before 10 version 2004), "service" (not installed as the service),
+    /// "linux", "other" (another system), "off" (an admin turned it off on
+    /// the server), "rights" (only its owner or an admin), "layer" (no page
+    /// could be shown here). None when it can, and in a help session (not
+    /// offered at all).
+    pub privacy_why: Option<String>,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -814,6 +866,18 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             "0" => InputBlock::Off,
             "t" => InputBlock::TakenBack,
             "x" => InputBlock::Refused(msg.get(4..).unwrap_or_default().trim().to_owned()),
+            _ => return None,
+        })),
+        "K" => Some(AgentMessage::Privacy(match parts.next()? {
+            "1" => Privacy::On,
+            "0" => Privacy::Off,
+            "t" => Privacy::EndedThere,
+            "s" => Privacy::Showing(parts.next()? == "1"),
+            "x" => {
+                let why = parts.next().unwrap_or("other").to_owned();
+                let words = msg.get(4..).unwrap_or_default().trim().strip_prefix(why.as_str()).unwrap_or_default().trim().to_owned();
+                Privacy::Refused { why, words }
+            }
             _ => return None,
         })),
         "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
@@ -1061,6 +1125,8 @@ mod tests {
         assert_eq!(parse("R 0"), Some(InputEvent::Recording(false)));
         assert_eq!(parse("B 1"), Some(InputEvent::BlockInput(true)));
         assert_eq!(parse("B 0"), Some(InputEvent::BlockInput(false)));
+        assert_eq!(parse("K 1"), Some(InputEvent::Privacy(true)));
+        assert_eq!(parse("K 0"), Some(InputEvent::Privacy(false)));
         assert_eq!(parse("X 1"), Some(InputEvent::LockOnLeave(true)));
         assert_eq!(parse("X 0"), Some(InputEvent::LockOnLeave(false)));
         assert_eq!(parse("f 1"), Some(InputEvent::GameMode(true)));
@@ -1174,6 +1240,18 @@ mod tests {
         for state in [InputBlock::On, InputBlock::Off, InputBlock::TakenBack, InputBlock::Refused("This computer can't block input.".into())] {
             assert_eq!(parse_agent(&input_block_message(&state)), Some(AgentMessage::InputBlock(state.clone())));
         }
+        for state in [
+            Privacy::On,
+            Privacy::Off,
+            Privacy::EndedThere,
+            Privacy::Showing(true),
+            Privacy::Showing(false),
+            Privacy::Refused { why: "windows".into(), words: "Privacy Mode needs Windows 10 (version 2004) or later.".into() },
+        ] {
+            assert_eq!(parse_agent(&privacy_message(&state)), Some(AgentMessage::Privacy(state.clone())));
+        }
+        assert_eq!(parse_agent("K x"), Some(AgentMessage::Privacy(Privacy::Refused { why: "other".into(), words: String::new() })));
+        assert_eq!(parse_agent("K"), None);
         assert_eq!(parse_agent("k"), None);
         let m = ChatMessage { id: "b2".into(), from: "Ann".into(), text: "hi\nyou".into(), at: 5 };
         assert_eq!(parse_agent(&chat_message(&m)), Some(AgentMessage::Chat(m)));
@@ -1239,5 +1317,6 @@ mod tests {
         assert!(about.draws && about.draws_in_picture);
         let old: About = serde_json::from_str("{}").unwrap();
         assert!(!old.draws && !old.draws_in_picture);
+        assert!(!old.privacy && old.privacy_why.is_none(), "an agent from before says nothing of Privacy Mode");
     }
 }
