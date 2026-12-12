@@ -18,11 +18,13 @@ TogetherPeople _room({
   int you = 2,
   int? control = 1,
   bool manage = false,
+  bool help = false,
   List<int> asks = const <int>[],
 }) => TogetherPeople(
   you: you,
   control: control,
   manage: manage,
+  help: help,
   asks: asks,
   people: const <TogetherPerson>[
     TogetherPerson(
@@ -51,6 +53,7 @@ void main() {
     expect(togetherBusyFlags(<String>['Sam', 'same']), 1);
     expect(togetherBusyFlags(<String>['Sam', 'joinable', 'locked']), 6);
     expect(togetherBusyFlags(<String>['Sam', 'joinable', 'manage']), 12);
+    expect(togetherBusyFlags(<String>['Sam', 'one']), 16);
     // The name is never a word, whatever it is.
     expect(togetherBusyFlags(<String>['manage']), 0);
   });
@@ -176,6 +179,27 @@ void main() {
     );
   });
 
+  test('Invite a Helper: made by a helper there, off for others', () {
+    TogetherInvite help({
+      bool fromServer = true,
+      bool signedIn = true,
+      bool helper = true,
+    }) => togetherInvite(
+      fromServer: fromServer,
+      signedIn: signedIn,
+      // A help session's computer is temporary, and its device rights
+      // don't decide: the agent's word for this viewer does.
+      manage: false,
+      temporary: true,
+      help: true,
+      helper: helper,
+    );
+    expect(help(), TogetherInvite.make);
+    expect(help(helper: false), TogetherInvite.none);
+    expect(help(signedIn: false), TogetherInvite.none);
+    expect(help(fromServer: false), TogetherInvite.hidden);
+  });
+
   test('the pointer goes 30 a second at most, and its leaving once', () {
     final s = TogetherPointSender();
     expect(s.gone(), isFalse);
@@ -271,6 +295,96 @@ void main() {
     await t.tap(find.text('Give Control'));
     await t.tap(find.byKey(const ValueKey<String>('together-remove-3')));
     expect(did, <String>['release 1', 'give 2', 'remove 3']);
+  });
+
+  testWidgets('a help session: Hand Over, and Invite a Helper', (t) async {
+    final did = <String>[];
+    var invited = 0;
+    Widget panel(TogetherInvite invite) => _app(
+      TogetherPeoplePanel(
+        host: 'DESK-OFFICE',
+        people: _room(you: 1, help: true, manage: true),
+        invite: invite,
+        onInvite: () => invited++,
+        onAction: (a, p) => did.add('$a ${p.id}'),
+      ),
+    );
+    await t.pumpWidget(panel(TogetherInvite.make));
+    // In control: Hand Over to another helper who may control; not to a
+    // guest.
+    expect(
+      find.byKey(const ValueKey<String>('together-hand-2')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('together-hand-3')), findsNothing);
+    await t.tap(find.text('Hand Over'));
+    expect(did, <String>['hand 2']);
+    // The footer is Invite a Helper, not Invite.
+    expect(find.text('Invite'), findsNothing);
+    await t.tap(find.text('Invite a Helper'));
+    expect(invited, 1);
+    // Not a helper there: off, and says why.
+    await t.pumpWidget(panel(TogetherInvite.none));
+    expect(
+      t
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey<String>('together-invite')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.text('Only a helper in this session can invite another.'),
+      findsOneWidget,
+    );
+    // Not a help session: no Hand Over, and Invite as before.
+    await t.pumpWidget(
+      _app(
+        TogetherPeoplePanel(
+          host: 'DESK-OFFICE',
+          people: _room(you: 1),
+          invite: TogetherInvite.make,
+          onAction: (a, p) {},
+        ),
+      ),
+    );
+    expect(find.text('Hand Over'), findsNothing);
+    expect(find.text('Invite'), findsOneWidget);
+  });
+
+  testWidgets('Hand Over is asked first: Cancel, then Hand Over', (t) async {
+    late BuildContext at;
+    await t.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) {
+            at = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    var answer = confirmHandOver(at, name: 'Jodie', host: 'DESK-OFFICE');
+    await t.pumpAndSettle();
+    expect(find.text('Hand Over to Jodie?'), findsOneWidget);
+    expect(
+      find.text(
+        "Jodie gets control and keeps helping. You leave DESK-OFFICE, and the person you're helping stays connected.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      t.getTopLeft(find.text('Hand Over')).dx,
+      greaterThan(t.getTopLeft(find.text('Cancel')).dx),
+    );
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(await answer, isFalse);
+    answer = confirmHandOver(at, name: 'Jodie', host: 'DESK-OFFICE');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hand Over'));
+    await t.pumpAndSettle();
+    expect(await answer, isTrue);
   });
 
   testWidgets('the ask card: Not Now, then Give Control', (t) async {

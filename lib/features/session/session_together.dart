@@ -156,6 +156,16 @@ mixin _SessionTogether on State<_RemoteSession> {
         if (!go || !mounted) return;
         _togetherSend('remove', person.id);
         setState(() => _peopleOpen = false);
+      case 'hand':
+        // They get control and keep helping; this helper leaves.
+        final go = await confirmHandOver(
+          context,
+          name: togetherName(l, person.name),
+          host: _t._host.label,
+        );
+        if (!go || !mounted) return;
+        _togetherSend('hand', person.id);
+        setState(() => _peopleOpen = false);
       case 'give':
         _togetherSend('give', person.id);
         setState(() => _peopleOpen = false);
@@ -178,26 +188,33 @@ mixin _SessionTogether on State<_RemoteSession> {
       signedIn: server?.signedIn ?? false,
       manage: d?.manage ?? false,
       temporary: d?.temporary ?? false,
+      help: _together?.help ?? false,
+      helper: _together?.manage ?? false,
     );
   }
 
   /// A one-use link for an hour, copied: whoever opens it joins watching.
+  /// In a help session, Invite a Helper: a one-time link for a colleague,
+  /// whom the person being helped allows first.
   Future<void> _togetherInvite() async {
     final server = AppScope.of(context).server;
     final d = server?.deviceFor(_t._host);
     if (server == null || d == null) return;
     final l = context.l10n;
+    final help = _together?.help ?? false;
     String say;
     try {
-      final r = await server.api(
-        'POST',
-        '/devices/${d.id}/share-links',
-        body: <String, Object?>{'minutes': 60, 'uses': 1, 'ask': false},
-      );
+      final r = help
+          ? await server.api('POST', '/devices/${d.id}/helper-invites')
+          : await server.api(
+              'POST',
+              '/devices/${d.id}/share-links',
+              body: <String, Object?>{'minutes': 60, 'uses': 1, 'ask': false},
+            );
       final url = r is Map ? r['url'] as String? : null;
       if (url == null || url.isEmpty) throw const FormatException();
       await Clipboard.setData(ClipboardData(text: url));
-      say = l.togetherInviteCopied;
+      say = help ? l.togetherInviteHelperCopied : l.togetherInviteCopied;
     } on ServerException catch (e) {
       say = e.message;
     } catch (_) {

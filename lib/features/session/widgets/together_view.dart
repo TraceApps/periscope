@@ -6,6 +6,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../server/manage/manage_common.dart';
 import '../together_logic.dart';
 import '../together_words.dart';
 
@@ -258,8 +259,25 @@ class WatchingChip extends StatelessWidget {
   }
 }
 
+/// Hand Over, asked first (Cancel, then Hand Over): [name] gets control
+/// and keeps helping, and this helper leaves [host].
+Future<bool> confirmHandOver(
+  BuildContext context, {
+  required String name,
+  required String host,
+}) {
+  final l = context.l10n;
+  return confirmAction(
+    context,
+    title: l.togetherHandOverTitle(name),
+    body: l.togetherHandOverBody(name, host),
+    action: l.togetherHandOver,
+    danger: false,
+  );
+}
+
 /// Who's on the computer and what this viewer may do there: one row each
-/// (togetherRows), then Invite.
+/// (togetherRows), then Invite (Invite a Helper in a help session).
 class TogetherPeoplePanel extends StatelessWidget {
   const TogetherPeoplePanel({
     required this.host,
@@ -273,7 +291,8 @@ class TogetherPeoplePanel extends StatelessWidget {
   final String host;
   final TogetherPeople? people;
 
-  /// 'ask', 'take', 'release', 'give' or 'remove', on [TogetherPerson].
+  /// 'ask', 'take', 'release', 'give', 'hand' or 'remove', on
+  /// [TogetherPerson].
   final void Function(String action, TogetherPerson person) onAction;
   final TogetherInvite invite;
   final VoidCallback? onInvite;
@@ -283,6 +302,8 @@ class TogetherPeoplePanel extends StatelessWidget {
     final c = PsColors.of(context);
     final l = context.l10n;
     final rows = togetherRows(people);
+    final help = people?.help ?? false;
+    final none = help ? l.togetherInviteHelperNone : l.togetherInviteNone(host);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,14 +353,12 @@ class TogetherPeoplePanel extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Tooltip(
-                message: invite == TogetherInvite.none
-                    ? l.togetherInviteNone(host)
-                    : '',
+                message: invite == TogetherInvite.none ? none : '',
                 child: OutlinedButton.icon(
                   key: const ValueKey<String>('together-invite'),
                   onPressed: invite == TogetherInvite.make ? onInvite : null,
                   icon: const Icon(PsIcons.userPlus, size: 18),
-                  label: Text(l.togetherInvite),
+                  label: Text(help ? l.togetherInviteHelper : l.togetherInvite),
                 ),
               ),
             ),
@@ -349,7 +368,7 @@ class TogetherPeoplePanel extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s3),
               child: Text(
-                l.togetherInviteNone(host),
+                none,
                 style: TextStyle(
                   fontSize: 13,
                   height: 18 / 13,
@@ -376,10 +395,8 @@ class TogetherPeoplePanel extends StatelessWidget {
       ),
       minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 32)),
       textStyle: WidgetStatePropertyAll<TextStyle?>(
-        Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
+        Theme.of(context).textTheme.labelLarge
+            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
@@ -417,6 +434,12 @@ class TogetherPeoplePanel extends StatelessWidget {
             style: small,
             onPressed: () => onAction('give', p),
             child: Text(l.togetherGiveControl),
+          ),
+          'hand' => OutlinedButton(
+            key: ValueKey<String>('together-hand-${p.id}'),
+            style: small,
+            onPressed: () => onAction('hand', p),
+            child: Text(l.togetherHandOver),
           ),
           _ => const SizedBox.shrink(),
         },
@@ -530,10 +553,7 @@ class TogetherPeoplePanel extends StatelessWidget {
               b,
             ],
           ],
-          if (remove != null) ...<Widget>[
-            const SizedBox(width: Tk.s1),
-            remove,
-          ],
+          if (remove != null) ...<Widget>[const SizedBox(width: Tk.s1), remove],
         ],
       ),
     );

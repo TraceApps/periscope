@@ -285,6 +285,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
       'full' => l.sessionInUseFull(widget.host),
       'wait' => l.sessionInUseWait(who, widget.host),
       'tab' => l.sessionOpenHereBody(widget.host),
+      'one' => l.sessionInUseOne(who, widget.host),
       _ => l.sessionInUseBody(who, widget.host),
     };
     final theme = Theme.of(context);

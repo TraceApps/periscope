@@ -172,6 +172,17 @@ bool sessionEndFinal(String? reason) =>
         reason.startsWith(_RemoteSessionScreenState._agentNoScreen) ||
         _RemoteSessionScreenState._endedOnPurpose(reason));
 
+/// The ended page's words when someone on the computer removed this viewer
+/// (Together), or this helper handed a help session over to another; null
+/// for any other end. Neither connects again by itself.
+@visibleForTesting
+String? sessionTogetherEnded(AppLocalizations l, String? reason, String host) =>
+    switch (reason) {
+      _RemoteSessionScreenState._agentRemoved => l.sessionRemoved(host),
+      _RemoteSessionScreenState._agentHanded => l.sessionHandedOver(host),
+      _ => null,
+    };
+
 /// An error that trying again wouldn't change: a certificate not trusted, a
 /// sign-in turned down, a coded RDP failure. Ends a restart's wait too.
 @visibleForTesting
@@ -1918,6 +1929,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// an ended session).
   static const String _agentRemoved = 'the computer ended the session: removed';
 
+  /// Why an agent session ends when this helper handed a help session over
+  /// to another (the agent's "e handed").
+  static const String _agentHanded = 'the computer ended the session: handed';
+
   /// Why a session connecting again by itself ends when someone else is
   /// on now (who follows), or this device's other session
   /// (periscope_stream::BUSY, BUSY_SAME); and when it waited beside another
@@ -2930,7 +2945,19 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             _resuming = false;
             _hasFrame = false;
             _ended = true;
-            _status = context.l10n.sessionRemoved(_host.label);
+            _status = sessionTogetherEnded(context.l10n, reason, _host.label)!;
+            _technical = null;
+          });
+          return;
+        }
+        // Handed over to another helper (a help session): said, and not
+        // connected again by itself; Reconnect connects as usual.
+        if (reason == _agentHanded) {
+          setState(() {
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = sessionTogetherEnded(context.l10n, reason, _host.label)!;
             _technical = null;
           });
           return;

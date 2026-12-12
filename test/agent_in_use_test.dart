@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/remote_session_screen.dart';
 import 'package:periscope/features/session/widgets/agent_auth_dialog.dart';
 import 'package:periscope/features/session/widgets/session_overlay.dart';
+import 'package:periscope/l10n/generated/app_localizations_en.dart';
 import 'package:periscope/l10n/l10n.dart';
 
 Widget _app(Widget child) => MaterialApp(
@@ -59,6 +61,91 @@ void main() {
     await t.pump();
     expect(find.text('Connect Anyway'), findsNothing);
     expect(find.textContaining("can't take over"), findsOneWidget);
+  });
+
+  // A phone or browser being helped takes one helper at a time: said so,
+  // with Cancel and Connect Anyway (which ends the other helper's session).
+  testWidgets('In Use for a phone or browser being helped', (t) async {
+    var took = 0;
+    final auth = ValueNotifier<AgentAuthState?>((
+      state: 'busy',
+      methods: <String>['Alex', 'one'],
+      code: '',
+    ));
+    await t.pumpWidget(
+      _app(
+        AgentAuthDialog(
+          host: 'Pixel 9',
+          auth: auth,
+          onPair: () {},
+          onPairCode: (_) {},
+          onOnce: () {},
+          onPassword: (_, _) {},
+          onCode: (_) {},
+          onTake: () => took++,
+          onJoin: () {},
+          onBusyCancel: () {},
+        ),
+      ),
+    );
+    expect(find.text('Pixel 9 Is In Use'), findsOneWidget);
+    expect(
+      find.text(
+        'Alex is helping on Pixel 9. A phone or browser being helped has one helper at a time, so connecting here ends their session.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Join'), findsNothing);
+    expect(find.text('Take Over'), findsNothing);
+    expect(
+      t.getTopLeft(find.text('Connect Anyway')).dx,
+      greaterThan(t.getTopLeft(find.text('Cancel')).dx),
+    );
+    await t.tap(find.text('Connect Anyway'));
+    expect(took, 1);
+  });
+
+  // Handed over to another helper: said, over for good (no reconnecting by
+  // itself), and Reconnect is the usual one.
+  testWidgets('a session handed over says so, with Reconnect', (t) async {
+    final l = AppLocalizationsEn();
+    const handed = 'the computer ended the session: handed';
+    expect(
+      sessionTogetherEnded(l, handed, 'Desk'),
+      'You handed Desk over. Your session ended.',
+    );
+    expect(
+      sessionTogetherEnded(
+        l,
+        'the computer ended the session: removed',
+        'Desk',
+      ),
+      l.sessionRemoved('Desk'),
+    );
+    expect(sessionTogetherEnded(l, 'timed out', 'Desk'), isNull);
+    expect(sessionEndFinal(handed), isTrue);
+    var again = 0;
+    await t.binding.setSurfaceSize(const Size(900, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      _app(
+        SessionStateOverlay(
+          stage: SessionStage.ended,
+          hostLabel: 'Desk',
+          endpoint: '192.0.2.10:28740',
+          detail: sessionTogetherEnded(l, handed, 'Desk')!,
+          onReconnect: () => again++,
+          onClose: () {},
+        ),
+      ),
+    );
+    expect(
+      find.text('You handed Desk over. Your session ended.'),
+      findsOneWidget,
+    );
+    expect(find.text('Connect Here'), findsNothing);
+    await t.tap(find.text('Reconnect'));
+    expect(again, 1);
   });
 
   // Together: Join (primary, last), Take Over only for its owner or an
@@ -120,7 +207,10 @@ void main() {
       code: '',
     );
     await t.pump();
-    expect(find.textContaining('as many people on it as it can take'), findsOneWidget);
+    expect(
+      find.textContaining('as many people on it as it can take'),
+      findsOneWidget,
+    );
     expect(find.text('Join'), findsNothing);
     expect(find.text('Take Over'), findsNothing);
     expect(took, 0);

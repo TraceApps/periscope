@@ -26,11 +26,13 @@ TogetherPeople _room({
   required int you,
   int? control = 1,
   bool manage = false,
+  bool help = false,
   List<int> asks = const <int>[],
 }) => TogetherPeople(
   you: you,
   control: control,
   manage: manage,
+  help: help,
   asks: asks,
   people: const <TogetherPerson>[
     TogetherPerson(
@@ -320,6 +322,14 @@ void main() {
         (_, _) => _inUse(<String>['Sam Rivera', 'joinable', 'locked']),
       );
     });
+    testWidgets('in use, one helper $w', (t) async {
+      await _render(
+        t,
+        'inuse_one',
+        size,
+        (_, _) => _inUse(<String>['Sam Rivera', 'one']),
+      );
+    });
     testWidgets('watching, with named pointers $w', (t) async {
       await _render(t, 'watching', size, (c, n) => _scene(c, n, _room(you: 2)));
     });
@@ -368,6 +378,22 @@ void main() {
           c,
           n,
           _room(you: 2, manage: true),
+          sheet: true,
+          invite: TogetherInvite.make,
+        ),
+      );
+    });
+    // A help session, this helper in control: Hand Over to the other
+    // helper, and Invite a Helper.
+    testWidgets('people, help session $w', (t) async {
+      await _render(
+        t,
+        'people_help',
+        size,
+        (c, n) => _scene(
+          c,
+          n,
+          _room(you: 1, manage: true, help: true),
           sheet: true,
           invite: TogetherInvite.make,
         ),

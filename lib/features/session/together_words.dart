@@ -9,13 +9,15 @@ import 'together_logic.dart';
 
 /// The agent's Busy flags from what it said with "busy" (who, then words):
 /// 1 this device's other session ("same"), 2 wait for room ("locked"), 4
-/// may join ("joinable"), 8 may take over ("manage"); see togetherInUse.
+/// may join ("joinable"), 8 may take over ("manage"), 16 a phone or browser
+/// being helped, one helper at a time ("one"); see togetherInUse.
 int togetherBusyFlags(List<String> said) {
   final words = said.skip(1).toSet();
   return (words.contains('same') ? 1 : 0) |
       (words.contains('locked') ? 2 : 0) |
       (words.contains('joinable') ? 4 : 0) |
-      (words.contains('manage') ? 8 : 0);
+      (words.contains('manage') ? 8 : 0) |
+      (words.contains('one') ? 16 : 0);
 }
 
 /// A notice's (or Watching's why's) ARB [key] with its [args], in words.
@@ -97,7 +99,9 @@ String togetherName(AppLocalizations l, String name) =>
 /// Invite in the people sheet: a link made and copied ([make]: this person
 /// manages the server's computer), shown off with why ([none]: a server's
 /// computer they don't manage), or not there at all ([hidden]: not through
-/// a server).
+/// a server). In a help session ([help]) it's Invite a Helper, made by a
+/// helper there ([helper]: the agent's "manage" for this viewer), as the
+/// browser viewer offers it.
 enum TogetherInvite { hidden, none, make }
 
 TogetherInvite togetherInvite({
@@ -105,8 +109,13 @@ TogetherInvite togetherInvite({
   required bool signedIn,
   required bool manage,
   required bool temporary,
+  bool help = false,
+  bool helper = false,
 }) {
   if (!fromServer) return TogetherInvite.hidden;
+  if (help) {
+    return signedIn && helper ? TogetherInvite.make : TogetherInvite.none;
+  }
   return signedIn && manage && !temporary
       ? TogetherInvite.make
       : TogetherInvite.none;
