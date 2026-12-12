@@ -55,6 +55,9 @@ pub struct Label {
     pub monitor: Option<Option<u16>>,
     pub instance: String,
     pub take: bool,
+    /// Its person said Join already (In Use on the server's page): in,
+    /// watching, without being asked again (Together).
+    pub join: bool,
 }
 
 pub fn parse_label(label: &str) -> Label {
@@ -73,6 +76,7 @@ pub fn parse_label(label: &str) -> Label {
                 out.instance = id.to_owned();
             }
             Some(("take", "1")) => out.take = true,
+            Some(("join", "1")) => out.join = true,
             _ => {}
         }
     }
@@ -433,7 +437,7 @@ impl Joining {
                 self.held = true;
                 // In, watching, as soon as there's room.
                 self.join = true;
-                self.say(&Hello::Busy { same, locked: true, who: b.who, joinable: false, manage: false });
+                self.say(&Hello::Busy { same, locked: true, who: b.who, joinable: true, manage: false });
                 return None;
             }
             // Together: nobody is let go for a newcomer. It comes in
@@ -656,6 +660,7 @@ impl Joining {
                     self.viewer.show = said.monitor;
                 }
                 self.take = said.take;
+                self.join |= said.join;
                 self.instance = Some(said.instance.clone());
                 self.viewer.instance = said.instance;
                 let key = self.key();
@@ -663,8 +668,8 @@ impl Joining {
                 // told so again (it may not have heard the first time),
                 // rather than let back in, or asked about at the computer,
                 // by connecting again by itself. Its person's Connect Here
-                // says to take over.
-                if self.take {
+                // (or Join) says to come in.
+                if self.take || self.join {
                     clear_replaced(&key);
                 } else if was_replaced(&key) && self.someone_else().is_some() {
                     // Removed by whoever's in control, its owner or an admin
@@ -1078,7 +1083,8 @@ mod tab_tests {
         assert_eq!(parse_label("input?o=1").monitor, Some(Some(1)));
         assert_eq!(parse_label("input?o=-1").monitor, Some(None));
         let all = parse_label("input?o=2&i=k3f9-a&take=1");
-        assert_eq!(all, Label { monitor: Some(Some(2)), instance: "k3f9-a".into(), take: true });
+        assert_eq!(all, Label { monitor: Some(Some(2)), instance: "k3f9-a".into(), take: true, join: false });
+        assert!(parse_label("input?i=k3f9-a&join=1?o=2").join);
         // As viewers write it now: "?o=" last, after its own "?", which an
         // agent from before tab names still reads as the monitor.
         let now = "input?i=k3f9-a&take=1?o=2";

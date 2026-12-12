@@ -47,7 +47,7 @@
   import { has, matches, matchesHost, parse, shows, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
   import { openSession } from '../lib/pwa.js';
-  import { connectChoice, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
+  import { connectChoice, sayJoin, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
   import { systemName } from '../lib/os.js';
   import { computerOwnerLine, hostOwnerLine } from '../lib/owner.js';
@@ -1117,7 +1117,7 @@
 {/if}
 
 {#if inUse}
-  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={() => { const d = inUse; inUse = null; sayTakeOver(d.id); openSession(`/connect/${d.id}`, d.id); }} />
+  <InUseAsk device={inUse} onCancel={() => (inUse = null)} onConnect={(how) => { const d = inUse; inUse = null; if (how === 'join') sayJoin(d.id); else sayTakeOver(d.id); openSession(`/connect/${d.id}`, d.id); }} />
 {/if}
 
 {#if addingComputer}

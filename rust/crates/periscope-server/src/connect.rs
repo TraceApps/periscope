@@ -43,6 +43,8 @@ pub(crate) fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, S
     // Privacy Mode (16) only for an admin or its owner, never on a computer
     // someone is being helped on (temporary), and not once an admin has
     // turned that off (32 says Privacy Mode is, so the viewer is told why).
+    // An admin or its owner manages who's on it too (64, Together): takes
+    // control without asking and removes anyone.
     reach(&app.db.lock().unwrap(), user.admin(), user.id, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
 }
 
@@ -53,7 +55,7 @@ fn reach(db: &rusqlite::Connection, admin: bool, user: i64, id: i64) -> rusqlite
     db.query_row(
         &format!(
             "SELECT name, access,
-                CASE WHEN ?1 OR d.owner_id = ?2 THEN 7 + (CASE WHEN ?4 AND d.temporary = 0 THEN 8 ELSE 0 END)
+                CASE WHEN ?1 OR d.owner_id = ?2 THEN 7 + 64 + (CASE WHEN ?4 AND d.temporary = 0 THEN 8 ELSE 0 END)
                          + (CASE WHEN d.temporary = 0 THEN (CASE WHEN ?5 THEN 16 ELSE 32 END) ELSE 0 END)
                      ELSE COALESCE((SELECT s.rights & 7 FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2), 7) END
              FROM devices d WHERE id = ?3 AND {}",
@@ -424,20 +426,20 @@ mod tests {
         db.execute("INSERT INTO device_shares (device_id, user_id, rights) VALUES (7, 3, 15)", []).unwrap();
         let rights = |admin, user, device| super::reach(&db, admin, user, device).unwrap().map(|r| r.2);
         // Its owner and an admin; someone it's shared with, whatever the share says.
-        // Privacy Mode (16) goes with them.
-        assert_eq!(rights(false, 2, 7), Some(31));
-        assert_eq!(rights(true, 1, 7), Some(31));
-        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32)), Some(0));
+        // Privacy Mode (16) goes with them, and managing who's on it (64).
+        assert_eq!(rights(false, 2, 7), Some(95));
+        assert_eq!(rights(true, 1, 7), Some(95));
+        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32 | 64)), Some(0));
         // A computer someone is being helped on.
-        assert_eq!(rights(false, 2, 8), Some(7));
+        assert_eq!(rights(false, 2, 8), Some(71));
         // Turned off by an admin.
         db.execute("INSERT INTO settings (key, value) VALUES ('block_input', 'off')", []).unwrap();
-        assert_eq!(rights(false, 2, 7), Some(23));
+        assert_eq!(rights(false, 2, 7), Some(87));
         // Privacy Mode turned off: 32 says so, to word why.
         db.execute("INSERT INTO settings (key, value) VALUES ('privacy_mode', 'off')", []).unwrap();
-        assert_eq!(rights(false, 2, 7), Some(39));
-        assert_eq!(rights(false, 2, 8), Some(7));
-        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32)), Some(0));
+        assert_eq!(rights(false, 2, 7), Some(103));
+        assert_eq!(rights(false, 2, 8), Some(71));
+        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32 | 64)), Some(0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

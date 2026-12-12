@@ -82,6 +82,7 @@ String privacyWhyKey(String? why) => switch (why) {
   'layer' => 'privacyWhyLayer',
   'input' => 'privacyWhyInput',
   'update' => 'privacyWhyUpdate',
+  'control' => 'privacyWhyControl',
   _ => 'privacyWhyOther',
 };
 
@@ -111,6 +112,7 @@ String privacyText(AppLocalizations l, String key, String host) =>
       'privacyWhyLayer' => l.privacyWhyLayer(host),
       'privacyWhyInput' => l.privacyWhyInput(host),
       'privacyWhyUpdate' => l.privacyWhyUpdate(host),
+      'privacyWhyControl' => l.privacyWhyControl,
       'privacyOn' => l.privacyOn(host),
       'privacyOff' => l.privacyOff(host),
       'privacyEndedThere' => l.privacyEndedThere,

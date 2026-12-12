@@ -3815,7 +3815,7 @@ function privacyMenu(i) {
   return none;
 }
 const PRIVACY_WHY = { windows: 'privacyWhyWindows', service: 'privacyWhyService', linux: 'privacyWhyLinux', other: 'privacyWhyOther', off: 'privacyWhyOff',
-  rights: 'privacyWhyRights', layer: 'privacyWhyLayer', input: 'privacyWhyInput', update: 'privacyWhyUpdate' };
+  rights: 'privacyWhyRights', layer: 'privacyWhyLayer', input: 'privacyWhyInput', update: 'privacyWhyUpdate', control: 'privacyWhyControl' };
 function privacyWhyKey(why) {
   return Object.hasOwn(PRIVACY_WHY, why ?? '') ? PRIVACY_WHY[why] : 'privacyWhyOther';
 }
@@ -3868,6 +3868,232 @@ function privacyConfirmName(pageName) {
   return (pageName ?? '').trim() || 'Someone';
 }
 // </privacy-logic>
+// <together-logic>
+// Together (several people on one computer): who's who, what each may do,
+// the faces in the bar, and what's said as things happen among them. The
+// same cases as the app's together_logic.dart (design/together-cases.json,
+// web/tests/together.test.mjs, test/together_logic_test.dart). The agent
+// decides (it drops what isn't someone's to do); this only shows it.
+// The agent's lines: "W {people}", "U id x y" / "U id", "G {what happened}".
+function togetherParse(line) {
+  if (typeof line !== 'string') return null;
+  const json = (s) => { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+  if (line.startsWith('W ')) {
+    const p = json(line.slice(2));
+    if (!p || !Array.isArray(p.people)) return null;
+    return { kind: 'people', people: { you: p.you ?? 0, control: p.control ?? null, manage: p.manage === true, people: p.people, asks: Array.isArray(p.asks) ? p.asks : [], shown: p.shown ?? null } };
+  }
+  if (line.startsWith('U ')) {
+    const [id, x, y] = line.slice(2).split(' ');
+    const n = Number(id);
+    if (!/^\d+$/.test(id ?? '')) return null;
+    if (x === undefined) return { kind: 'pointer', id: n, at: null };
+    const fx = Number(x), fy = Number(y);
+    if (!Number.isFinite(fx) || !Number.isFinite(fy)) return null;
+    return { kind: 'pointer', id: n, at: [Math.min(Math.max(fx, 0), 1), Math.min(Math.max(fy, 0), 1)] };
+  }
+  if (line.startsWith('G ')) {
+    const g = json(line.slice(2));
+    return g && typeof g.e === 'string' ? { kind: 'goings', g } : null;
+  }
+  return null;
+}
+// One letter for a face: the first of the name ("Guest" for a nameless one).
+function togetherInitial(name) {
+  const n = (name ?? '').trim();
+  return n ? [...n][0].toLocaleUpperCase() : 'G';
+}
+// The faces in the bar: whoever's in control first, then the rest in the
+// order they came (this viewer among them); three at most, and how many more.
+function togetherFaces(p) {
+  if (!p || p.people.length < 2) return { faces: [], more: 0, count: p?.people.length ?? 0 };
+  const sorted = [...p.people].sort((a, b) => (b.id === p.control) - (a.id === p.control));
+  const faces = sorted.slice(0, 3).map((x) => ({ id: x.id, initial: togetherInitial(x.name), color: x.color, you: x.id === p.you, control: x.id === p.control, active: x.active === true }));
+  return { faces, more: Math.max(0, sorted.length - 3), count: sorted.length };
+}
+// This viewer: in control, watching (someone else in control or nobody),
+// or alone (the only one on, or an agent from before Together).
+function togetherBar(p) {
+  if (!p || p.people.length < 2) return { state: 'alone', controller: null, count: p?.people.length ?? 0 };
+  const c = p.people.find((x) => x.id === p.control);
+  return { state: p.control === p.you ? 'control' : 'watching', controller: c ? c.name : null, count: p.people.length };
+}
+// Why this viewer's input doesn't reach the computer, while watching.
+function togetherWatchingWhy(p) {
+  const b = togetherBar(p);
+  if (b.state !== 'watching') return null;
+  return b.controller ? { key: 'togetherWatchingWhy', args: { name: b.controller } } : { key: 'togetherWatchingNobody', args: {} };
+}
+// A row of the people sheet: the label under the name and what this viewer
+// may do there (the agent's rules, together.rs Room::may).
+function togetherRow(p, person) {
+  const me = p.people.find((x) => x.id === p.you);
+  const mine = person.id === p.you;
+  const iControl = p.control === p.you;
+  const manage = p.manage === true;
+  const label = mine ? 'you' : person.id === p.control ? 'control' : 'watching';
+  const actions = [];
+  if (mine) {
+    if (iControl) { if (p.people.length > 1) actions.push('release'); }
+    else if (person.control) {
+      if (p.control == null || manage) actions.push('take');
+      else actions.push(p.asks.includes(p.you) ? 'asked' : 'ask');
+    }
+  } else {
+    if ((iControl || manage) && person.control && person.id !== p.control) actions.push('give');
+    if ((iControl || manage) && (!person.manage || manage)) actions.push('remove');
+  }
+  return { label, active: person.active === true, guest: person.guest === true, mine, inControl: person.id === p.control, actions, me: !!me };
+}
+// The sheet's rows: whoever's in control first, then this viewer, then the
+// rest in the order they came.
+function togetherRows(p) {
+  if (!p) return [];
+  const rank = (x) => (x.id === p.control ? 0 : x.id === p.you ? 1 : 2);
+  return [...p.people].sort((a, b) => rank(a) - rank(b)).map((x) => ({ id: x.id, name: x.name, device: x.device ?? null, color: x.color, ...togetherRow(p, x) }));
+}
+// Who asked for control that the one in control is to answer now: the
+// oldest ask still waiting.
+function togetherAsking(p) {
+  if (!p || p.control !== p.you) return null;
+  for (const id of p.asks) {
+    const x = p.people.find((y) => y.id === id);
+    if (x) return { id, name: x.name };
+  }
+  return null;
+}
+// What's said as something happens ([g], "G"), to this viewer ([you]) with
+// [was] in control before it: an ARB key and its words, or null.
+function togetherNotice(g, you, was) {
+  const who = g.who ?? '';
+  const by = g.by ?? '';
+  switch (g.e) {
+    case 'joined': return { key: 'togetherJoined', args: { who } };
+    case 'left': return { key: 'togetherLeft', args: { who } };
+    case 'nobody': return { key: 'togetherLeftNobody', args: { who } };
+    case 'given':
+      if (g.id === you) return { key: 'togetherGivenYou', args: { by } };
+      if (was === you) return { key: 'togetherGivenAway', args: { who } };
+      return { key: 'togetherGiven', args: { by, who } };
+    case 'taken':
+      if (g.id === you) return { key: 'togetherTakenYou', args: {} };
+      if (was === you) return { key: 'togetherTakenFromYou', args: { who } };
+      return { key: 'togetherTaken', args: { who } };
+    case 'released':
+      if (g.id === you) return { key: 'togetherReleasedYou', args: {} };
+      return { key: 'togetherReleased', args: { who } };
+    case 'declined': return { key: 'togetherDeclined', args: { by: who } };
+    case 'unanswered': return { key: 'togetherUnanswered', args: {} };
+    case 'removed': return { key: 'togetherRemoved', args: { by, who } };
+    case 'local': return { key: g.what === 'keyboard' ? 'togetherLocalKeyboard' : 'togetherLocalMouse', args: { who } };
+    default: return null;
+  }
+}
+// Notices close together are said once: those who joined (or left) within
+// [GROUP_MS] of each other in one line, and the rest as they come, the
+// newest of each kind. [pending]: [{ key, args, at }] in order.
+const TOGETHER_GROUP_MS = 2000;
+function togetherGroup(pending) {
+  const out = [];
+  for (const n of pending) {
+    const last = out[out.length - 1];
+    if (last && last.key === n.key && (n.key === 'togetherJoined' || n.key === 'togetherLeft') && n.at - last.at <= TOGETHER_GROUP_MS) {
+      last.names.push(n.args.who);
+      last.at = n.at;
+    } else if (last && last.key === n.key && n.at - last.at <= TOGETHER_GROUP_MS) {
+      out[out.length - 1] = { ...n, names: [n.args.who ?? ''] };
+    } else {
+      out.push({ ...n, names: [n.args.who ?? ''] });
+    }
+  }
+  return out.map((n) => ({ key: n.key, args: n.names.length > 1 ? { ...n.args, who: togetherNames(n.names) } : n.args }));
+}
+// Several names as one: "Sam and Jodie", "Sam, Jodie and 2 more" (the
+// app's words, togetherNamesTwo and togetherNamesMany).
+function togetherNames(names, words = { two: '{a} and {b}', many: '{a}, {b} and {n} more' }) {
+  if (names.length < 2) return names[0] ?? '';
+  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => `${v[k]}`);
+  return names.length === 2 ? fill(words.two, { a: names[0], b: names[1] }) : fill(words.many, { a: names[0], b: names[1], n: names.length - 2 });
+}
+// How far a still pointer has faded (the agent's stage/pointers.rs too):
+// 1 while it moved in the last 5 s, then gone over 0.4 s.
+const TOGETHER_STILL_MS = 5000, TOGETHER_FADE_MS = 400;
+function togetherPointerAlpha(at, now) {
+  const still = now - at;
+  if (still <= TOGETHER_STILL_MS) return 1;
+  if (still >= TOGETHER_STILL_MS + TOGETHER_FADE_MS) return 0;
+  return 1 - (still - TOGETHER_STILL_MS) / TOGETHER_FADE_MS;
+}
+// The In Use question, from the agent's Busy flags (1 the same browser or
+// app, 2 wait for room, 4 may join, 8 may take over: its owner or an
+// admin): its words ('join', 'full', 'tab', 'takeover' or 'wait') and
+// buttons ('cancel', 'take', 'join', or 'anyway' for an agent from before
+// Together, whose taking over ends the other session).
+function togetherInUse(flags) {
+  const same = (flags & 1) === 1, locked = (flags & 2) === 2, joinable = (flags & 4) === 4, manage = (flags & 8) === 8;
+  if (locked) return { body: joinable ? 'full' : 'wait', buttons: ['cancel'] };
+  if (!joinable) return { body: same ? 'tab' : 'takeover', buttons: ['cancel', 'anyway'] };
+  return { body: 'join', buttons: manage ? ['cancel', 'take', 'join'] : ['cancel', 'join'] };
+}
+// </together-logic>
+// The app's words for Together (lib/l10n/app_en.arb; the web test holds
+// them to it), filled by name: "{who} joined".
+const TOGETHER_WORDS = {
+  togetherPeople: 'People',
+  togetherOn: 'On {host}',
+  togetherCount: '{count} people',
+  togetherInControl: 'In control',
+  togetherWatching: 'Watching',
+  togetherYou: 'You',
+  togetherGuest: 'Guest',
+  togetherActive: 'Using the mouse or keyboard now',
+  togetherAskForControl: 'Ask for Control',
+  togetherAsked: 'Asked',
+  togetherTakeControl: 'Take Control',
+  togetherStopControlling: 'Stop Controlling',
+  togetherGiveControl: 'Give Control',
+  togetherRemove: 'Remove',
+  togetherRemoveTitle: 'Remove {name}?',
+  togetherRemoveBody: '{name} is disconnected from {host}. They can connect again.',
+  togetherInvite: 'Invite',
+  togetherInviteCopied: 'Link copied. Whoever opens it joins watching.',
+  togetherInviteNone: "You can't share {host}, so you can't invite anyone to it.",
+  togetherAsks: "{name} asks for control. You'll keep watching.",
+  togetherNotNow: 'Not Now',
+  togetherWatchingWhy: "You're watching. {name} is in control.",
+  togetherWatchingNobody: "You're watching. Nobody is in control.",
+  togetherJoined: '{who} joined',
+  togetherLeft: '{who} left',
+  togetherLeftNobody: '{who} left. Nobody is in control now.',
+  togetherGivenYou: '{by} gave you control',
+  togetherGivenAway: "{who} has control now. You're watching.",
+  togetherGiven: '{by} gave control to {who}',
+  togetherTakenYou: 'You have control',
+  togetherTakenFromYou: "{who} took control. You're watching.",
+  togetherTaken: '{who} took control',
+  togetherReleasedYou: "You stopped controlling. You're watching.",
+  togetherReleased: '{who} stopped controlling. Nobody is in control now.',
+  togetherDeclined: '{by} said not now',
+  togetherUnanswered: 'Nobody answered your ask for control',
+  togetherRemoved: '{by} removed {who}',
+  togetherLocalMouse: '{who} at the computer moved the mouse',
+  togetherLocalKeyboard: '{who} at the computer is typing',
+  togetherNamesTwo: '{a} and {b}',
+  togetherNamesMany: '{a}, {b} and {n} more',
+  sessionJoin: 'Join',
+  sessionTakeOver: 'Take Over',
+  sessionInUseJoin: "{who} is connected to {host}. Join to watch with them; you can ask for control once you're in.",
+  sessionInUseTakeOverNote: 'Take Over gives you control at once. Nobody is disconnected.',
+  sessionInUseFull: "{host} has as many people on it as it can take. You're connected once someone leaves.",
+  sessionRemoved: 'You were removed from {host}.',
+};
+const togetherWords = (key, args = {}) => {
+  if (key === 'togetherCount' && args.count === 1) return '1 person';
+  return (TOGETHER_WORDS[key] ?? '').replace(/\{(\w+)\}/g, (_, k) => (k === 'host' ? COMPUTER : `${args[k] ?? ''}`));
+};
+// Several names as one, in the app's words.
+const togetherNamesSaid = (names) => togetherNames(names, { two: TOGETHER_WORDS.togetherNamesTwo, many: TOGETHER_WORDS.togetherNamesMany });
+
 
 // Privacy Mode's words, as the app's (lib/l10n/app_en.arb), with the
 // computer's name where it has {host}.
@@ -3886,6 +4112,7 @@ const PRIVACY_WORDS = {
   privacyWhyLayer: () => `Privacy Mode couldn't cover ${COMPUTER}'s screens.`,
   privacyWhyInput: () => `Privacy Mode couldn't hold ${COMPUTER}'s keyboard and mouse.`,
   privacyWhyUpdate: () => `Update the agent on ${COMPUTER} for Privacy Mode.`,
+  privacyWhyControl: () => "Only whoever's in control can turn on Privacy Mode.",
 };
 const privacyWords = key => (key ? PRIVACY_WORDS[key]() : '');
 // On at the computer, as the agent last said, and through a reconnect
@@ -6667,11 +6894,17 @@ let INSTANCE = (() => {
 // Anyway, only as it said a moment ago in this browser's own storage (a
 // link can't say it for the person).
 let takeNext = false;
+// Join (Together), said the same way from the web console's In Use: in,
+// watching beside whoever's on, without being asked again.
+let joinNext = false;
 try {
   const key = `periscope-take-${CONFIG.device}`;
   const said = Number(localStorage.getItem(key) || 0);
   if (CONFIG.device && Date.now() - said < 30000) takeNext = true;
   localStorage.removeItem(key);
+  const join = `periscope-join-${CONFIG.device}`;
+  if (CONFIG.device && Date.now() - Number(localStorage.getItem(join) || 0) < 30000) joinNext = true;
+  localStorage.removeItem(join);
 } catch {}
 // The input channel's name: this tab, whether to take over, and the monitor
 // chosen before (connecting again) last, after its own "?", which is where
@@ -6679,6 +6912,7 @@ try {
 function inputLabel() {
   const params = [`i=${INSTANCE}`];
   if (takeNext) params.push('take=1');
+  else if (joinNext) params.push('join=1');
   return `input?${params.join('&')}${shownScreen >= 0 ? `?o=${shownScreen}` : ''}`;
 }
 // The computer didn't let this browser in (said no, or no answer in time),
@@ -7121,7 +7355,7 @@ async function open(ready, bridge = useBridge) {
         // at it to allow this): no longer a connection that never got through.
         clearTimeout(connectDeadline);
         hello(line);
-        if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; takeNext = false; ready(c); }
+        if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; takeNext = false; joinNext = false; ready(c); }
       }
       // Someone helped from a browser started Periscope Help: their
       // computer, to control, is a Connect away (served by a server only),

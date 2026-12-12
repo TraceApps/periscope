@@ -65,6 +65,19 @@ EventLine describeEvent(
       );
     case 'session_start':
       return EventLine(PsIcons.plugsConnected, l.evSessionStart(pc, s('viewer')));
+    // Together: several people on one computer.
+    case 'session_joined':
+      return EventLine(PsIcons.users, l.evSessionJoined(s('viewer'), pc));
+    case 'control_asked':
+      return EventLine(PsIcons.hand, l.evControlAsked(s('viewer'), pc));
+    case 'control_given':
+      return EventLine(PsIcons.cursor, l.evControlGiven(s('by'), pc, s('viewer')));
+    case 'control_taken':
+      return EventLine(PsIcons.cursor, l.evControlTaken(s('viewer'), pc));
+    case 'control_released':
+      return EventLine(PsIcons.eye, l.evControlReleased(s('viewer'), pc));
+    case 'viewer_removed':
+      return EventLine(PsIcons.userMinus, l.evViewerRemoved(s('by'), s('viewer'), pc));
     case 'session_end':
       return EventLine(
         PsIcons.plugs,

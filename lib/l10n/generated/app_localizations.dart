@@ -7534,6 +7534,12 @@ abstract class AppLocalizations {
   /// **'Update the agent on {host} for Privacy Mode.'**
   String privacyWhyUpdate(String host);
 
+  /// No description provided for @privacyWhyControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Only whoever\'s in control can turn on Privacy Mode.'**
+  String get privacyWhyControl;
+
   /// No description provided for @sessionGameModeOn.
   ///
   /// In en, this message translates to:
@@ -13732,6 +13738,42 @@ abstract class AppLocalizations {
   /// **'Privacy Mode ended as the agent on {pc} stopped; it locked first'**
   String evPrivacyEndedStopped(String pc);
 
+  /// No description provided for @evSessionJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} joined the session on {pc}'**
+  String evSessionJoined(String viewer, String pc);
+
+  /// No description provided for @evControlAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} asked for control of {pc}'**
+  String evControlAsked(String viewer, String pc);
+
+  /// No description provided for @evControlGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} gave control of {pc} to {viewer}'**
+  String evControlGiven(String by, String pc, String viewer);
+
+  /// No description provided for @evControlTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} took control of {pc}'**
+  String evControlTaken(String viewer, String pc);
+
+  /// No description provided for @evControlReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} stopped controlling {pc}'**
+  String evControlReleased(String viewer, String pc);
+
+  /// No description provided for @evViewerRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} removed {viewer} from {pc}'**
+  String evViewerRemoved(String by, String viewer, String pc);
+
   /// No description provided for @evPrivacyModeOn.
   ///
   /// In en, this message translates to:
@@ -17229,6 +17271,12 @@ abstract class AppLocalizations {
   /// **'In another tab'**
   String get sessionsInAnotherTab;
 
+  /// No description provided for @sessionsInControl.
+  ///
+  /// In en, this message translates to:
+  /// **'in control'**
+  String get sessionsInControl;
+
   /// No description provided for @sessionsIntroAdmin.
   ///
   /// In en, this message translates to:
@@ -19028,6 +19076,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{host} started in Safe Mode. Restart Normally from Power to leave it.'**
   String safeModeTip(String host);
+
+  /// No description provided for @sessionJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get sessionJoin;
+
+  /// No description provided for @sessionTakeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Over'**
+  String get sessionTakeOver;
+
+  /// No description provided for @sessionInUseJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is connected to {host}. Join to watch with them; you can ask for control once you\'re in.'**
+  String sessionInUseJoin(String who, String host);
+
+  /// No description provided for @sessionInUseTakeOverNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Over gives you control at once. Nobody is disconnected.'**
+  String get sessionInUseTakeOverNote;
+
+  /// No description provided for @sessionInUseFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} has as many people on it as it can take. You\'re connected once someone leaves.'**
+  String sessionInUseFull(String host);
+
+  /// No description provided for @sessionRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'You were removed from {host}.'**
+  String sessionRemoved(String host);
+
+  /// No description provided for @togetherPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get togetherPeople;
+
+  /// No description provided for @togetherOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On {host}'**
+  String togetherOn(String host);
+
+  /// No description provided for @togetherCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String togetherCount(int count);
+
+  /// No description provided for @togetherInControl.
+  ///
+  /// In en, this message translates to:
+  /// **'In control'**
+  String get togetherInControl;
+
+  /// No description provided for @togetherWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching'**
+  String get togetherWatching;
+
+  /// No description provided for @togetherYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get togetherYou;
+
+  /// No description provided for @togetherGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get togetherGuest;
+
+  /// No description provided for @togetherActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the mouse or keyboard now'**
+  String get togetherActive;
+
+  /// No description provided for @togetherAskForControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for Control'**
+  String get togetherAskForControl;
+
+  /// No description provided for @togetherAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked'**
+  String get togetherAsked;
+
+  /// No description provided for @togetherTakeControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Control'**
+  String get togetherTakeControl;
+
+  /// No description provided for @togetherStopControlling.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Controlling'**
+  String get togetherStopControlling;
+
+  /// No description provided for @togetherGiveControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Give Control'**
+  String get togetherGiveControl;
+
+  /// No description provided for @togetherRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get togetherRemove;
+
+  /// No description provided for @togetherRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String togetherRemoveTitle(String name);
+
+  /// No description provided for @togetherRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is disconnected from {host}. They can connect again.'**
+  String togetherRemoveBody(String name, String host);
+
+  /// No description provided for @togetherInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get togetherInvite;
+
+  /// No description provided for @togetherInviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied. Whoever opens it joins watching.'**
+  String get togetherInviteCopied;
+
+  /// No description provided for @togetherInviteNone.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t share {host}, so you can\'t invite anyone to it.'**
+  String togetherInviteNone(String host);
+
+  /// No description provided for @togetherAsks.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks for control. You\'ll keep watching.'**
+  String togetherAsks(String name);
+
+  /// No description provided for @togetherNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Now'**
+  String get togetherNotNow;
+
+  /// No description provided for @togetherWatchingWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re watching. {name} is in control.'**
+  String togetherWatchingWhy(String name);
+
+  /// No description provided for @togetherWatchingNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re watching. Nobody is in control.'**
+  String get togetherWatchingNobody;
+
+  /// No description provided for @togetherJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} joined'**
+  String togetherJoined(String who);
+
+  /// No description provided for @togetherLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} left'**
+  String togetherLeft(String who);
+
+  /// No description provided for @togetherLeftNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} left. Nobody is in control now.'**
+  String togetherLeftNobody(String who);
+
+  /// No description provided for @togetherGivenYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} gave you control'**
+  String togetherGivenYou(String by);
+
+  /// No description provided for @togetherGivenAway.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} has control now. You\'re watching.'**
+  String togetherGivenAway(String who);
+
+  /// No description provided for @togetherGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} gave control to {who}'**
+  String togetherGiven(String by, String who);
+
+  /// No description provided for @togetherTakenYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You have control'**
+  String get togetherTakenYou;
+
+  /// No description provided for @togetherTakenFromYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took control. You\'re watching.'**
+  String togetherTakenFromYou(String who);
+
+  /// No description provided for @togetherTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took control'**
+  String togetherTaken(String who);
+
+  /// No description provided for @togetherReleasedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped controlling. You\'re watching.'**
+  String get togetherReleasedYou;
+
+  /// No description provided for @togetherReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} stopped controlling. Nobody is in control now.'**
+  String togetherReleased(String who);
+
+  /// No description provided for @togetherDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} said not now'**
+  String togetherDeclined(String by);
+
+  /// No description provided for @togetherUnanswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody answered your ask for control'**
+  String get togetherUnanswered;
+
+  /// No description provided for @togetherRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} removed {who}'**
+  String togetherRemoved(String by, String who);
+
+  /// No description provided for @togetherLocalMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} at the computer moved the mouse'**
+  String togetherLocalMouse(String who);
+
+  /// No description provided for @togetherLocalKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} at the computer is typing'**
+  String togetherLocalKeyboard(String who);
+
+  /// No description provided for @togetherNamesTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'{a} and {b}'**
+  String togetherNamesTwo(String a, String b);
+
+  /// No description provided for @togetherNamesMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{a}, {b} and {n} more'**
+  String togetherNamesMany(String a, String b, int n);
 }
 
 class _AppLocalizationsDelegate

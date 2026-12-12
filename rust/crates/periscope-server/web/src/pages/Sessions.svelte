@@ -70,8 +70,12 @@
   });
 
   const yours = $derived(Object.values(mine).sort((a, b) => a.since - b.since));
-  // The server's list, less what's already under Yours.
-  const others = $derived((sessions ?? []).filter((s) => !yours.some((y) => y.device === s.device_id)));
+  // The server's list, less what's already under Yours (this person's own
+  // on a computer open here; others on it, Together, stay listed).
+  const others = $derived((sessions ?? []).filter((s) => !((s.you ?? true) && yours.some((y) => y.device === s.device_id))));
+  // How many are on each computer: whoever's in control is said where
+  // there's more than one.
+  const onEach = $derived((sessions ?? []).reduce((m, s) => m.set(s.device_id, (m.get(s.device_id) ?? 0) + 1), new Map()));
 
   const length = (since) => {
     const s = Math.max(0, Math.floor(now - since));
@@ -95,7 +99,8 @@
   async function end(close) {
     busy = true;
     try {
-      await api('POST', `/devices/${ending.device_id}/disconnect`);
+      // One person's alone where the computer can (Together).
+      await api('POST', `/devices/${ending.device_id}/disconnect${ending.alone === false ? `?who=${encodeURIComponent(ending.viewer)}` : ''}`);
       toast(t('sessionsEnded'));
       close();
       // The computer says it's free a moment later.
@@ -148,12 +153,12 @@
     {#if !loadError}<Spinner />{/if}
   {:else if others.length}
     <ul class="list">
-      {#each others as s (s.device_id)}
+      {#each others as s (`${s.device_id} ${s.viewer}`)}
         <li>
           <OsBadge id={s.os} size={40} />
           <div class="what">
             <span class="name">{s.viewer}</span>
-            <span class="sub">{t('sessionsOn', { device: s.device })}{admin ? `, ${s.owner}` : ''}</span>
+            <span class="sub">{t('sessionsOn', { device: s.device })}{s.control && onEach.get(s.device_id) > 1 ? `, ${t('sessionsInControl')}` : ''}{admin ? `, ${s.owner}` : ''}</span>
           </div>
           <span class="time">{length(s.since)}</span>
           <button class="button small" type="button" onclick={() => (ending = s)}>{t('sessionsEnd')}</button>

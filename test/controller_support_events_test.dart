@@ -100,4 +100,14 @@ void main() {
     expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'dry_run': true}), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
     expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'error': 'no session is active on seat0'}), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
   });
+
+  // The web console's events.test.mjs expects the same lines.
+  test('Together: joining, control and removing read as the web console words them', () {
+    expect(line('session_joined', {'viewer': 'Jodie (Chrome on Linux)'}), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
+    expect(line('control_asked', {'viewer': 'Jodie'}), 'Jodie asked for control of WIN-DESKTOP');
+    expect(line('control_given', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam gave control of WIN-DESKTOP to Jodie');
+    expect(line('control_taken', {'viewer': 'Ann'}), 'Ann took control of WIN-DESKTOP');
+    expect(line('control_released', {'viewer': 'Sam'}), 'Sam stopped controlling WIN-DESKTOP');
+    expect(line('viewer_removed', {'viewer': 'Guest', 'by': 'Sam'}), 'Sam removed Guest from WIN-DESKTOP');
+  });
 }

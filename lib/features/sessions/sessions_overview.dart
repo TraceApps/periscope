@@ -120,7 +120,14 @@ class _SessionsOverviewState extends State<SessionsOverview> {
     if (!mounted) return;
     if (await attempt(
       context,
-      () => server.api('POST', '/devices/${s['device_id']}/disconnect'),
+      // One person's alone where the computer can (Together).
+      () => server.api(
+        'POST',
+        s['alone'] == false
+            ? '/devices/${s['device_id']}/disconnect'
+                  '?who=${Uri.encodeQueryComponent('${s['viewer']}')}'
+            : '/devices/${s['device_id']}/disconnect',
+      ),
       done: l.sessionsEnded,
     )) {
       // The computer says it's free a moment later; the list follows.
@@ -159,9 +166,22 @@ class _SessionsOverviewState extends State<SessionsOverview> {
       for (final s in mine)
         if (server?.deviceFor(s.host) case final d?) d.id,
     };
+    // This person's own on a computer open here is under Yours; others on
+    // it (Together) stay listed.
     final others = (_server ?? const <Map<String, Object?>>[])
-        .where((s) => !here.contains((s['device_id'] as num?)?.toInt()))
+        .where(
+          (s) =>
+              !((s['you'] as bool? ?? true) &&
+                  here.contains((s['device_id'] as num?)?.toInt())),
+        )
         .toList();
+    // How many are on each computer: whoever's in control is said where
+    // there's more than one.
+    final onEach = <int?, int>{};
+    for (final s in _server ?? const <Map<String, Object?>>[]) {
+      final id = (s['device_id'] as num?)?.toInt();
+      onEach[id] = (onEach[id] ?? 0) + 1;
+    }
 
     String kind(SessionKind k) => switch (k) {
       SessionKind.desktop => l.settingsRemoteDesktop,
@@ -251,6 +271,10 @@ class _SessionsOverviewState extends State<SessionsOverview> {
                       title: '${s['viewer']}',
                       subtitle: <String>[
                         l.sessionsOn('${s['device']}'),
+                        if (s['control'] == true &&
+                            (onEach[(s['device_id'] as num?)?.toInt()] ?? 0) >
+                                1)
+                          l.sessionsInControl,
                         if (admin) '${s['owner']}',
                         _length(
                           l,
