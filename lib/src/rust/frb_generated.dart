@@ -4195,6 +4195,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           privacy: dco_decode_bool(raw[23]),
           privacyWhy: dco_decode_opt_String(raw[24]),
           privacyName: dco_decode_opt_String(raw[25]),
+          viewers: dco_decode_u_8(raw[26]),
         );
       default:
         throw Exception("unreachable");
@@ -5106,6 +5107,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_privacy = sse_decode_bool(deserializer);
         var var_privacyWhy = sse_decode_opt_String(deserializer);
         var var_privacyName = sse_decode_opt_String(deserializer);
+        var var_viewers = sse_decode_u_8(deserializer);
         return BridgeEvent_AgentAbout(
           osId: var_osId,
           osName: var_osName,
@@ -5132,6 +5134,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           privacy: var_privacy,
           privacyWhy: var_privacyWhy,
           privacyName: var_privacyName,
+          viewers: var_viewers,
         );
       default:
         throw UnimplementedError('');
@@ -6219,6 +6222,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         privacy: final privacy,
         privacyWhy: final privacyWhy,
         privacyName: final privacyName,
+        viewers: final viewers,
       ):
         sse_encode_i_32(49, serializer);
         sse_encode_opt_String(osId, serializer);
@@ -6246,6 +6250,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_bool(privacy, serializer);
         sse_encode_opt_String(privacyWhy, serializer);
         sse_encode_opt_String(privacyName, serializer);
+        sse_encode_u_8(viewers, serializer);
     }
   }
 

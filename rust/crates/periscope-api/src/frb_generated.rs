@@ -4092,6 +4092,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_privacy = <bool>::sse_decode(deserializer);
                 let mut var_privacyWhy = <Option<String>>::sse_decode(deserializer);
                 let mut var_privacyName = <Option<String>>::sse_decode(deserializer);
+                let mut var_viewers = <u8>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentAbout {
                     os_id: var_osId,
                     os_name: var_osName,
@@ -4118,6 +4119,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     privacy: var_privacy,
                     privacy_why: var_privacyWhy,
                     privacy_name: var_privacyName,
+                    viewers: var_viewers,
                 };
             }
             _ => {
@@ -5366,6 +5368,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 privacy,
                 privacy_why,
                 privacy_name,
+                viewers,
             } => [
                 49.into_dart(),
                 os_id.into_into_dart().into_dart(),
@@ -5393,6 +5396,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 privacy.into_into_dart().into_dart(),
                 privacy_why.into_into_dart().into_dart(),
                 privacy_name.into_into_dart().into_dart(),
+                viewers.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -6266,6 +6270,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 privacy,
                 privacy_why,
                 privacy_name,
+                viewers,
             } => {
                 <i32>::sse_encode(49, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
@@ -6293,6 +6298,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <bool>::sse_encode(privacy, serializer);
                 <Option<String>>::sse_encode(privacy_why, serializer);
                 <Option<String>>::sse_encode(privacy_name, serializer);
+                <u8>::sse_encode(viewers, serializer);
             }
             _ => {
                 unimplemented!("");

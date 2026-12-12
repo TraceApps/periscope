@@ -603,6 +603,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             privacy: a.privacy,
             privacy_why: a.privacy_why,
             privacy_name: a.privacy_name,
+            viewers: a.viewers,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

@@ -468,6 +468,9 @@ pub enum BridgeEvent {
         /// The name the computer's Privacy Mode page shows for this viewer
         /// (for the confirm); None from an older agent.
         privacy_name: Option<String>,
+        /// How many people may be on it at once (Together); 0 from an agent
+        /// from before it, which has one at a time.
+        viewers: u8,
     },
 }
 

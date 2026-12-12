@@ -481,6 +481,10 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// The name the computer's Privacy Mode page shows for this viewer
     /// (for the confirm); None from an older agent.
     String? privacyName,
+
+    /// How many people may be on it at once (Together); 0 from an agent
+    /// from before it, which has one at a time.
+    required int viewers,
   }) = BridgeEvent_AgentAbout;
 }
 
