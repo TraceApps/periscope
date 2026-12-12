@@ -7066,3 +7066,83 @@ class _MiniWindowState extends State<_MiniWindow> {
     );
   }
 }
+
+/// More's rows as a session shows them, for tests and screenshots: its
+/// menu's rows (as under the More button) or a phone's sheet ([sheet]),
+/// each row an icon, words, checked, offered or not, and why not.
+@visibleForTesting
+Widget moreRowsPreview(
+  List<
+    List<
+      ({IconData icon, String label, bool checked, bool enabled, String? note})
+    >
+  >
+  groups, {
+  bool sheet = false,
+  ValueChanged<int>? onPick,
+}) {
+  var n = 0;
+  final rows = <List<_MoreRow>>[
+    for (final g in groups)
+      <_MoreRow>[
+        for (final r in g)
+          _MoreRow(
+            _SessionAction.values[n++ % _SessionAction.values.length],
+            r.icon,
+            r.label,
+            checked: r.checked,
+            enabled: r.enabled,
+            note: r.note,
+          ),
+      ],
+  ];
+  if (sheet) {
+    return _MoreSheet(
+      groups: rows,
+      onPick: (a) => onPick?.call(a.index),
+      onClose: () {},
+      bottomInset: 0,
+    );
+  }
+  return Builder(
+    builder: (context) {
+      final c = PsColors.of(context);
+      return Material(
+        color: Theme.of(context).popupMenuTheme.color ?? c.surfaceRaised,
+        shape: Theme.of(context).popupMenuTheme.shape,
+        elevation: 8,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 250, maxWidth: 360),
+          child: IntrinsicWidth(
+            // A menu's items, as showMenu's are.
+            child: Semantics(
+              role: ui.SemanticsRole.menu,
+              explicitChildNodes: true,
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final (i, g) in rows.indexed) ...<Widget>[
+                  if (i > 0) const PopupMenuDivider(),
+                  for (final row in g)
+                    PopupMenuItem<_SessionAction>(
+                      value: row.action,
+                      enabled: row.enabled,
+                      height: _MoreRow.height,
+                      onTap: () => onPick?.call(row.action.index),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: Tk.s4,
+                        vertical: row.note == null ? 0 : Tk.s2,
+                      ),
+                      child: _MoreRowView(row: row),
+                    ),
+                ],
+              ],
+            ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
