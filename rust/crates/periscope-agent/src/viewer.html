@@ -822,6 +822,10 @@
   #peopleMenu footer button svg { width: 18px; height: 18px; }
   #peopleMenu footer button:disabled { color: var(--text-3); cursor: default; }
   #peopleMenu footer p { margin: var(--s2) 0 0; font: var(--t-meta); color: var(--text-2); }
+  /* Two buttons or more (Give Control and Hand Over) go under the name,
+     so it's never cut short; on a phone, any. */
+  #peopleMenu .person.many { flex-wrap: wrap; }
+  #peopleMenu .person.many .acts.words { order: 3; width: 100%; padding-left: 48px; }
   @media (max-width: 519px) {
     #peopleMenu .person { flex-wrap: wrap; }
     #peopleMenu .acts.words { order: 3; width: 100%; padding-left: 48px; }
@@ -5575,6 +5579,7 @@ function wireTogether() {
         words.append(b);
       }
       if (words.childElementCount) row.append(words);
+      row.classList.toggle('many', words.childElementCount > 1);
       if (r.actions.includes('remove')) {
         const icons = el('div', 'acts');
         const b = el('button', 'icon');

@@ -400,8 +400,10 @@ class TogetherPeoplePanel extends StatelessWidget {
       ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
-    // A phone: the row's buttons under the name, so the name keeps its room.
-    final narrow = MediaQuery.sizeOf(context).width < 520;
+    final words = r.actions.where((a) => a != 'remove').length;
+    // A phone, or two buttons or more (Give Control and Hand Over): the
+    // row's buttons under the name, so the name keeps its room.
+    final narrow = MediaQuery.sizeOf(context).width < 520 || words > 1;
     final buttons = <Widget>[
       for (final a in r.actions.where((a) => a != 'remove'))
         switch (a) {
