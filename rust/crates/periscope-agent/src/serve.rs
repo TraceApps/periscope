@@ -481,6 +481,8 @@ impl Viewer {
             game: false,
             blocked: false,
             block_say: None,
+            privacy_ask: None,
+            privacy_say: None,
             lock_on_leave: None,
             serial: {
                 static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -639,6 +641,10 @@ pub(crate) struct Viewer {
     /// the connection's that asked, and ends with it.
     pub(crate) serial: u64,
     pub(crate) block_say: Option<String>,
+    /// Privacy Mode asked on or off ("K"), for the stream loop (see
+    /// crate::privacy), and what's to be said of it next ("K ...").
+    pub(crate) privacy_ask: Option<bool>,
+    pub(crate) privacy_say: Option<String>,
     /// Lock on Disconnect as this session chose it ("X"), or None: the
     /// computer's default (see crate::lock_leave).
     pub(crate) lock_on_leave: Option<bool>,
@@ -1241,6 +1247,213 @@ fn block_said(
     }
 }
 
+/// Privacy Mode as the stream loop holds it: whose it is (their name and
+/// key), the connection told last, whether the keyboard and mouse are held
+/// yet, since when its viewer's been gone, and whether Windows is showing
+/// something the page can't cover.
+struct Private {
+    p: crate::privacy::Private,
+    key: String,
+    serial: u64,
+    held: bool,
+    /// The viewer said Disconnect ("L 1"): leaving locks at once.
+    left: bool,
+    gone: Option<Instant>,
+    uncovered: Option<Instant>,
+    showing: bool,
+}
+
+fn privacy_say(state: &input::Privacy) -> String {
+    input::privacy_message(state)
+}
+
+fn privacy_refused(why: &str) -> String {
+    privacy_say(&input::Privacy::Refused { why: why.to_owned(), words: crate::privacy::words(why).to_owned() })
+}
+
+/// Ends Privacy Mode: without locking as its viewer turned it off ([how]
+/// "viewer": the keyboard and mouse let go now), else locked first on a
+/// thread of its own, the keyboard and mouse let go once it's done (see
+/// [releasing]).
+fn privacy_end(
+    p: Private,
+    how: &'static str,
+    releasing: &mut Option<std::sync::mpsc::Receiver<()>>,
+    tx_in: Option<&tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    approvals: Option<&approve::Approvals>,
+) {
+    let who = p.p.who.clone();
+    logln!("privacy mode: ends ({how})");
+    crate::privacy::tell_server(crate::privacy::Told { on: false, by: who.clone(), how });
+    if how == "viewer" {
+        if let Some(tx) = tx_in {
+            let _ = tx.send(InputEvent::Privacy(false));
+        }
+        crate::privacy::finish(p.p, false, how);
+        if let Some(a) = approvals {
+            a.tell("Privacy Mode Off".into(), format!("{who} turned off Privacy Mode. This screen shows what they do again."));
+        }
+        return;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    *releasing = Some(rx);
+    std::thread::spawn(move || {
+        crate::privacy::finish(p.p, true, how);
+        let _ = tx.send(());
+        ring();
+    });
+}
+
+/// Privacy Mode's turn of the stream loop: what the viewer asked, what the
+/// input thread said, the viewer gone (locked, at once for Disconnect or
+/// someone else in its place, after a drop's wait otherwise), and whether
+/// the page still covers the screen.
+fn privacy_turn(
+    private: &mut Option<Private>,
+    releasing: &mut Option<std::sync::mpsc::Receiver<()>>,
+    mut viewer: Option<&mut Viewer>,
+    tx_in: Option<&tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    status: &Mutex<settings::Status>,
+    approvals: Option<&approve::Approvals>,
+) {
+    use periscope_stream::wire::Privacy as K;
+    // Locked and put back: the keyboard and mouse work again.
+    if releasing.as_ref().is_some_and(|r| !matches!(r.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))) {
+        *releasing = None;
+        if private.is_none()
+            && let Some(tx) = tx_in
+        {
+            let _ = tx.send(InputEvent::Privacy(false));
+        }
+    }
+    // What the viewer asked.
+    if let Some(v) = viewer.as_deref_mut()
+        && let Some(on) = v.privacy_ask.take()
+    {
+        let mine = private.as_ref().is_some_and(|p| p.key == v.key());
+        if !on {
+            match private.take() {
+                Some(p) if mine => {
+                    privacy_end(p, "viewer", releasing, tx_in, approvals);
+                    v.privacy_say = Some(privacy_say(&K::Off));
+                }
+                other => {
+                    *private = other;
+                    v.privacy_say = Some(privacy_say(&K::Off));
+                }
+            }
+        } else if mine {
+            v.privacy_say = Some(privacy_say(if private.as_ref().is_some_and(|p| p.held) { &K::On } else { &K::Off }));
+        } else if let Some(why) = crate::privacy::why_not(v.rights).or_else(|| crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed).then_some("other")) {
+            logln!("privacy mode refused: {}", crate::privacy::words(why));
+            v.privacy_say = Some(privacy_refused(why));
+        } else if releasing.is_some() || tx_in.is_none() {
+            v.privacy_say = Some(privacy_refused("input"));
+        } else {
+            let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "Someone".to_owned());
+            logln!("{who} turns on privacy mode");
+            let p = crate::privacy::begin(&who);
+            if let Some(tx) = tx_in {
+                let _ = tx.send(InputEvent::Privacy(true));
+            }
+            *private = Some(Private { p, key: v.key(), serial: v.serial, held: false, left: false, gone: None, uncovered: None, showing: false });
+        }
+    }
+    // What the input thread said.
+    for held in crate::privacy::take() {
+        use crate::privacy::Held;
+        let Some(p) = private.as_mut() else { continue };
+        let here = viewer.as_deref_mut().filter(|v| v.serial == p.serial);
+        match held {
+            Held::On => {
+                if !p.held {
+                    p.held = true;
+                    crate::privacy::tell_server(crate::privacy::Told { on: true, by: p.p.who.clone(), how: "viewer" });
+                    if let Some(v) = here {
+                        v.privacy_say = Some(privacy_say(&K::On));
+                    }
+                }
+            }
+            Held::Refused(why) if !p.held => {
+                logln!("privacy mode: the keyboard and mouse couldn't be held ({why})");
+                let p = private.take().unwrap();
+                crate::privacy::finish(p.p, false, "refused");
+                if let Some(v) = here {
+                    v.privacy_say = Some(privacy_refused("input"));
+                }
+            }
+            Held::TakenBack => {
+                let p = private.take().unwrap();
+                privacy_end(p, "computer", releasing, None, approvals);
+                if let Some(v) = here {
+                    v.privacy_say = Some(privacy_say(&K::EndedThere));
+                }
+            }
+            // The input thread ended (the capture started again): held on
+            // the next one, sent as it's made (put_screen); with none, it
+            // can't be held, so it ends, locked.
+            Held::Ended => {
+                if tx_in.is_none() {
+                    let p = private.take().unwrap();
+                    privacy_end(p, "ended", releasing, None, approvals);
+                    if let Some(v) = here {
+                        v.privacy_say = Some(privacy_refused("input"));
+                    }
+                } else if let Some(tx) = tx_in {
+                    let _ = tx.send(InputEvent::Privacy(true));
+                }
+            }
+            Held::Off | Held::Refused(_) => {}
+        }
+    }
+    // Its viewer: here (a new connection of it told it's on), gone on
+    // purpose or replaced (ends at once, locked), or dropped (ends locked
+    // once it's had Lock on Disconnect's wait to come back).
+    if let Some(p) = private.as_mut() {
+        let now = Instant::now();
+        let how = match viewer.as_deref_mut() {
+            Some(v) if v.key() == p.key => {
+                p.gone = None;
+                p.left = v.disconnected;
+                if v.serial != p.serial {
+                    p.serial = v.serial;
+                    v.privacy_say = Some(privacy_say(if p.held { &K::On } else { &K::Off }));
+                    p.showing = false;
+                }
+                None
+            }
+            Some(_) => Some("left"),
+            None if p.left => Some("left"),
+            None => {
+                let since = *p.gone.get_or_insert(now);
+                (now.duration_since(since) >= crate::lock_leave::DROP_WAIT).then_some("dropped")
+            }
+        };
+        if let Some(how) = how {
+            let p = private.take().unwrap();
+            privacy_end(p, how, releasing, None, approvals);
+        }
+    }
+    // The page over the screen, or Windows showing something it can't cover.
+    if let Some(p) = private.as_mut()
+        && p.held
+    {
+        if crate::stage::covering() == Some(false) {
+            p.uncovered.get_or_insert_with(Instant::now);
+        } else {
+            p.uncovered = None;
+        }
+        // Said once it's lasted a moment (a desktop switch's own gap isn't).
+        let showing = p.uncovered.is_some_and(|t| t.elapsed() > Duration::from_millis(800));
+        if showing != p.showing {
+            p.showing = showing;
+            if let Some(v) = viewer.filter(|v| v.serial == p.serial) {
+                v.privacy_say = Some(privacy_say(&K::Showing(showing)));
+            }
+        }
+    }
+}
+
 /// How often the files on their way are looked at again (the tray's
 /// Stops, and telling whoever's at the computer when they start).
 const FILES_EVERY: Duration = Duration::from_millis(500);
@@ -1819,6 +2032,13 @@ fn stream(
     // Who's drawn on the layer (see crate::stage): what they drew goes
     // when they do, whichever way they leave.
     let mut drawn_by: Option<String> = None;
+    // Privacy Mode (see crate::privacy): put back first what one left on
+    // when the agent last stopped, then whose it is now, if anyone's.
+    crate::privacy::recover(false);
+    let mut private: Option<Private> = None;
+    // One ending, locking first on a thread of its own: the keyboard and
+    // mouse are let go once it's done.
+    let mut releasing: Option<std::sync::mpsc::Receiver<()>> = None;
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         if drawn_by.is_some() && drawn_by != viewer.as_ref().map(Viewer::key) {
@@ -1874,6 +2094,7 @@ fn stream(
                 a.tell("Keyboard and Mouse Work Again".into(), format!("{who} isn't connected any more, so this computer's keyboard and mouse work again."));
             }
         }
+        privacy_turn(&mut private, &mut releasing, viewer.as_mut(), input.as_ref(), &status, approvals.as_ref());
         LISTENING.store(
             viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
             std::sync::atomic::Ordering::Relaxed,
@@ -1968,6 +2189,12 @@ fn stream(
                 Ok(c) => {
                     retakes.taken();
                     put_screen(c, &mut slot, &mut input, &mut source, &mut view, viewer.as_mut());
+                    // Privacy Mode holds the new input thread's keyboard and mouse too.
+                    if private.is_some()
+                        && let Some(tx) = &input
+                    {
+                        let _ = tx.send(InputEvent::Privacy(true));
+                    }
                     if let Some(w) = waiting.take() {
                         match &admitted {
                             None => admitted = Some(w),
@@ -2431,6 +2658,10 @@ fn stream(
                                     v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(crate::block::NOT_HERE.to_owned())));
                                 }
                             }
+                        } else if let InputEvent::Privacy(on) = ev {
+                            // The stream loop's (privacy_turn), with whose it is.
+                            v.privacy_ask = Some(on);
+                            ring();
                         } else if let InputEvent::LockOnLeave(on) = ev {
                             // Only its owner or an admin, with control (it's
                             // only offered to them); said again in About.
@@ -2606,6 +2837,13 @@ fn stream(
             // Draw: where a layer can be shown here (see crate::stage).
             mine.draws = crate::stage::possible();
             mine.draws_in_picture = crate::stage::in_picture();
+            // Privacy Mode: offered to one with control outside a help
+            // session, on or with why not (see crate::privacy).
+            if !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && v.rights & crate::joining::rights::CONTROL != 0 {
+                let why = crate::privacy::why_not(v.rights);
+                mine.privacy = why.is_none();
+                mine.privacy_why = why.map(str::to_owned);
+            }
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }
@@ -2686,6 +2924,14 @@ fn stream(
             && ch.write(false, say.as_bytes()).is_err()
         {
             v.block_say = Some(say);
+        }
+        // Privacy Mode, on or not.
+        if let Some(say) = v.privacy_say.take()
+            && let Some(id) = v.channel
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(false, say.as_bytes()).is_err()
+        {
+            v.privacy_say = Some(say);
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()

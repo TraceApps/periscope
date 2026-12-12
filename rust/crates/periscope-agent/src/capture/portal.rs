@@ -472,7 +472,8 @@ pub fn start_remote() -> Result<Capture> {
                     continue;
                 }
                 // The streaming loop's to handle, not the desktop's.
-                InputEvent::ShowMonitor(_)
+                InputEvent::Privacy(_)
+                | InputEvent::ShowMonitor(_)
                 | InputEvent::ViewerStats(_)
                 | InputEvent::MaxRate(_)
                 | InputEvent::MaxBitrate(_)

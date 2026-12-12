@@ -89,7 +89,11 @@ pub fn start(
                 }
                 InputEvent::Keysym { sym, down } => keysym(sym as u32, down),
                 InputEvent::BlockInput(on) => {
-                    blocked.set(on);
+                    blocked.set(false, on);
+                    continue;
+                }
+                InputEvent::Privacy(on) => {
+                    blocked.set(true, on);
                     continue;
                 }
                 _ => continue,
@@ -104,58 +108,106 @@ pub fn start(
     tx
 }
 
-/// The keyboard and mouse here blocked (see crate::block), by the input
-/// thread: Windows lets only the thread that blocked them send input, so
-/// it's the one that does. Ctrl+Alt+Del lets them go whatever happens, as
-/// does the thread ending; a watcher notices the first and says so.
+/// The keyboard and mouse here blocked, by the input thread: Windows lets
+/// only the thread that blocked them send input, so it's the one that does.
+/// For two reasons, each on or off by itself: Block Keyboard and Mouse
+/// (see crate::block) and Privacy Mode (crate::privacy); blocked while
+/// either is on. Ctrl+Alt+Del lets them go whatever happens, as does the
+/// thread ending; a watcher notices the first and says so for each.
 #[derive(Default)]
 struct Blocked {
     watcher: Option<(Arc<AtomicBool>, Arc<AtomicBool>, std::thread::JoinHandle<()>)>,
+    /// Block Keyboard and Mouse and Privacy Mode, each on or not (the
+    /// watcher clears both when they're taken back).
+    why: Arc<Mutex<Why>>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Why {
+    block: bool,
+    privacy: bool,
+}
+
+impl Why {
+    fn any(self) -> bool {
+        self.block || self.privacy
+    }
+}
+
+/// Said for one of the reasons.
+fn tell(privacy: bool, state: periscope_stream::wire::InputBlock) {
+    use crate::privacy::Held;
+    use periscope_stream::wire::InputBlock;
+    if !privacy {
+        crate::block::said(state);
+        return;
+    }
+    crate::privacy::said(match state {
+        InputBlock::On => Held::On,
+        InputBlock::Off => Held::Off,
+        InputBlock::TakenBack => Held::TakenBack,
+        InputBlock::Refused(why) => Held::Refused(why),
+    });
 }
 
 impl Blocked {
-    fn set(&mut self, on: bool) {
+    /// Block Keyboard and Mouse ([privacy] false) or Privacy Mode on or off.
+    fn set(&mut self, privacy: bool, on: bool) {
         use periscope_stream::wire::InputBlock;
-        // Taken back at the computer since: already working again.
+        // Taken back at the computer since: already working again (the
+        // watcher cleared both and said so).
         if self.watcher.as_ref().is_some_and(|(_, taken, _)| taken.load(Ordering::Relaxed)) {
             self.stop_watching();
         }
-        match (on, self.watcher.is_some()) {
-            (true, false) => {
+        let was = *self.why.lock().unwrap();
+        let mut now = was;
+        if privacy {
+            now.privacy = on;
+        } else {
+            now.block = on;
+        }
+        match (was.any(), now.any()) {
+            (false, true) => {
                 super::desktop::follow_input();
                 // SAFETY: a plain call; this thread is the one that sends input.
                 match unsafe { BlockInput(true) } {
                     Ok(()) => {
-                        logln!("input at the computer blocked");
+                        logln!("input at the computer blocked{}", if privacy { " (Privacy Mode)" } else { "" });
                         let (stop, taken) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-                        let (s, t) = (stop.clone(), taken.clone());
-                        match std::thread::Builder::new().name("block watch".into()).spawn(move || watch(&s, &t)) {
+                        let (s, t, w) = (stop.clone(), taken.clone(), self.why.clone());
+                        *self.why.lock().unwrap() = now;
+                        match std::thread::Builder::new().name("block watch".into()).spawn(move || watch(&s, &t, &w)) {
                             Ok(thread) => {
                                 self.watcher = Some((stop, taken, thread));
-                                crate::block::said(InputBlock::On);
+                                tell(privacy, InputBlock::On);
                             }
                             Err(_) => {
+                                *self.why.lock().unwrap() = Why::default();
                                 // SAFETY: as above.
                                 let _ = unsafe { BlockInput(false) };
-                                crate::block::said(InputBlock::Refused("The keyboard and mouse couldn't be blocked.".into()));
+                                tell(privacy, InputBlock::Refused("The keyboard and mouse couldn't be blocked.".into()));
                             }
                         }
                     }
                     Err(e) => {
                         logln!("couldn't block input: {e}");
-                        crate::block::said(InputBlock::Refused(format!("Windows wouldn't block the keyboard and mouse: {}.", e.message())));
+                        tell(privacy, InputBlock::Refused(format!("Windows wouldn't block the keyboard and mouse: {}.", e.message())));
                     }
                 }
             }
-            (false, true) => {
+            (true, false) => {
                 self.stop_watching();
+                *self.why.lock().unwrap() = now;
                 // SAFETY: as above.
                 let _ = unsafe { BlockInput(false) };
                 logln!("input at the computer unblocked");
-                crate::block::said(InputBlock::Off);
+                tell(privacy, InputBlock::Off);
             }
-            (true, true) => crate::block::said(InputBlock::On),
-            (false, false) => crate::block::said(InputBlock::Off),
+            // Still blocked for the other reason, or already as asked.
+            _ => {
+                *self.why.lock().unwrap() = now;
+                tell(privacy, if on { InputBlock::On } else { InputBlock::Off });
+            }
         }
     }
 
@@ -165,7 +217,13 @@ impl Blocked {
             self.stop_watching();
             // SAFETY: a plain call; this thread blocked them.
             let _ = unsafe { BlockInput(false) };
-            crate::block::ended();
+            let why = std::mem::take(&mut *self.why.lock().unwrap());
+            if why.block {
+                crate::block::ended();
+            }
+            if why.privacy {
+                crate::privacy::said(crate::privacy::Held::Ended);
+            }
         }
     }
 
@@ -180,8 +238,8 @@ impl Blocked {
 /// Watches for the keyboard and mouse taken back (Ctrl+Alt+Del) until
 /// [stop]: blocking them from here fails while they're still blocked, and
 /// works once they aren't, when they're let go again at once and [taken]
-/// is set.
-fn watch(stop: &AtomicBool, taken: &AtomicBool) {
+/// is set, and each reason [why] had is told.
+fn watch(stop: &AtomicBool, taken: &AtomicBool, why: &Mutex<Why>) {
     use periscope_stream::wire::InputBlock;
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(std::time::Duration::from_millis(250));
@@ -194,7 +252,13 @@ fn watch(stop: &AtomicBool, taken: &AtomicBool) {
             let _ = unsafe { BlockInput(false) };
             logln!("Ctrl+Alt+Del at the computer: its keyboard and mouse work again");
             taken.store(true, Ordering::Relaxed);
-            crate::block::said(InputBlock::TakenBack);
+            let had = std::mem::take(&mut *why.lock().unwrap());
+            if had.block {
+                tell(false, InputBlock::TakenBack);
+            }
+            if had.privacy {
+                tell(true, InputBlock::TakenBack);
+            }
             break;
         }
     }

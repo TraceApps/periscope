@@ -275,6 +275,16 @@ pub fn lock(who: String, how: &'static str) {
     });
 }
 
+/// Locks the computer's session now and waits for it (Privacy Mode, which
+/// takes its page away only once it's locked); a dry run only says so.
+pub fn lock_here() -> anyhow::Result<Locked> {
+    if dry_run() {
+        logln!("dry run: would lock {} now", what());
+        return Ok(nothing_to_lock().map_or(Locked::Yes, Locked::Nothing));
+    }
+    lock_now()
+}
+
 /// The session a lock here is for (see the module's words).
 #[cfg(target_os = "linux")]
 fn target() -> Option<crate::hostd::Session> {
