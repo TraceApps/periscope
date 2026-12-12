@@ -358,6 +358,10 @@
     background: transparent; color: var(--text); font: inherit; font-size: var(--fs-body); text-align: left; cursor: pointer; }
   .item:hover { background: var(--high); }
   .item .check { margin-left: auto; display: inline-flex; color: var(--accent); }
+  /* A row that can't be picked here, and why under it (Privacy Mode), as the app's. */
+  .item:disabled { cursor: default; color: var(--text-3); padding-top: 8px; padding-bottom: 8px; }
+  .item:disabled:hover { background: transparent; }
+  .item small { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-2); }
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
   #info { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4);
     background: rgb(0 0 0 / 0.7); z-index: 3; }
@@ -757,12 +761,13 @@
     border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; }
   #restarting button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { #restarting .ring, #restarting .steps .now i { animation: none; } }
-  #safeChip { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: 2px; padding: 4px 10px 4px 8px; border: 0; border-radius: 999px;
+  #safeChip, #privateChip { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: 2px; padding: 4px 10px 4px 8px; border: 0; border-radius: 999px;
     background: var(--accent-muted); color: var(--accent); font: 600 12px/16px var(--font, inherit); cursor: pointer; }
-  #safeChip[hidden] { display: none; }
-  #safeChip svg { width: 14px; height: 14px; fill: currentColor; }
+  :is(#safeChip, #privateChip)[hidden] { display: none; }
+  :is(#safeChip, #privateChip) svg { width: 14px; height: 14px; fill: currentColor; }
+  #privateChip:focus-visible, #safeChip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* A phone's bar has room for the icon only (its tip says the rest), as the app's. */
-  @media (max-width: 519px) { #safeChip { padding: 5px; } #safeChip span { display: none; } }
+  @media (max-width: 519px) { :is(#safeChip, #privateChip) { padding: 5px; } :is(#safeChip, #privateChip) span { display: none; } }
   /* Draw (wireDraw): strokes on a layer over the picture that never takes
      input; the draw bar at the bottom of the picture, the hint under the
      toolbar, and the color picker above the swatch, as the app's. */
@@ -922,6 +927,8 @@ function motionCurve(name) {
   <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span><small id="guestLeft" hidden></small></span>
   <!-- Started in Safe Mode (Restart and Reconnect): Power has Restart Normally. -->
   <button id="safeChip" type="button" hidden>Safe Mode</button>
+  <!-- Privacy Mode is on: the computer's screens are hidden; a click turns it off. -->
+  <button id="privateChip" type="button" hidden>Private</button>
   <span class="divider" aria-hidden="true"></span>
   <!-- Order (one across the app, the viewer and the web console): the signal,
        View Only while watching, Touch Mode (touch screens), the view
@@ -1312,6 +1319,13 @@ function openMenu(menu, button, rows) {
     if (row.checked !== undefined) b.setAttribute('aria-checked', String(row.checked));
     b.innerHTML = svg(row.icon) + '<span></span>';
     b.querySelector('span').textContent = row.label;
+    // Shown but not to be picked here, and why (Privacy Mode's reasons).
+    if (row.disabled) b.disabled = true;
+    if (row.hint) {
+      const h = document.createElement('small');
+      h.textContent = row.hint;
+      b.querySelector('span').append(h);
+    }
     if (row.checked) b.insertAdjacentHTML('beforeend', `<span class="check">${svg('check')}</span>`);
     // Chosen from the keyboard, focus goes back to the menu's button first,
     // as a menu's does, so a card it opens gives it back there.
@@ -3568,6 +3582,8 @@ function wireMore(send, pcNow, files) {
     // only watching too, so it's never out of reach.
     ...((!viewOnly && about.block_input) || inputBlocked ? [{ label: inputBlocked ? 'Unblock Keyboard and Mouse' : 'Block Keyboard and Mouse',
       icon: 'hand-palm', act: () => send(`B ${inputBlocked ? 0 : 1}`) }] : []),
+    // Privacy Mode (<privacy-logic>): on, offered, or shown off with why.
+    ...privacyRow(),
     // Only the computer's owner or an admin with control (the agent says it
     // to them alone): the computer locks when this session leaves.
     ...(typeof about.lock_on_disconnect === 'boolean' ? [{ label: 'Lock on Disconnect', icon: 'lock-key', checked: about.lock_on_disconnect,
@@ -3776,6 +3792,135 @@ function showSafeMode(on) {
   }
 }
 document.getElementById('safeChip').addEventListener('click', () => { if (mayPower) openPower(); });
+
+// Privacy Mode: the same rules as the web console's privacy.js and the
+// app's privacy_logic.dart (design/privacy-cases.json, tested in
+// web/tests/privacy.test.mjs). The agent says whether this viewer can and
+// why not (About.privacy, privacy_why); these only word it.
+// <privacy-logic>
+function privacyMenu(i) {
+  const a = i.about || {};
+  const none = { show: false, enabled: false, checked: false, why: null };
+  if (!i.agent || i.phone) return none;
+  // On: always there to turn off, watching only too.
+  if (i.on) return { show: true, enabled: true, checked: true, why: null };
+  if (i.viewOnly) return none;
+  if (a.privacy === true) return { show: true, enabled: true, checked: false, why: null };
+  if (a.privacy_why) return { show: true, enabled: false, checked: false, why: a.privacy_why };
+  // An agent from before Privacy Mode, to one it lets block the keyboard
+  // and mouse (its owner or an admin, as the service).
+  if (a.block_input === true) return { show: true, enabled: false, checked: false, why: a.id === 'windows' ? 'update' : 'linux' };
+  return none;
+}
+const PRIVACY_WHY = { windows: 'privacyWhyWindows', service: 'privacyWhyService', linux: 'privacyWhyLinux', other: 'privacyWhyOther', off: 'privacyWhyOff',
+  rights: 'privacyWhyRights', layer: 'privacyWhyLayer', input: 'privacyWhyInput', update: 'privacyWhyUpdate' };
+function privacyWhyKey(why) {
+  return Object.hasOwn(PRIVACY_WHY, why ?? '') ? PRIVACY_WHY[why] : 'privacyWhyOther';
+}
+function privacyNoticeKey(state, why, wasOn) {
+  switch (state) {
+    case 'on': return wasOn ? null : 'privacyOn';
+    case 'off': return wasOn ? 'privacyOff' : null;
+    case 'taken': return 'privacyEndedThere';
+    case 'showing': return 'privacyShowing';
+    case 'refused': return privacyWhyKey(why);
+    default: return null;
+  }
+}
+// The agent's "K" line as a state ("on", "off", "taken", "showing",
+// "covered", "refused") and why, or null.
+function privacyParse(line) {
+  const p = line.split(' ');
+  if (p[0] !== 'K') return null;
+  if (p[1] === '1') return { state: 'on', why: null };
+  if (p[1] === '0') return { state: 'off', why: null };
+  if (p[1] === 't') return { state: 'taken', why: null };
+  if (p[1] === 's') return { state: p[2] === '1' ? 'showing' : 'covered', why: null };
+  if (p[1] === 'x') return { state: 'refused', why: p[2] || 'other' };
+  return null;
+}
+// </privacy-logic>
+
+// Privacy Mode's words, as the app's (lib/l10n/app_en.arb), with the
+// computer's name where it has {host}.
+const PRIVACY_WORDS = {
+  privacyOn: () => `Privacy Mode is on. ${COMPUTER}'s screens are hidden, and its keyboard, mouse and sound are held.`,
+  privacyOff: () => `Privacy Mode is off. ${COMPUTER}'s screens show what you do again.`,
+  privacyEndedThere: () => 'They ended Privacy Mode at the computer.',
+  privacyShowing: () => 'Their screen shows while Windows asks.',
+  privacyWhyWindows: () => 'Privacy Mode needs Windows 10 (version 2004) or later.',
+  privacyWhyService: () => `Privacy Mode needs Periscope Agent installed for everyone (as a service) on ${COMPUTER}.`,
+  privacyWhyLinux: () => "Privacy Mode isn't available on Linux yet: X11 can't leave a window out of the picture.",
+  privacyWhyOther: () => `Privacy Mode isn't available on ${COMPUTER}.`,
+  privacyWhyOff: () => 'An admin turned off Privacy Mode on this server.',
+  privacyWhyRights: () => "Only the computer's owner or an admin can use Privacy Mode.",
+  privacyWhyLayer: () => `Privacy Mode couldn't cover ${COMPUTER}'s screens.`,
+  privacyWhyInput: () => `Privacy Mode couldn't hold ${COMPUTER}'s keyboard and mouse.`,
+  privacyWhyUpdate: () => `Update the agent on ${COMPUTER} for Privacy Mode.`,
+};
+const privacyWords = key => (key ? PRIVACY_WORDS[key]() : '');
+// On at the computer, as the agent last said.
+let privacyOn = false;
+// Asked once per browser before the first time: what the person at the
+// computer sees, and that it ends locked.
+const PRIVACY_ASKED = 'periscope.privacyAsked';
+function privacyRow() {
+  const m = privacyMenu({ agent: true, phone: about.id === 'android', viewOnly: viewOnly || limits.has('control'), on: privacyOn, about });
+  if (!m.show) return [];
+  return [{ label: 'Privacy Mode', icon: 'detective', checked: m.checked, disabled: !m.enabled, hint: m.why ? privacyWords(privacyWhyKey(m.why)) : '',
+    act: () => setPrivacy(!privacyOn) }];
+}
+async function setPrivacy(on) {
+  if (on) {
+    let asked = false;
+    try { asked = localStorage.getItem(PRIVACY_ASKED) === '1'; } catch {}
+    if (!asked) {
+      if (!(await askPrivacy())) return;
+      try { localStorage.setItem(PRIVACY_ASKED, '1'); } catch {}
+    }
+  }
+  send(`K ${on ? 1 : 0}`);
+}
+// The first time: Turn On Privacy Mode?, in the Disconnect question's card.
+function askPrivacy() {
+  const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
+  const stay = document.getElementById('leaveStay'), go = card.querySelector('.primary');
+  document.getElementById('leaveAskTitle').textContent = 'Turn On Privacy Mode?';
+  document.getElementById('leaveAskBody').textContent = `${COMPUTER}'s screens will say "${draw.state.name || 'You'} is working on this computer" while you see the desktop as usual, and its keyboard, mouse and sound are held. If you leave with it on, ${COMPUTER} locks first. Ctrl+Alt+Del at the computer ends it at once, and locks.`;
+  stay.textContent = 'Cancel';
+  go.textContent = 'Turn On';
+  return new Promise(done => {
+    const finish = yes => { box.hidden = true; card.onsubmit = card.onkeydown = null; stay.textContent = 'Stay'; done(yes); };
+    stay.onclick = () => finish(false);
+    card.onsubmit = e => { e.preventDefault(); finish(true); };
+    card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+    box.hidden = false;
+    go.focus();
+  });
+}
+// What the agent says ("K ..."): kept, said as a notice, and the chip.
+function privacySaid(line) {
+  const k = privacyParse(line);
+  if (!k) return;
+  const was = privacyOn;
+  if (k.state === 'on') privacyOn = true;
+  else if (k.state === 'off' || k.state === 'taken') privacyOn = false;
+  const say = privacyWords(privacyNoticeKey(k.state, k.why, was));
+  if (say) notice(say);
+  showPrivate(privacyOn);
+  if (!bar.hidden) refreshBar();
+}
+// The Private chip in the bar while it's on; a click turns it off.
+function showPrivate(on) {
+  const chip = document.getElementById('privateChip');
+  chip.hidden = !on;
+  if (on) {
+    chip.innerHTML = svg('detective') + '<span>Private</span>';
+    chip.setAttribute('aria-label', 'Private');
+    chip.title = `Privacy Mode is on: ${COMPUTER}'s screens are hidden while you work. Turn it off here.`;
+  }
+}
+document.getElementById('privateChip').addEventListener('click', () => setPrivacy(false));
 // A dropped connection: is it the computer restarting? Then its page.
 async function restartTakesOver() {
   if (!signedIn || !CONFIG.device || GUEST) return false;
@@ -7036,6 +7181,9 @@ async function open(ready, bridge = useBridge) {
         if (said) notice(said);
         if (!bar.hidden) refreshBar();
       }
+      // Privacy Mode at the computer: on, off, ended there (Ctrl+Alt+Del,
+      // locked), Windows showing something it can't cover, or refused.
+      else if (line.startsWith('K ')) privacySaid(line);
       // Its virtual display, made or gone.
       else if (line === 'v' || line.startsWith('v ')) virtualSaid(line);
       // A chat message from whoever's at the computer, or one of ours there.
@@ -7283,6 +7431,10 @@ async function reconnect({ quiet = false, asked = false } = {}) {
   reconnecting = true;
   // The computer let go of its keyboard and mouse as this connection dropped.
   inputBlocked = false;
+  // Privacy Mode waits for this viewer to come back a while, and says "K 1"
+  // to the new connection if it's still on; until then, not shown as on.
+  privacyOn = false;
+  showPrivate(false);
   const round = ++retryRound;
   const gone = () => leaving || round !== retryRound;
   // From the state page (Try Again, Reconnect): the connecting page while it
@@ -7383,6 +7535,7 @@ function askLeave() {
   if (!files && (!askBeforeLeaving || !conn)) return Promise.resolve(true);
   const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
   document.getElementById('leaveAskTitle').textContent = files ? 'Stop Transfers?' : `Disconnect from ${COMPUTER}?`;
+  document.getElementById('leaveStay').textContent = 'Stay';
   document.getElementById('leaveAskBody').textContent = files
     ? 'Files are still on their way. Leaving stops them, and nothing half sent is kept.'
     : 'The session ends and anything unsaved on the other end stays there.';
