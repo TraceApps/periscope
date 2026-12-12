@@ -361,7 +361,9 @@
   /* A row that can't be picked here, and why under it (Privacy Mode), as the app's. */
   .item:disabled { cursor: default; color: var(--text-3); padding-top: 8px; padding-bottom: 8px; }
   .item:disabled:hover { background: transparent; }
-  .item small { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-2); }
+  .item:has(small) > span { flex: 1; min-width: 0; }
+  /* Wrapped to the menu's width rather than widening it. */
+  .item small { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-2); contain: inline-size; }
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
   #info { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--s4);
     background: rgb(0 0 0 / 0.7); z-index: 3; }
