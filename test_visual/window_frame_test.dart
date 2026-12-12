@@ -19,11 +19,19 @@ void main() {
         scope: scope,
         device: Device.desktop,
         brightness: brightness,
-        // The name in the middle of the bar, wherever the sidebar is.
+        // The name in the middle of the bar, wherever the sidebar is (open,
+        // it carries the name too, below the bar).
         then: (t) async {
-          final name = t.getCenter(find.text('Periscope').first);
-          expect(name.dx, closeTo(Device.desktop.logical.width / 2, 40));
-          expect(name.dy, lessThan(windowBarHeight));
+          final names = find.text('Periscope');
+          final inBar = <Offset>[
+            for (var i = 0; i < names.evaluate().length; i++)
+              t.getCenter(names.at(i)),
+          ].where((c) => c.dy < windowBarHeight);
+          expect(inBar, hasLength(1));
+          expect(
+            inBar.single.dx,
+            closeTo(Device.desktop.logical.width / 2, 40),
+          );
         },
       );
     });

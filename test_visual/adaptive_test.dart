@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_shell.dart';
+import 'package:periscope/core/widgets/page_parts.dart';
 
 import 'harness.dart';
 
@@ -22,8 +23,10 @@ void main() {
     'Remote Desktop',
     'Terminal',
     'Touch and Input',
+    'This Computer',
     'Security',
     'Backup and Import',
+    'Support',
     'About',
   ];
 
@@ -48,6 +51,7 @@ void main() {
       await tester.tap(_menuSettings());
       await tester.pumpAndSettle();
       for (final section in sections) {
+        await _reveal(tester, find.text(section).first);
         await tester.tap(find.text(section).first);
         await tester.pumpAndSettle();
         await expectLater(
@@ -63,7 +67,17 @@ void main() {
 
   // The other pages: pushed over the app, each at every size.
   final pages = <String, List<Finder Function()>>{
-    'wake': <Finder Function()>[() => find.byTooltip('Wake-on-LAN')],
+    // The page's Wake: an icon on a phone, labeled where there's room.
+    'wake': <Finder Function()>[
+      () {
+        Finder header(Finder f) =>
+            find.descendant(of: find.byType(PageHeader), matching: f);
+        final icon = header(find.byTooltip('Wake'));
+        return icon.evaluate().isNotEmpty
+            ? icon.first
+            : header(find.text('Wake')).first;
+      },
+    ],
     // In Add's choices, beside adding a computer or a host.
     'find': <Finder Function()>[
       () => find.byTooltip('Add').evaluate().isNotEmpty
@@ -125,6 +139,7 @@ void main() {
         );
         for (final tap in taps) {
           final target = tap();
+          await _reveal(tester, target);
           await tester.ensureVisible(target);
           await tester.pump();
           await tester.tap(target);
@@ -144,6 +159,28 @@ void main() {
         await done(tester);
       });
     }
+  }
+}
+
+/// Scrolls Settings' list of sections until [target] is built: on a short
+/// window the last ones (Support, About) are below its end.
+Future<void> _reveal(WidgetTester tester, Finder target) async {
+  // A `.first` finder throws, rather than finding nothing, before it's built.
+  bool built() {
+    try {
+      return target.evaluate().isNotEmpty;
+    } on StateError {
+      return false;
+    }
+  }
+
+  final list = find.ancestor(
+    of: find.text('Connections'),
+    matching: find.byType(Scrollable),
+  );
+  for (var i = 0; i < 30 && !built() && list.evaluate().isNotEmpty; i++) {
+    await tester.drag(list.first, const Offset(0, -200));
+    await tester.pump();
   }
 }
 
