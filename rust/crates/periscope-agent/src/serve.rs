@@ -1267,6 +1267,14 @@ fn privacy_say(state: &input::Privacy) -> String {
     input::privacy_message(state)
 }
 
+/// Who Privacy Mode's page names: the viewer by their name alone ("Jay",
+/// not "Jay (Chrome on Android)"), as Draw's pill; the page says "Someone"
+/// for none (stage::page::shown_name), and so does the viewer's confirm
+/// (About::privacy_name).
+fn privacy_name(status: &Mutex<settings::Status>) -> String {
+    crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0
+}
+
 fn privacy_refused(why: &str) -> String {
     privacy_say(&input::Privacy::Refused { why: why.to_owned(), words: crate::privacy::words(why).to_owned() })
 }
@@ -1311,6 +1319,7 @@ fn privacy_end(
 fn privacy_turn(
     private: &mut Option<Private>,
     releasing: &mut Option<std::sync::mpsc::Receiver<()>>,
+    away: &mut Option<String>,
     mut viewer: Option<&mut Viewer>,
     tx_in: Option<&tokio::sync::mpsc::UnboundedSender<InputEvent>>,
     status: &Mutex<settings::Status>,
@@ -1350,8 +1359,7 @@ fn privacy_turn(
         } else if releasing.is_some() || tx_in.is_none() {
             v.privacy_say = Some(privacy_refused("input"));
         } else {
-            // By their name alone ("Jay", not "Jay (Chrome on Android)"), as Draw's pill.
-            let who = crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0;
+            let who = privacy_name(status);
             logln!("{who} turns on privacy mode");
             let p = crate::privacy::begin(&who);
             if let Some(tx) = tx_in {
@@ -1385,9 +1393,12 @@ fn privacy_turn(
             }
             Held::TakenBack => {
                 let p = private.take().unwrap();
+                let key = p.key.clone();
                 privacy_end(p, "computer", releasing, None, approvals);
-                if let Some(v) = here {
-                    v.privacy_say = Some(privacy_say(&K::EndedThere));
+                match here {
+                    Some(v) => v.privacy_say = Some(privacy_say(&K::EndedThere)),
+                    // Its viewer away: told as it comes back.
+                    None => *away = Some(key),
                 }
             }
             // The input thread ended (the capture started again): held on
@@ -1432,7 +1443,20 @@ fn privacy_turn(
         };
         if let Some(how) = how {
             let p = private.take().unwrap();
+            if how == "dropped" {
+                *away = Some(p.key.clone());
+            }
             privacy_end(p, how, releasing, None, approvals);
+        }
+    }
+    // It ended while its viewer was away: said once as that viewer comes
+    // back ("K e"), forgotten once anyone else is here.
+    if let Some(v) = viewer.as_deref_mut()
+        && let Some(key) = away.take()
+        && private.is_none()
+    {
+        if v.key() == key {
+            v.privacy_say = Some(privacy_say(&K::EndedAway));
         }
     }
     // The page over the screen, or Windows showing something it can't cover.
@@ -2040,6 +2064,8 @@ fn stream(
     // One ending, locking first on a thread of its own: the keyboard and
     // mouse are let go once it's done.
     let mut releasing: Option<std::sync::mpsc::Receiver<()>> = None;
+    // The viewer whose Privacy Mode ended while it was away (see privacy_turn).
+    let mut privacy_away: Option<String> = None;
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         if drawn_by.is_some() && drawn_by != viewer.as_ref().map(Viewer::key) {
@@ -2095,7 +2121,7 @@ fn stream(
                 a.tell("Keyboard and Mouse Work Again".into(), format!("{who} isn't connected any more, so this computer's keyboard and mouse work again."));
             }
         }
-        privacy_turn(&mut private, &mut releasing, viewer.as_mut(), input.as_ref(), &status, approvals.as_ref());
+        privacy_turn(&mut private, &mut releasing, &mut privacy_away, viewer.as_mut(), input.as_ref(), &status, approvals.as_ref());
         // Its page over every monitor there is (see crate::stage).
         if private.is_some()
             && let Some(cap) = slot.as_ref()
@@ -2850,6 +2876,7 @@ fn stream(
                 let why = crate::privacy::why_not(v.rights);
                 mine.privacy = why.is_none();
                 mine.privacy_why = why.map(str::to_owned);
+                mine.privacy_name = Some(crate::stage::page::shown_name(&privacy_name(&status)).to_owned());
             }
             if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;

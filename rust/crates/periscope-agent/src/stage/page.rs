@@ -28,7 +28,13 @@ const ROOM: f32 = 48.0;
 
 /// The words on it, as the agent's other words: US English, sentence case.
 pub fn title(name: &str) -> String {
-    format!("{} is working on this computer", if name.trim().is_empty() { "Someone" } else { name.trim() })
+    format!("{} is working on this computer", shown_name(name))
+}
+
+/// The name as the page shows it, "Someone" for none (the viewer's confirm
+/// is told it, About::privacy_name).
+pub fn shown_name(name: &str) -> &str {
+    if name.trim().is_empty() { "Someone" } else { name.trim() }
 }
 
 /// What happens while it's on and once they're done: it locks when they
@@ -219,6 +225,8 @@ mod tests {
     fn its_words() {
         assert_eq!(title("Jodie Rivera"), "Jodie Rivera is working on this computer");
         assert_eq!(title(" "), "Someone is working on this computer");
+        assert_eq!(shown_name(" Jay "), "Jay");
+        assert_eq!(shown_name(""), "Someone", "the viewer's confirm says the same (About::privacy_name)");
         assert!(!BODY.contains('\u{2014}'));
     }
 }

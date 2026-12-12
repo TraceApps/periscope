@@ -370,7 +370,8 @@ pub enum BridgeEvent {
     /// "off", "taken" (someone there took them back), or "refused" and why.
     AgentInputBlock { state: String, why: Option<String> },
     /// Privacy Mode at an agent's computer: "on", "off", "taken" (ended at
-    /// the computer with Ctrl+Alt+Del, locked), "showing" (Windows shows
+    /// the computer with Ctrl+Alt+Del, locked), "away" (it ended while this
+    /// viewer was away, locked; said once as it comes back), "showing" (Windows shows
     /// something the page can't cover), "covered" (covered again), or
     /// "refused" with a word for why and the agent's English for it.
     AgentPrivacy { state: String, why: Option<String>, words: Option<String> },
@@ -453,6 +454,9 @@ pub enum BridgeEvent {
         /// it can, or it isn't offered at all (a help session, watching
         /// only, an agent from before it).
         privacy_why: Option<String>,
+        /// The name the computer's Privacy Mode page shows for this viewer
+        /// (for the confirm); None from an older agent.
+        privacy_name: Option<String>,
     },
 }
 
