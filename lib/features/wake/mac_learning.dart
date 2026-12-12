@@ -4,6 +4,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_scope.dart';
+import '../discovery/network_scan.dart';
 import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
 import '../terminal/ssh_client_service.dart';
@@ -29,7 +30,8 @@ Future<Host?> learnMacQuietly(
   Host host, {
   MacFinder finder = const MacFinder(),
 }) async {
-  if (host.canWake) return null;
+  // Tests: no lookups or SSH sign-ins on the real network.
+  if (NetworkScanner.isOffline || host.canWake) return null;
   final key = '${host.id}@${host.address}';
   if (!_tried.add(key)) return null;
   debugPrint('MAC ${host.label}: looking for it (${host.address})');

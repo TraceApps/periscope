@@ -16,7 +16,10 @@ void main() {
         scope: scope,
         device: device,
       );
-      // Long-press opens the host's actions; Edit is one of them.
+      // Long-press opens the host's actions; Edit is one of them. Its card
+      // can be below a short screen's end.
+      await tester.ensureVisible(find.text('Office Desktop').first);
+      await tester.pumpAndSettle();
       await tester.longPress(find.text('Office Desktop').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit').last);
@@ -49,7 +52,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Use the App Default'), findsNothing);
 
-      // RDP's desktop effects: four switches as Quality has them, and one
+      // RDP's desktop effects: four switches set by Quality, and one
       // moved is this host's own.
       await tester.tap(find.text('Customize for This Host'));
       await tester.pumpAndSettle();
@@ -57,10 +60,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(_form(), const Offset(0, -8000));
       await tester.pumpAndSettle();
-      expect(find.text('As Quality has it'), findsNWidgets(4));
+      expect(find.text('Set by Quality'), findsNWidgets(4));
       await tester.tap(find.text('Wallpaper'));
       await tester.pumpAndSettle();
-      expect(find.text('As Quality has it'), findsNWidgets(3));
+      expect(find.text('Set by Quality'), findsNWidgets(3));
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('shots/editor_${device.name}_effects.png'),

@@ -90,10 +90,14 @@ class NetworkScanner {
   /// Tests: never knock on the real network (screenshots of Find Hosts
   /// scanned the developer's LAN, and some remote desktop servers keep a
   /// session open for every knock). Sweeping the local network, mDNS and
-  /// name lookups do nothing while it's on; a sweep of given addresses still
-  /// runs.
+  /// name lookups do nothing while it's on, nor do the quiet background
+  /// checks for what a host runs and its MAC address (learnOsQuietly,
+  /// learnMacQuietly); a sweep of given addresses still runs.
   @visibleForTesting
   static bool offline = false;
+
+  /// Whether [offline] is on, for the other background checks that honor it.
+  static bool get isOffline => offline;
 
   /// Tests: what sweeping the local network finds while [offline] is on.
   @visibleForTesting

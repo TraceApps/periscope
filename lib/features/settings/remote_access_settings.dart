@@ -38,6 +38,11 @@ class RemoteAccess {
     return candidates.where((p) => File(p).existsSync()).firstOrNull;
   }
 
+  /// Asks systemd (`systemctl --user ...`) for its answer. Tests answer
+  /// instead: the visual harness has no agent installed.
+  @visibleForTesting
+  static Future<String> Function(List<String> args) systemctl = _systemctl;
+
   static Future<String> _systemctl(List<String> args) async {
     try {
       final r = await Process.run('systemctl', <String>['--user', ...args]);
@@ -48,10 +53,10 @@ class RemoteAccess {
   }
 
   static Future<bool> enabled() async =>
-      await _systemctl(<String>['is-enabled', 'periscope-agent']) == 'enabled';
+      await systemctl(<String>['is-enabled', 'periscope-agent']) == 'enabled';
 
   static Future<bool> running() async =>
-      await _systemctl(<String>['is-active', 'periscope-agent']) == 'active';
+      await systemctl(<String>['is-active', 'periscope-agent']) == 'active';
 
   /// Switches it on (or updates it): an error message when that failed.
   static Future<String?> enable() async {

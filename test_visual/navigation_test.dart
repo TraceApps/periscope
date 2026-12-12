@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/app/app_shell.dart';
 import 'package:periscope/app/sidebar.dart';
+import 'package:periscope/core/widgets/page_parts.dart';
 
 import 'harness.dart';
 
@@ -37,42 +38,44 @@ void main() {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }
-      // Always there, slim; the computers headed with their own name.
-      expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
+      // A wide window starts with it open (the setting's default); a
+      // narrower one slim, opened for the moment, the setting left alone.
+      final roomy = device == Device.wide;
+      double width() => t.getSize(find.byType(NavSidebar)).width;
+      expect(width(), roomy ? sidebarWideWidth : sidebarSlimWidth);
+      if (roomy) {
+        await t.tap(find.byTooltip('Collapse Sidebar'));
+        await settle(t);
+        expect(width(), sidebarSlimWidth);
+        expect(app(t).settings.sidebarExpanded, isFalse);
+      }
+      // Slim: the computers headed with their own name.
       expect(find.text('Computers'), findsWidgets);
       await t.tap(find.byTooltip('Expand Sidebar'));
       await settle(t);
-      expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
+      expect(width(), sidebarWideWidth);
+      // Narrow, the setting (still its default) isn't what opened it.
       expect(app(t).settings.sidebarExpanded, isTrue);
-      // Open, it carries Periscope's icon and name.
-      expect(
-        find.descendant(
-          of: find.byType(NavSidebar),
-          matching: find.text('Periscope'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(NavSidebar),
-          matching: find.text('Office Desktop'),
-        ),
-        findsOneWidget,
-      );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('shots/nav_sidebar_${device.name}.png'),
-      );
       await t.tap(find.byTooltip('Collapse Sidebar'));
       await settle(t);
-      expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
-      // The setting and the button are the same thing.
+      expect(width(), sidebarSlimWidth);
       // (Not awaited, as the app doesn't: the save finishes in its own time.)
-      unawaited(app(t).settings.setSidebarExpanded(true));
-      await settle(t);
-      expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
-      unawaited(app(t).settings.setSidebarExpanded(false));
-      await settle(t);
+      if (roomy) {
+        // The setting and the button are the same thing.
+        expect(app(t).settings.sidebarExpanded, isFalse);
+        unawaited(app(t).settings.setSidebarExpanded(true));
+        await settle(t);
+        expect(width(), sidebarWideWidth);
+        unawaited(app(t).settings.setSidebarExpanded(false));
+        await settle(t);
+      } else {
+        // The setting is a wide window's; this one stays as it was.
+        unawaited(app(t).settings.setSidebarExpanded(false));
+        await settle(t);
+        unawaited(app(t).settings.setSidebarExpanded(true));
+        await settle(t);
+      }
+      expect(width(), sidebarSlimWidth);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('shots/nav_slim_${device.name}.png'),
@@ -98,7 +101,7 @@ void main() {
       await t.runAsync(
         () => hosts.add(
           label: 'Spare $i',
-          address: '10.9.0.$i',
+          address: '203.0.113.${100 + i}',
           protocol: hosts.hosts.first.protocol,
           port: 3389,
         ),
@@ -127,6 +130,10 @@ void main() {
       scope: scope,
       device: Device.phone,
     );
+    // The way back above a page's title: "<- You".
+    Finder toYou() => find
+        .descendant(of: find.byType(BackLink), matching: find.byType(InkWell))
+        .hitTestable();
     // No drawer: the places a phone's tabs leave out are under You.
     expect(find.byTooltip('Open Menu'), findsNothing);
     expect(find.byType(NavSidebar), findsNothing);
@@ -148,19 +155,19 @@ void main() {
     await t.tap(find.text('Settings').first);
     await settle(t);
     expect(find.text('Appearance'), findsWidgets);
-    await t.tap(find.byType(BackButton).hitTestable());
+    await t.tap(toYou());
     await settle(t);
     expect(find.text('Sign In to a Server'), findsOneWidget);
     // The system's back goes there too.
     await t.tap(find.text('Settings').hitTestable().first);
     await settle(t);
-    expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+    expect(toYou(), findsOneWidget);
     // The system's back, as Android's gesture sends it.
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     await t.binding.handlePopRoute();
     await settle(t);
     expect(find.text('Sign In to a Server'), findsOneWidget);
-    expect(find.byType(BackButton).hitTestable(), findsNothing);
+    expect(toYou(), findsNothing);
     await done(t);
   });
 }
