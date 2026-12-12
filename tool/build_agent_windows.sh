@@ -3,6 +3,9 @@
 # container tool/windows-builder.Dockerfile builds, with FFmpeg's Media
 # Foundation, AMD and NVIDIA encoders inside it.
 #   tool/build_agent_windows.sh [check]   -> build/periscope-agent-windows-x64.exe
+# PERISCOPE_WIN_TARGET names the Docker volume its build files are kept in
+# (periscope-win-target unless set): one per worktree keeps two from
+# sharing stale build files.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:-build}"
@@ -13,7 +16,7 @@ if [ -z "${IN_CONTAINER:-}" ]; then
     -v "$PWD":/src -w /src \
     -v periscope-win-cargo:/root/.cargo \
     -v periscope-win-rustup:/root/.rustup \
-    -v periscope-win-target:/target \
+    -v "${PERISCOPE_WIN_TARGET:-periscope-win-target}":/target \
     periscope-windows-builder tool/build_agent_windows.sh "$MODE"
 fi
 
