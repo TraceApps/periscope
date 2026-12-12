@@ -748,7 +748,12 @@ fn supervise() {
                 Err(_) => {}
             }
         }
-        std::thread::sleep(Duration::from_secs(2));
+        // Waiting on the worker itself, so one that ends (Privacy Mode's
+        // page went with it) is put back and locked at once.
+        match &worker {
+            Some(w) if !w.exited() => w.wait(Duration::from_secs(2)),
+            _ => std::thread::sleep(Duration::from_secs(2)),
+        }
     }
     drop(worker);
     // Stopped with Privacy Mode on: the sound back and locked before going.
@@ -880,6 +885,12 @@ impl Worker {
     fn exited(&self) -> bool {
         // SAFETY: a process handle this owns.
         unsafe { WaitForSingleObject(self.process, 0) != WAIT_TIMEOUT }
+    }
+
+    /// Until it ends, or [most].
+    fn wait(&self, most: Duration) {
+        // SAFETY: as above.
+        unsafe { WaitForSingleObject(self.process, most.as_millis() as u32) };
     }
 }
 
