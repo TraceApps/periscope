@@ -73,3 +73,15 @@ test('alerts about backups and the disk are worded', () => {
   assert.equal(line('alert_sent', { event: 'disk_low' }), "An alert went out: the server's disk is nearly full");
   assert.equal(line('alert_sent', { event: 'disk_ok' }), "An alert went out: the server's disk has room again");
 });
+
+test('Privacy Mode in Activity: on, and each way it ends, as the app words them', () => {
+  assert.equal(line('privacy_started', { viewer: 'Jo', how: 'viewer' }), 'Jo turned on Privacy Mode at WIN-DESKTOP');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'viewer' }), 'Jo turned off Privacy Mode at WIN-DESKTOP');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'computer' }), 'Privacy Mode ended at WIN-DESKTOP with Ctrl+Alt+Del there, and it locked');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'left' }), 'Privacy Mode ended as Jo left WIN-DESKTOP, which locked first');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'dropped' }), "Privacy Mode ended as Jo's connection to WIN-DESKTOP dropped and didn't come back; it locked first");
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'ended' }), 'Privacy Mode ended as the agent on WIN-DESKTOP stopped; it locked first');
+  assert.equal(line('privacy_mode_on', {}), 'Jay let owners and admins use Privacy Mode');
+  assert.equal(line('privacy_mode_off', {}), 'Jay turned off Privacy Mode');
+  assert.equal(describe({ kind: 'privacy_started', actor: null, device: 'PC', detail: { viewer: 'Jo' } }).icon, 'detective');
+});

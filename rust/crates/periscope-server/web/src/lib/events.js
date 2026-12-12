@@ -249,6 +249,21 @@ export function describe(e) {
           : d.how === 'ended' ? t('evInputUnblockedEnded', { pc })
           : t('evInputUnblocked', { viewer: s('viewer'), pc }),
       };
+    case 'privacy_started':
+      return { icon: 'detective', text: t('evPrivacyStarted', { viewer: s('viewer'), pc }) };
+    case 'privacy_ended':
+      return {
+        icon: 'detective',
+        text: d.how === 'computer' ? t('evPrivacyEndedThere', { pc })
+          : d.how === 'left' ? t('evPrivacyEndedLeft', { viewer: s('viewer'), pc })
+          : d.how === 'dropped' ? t('evPrivacyEndedDropped', { viewer: s('viewer'), pc })
+          : d.how === 'ended' ? t('evPrivacyEndedStopped', { pc })
+          : t('evPrivacyEnded', { viewer: s('viewer'), pc }),
+      };
+    case 'privacy_mode_on':
+      return { icon: 'detective', text: t('evPrivacyModeOn', { who }) };
+    case 'privacy_mode_off':
+      return { icon: 'detective', text: t('evPrivacyModeOff', { who }) };
     case 'block_input_on':
       return { icon: 'hand-palm', text: t('evBlockInputOn', { who }) };
     case 'block_input_off':

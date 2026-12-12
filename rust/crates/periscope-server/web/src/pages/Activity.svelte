@@ -20,7 +20,7 @@
     {
       key: 'connections',
       label: t('activityConnections'),
-      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'computer_locked'],
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'help_link_made', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'privacy_started', 'privacy_ended', 'computer_locked'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'device_signed_out', 'devices_signed_out', 'password_changed', 'password_set', 'password_reset',
       'email_changed', 'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
@@ -32,7 +32,7 @@
     {
       key: 'people',
       label: t('activityPeople'),
-      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'privacy_mode_on', 'privacy_mode_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 

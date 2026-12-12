@@ -40,6 +40,7 @@
   let policy = $state('standard');
   let pictures = $state(true);
   let blockInput = $state(true);
+  let privacyMode = $state(true);
   let terminal = $state(false);
 
   // The page is a few short tabs rather than one long stack; the choice is
@@ -119,6 +120,7 @@
         policy = s.password_policy;
         pictures = s.computer_pictures !== false;
         blockInput = s.block_input !== false;
+        privacyMode = s.privacy_mode !== false;
         terminal = s.web_terminal === true;
       })
       .catch((e) => (loadError = e.message));
@@ -163,6 +165,18 @@
     } catch (err) {
       error = err.message;
       blockInput = info.block_input !== false;
+    }
+  }
+
+  async function savePrivacyMode() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { privacy_mode: privacyMode });
+      info.privacy_mode = privacyMode;
+      toast(t('manageSaved'));
+    } catch (err) {
+      error = err.message;
+      privacyMode = info.privacy_mode !== false;
     }
   }
 
@@ -301,7 +315,7 @@
     {:else if tab === 'features'}
     <section class="card panel" aria-labelledby="features">
       <h2 id="features">{t('serverSectionFeatures')}</h2>
-      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse. -->
+      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse, Privacy Mode. -->
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
@@ -313,6 +327,10 @@
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={blockInput} onchange={saveBlockInput}>
         <span><b>{t('adminBlockInput')}</b><span class="muted">{t('adminBlockInputBody')}</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={privacyMode} onchange={savePrivacyMode}>
+        <span><b>{t('adminPrivacyMode')}</b><span class="muted">{t('adminPrivacyModeBody')}</span></span>
       </label>
     </section>
     {:else if tab === 'backups'}
