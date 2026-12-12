@@ -87,6 +87,27 @@ class FakeProbe extends ReachabilityProbe {
   @override
   Future<Reachability> probe(Host host, {Host? via}) async =>
       states[host.label] ?? Reachability.unreachable;
+
+  // Every way in answers from [states]: the real ones ping and knock.
+  @override
+  Future<Reachability> port(Host host) => probe(host);
+
+  @override
+  Future<Reachability> recheck(
+    Host host,
+    ProbeMemory memory, {
+    Host? via,
+  }) => probe(host);
+
+  @override
+  Future<Map<String, Reachability>> probeAll(
+    Iterable<Host> hosts, {
+    int concurrency = 8,
+    ProbeMemory? memory,
+    bool recheck = false,
+  }) async => <String, Reachability>{
+    for (final h in hosts) h.id: await probe(h),
+  };
 }
 
 /// A realistic host list: the mix a home lab actually has.
