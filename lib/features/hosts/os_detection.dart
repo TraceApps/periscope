@@ -6,6 +6,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/app_scope.dart';
+import '../discovery/network_scan.dart';
 import '../wake/mac_learning.dart';
 import 'model/host.dart';
 import 'model/host_os.dart';
@@ -114,6 +115,8 @@ Future<void> saveHostOs(AppScope scope, Host host, HostOs os) async {
 /// key), otherwise from the SSH banner on port 22. Quietly does nothing when
 /// neither works.
 Future<void> learnOsQuietly(AppScope scope, Host host) async {
+  // Tests: no sign-in or banner knock on the real network.
+  if (NetworkScanner.isOffline) return;
   final known = host.os;
   // A generic "Linux" from uname alone is looked at again: newer detection
   // can tell a router or NAS inside it.

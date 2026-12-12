@@ -20,6 +20,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/settings/remote_access_settings.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -32,6 +33,12 @@ import 'package:periscope/features/wake/wake_service.dart';
 Future<void> loadFonts() async {
   // Never the real network: every visual test calls this first.
   NetworkScanner.offline = true;
+  // And whatever still tries is refused, and named (see [socketAttempts]).
+  IOOverrides.global = _NoNetwork();
+  // Nor this computer's own services: Settings > This Computer asks
+  // systemd every 3 s, which never answers on the test's clock.
+  RemoteAccess.systemctl = (args) async =>
+      args.contains('is-enabled') ? 'disabled' : 'inactive';
   // What Find Hosts shows instead: one saved, one not.
   NetworkScanner.offlineFinds = () => <FoundHost>[
     FoundHost('192.0.2.10')
@@ -77,6 +84,37 @@ Future<void> loadFonts() async {
       Future<ByteData>.value(ByteData.sublistView(icons.readAsBytesSync())),
     );
   await loader.load();
+}
+
+/// Every connection a visual test tried to open: none should be (the
+/// harness fakes the checks), and [shot] fails a test that tried.
+final List<String> socketAttempts = <String>[];
+
+/// Refuses every outgoing connection, as an unplugged cable would.
+final class _NoNetwork extends IOOverrides {
+  Future<Never> _refuse(Object? host, int port) {
+    socketAttempts.add('$host:$port');
+    return Future<Never>.error(
+      SocketException('Visual tests never connect ($host:$port)'),
+    );
+  }
+
+  @override
+  Future<Socket> socketConnect(
+    dynamic host,
+    int port, {
+    dynamic sourceAddress,
+    int sourcePort = 0,
+    Duration? timeout,
+  }) => _refuse(host, port);
+
+  @override
+  Future<ConnectionTask<Socket>> socketStartConnect(
+    dynamic host,
+    int port, {
+    dynamic sourceAddress,
+    int sourcePort = 0,
+  }) => _refuse(host, port);
 }
 
 class FakeProbe extends ReachabilityProbe {
@@ -267,6 +305,10 @@ Future<void> shot(
 }) async {
   device.apply(tester);
   addTearDown(tester.view.reset);
+  socketAttempts.clear();
+  addTearDown(
+    () => expect(socketAttempts, isEmpty, reason: 'a real connection'),
+  );
   await tester.pumpWidget(
     scope(
       MaterialApp(
