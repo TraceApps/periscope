@@ -26,6 +26,17 @@ const List<String> sharedWords = <String>[
   'sessionTypeClipboard',
   'sessionBlockInput',
   'sessionUnblockInput',
+  // Privacy Mode.
+  'sessionPrivacyMode',
+  'privacyChip',
+  'privacyConfirmTitle',
+  'privacyConfirmOk',
+  'privacyEndedThere',
+  'privacyShowing',
+  'privacyWhyWindows',
+  'privacyWhyLinux',
+  'privacyWhyOff',
+  'privacyWhyRights',
   'sessionCopyRemoteClipboard',
   'fileClipSendFiles',
   'hostCardBrowseFiles',
@@ -83,6 +94,16 @@ const List<String> sharedPhrases = <String>[
   'agentReplaced',
   // An upload from the Files panel, through.
   'filesSentTo',
+  // Privacy Mode, naming the computer (and the person, in its question).
+  'privacyOn',
+  'privacyOff',
+  'privacyChipTip',
+  'privacyConfirmBody',
+  'privacyWhyService',
+  'privacyWhyOther',
+  'privacyWhyLayer',
+  'privacyWhyInput',
+  'privacyWhyUpdate',
 ];
 
 void main() {
