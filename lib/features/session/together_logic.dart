@@ -59,6 +59,7 @@ class TogetherPeople {
     required this.people,
     this.asks = const <int>[],
     this.shown,
+    this.help = false,
   });
 
   factory TogetherPeople.fromJson(Map<String, Object?> j) => TogetherPeople(
@@ -74,6 +75,7 @@ class TogetherPeople {
         if (a is num) a.toInt(),
     ],
     shown: (j['shown'] as num?)?.toInt(),
+    help: j['help'] == true,
   );
 
   final int you;
@@ -82,6 +84,10 @@ class TogetherPeople {
   final List<TogetherPerson> people;
   final List<int> asks;
   final int? shown;
+
+  /// A help session (Get Help on a computer): whoever's in control may hand
+  /// it over to another helper, and leave.
+  final bool help;
 
   TogetherPerson? byId(int? id) {
     for (final p in people) {
@@ -299,6 +305,7 @@ List<TogetherRow> togetherRows(TogetherPeople? p) {
                   : (p.asks.contains(p.you) ? 'asked' : 'ask'),
           ] else ...<String>[
             if ((iControl || p.manage) && x.control && x.id != p.control) 'give',
+            if (p.help && iControl && x.control) 'hand',
             if ((iControl || p.manage) && (!x.manage || p.manage)) 'remove',
           ],
         ],
@@ -343,6 +350,9 @@ List<TogetherRow> togetherRows(TogetherPeople? p) {
     'declined' => n('togetherDeclined', <String, String>{'by': who}),
     'unanswered' => n('togetherUnanswered'),
     'removed' => n('togetherRemoved', <String, String>{'by': by, 'who': who}),
+    'handed' => g.id == you
+        ? n('togetherHandedYou', <String, String>{'by': by})
+        : n('togetherHanded', <String, String>{'by': by, 'who': who}),
     'local' => n(
       g.what == 'keyboard' ? 'togetherLocalKeyboard' : 'togetherLocalMouse',
       <String, String>{'who': who},
@@ -424,7 +434,8 @@ double togetherPointerAlpha(int at, int now) {
 
 /// The In Use question, from the agent's Busy flags (1 the same browser or
 /// app, 2 wait for room, 4 may join, 8 may take over: its owner or an
-/// admin): its words ('join', 'full', 'tab', 'takeover' or 'wait') and
+/// admin; 16 a phone or browser being helped, which takes one helper):
+/// its words ('join', 'full', 'tab', 'takeover', 'wait' or 'one') and
 /// buttons ('cancel', 'take', 'join', or 'anyway' for an agent from before
 /// Together, whose taking over ends the other session).
 ({String body, List<String> buttons}) togetherInUse(int flags) {
@@ -432,6 +443,10 @@ double togetherPointerAlpha(int at, int now) {
   final locked = flags & 2 == 2;
   final joinable = flags & 4 == 4;
   final manage = flags & 8 == 8;
+  // A phone or browser being helped: one helper at a time.
+  if (flags & 16 == 16 && !same && !locked) {
+    return (body: 'one', buttons: const <String>['cancel', 'anyway']);
+  }
   if (locked) return (body: joinable ? 'full' : 'wait', buttons: const <String>['cancel']);
   if (!joinable) {
     return (body: same ? 'tab' : 'takeover', buttons: const <String>['cancel', 'anyway']);

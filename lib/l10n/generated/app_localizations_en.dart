@@ -12356,4 +12356,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String togetherNamesMany(String a, String b, int n) {
     return '$a, $b and $n more';
   }
+
+  @override
+  String get togetherHandOver => 'Hand Over';
+
+  @override
+  String togetherHandOverTitle(String name) {
+    return 'Hand Over to $name?';
+  }
+
+  @override
+  String togetherHandOverBody(String name, String host) {
+    return '$name gets control and keeps helping. You leave $host, and the person you\'re helping stays connected.';
+  }
+
+  @override
+  String togetherHandedYou(String by) {
+    return '$by handed over to you. You have control.';
+  }
+
+  @override
+  String togetherHanded(String by, String who) {
+    return '$by handed over to $who';
+  }
+
+  @override
+  String get togetherInviteHelper => 'Invite a Helper';
+
+  @override
+  String get togetherInviteHelperCopied =>
+      'Link copied. It works once, for 15 minutes, and the person you\'re helping is asked to allow it.';
+
+  @override
+  String get togetherInviteHelperNone =>
+      'Only a helper in this session can invite another.';
+
+  @override
+  String sessionHandedOver(String host) {
+    return 'You handed $host over. Your session ended.';
+  }
+
+  @override
+  String sessionInUseOne(String who, String host) {
+    return '$who is helping on $host. A phone or browser being helped has one helper at a time, so connecting here ends their session.';
+  }
+
+  @override
+  String evHelperInvited(String who, String pc) {
+    return '$who invited a helper to $pc';
+  }
+
+  @override
+  String evHelperInviteUsed(String viewer, String pc) {
+    return '$viewer joined $pc from a helper invite';
+  }
+
+  @override
+  String evHandedOver(String by, String pc, String viewer) {
+    return '$by handed $pc over to $viewer';
+  }
 }

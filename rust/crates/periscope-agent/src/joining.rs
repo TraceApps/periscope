@@ -365,6 +365,8 @@ pub struct Joining {
     /// Coming in with control (Take Over by its owner or an admin): the
     /// stream gives it control as it's let in.
     pub with_control: bool,
+    /// Removed, and back as its person said: watching, whatever it said.
+    rejoined: bool,
 }
 
 pub enum Step {
@@ -402,6 +404,7 @@ impl Joining {
             join: false,
             back: false,
             with_control: false,
+            rejoined: false,
         }
     }
 
@@ -456,7 +459,7 @@ impl Joining {
                 self.say(&Hello::Busy { same, locked: false, who: b.who, joinable: true, manage });
                 return None;
             }
-            self.with_control = self.take && manage && self.viewer.rights & rights::CONTROL != 0;
+            self.with_control = self.take && manage && !self.rejoined && self.viewer.rights & rights::CONTROL != 0;
             logln!("viewer comes in beside {}{}", b.who, if self.with_control { ", with control" } else { ", watching" });
         }
         self.held = false;
@@ -670,6 +673,9 @@ impl Joining {
                 // by connecting again by itself. Its person's Connect Here
                 // (or Join) says to come in.
                 if self.take || self.join {
+                    // Removed, and back as its person said (Reconnect):
+                    // watching, never with control by itself.
+                    self.rejoined |= was_replaced(&key) && self.someone_else().is_some();
                     clear_replaced(&key);
                 } else if was_replaced(&key) && self.someone_else().is_some() {
                     // Removed by whoever's in control, its owner or an admin
@@ -1195,10 +1201,13 @@ mod tab_tests {
         assert!(was_replaced(&key));
         // Its person's Connect Here (take=1): the mark goes, and it's in.
         let peer = periscope_stream::peer::Peer::new("127.0.0.1", None).unwrap();
-        let mut b = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL, join: false }), "s".into());
+        let mut b = Joining::new(peer, "fp-replaced".into(), "agent".into(), Some(Vouched { by: "Jay".into(), ask: false, rights: rights::ALL | rights::MANAGE, join: false }), "s".into());
         b.busy = busy("fp-new", "x", "Alex", false);
         assert!(matches!(open(&mut b, "input?i=tab-a&take=1"), Some(Step::In)));
         assert!(!was_replaced(&key));
+        // Back watching, even for its owner or an admin: removed by one of
+        // them, it doesn't take control back by reconnecting.
+        assert!(!b.with_control);
     }
 }
 

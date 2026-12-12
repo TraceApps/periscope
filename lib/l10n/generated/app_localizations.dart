@@ -19358,6 +19358,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{a}, {b} and {n} more'**
   String togetherNamesMany(String a, String b, int n);
+
+  /// No description provided for @togetherHandOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand Over'**
+  String get togetherHandOver;
+
+  /// No description provided for @togetherHandOverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand Over to {name}?'**
+  String togetherHandOverTitle(String name);
+
+  /// No description provided for @togetherHandOverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets control and keeps helping. You leave {host}, and the person you\'re helping stays connected.'**
+  String togetherHandOverBody(String name, String host);
+
+  /// No description provided for @togetherHandedYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} handed over to you. You have control.'**
+  String togetherHandedYou(String by);
+
+  /// No description provided for @togetherHanded.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} handed over to {who}'**
+  String togetherHanded(String by, String who);
+
+  /// No description provided for @togetherInviteHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a Helper'**
+  String get togetherInviteHelper;
+
+  /// No description provided for @togetherInviteHelperCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied. It works once, for 15 minutes, and the person you\'re helping is asked to allow it.'**
+  String get togetherInviteHelperCopied;
+
+  /// No description provided for @togetherInviteHelperNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a helper in this session can invite another.'**
+  String get togetherInviteHelperNone;
+
+  /// No description provided for @sessionHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'You handed {host} over. Your session ended.'**
+  String sessionHandedOver(String host);
+
+  /// No description provided for @sessionInUseOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is helping on {host}. A phone or browser being helped has one helper at a time, so connecting here ends their session.'**
+  String sessionInUseOne(String who, String host);
+
+  /// No description provided for @evHelperInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} invited a helper to {pc}'**
+  String evHelperInvited(String who, String pc);
+
+  /// No description provided for @evHelperInviteUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} joined {pc} from a helper invite'**
+  String evHelperInviteUsed(String viewer, String pc);
+
+  /// No description provided for @evHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} handed {pc} over to {viewer}'**
+  String evHandedOver(String by, String pc, String viewer);
 }
 
 class _AppLocalizationsDelegate

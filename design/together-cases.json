@@ -1,5 +1,5 @@
 {
- "_doc": "Together (several people on one computer), one set of cases for every side: the app (lib/features/session/together_logic.dart, test/together_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <together-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/together.test.mjs). rooms: the people list as the agent sends it (\"W\", wire::People: you, control, manage, people [id, name, device, color, control (may control), guest, manage (owner or admin), active (the green dot)], asks). faces: [room, want] the faces in the bar (in control first, three at most, and how many more). bar: [room, want] this viewer in control, watching or alone, and who's in control. why: [room, want] why input doesn't reach the computer while watching. rows: [room, want] the people sheet: in control first, then you, then the rest; each row's label (you, control, watching) and what this viewer may do there (ask, asked, take, release, give, remove), the agent's own rules (together.rs Room::may). asking: [room, want] the ask the one in control answers now. parse: [line, want] the agent's W, U and G lines. notice: [G, you, in control before, want] what's said, as an ARB key and its words. group: [pending notices with ms, want] notices close together said once. names: [names, want]. alpha: [ms still, want] a named pointer fading after 5 s still. inUse: [Busy flags, want] the In Use question's words and buttons.",
+ "_doc": "Together (several people on one computer), one set of cases for every side: the app (lib/features/session/together_logic.dart, test/together_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <together-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/together.test.mjs). rooms: the people list as the agent sends it (\"W\", wire::People: you, control, manage, people [id, name, device, color, control (may control), guest, manage (owner or admin), active (the green dot)], asks, help (a help session)). faces: [room, want] the faces in the bar (in control first, three at most, and how many more). bar: [room, want] this viewer in control, watching or alone, and who's in control. why: [room, want] why input doesn't reach the computer while watching. rows: [room, want] the people sheet: in control first, then you, then the rest; each row's label (you, control, watching) and what this viewer may do there (ask, asked, take, release, give, hand (a help session: hand over and leave), remove), the agent's own rules (together.rs Room::may). asking: [room, want] the ask the one in control answers now. parse: [line, want] the agent's W, U and G lines. notice: [G, you, in control before, want] what's said, as an ARB key and its words. group: [pending notices with ms, want] notices close together said once. names: [names, want]. alpha: [ms still, want] a named pointer fading after 5 s still. inUse: [Busy flags, want] the In Use question's words and buttons.",
  "rooms": {
   "alone": {
    "you": 1,
@@ -336,6 +336,76 @@
    "asks": [],
    "shown": null
   },
+  "helpControls": {
+   "you": 1,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null,
+   "help": true
+  },
+  "helpWatches": {
+   "you": 2,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null,
+   "help": true
+  },
   "many": {
    "you": 2,
    "control": 1,
@@ -670,6 +740,64 @@
    }
   ],
   [
+   "helpControls",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": true,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "helpWatches",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 2
+   }
+  ],
+  [
    "many",
    {
     "faces": [
@@ -777,6 +905,22 @@
    }
   ],
   [
+   "helpControls",
+   {
+    "state": "control",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "helpWatches",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 2
+   }
+  ],
+  [
    "many",
    {
     "state": "watching",
@@ -844,6 +988,19 @@
   [
    "sharerControlsOwnerOn",
    null
+  ],
+  [
+   "helpControls",
+   null
+  ],
+  [
+   "helpWatches",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
   ],
   [
    "many",
@@ -1062,6 +1219,51 @@
    ]
   ],
   [
+   "helpControls",
+   [
+    {
+     "id": 1,
+     "label": "you",
+     "actions": [
+      "release"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "hand",
+      "remove"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": [
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "helpWatches",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "ask"
+     ]
+    }
+   ]
+  ],
+  [
    "many",
    [
     {
@@ -1135,6 +1337,14 @@
    null
   ],
   [
+   "helpControls",
+   null
+  ],
+  [
+   "helpWatches",
+   null
+  ],
+  [
    "many",
    null
   ]
@@ -1157,7 +1367,8 @@
       }
      ],
      "asks": [],
-     "shown": null
+     "shown": null,
+     "help": false
     }
    }
   ],
@@ -1478,6 +1689,39 @@
     "key": "togetherLocalKeyboard",
     "args": {
      "who": "Pat"
+    }
+   }
+  ],
+  [
+   {
+    "e": "handed",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherHandedYou",
+    "args": {
+     "by": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "handed",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   3,
+   1,
+   {
+    "key": "togetherHanded",
+    "args": {
+     "by": "Sam",
+     "who": "Jodie"
     }
    }
   ],
@@ -1844,6 +2088,35 @@
      "cancel",
      "take",
      "join"
+    ]
+   }
+  ],
+  [
+   16,
+   {
+    "body": "one",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   17,
+   {
+    "body": "tab",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   18,
+   {
+    "body": "wait",
+    "buttons": [
+     "cancel"
     ]
    }
   ]
