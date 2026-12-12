@@ -3824,6 +3824,7 @@ function privacyNoticeKey(state, why, wasOn) {
     case 'on': return wasOn ? null : 'privacyOn';
     case 'off': return wasOn ? 'privacyOff' : null;
     case 'taken': return 'privacyEndedThere';
+    case 'away': return 'privacyEndedAway';
     case 'showing': return 'privacyShowing';
     case 'refused': return privacyWhyKey(why);
     default: return null;
@@ -3837,9 +3838,34 @@ function privacyParse(line) {
   if (p[1] === '1') return { state: 'on', why: null };
   if (p[1] === '0') return { state: 'off', why: null };
   if (p[1] === 't') return { state: 'taken', why: null };
+  if (p[1] === 'e') return { state: 'away', why: null };
   if (p[1] === 's') return { state: p[2] === '1' ? 'showing' : 'covered', why: null };
   if (p[1] === 'x') return { state: 'refused', why: p[2] || 'other' };
   return null;
+}
+// What's known of it, { on, was }: on there as the agent last said, and on
+// before a reconnect the agent hasn't said anything since. The agent's
+// answer k ({ state, why }) gives what's known now and the notice's key
+// (null for none); the first after a reconnect is heard as if it were
+// still on, so one that carries on isn't said again.
+function privacyHeard(s, k) {
+  const on = ['on', 'showing', 'covered'].includes(k.state) ? true
+    : ['off', 'taken', 'away', 'refused'].includes(k.state) ? false : s.on;
+  return { now: { on, was: false }, notice: privacyNoticeKey(k.state, k.why, s.on || s.was) };
+}
+// The connection dropped and a new one is made: shown off until the agent
+// says, remembering it was on.
+function privacyReconnect(s) {
+  return { on: false, was: s.on || s.was };
+}
+// The person turned it on or off: what's said next is about that.
+function privacyAsked(s) {
+  return { on: s.on, was: false };
+}
+// The name the first-time confirm says: the one the computer's page shows
+// for this viewer (About.privacy_name), "Someone" for none, as the page.
+function privacyConfirmName(pageName) {
+  return (pageName ?? '').trim() || 'Someone';
 }
 // </privacy-logic>
 
@@ -3849,6 +3875,7 @@ const PRIVACY_WORDS = {
   privacyOn: () => `Privacy Mode is on. ${COMPUTER}'s screens are hidden, and its keyboard, mouse and sound are held.`,
   privacyOff: () => `Privacy Mode is off. ${COMPUTER}'s screens show what you do again.`,
   privacyEndedThere: () => 'They ended Privacy Mode at the computer.',
+  privacyEndedAway: () => `Privacy Mode ended while you were away, and ${COMPUTER} locked.`,
   privacyShowing: () => 'Their screen shows while Windows asks.',
   privacyWhyWindows: () => 'Privacy Mode needs Windows 10 (version 2004) or later.',
   privacyWhyService: () => `Privacy Mode needs Periscope Agent installed for everyone (as a service) on ${COMPUTER}.`,
@@ -3861,16 +3888,17 @@ const PRIVACY_WORDS = {
   privacyWhyUpdate: () => `Update the agent on ${COMPUTER} for Privacy Mode.`,
 };
 const privacyWords = key => (key ? PRIVACY_WORDS[key]() : '');
-// On at the computer, as the agent last said.
-let privacyOn = false;
+// On at the computer, as the agent last said, and through a reconnect
+// (privacyHeard).
+let privacyNow = { on: false, was: false };
 // Asked once per browser before the first time: what the person at the
 // computer sees, and that it ends locked.
 const PRIVACY_ASKED = 'periscope.privacyAsked';
 function privacyRow() {
-  const m = privacyMenu({ agent: true, phone: about.id === 'android', viewOnly: viewOnly || limits.has('control'), on: privacyOn, about });
+  const m = privacyMenu({ agent: true, phone: about.id === 'android', viewOnly: viewOnly || limits.has('control'), on: privacyNow.on, about });
   if (!m.show) return [];
   return [{ label: 'Privacy Mode', icon: 'detective', checked: m.checked, disabled: !m.enabled, hint: m.why ? privacyWords(privacyWhyKey(m.why)) : '',
-    act: () => setPrivacy(!privacyOn) }];
+    act: () => setPrivacy(!privacyNow.on) }];
 }
 async function setPrivacy(on) {
   if (on) {
@@ -3881,6 +3909,7 @@ async function setPrivacy(on) {
       try { localStorage.setItem(PRIVACY_ASKED, '1'); } catch {}
     }
   }
+  privacyNow = privacyAsked(privacyNow);
   send(`K ${on ? 1 : 0}`);
 }
 // The first time: Turn On Privacy Mode?, in the Disconnect question's card.
@@ -3888,7 +3917,7 @@ function askPrivacy() {
   const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
   const stay = document.getElementById('leaveStay'), go = card.querySelector('.primary');
   document.getElementById('leaveAskTitle').textContent = 'Turn On Privacy Mode?';
-  document.getElementById('leaveAskBody').textContent = `${COMPUTER}'s screens will say "${draw.state.name || 'You'} is working on this computer" while you see the desktop as usual, and its keyboard, mouse and sound are held. If you leave with it on, ${COMPUTER} locks first. Ctrl+Alt+Del at the computer ends it at once, and locks.`;
+  document.getElementById('leaveAskBody').textContent = `${COMPUTER}'s screens will say "${privacyConfirmName(about.privacy_name)} is working on this computer" while you see the desktop as usual, and its keyboard, mouse and sound are held. If you leave with it on, ${COMPUTER} locks first. Ctrl+Alt+Del at the computer ends it at once, and locks.`;
   stay.textContent = 'Cancel';
   go.textContent = 'Turn On';
   return new Promise(done => {
@@ -3904,12 +3933,11 @@ function askPrivacy() {
 function privacySaid(line) {
   const k = privacyParse(line);
   if (!k) return;
-  const was = privacyOn;
-  if (k.state === 'on') privacyOn = true;
-  else if (k.state === 'off' || k.state === 'taken') privacyOn = false;
-  const say = privacyWords(privacyNoticeKey(k.state, k.why, was));
+  const heard = privacyHeard(privacyNow, k);
+  privacyNow = heard.now;
+  const say = privacyWords(heard.notice);
   if (say) notice(say);
-  showPrivate(privacyOn);
+  showPrivate(privacyNow.on);
   if (!bar.hidden) refreshBar();
 }
 // The Private chip in the bar while it's on; a click turns it off.
@@ -7434,8 +7462,9 @@ async function reconnect({ quiet = false, asked = false } = {}) {
   // The computer let go of its keyboard and mouse as this connection dropped.
   inputBlocked = false;
   // Privacy Mode waits for this viewer to come back a while, and says "K 1"
-  // to the new connection if it's still on; until then, not shown as on.
-  privacyOn = false;
+  // to the new connection if it's still on, "K e" if it ended meanwhile;
+  // until then, not shown as on.
+  privacyNow = privacyReconnect(privacyNow);
   showPrivate(false);
   const round = ++retryRound;
   const gone = () => leaving || round !== retryRound;
