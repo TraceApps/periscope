@@ -65,6 +65,7 @@ def dart_file():
 
 
 VIEWER_NAMES = [
+    "detective",
     "scribble",
     "scribble-fill",
     "crosshair-simple",
