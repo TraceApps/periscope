@@ -1350,7 +1350,8 @@ fn privacy_turn(
         } else if releasing.is_some() || tx_in.is_none() {
             v.privacy_say = Some(privacy_refused("input"));
         } else {
-            let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "Someone".to_owned());
+            // By their name alone ("Jay", not "Jay (Chrome on Android)"), as Draw's pill.
+            let who = crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0;
             logln!("{who} turns on privacy mode");
             let p = crate::privacy::begin(&who);
             if let Some(tx) = tx_in {
@@ -2095,6 +2096,12 @@ fn stream(
             }
         }
         privacy_turn(&mut private, &mut releasing, viewer.as_mut(), input.as_ref(), &status, approvals.as_ref());
+        // Its page over every monitor there is (see crate::stage).
+        if private.is_some()
+            && let Some(cap) = slot.as_ref()
+        {
+            crate::stage::set_monitors(stage_rects(cap));
+        }
         LISTENING.store(
             viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
             std::sync::atomic::Ordering::Relaxed,
@@ -3282,6 +3289,12 @@ fn stream(
 }
 
 
+/// The monitors the layer covers: the capture's, and a virtual display.
+fn stage_rects(cap: &capture::Capture) -> Vec<crate::stage::Rect> {
+    let virt = cap.virtual_monitor();
+    cap.monitors.iter().chain(virt.as_ref()).map(|m| crate::stage::Rect { x: m.x, y: m.y, width: m.width, height: m.height }).collect()
+}
+
 /// A viewer's drawing ("D", see crate::stage::draw) onto the layer: its
 /// points from fractions of what it's shown ([view]) to the desktop, its
 /// widths from the shown picture's height. Whether it was taken.
@@ -3296,8 +3309,7 @@ fn draw_in(cap: &capture::Capture, view: View, from: &str, name: &str, json: &st
         View::All => capture::bounds(&cap.monitors).map(|(l, t, r, b)| (l, t, r - l, b - t)),
     };
     let Some((x, y, w, h)) = shown else { return false };
-    let rect = |m: &capture::Monitor| crate::stage::Rect { x: m.x, y: m.y, width: m.width, height: m.height };
-    crate::stage::set_monitors(cap.monitors.iter().chain(virt.as_ref()).map(rect).collect());
+    crate::stage::set_monitors(stage_rects(cap));
     let place = move |fx: f64, fy: f64| ((f64::from(x) + fx * f64::from(w)) as f32, (f64::from(y) + fy * f64::from(h)) as f32);
     crate::stage::drawing().board.lock().unwrap().apply(&msg, from, name, crate::stage::now_ms(), &place, h as f32 / 10_000.0);
     crate::stage::poke();

@@ -231,12 +231,14 @@ fn lock_first(who: &str, how: &str) {
     #[cfg(windows)]
     {
         if !crate::lock_leave::dry_run() {
+            // Windows 11's lock screen is on the person's own desktop:
+            // the session says when it's locked.
             let until = std::time::Instant::now() + std::time::Duration::from_secs(4);
-            while std::time::Instant::now() < until && crate::win::desktop::input_name() == "Default" {
+            while std::time::Instant::now() < until && crate::win::desktop::console_locked() == Some(false) {
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
-            // The lock screen's first frame.
-            std::thread::sleep(std::time::Duration::from_millis(400));
+            // The lock screen's first frames.
+            std::thread::sleep(std::time::Duration::from_millis(600));
         }
     }
 }
