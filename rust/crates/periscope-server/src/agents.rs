@@ -1043,6 +1043,21 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
             activity::record(&db, Actor::Nobody, kind, Some((id, &name)), serde_json::json!({ "viewer": by, "how": how }), &ClientIp::default());
         }
+        // Privacy Mode turned on by the one watching, or ended ("how":
+        // "viewer" turned it off, "computer" Ctrl+Alt+Del there, "left" the
+        // viewer went, "dropped" its connection didn't come back, "ended"
+        // the agent stopped; each but "viewer" locked the computer first).
+        Some("privacy") => {
+            let by = message["by"].as_str().unwrap_or("A viewer");
+            let how = match message["how"].as_str() {
+                Some(how @ ("viewer" | "computer" | "left" | "dropped" | "ended")) => how,
+                _ => "viewer",
+            };
+            let kind = if message["on"].as_bool() == Some(true) { "privacy_started" } else { "privacy_ended" };
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            activity::record(&db, Actor::Nobody, kind, Some((id, &name)), serde_json::json!({ "viewer": by, "how": how }), &ClientIp::default());
+        }
         // Lock on Disconnect locked the computer as its viewer left ("how":
         // "left", "dropped" past the wait to come back, "ended" by End
         // Session), or couldn't ("error").

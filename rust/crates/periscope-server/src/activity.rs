@@ -205,6 +205,10 @@ pub const KINDS: &[&str] = &[
     "block_input_on",
     "input_blocked",
     "input_unblocked",
+    "privacy_mode_off",
+    "privacy_mode_on",
+    "privacy_started",
+    "privacy_ended",
 ];
 
 pub fn record(

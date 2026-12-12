@@ -45,6 +45,16 @@ pub fn block_input(db: &rusqlite::Connection) -> bool {
         .is_none_or(|v| v != "off")
 }
 
+/// Whether a computer's owner and admins may turn on Privacy Mode (the
+/// agent's privacy.rs): on until an admin turns it off.
+pub fn privacy_mode(db: &rusqlite::Connection) -> bool {
+    db.query_row("SELECT value FROM settings WHERE key = 'privacy_mode'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .is_none_or(|v| v != "off")
+}
+
 pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
@@ -76,6 +86,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
         "web_terminal": crate::gateway::enabled(&app),
         "web_terminal_locked": crate::gateway::env_choice().is_some(),
         "block_input": block_input(&app.db.lock().unwrap()),
+        "privacy_mode": privacy_mode(&app.db.lock().unwrap()),
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -150,6 +161,7 @@ pub struct Change {
     computer_pictures: Option<bool>,
     web_terminal: Option<bool>,
     block_input: Option<bool>,
+    privacy_mode: Option<bool>,
 }
 
 pub async fn set(
@@ -209,6 +221,15 @@ pub async fn set(
             params![if on { "on" } else { "off" }],
         )?;
         activity::record(&db, Actor::User(&user), if on { "block_input_on" } else { "block_input_off" }, None, json!({}), &ip);
+    }
+    if let Some(on) = c.privacy_mode
+        && on != privacy_mode(&db)
+    {
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES ('privacy_mode', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![if on { "on" } else { "off" }],
+        )?;
+        activity::record(&db, Actor::User(&user), if on { "privacy_mode_on" } else { "privacy_mode_off" }, None, json!({}), &ip);
     }
     if let Some(on) = c.computer_pictures {
         let before = crate::pictures::enabled(&db);
