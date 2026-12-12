@@ -270,7 +270,13 @@ A device whose connection drops (moving from Wi-Fi to mobile data, say) is
 let straight back in for a couple of minutes, without being asked or
 signing in again, but only the same device, the same way it came in, with
 what it was let do before. Disconnecting, an admin's End Session, another
-device taking over, a new password or unpairing the device ends that.
+device taking over, being removed, a new password or unpairing the device
+ends that.
+
+With someone already on (see [Together](browser.md#together)), a newcomer
+still comes in the same way: paired, the password, a code, or allowed at the
+computer as any first connection is. Joining only means they watch beside
+whoever's there; it never lets someone in who couldn't connect anyway.
 
 ## The tray icon and settings
 
@@ -289,7 +295,8 @@ point at it:
 
 **Connection Notices** (on by default) also says when someone connects and
 when they leave, as notifications; a viewer whose connection drops and comes
-straight back isn't announced twice. Turn it off on the settings page, or on
+straight back isn't announced twice. With several people on, each is said
+once as they come and go. Turn it off on the settings page, or on
 the computer's page in the app or the web console (not while someone is
 being helped on the computer); a change from there is in the server's
 Activity.
@@ -445,14 +452,24 @@ In a session:
   session: it reconnects by itself, keeping the last picture on screen,
   grayed, under a card saying "Connection lost. Reconnecting" with
   **Cancel**, as in the browsers, and comes back on the monitor you were on.
-  Only this same session is let straight back in. Connecting to a computer
-  someone else is using asks first ("Desk Is In Use", with **Connect
-  Anyway**). If another device (or another tab) takes the computer over, this
-  one says so and stays off, with **Connect Here** to take it back when you
-  choose. Someone who may do less there (a share link's guest, a watch-only
-  share) can't take over: they're connected once the other person leaves.
-  Apps and viewers older than 1.0.0-dev16 aren't asked and take over as they
-  always did.
+  Only this same session is let straight back in.
+- **Together:** connecting to a computer someone else is on asks first
+  ("Desk Is In Use") with **Join**, to watch beside them, and for the
+  computer's owner and admins **Take Over**, which gives them control at
+  once; nobody is disconnected. Up to 6 people can be on one computer, one
+  in control and the rest watching, with their faces in the bar, the people
+  sheet (Ask for Control, Give Control, Take Control, Stop Controlling,
+  Remove, Invite), the ask card and everyone's named pointers on the
+  picture: the same as the browser's, described in
+  [In a Browser](browser.md#together). A watcher's mouse and keyboard are
+  dropped at the computer, whatever their app sends. An agent older than
+  1.0.0-dev20 takes one person at a time: there In Use offers **Connect
+  Anyway**, which ends the other session, and a device (or tab) taken over
+  says so and stays off, with **Connect Here** to take it back. Someone who
+  may do less there (a share link's guest, a watch-only share) can't take
+  over from it: they're connected once the other person leaves. Apps and
+  viewers older than 1.0.0-dev16 aren't asked and take over as they always
+  did; on a newer agent, a viewer too old to be asked comes in watching.
 
 ### Lock on Disconnect
 
@@ -611,6 +628,43 @@ compositor; without one, strokes show solid), on KDE Plasma and other
 Wayland desktops with an overlay layer, and on GNOME through Xwayland. With
 the agent installed as the system service on Linux and nobody signed in
 there's no desktop to draw on, and viewers aren't offered Draw.
+
+**Several people at once** (see [Together](browser.md#together)): up to 6
+people can be on the computer, one in control and the others watching.
+
+- **Who's on:** the settings page names everyone ("Sam, Jodie and Ann are
+  connected, and see this screen."), the chat card's title names them all
+  ("Sam and Jodie"), and Connection Notices says each one as they come and
+  go. Chat is one conversation with all of them, each message by who wrote
+  it.
+- **Named pointers:** each person's pointer shows here as an arrow in their
+  color with their name beside it, so you can tell who's pointing where;
+  whoever's in control moves the computer's own pointer, with their name
+  beside it. A pointer that stays still for 5 seconds fades. They're on the
+  same see-through layer as Draw's strokes, wherever that can be made (see
+  above). On Windows the layer is left out of the picture and each viewer
+  draws the others' pointers itself; on Linux the picture has them.
+- **You win:** when you use your own mouse or keyboard while someone is in
+  control from afar, their input waits until you've stopped for a moment
+  (1.5 seconds), and everyone on is told ("Alex at the computer moved the
+  mouse", "Alex at the computer is typing"), at most once every 10
+  seconds. On Windows the agent tells your input from its own because the
+  system marks input a program sends; on X11, by the device it came from. On Wayland it can't
+  tell them apart, so nothing waits (see
+  [Troubleshooting](troubleshooting.md#together-several-people-on-one-computer)).
+- **What belongs to whom:** files and the clipboard go only to and from
+  whoever's in control; Privacy Mode, Block Keyboard and Mouse, a virtual
+  display and Lock on Disconnect are theirs to turn on. Privacy Mode stays
+  on until the last person who turned it on leaves or turns it off, and
+  never sends anyone else away. Lock on Disconnect doesn't lock under
+  someone in control who chose not to lock.
+
+**Get Help, with more than one helper:** when the helper in control hands
+over to another helper (**Hand Over**, see
+[Help Someone](server.md#help-someone)), the help window says so
+("Sam is helping you now.") and the session carries on without a break.
+When a helper invites another (**Invite a Helper**), you're asked to allow
+them first, the same way you allowed the first helper.
 
 When someone starts sending files to the computer or downloading them from
 it, a notification says so ("Jay is sending report.pdf to this computer."):

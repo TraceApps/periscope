@@ -86,6 +86,32 @@
   records each start and how it ended.
 - **Lock on Disconnect** locks the computer when the last person
   controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).
+- **Several people on one computer** (see [Together](browser.md#together)):
+  joining someone gets nobody in who couldn't connect anyway. A newcomer
+  comes in the way any connection does (paired, the password, a code, the
+  server's word, or allowed at the computer), and Join only means they watch
+  beside whoever's there. Up to 6 people at once. One person is in control;
+  everyone else's mouse, keyboard, files and clipboard are dropped at the
+  computer itself, whatever their app or page sends. Anyone who may control
+  the computer can ask for control; it's given by whoever has it, or taken
+  without asking only by the computer's owner or an admin (or by anyone
+  when nobody's in control). Whoever's in control, the owner and admins can
+  remove someone, never an owner or admin unless they're one themselves; a
+  removed viewer isn't let back by itself, only when its person reconnects,
+  and then watching. A share link's guest and a watch-only share only ever
+  watch. The person at the computer always wins: their own mouse or
+  keyboard pauses the input from afar (Windows and X11; Wayland can't tell
+  the two apart). Joining, control changing hands and removals are in
+  Activity.
+- **Invite a Helper** (a help session on a Windows or Linux computer) asks
+  the person being helped before the new helper sees anything, the same as
+  for the first helper: an invite never lets anyone in silently. The link
+  works once, for 15 minutes, only for someone signed in to your server,
+  and afterwards only for the one who used it (to reconnect, while the help
+  session lasts). Only a helper in the session or an admin can make one,
+  never a helper who came in through an invite. Making one, using it and
+  **Hand Over** are in Activity. A phone or a browser being helped takes one
+  helper at a time, and has no invites.
 
 ## What the server can and can't see
 

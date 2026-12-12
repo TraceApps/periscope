@@ -221,6 +221,85 @@ session's tab or screen is open, through reconnects; nothing is written down
 anywhere, and it's gone when you close it. What the computer keeps is in
 [At the computer](agent.md#at-the-computer).
 
+## Together
+
+Up to 6 people can be on one computer at once, all seeing the same picture.
+One of them is **in control** (their mouse, keyboard, files and clipboard
+reach the computer) and the others are **watching**. It works the same in
+the app and in the browser, and the web console's In Use offers the same
+choices before it opens the tab.
+
+- **Joining:** connecting to a computer someone is on asks first ("Desk Is
+  In Use": "Alex is connected to Desk. Join to watch with them; you can ask
+  for control once you're in."), with **Cancel** and **Join**. The computer's
+  owner and admins also get **Take Over**, which gives them control at once;
+  nobody is disconnected either way. You get in the way you always would
+  (allowed at the computer, paired, a password); Join only says you'll watch
+  beside whoever's there. With 6 people on, it says Desk "has as many people
+  on it as it can take" and you're connected once someone leaves.
+- **The faces:** with two or more on, the bar shows their faces (the first
+  letter of each name in their color, whoever's in control first, three at
+  most and how many more), with a green dot on whoever is using the mouse or
+  keyboard right now. While you watch, a **Watching** chip says why your
+  input goes nowhere ("You're watching. Alex is in control.").
+- **People:** the faces open the people sheet (a sheet from the bottom on a
+  phone, a panel under the faces on a wider window): each person with **In
+  control**, **Watching** or **You**. On your own row: **Ask for Control**
+  (it says **Asked** while it waits), **Take Control** when nobody is in
+  control (or always, for the computer's owner and admins), or **Stop
+  Controlling** while you have it. On someone else's row, for whoever's in
+  control and the computer's owner and admins: **Give Control** and
+  **Remove** (asked first: "Remove Sam?"). Nobody can remove an owner or
+  admin unless they're one.
+- **The ask card:** an ask for control goes to whoever's in control, as a
+  card ("Sam asks for control. You'll keep watching.") with **Not Now** and
+  **Give Control**. Unanswered after 30 seconds, it goes, and the one who
+  asked is told. With nobody in control, Ask for Control gives it at once.
+- **Notices** are quiet and grouped: people joining or leaving within two
+  seconds are one line ("Sam and Jodie joined"), and control changing hands
+  says who ("Alex gave control to Sam", "Sam took control. You're
+  watching.").
+- **Named pointers:** everyone's pointer, watchers' too, shows on the
+  picture as an arrow in their color with their name; whoever's in control
+  has only their name, beside the computer's own pointer. A pointer that
+  stays still for 5 seconds fades.
+- **Invite**, at the foot of the people sheet and in **More** (so it's there
+  before anyone else is on), copies a share link to watch this computer:
+  it works once, for an hour, and its guest isn't asked about at the
+  computer (unless the computer asks every time). It's for the
+  computer's owner and admins, who may make share links; for anyone else
+  it's grayed with why. A help session has **Invite a Helper** in its place
+  (see [Help Someone](server.md#help-someone)).
+- **What goes to everyone:** the picture, the sound, Draw and Chat (one
+  conversation for all, each message by who wrote it; a share link's guest
+  has no chat). **What stays with whoever's in control:** the mouse and
+  keyboard, files, the computer's clipboard, which monitor is shown,
+  virtual displays, Block Keyboard and Mouse and Privacy Mode. While you
+  watch, those rows in More are shown grayed with why.
+- **Leaving:** whoever's in control leaving lets control go: nobody's in
+  control until someone asks or takes it. A connection that drops keeps
+  control for 15 seconds, so a moment's network trouble doesn't hand it on.
+  Someone removed sees "You were removed from Desk." with **Reconnect**,
+  which joins again watching; they aren't let back by themselves.
+- **A slow link** only slows you: a watcher whose network can't keep up
+  skips pictures and starts again from the next whole one it has room for,
+  and the others carry on at full speed (on the test rig, a watcher held to
+  300 kbit/s got about 1 frame a second while the others held 30). The
+  picture's quality follows whoever's in control; with nobody in control it
+  follows the slowest watcher, never below 1 Mbit/s. It's H.265 only when
+  everyone on can take it.
+- **The person at the computer always wins:** when they use their own mouse
+  or keyboard while someone's in control from afar, the remote input pauses
+  for a moment and everyone is told ("Alex at the computer moved the
+  mouse"). On Windows and X11; on Wayland the computer can't tell their mouse
+  from Periscope's (see
+  [Troubleshooting](troubleshooting.md#together-several-people-on-one-computer)).
+
+A computer whose agent is older than this takes one person at a time, as
+before: In Use offers **Connect Anyway**, which ends the other session. A
+phone or browser being helped also has one helper at a time (see
+[Help Someone](server.md#help-someone)).
+
 ## Virtual display
 
 On KDE Plasma 6, and on Windows computers with the Virtual Display Driver
@@ -391,11 +470,14 @@ in 4 s"), with **Cancel** and **Reconnect Now**, for up to a minute and a
 half. The app and the web console's remote desktop and terminal say it the
 same way, counting their three tries.
 Each tab is its own session to the computer, so only the same tab is let
-straight back in after a drop. Opening a computer that's already open in
-another tab of this browser asks first ("Desk Is Open in Another Tab", with
-**Use This Tab**), and one someone else is using asks too ("Desk Is In Use":
-"Alex is connected to Desk. Connecting here ends their session.", **Connect
-Anyway**). If another device or tab takes the computer over, this tab says
-so and stays off, with **Connect Here** to take it back when you choose. A share link's guest, or someone the computer is shared with to watch
-only, can't take over from someone who may do more there: they're told it's
-in use, and connected once that person leaves.
+straight back in after a drop. Opening a computer that someone else is
+using, or that's open in another tab of this browser, offers **Join** (see
+[Together](#together)). On a computer whose agent is older than 1.0.0-dev20,
+another tab asks "Desk Is Open in Another Tab" with **Use This Tab**,
+someone else's session says "Alex is connected to Desk. Connecting here
+ends their session." with **Connect Anyway**, and if another device or tab
+takes the computer
+over, this tab says so and stays off, with **Connect Here** to take it back
+when you choose. There, a share link's guest, or someone the computer is
+shared with to watch only, can't take over from someone who may do more
+there: they're told it's in use, and connected once that person leaves.
