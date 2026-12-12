@@ -727,6 +727,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               value: s['block_input'] != false,
               onChanged: (v) => unawaited(_put({'block_input': v})),
             ),
+            SettingsSwitch(
+              icon: PsIcons.detective,
+              title: l.adminPrivacyMode,
+              subtitle: l.adminPrivacyModeBody,
+              value: s['privacy_mode'] != false,
+              onChanged: (v) => unawaited(_put({'privacy_mode': v})),
+            ),
           ],
         ),
       ],
