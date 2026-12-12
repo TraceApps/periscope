@@ -93,4 +93,6 @@ test('Together: joining, control and removing read as the app words them', () =>
   assert.equal(line('control_taken', { viewer: 'Ann' }), 'Ann took control of WIN-DESKTOP');
   assert.equal(line('control_released', { viewer: 'Sam' }), 'Sam stopped controlling WIN-DESKTOP');
   assert.equal(line('viewer_removed', { viewer: 'Guest', by: 'Sam' }), 'Sam removed Guest from WIN-DESKTOP');
+  assert.equal(line('handed_over', { viewer: 'Jodie', by: 'Sam' }), 'Sam handed WIN-DESKTOP over to Jodie');
+  assert.equal(line('helper_invite_used', { viewer: 'Jodie' }), 'Jodie joined WIN-DESKTOP from a helper invite');
 });

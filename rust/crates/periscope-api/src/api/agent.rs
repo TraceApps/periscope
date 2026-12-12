@@ -280,7 +280,8 @@ pub fn agent_join(texture_id: i64) -> Result<(), String> {
 }
 
 /// Control among the people on the computer (Together): "ask", "take",
-/// "release", or "give", "no" (Not Now) or "remove" with [person].
+/// "release", or "give", "no" (Not Now), "remove" or "hand" (Hand Over, a
+/// help session) with [person].
 #[flutter_rust_bridge::frb(sync)]
 pub fn agent_together(texture_id: i64, action: String, person: Option<u32>) -> Result<(), String> {
     use periscope_stream::wire::Together;
@@ -291,6 +292,7 @@ pub fn agent_together(texture_id: i64, action: String, person: Option<u32>) -> R
         ("give", Some(p)) => Together::Give(p),
         ("no", Some(p)) => Together::NotNow(p),
         ("remove", Some(p)) => Together::Remove(p),
+        ("hand", Some(p)) => Together::HandOver(p),
         _ => return Err(format!("not a Together action: {action}")),
     };
     control(texture_id, Control::Together(t))

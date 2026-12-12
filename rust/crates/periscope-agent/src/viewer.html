@@ -3464,6 +3464,7 @@ function signIn(dc, code, name, giveUp) {
       const lines = {
         join: [togetherWords('sessionInUseJoin', { who }), ...(q.buttons.includes('take') ? [togetherWords('sessionInUseTakeOverNote')] : [])],
         full: [togetherWords('sessionInUseFull')],
+        one: [togetherWords('sessionInUseOne', { who })],
         wait: [`${who} is connected to ${COMPUTER}, and can do more there than you can, so you can't take over. You're connected once they leave.`],
         tab: [`${COMPUTER} is open in another tab. Using this tab ends the session there.`],
         takeover: [`${who} is connected to ${COMPUTER}. Connecting here ends their session.`],
@@ -5532,6 +5533,7 @@ function wireTogether() {
     take: ['togetherTakeControl', () => 'A take', true],
     release: ['togetherStopControlling', () => 'A release', true],
     give: ['togetherGiveControl', id => `A give ${id}`, true],
+    hand: ['togetherHandOver', id => `A hand ${id}`, true],
   };
   function fillPanel() {
     const rows = togetherRows(people);
@@ -5563,7 +5565,9 @@ function wireTogether() {
         const b = el('button', 'act', togetherWords(key));
         b.type = 'button';
         if (!line) b.disabled = true;
-        else b.addEventListener('click', () => {
+        else b.addEventListener('click', async () => {
+          // Hand Over: they get control, and this helper leaves; asked first.
+          if (a === 'hand' && !(await askHand(nameOf(r.name)))) return;
           raw(line(r.id));
           if (closes) closeMenus();
           else { b.disabled = true; b.textContent = togetherWords('togetherAsked'); }
@@ -5588,31 +5592,52 @@ function wireTogether() {
     }
     panel.append(list);
     // Invite: a share link to watch, through the server, by whoever may
-    // share the computer.
+    // share the computer; in a help session, Invite a Helper (a one-time
+    // link for a colleague, whom the person being helped allows first).
     if (signedIn && CONFIG.device && !GUEST) {
+      const help = people.help === true;
+      const none = togetherWords(help ? 'togetherInviteHelperNone' : 'togetherInviteNone');
       const foot = el('footer');
       const b = el('button');
       b.type = 'button';
       b.innerHTML = svg('user-plus');
-      b.append(togetherWords('togetherInvite'));
+      b.append(togetherWords(help ? 'togetherInviteHelper' : 'togetherInvite'));
       foot.append(b);
       if (!people.manage) {
         b.disabled = true;
-        b.title = togetherWords('togetherInviteNone');
-        foot.append(el('p', '', togetherWords('togetherInviteNone')));
-      } else b.addEventListener('click', invite);
+        b.title = none;
+        foot.append(el('p', '', none));
+      } else b.addEventListener('click', () => invite(help));
       panel.append(foot);
     }
   }
-  async function invite() {
+  async function invite(help) {
     try {
-      const r = await fetch(`/api/devices/${CONFIG.device}/share-links`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ minutes: 60, uses: 1, ask: false }) });
+      const r = help
+        ? await fetch(`/api/devices/${CONFIG.device}/helper-invites`, { method: 'POST', credentials: 'same-origin' })
+        : await fetch(`/api/devices/${CONFIG.device}/share-links`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ minutes: 60, uses: 1, ask: false }) });
       const body = await r.json().catch(() => ({}));
       if (!r.ok || !body.url) { notice(body.error || body.message || "Couldn't make a link."); return; }
       closeMenus();
-      await navigator.clipboard.writeText(body.url).then(() => notice(togetherWords('togetherInviteCopied')), () => notice(body.url));
+      await navigator.clipboard.writeText(body.url).then(() => notice(togetherWords(help ? 'togetherInviteHelperCopied' : 'togetherInviteCopied')), () => notice(body.url));
     } catch { notice("Couldn't reach the server."); }
+  }
+  function askHand(name) {
+    const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
+    const stay = document.getElementById('leaveStay'), go = card.querySelector('.primary');
+    document.getElementById('leaveAskTitle').textContent = togetherWords('togetherHandOverTitle', { name });
+    document.getElementById('leaveAskBody').textContent = togetherWords('togetherHandOverBody', { name });
+    stay.textContent = 'Cancel';
+    go.textContent = togetherWords('togetherHandOver');
+    return new Promise(done => {
+      const finish = yes => { box.hidden = true; card.onsubmit = card.onkeydown = null; stay.textContent = 'Stay'; done(yes); };
+      stay.onclick = () => finish(false);
+      card.onsubmit = e => { e.preventDefault(); finish(true); };
+      card.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+      box.hidden = false;
+      go.focus();
+    });
   }
   function askRemove(name) {
     const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
@@ -7862,6 +7887,13 @@ async function open(ready, bridge = useBridge) {
         reconnecting = false;
         joinEnded(c, togetherWords('sessionRemoved'), 'Disconnected', 'Reconnect');
         againJoins = true;
+        tabs.gone();
+      }
+      // Handed over to another helper (a help session): over, said so.
+      else if (line === 'e handed' && (conn === c || pendingPc === pc)) {
+        retryRound++;
+        reconnecting = false;
+        joinEnded(c, togetherWords('sessionHandedOver'), 'Disconnected', 'Reconnect');
         tabs.gone();
       }
       else if (line === 'e unanswered' && (conn === c || pendingPc === pc)) {

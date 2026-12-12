@@ -294,7 +294,7 @@ pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, 
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::label_with(viewer.as_deref(), &format!("Guest ({})", marker(token)));
-    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(app, token, visit)).await
+    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, false, 0, offer, || use_once(app, token, visit)).await
 }
 
 /// A guest's offer, through a link.
@@ -313,7 +313,7 @@ pub async fn connect(
     };
     let by = crate::connect::viewer_label(&headers, &format!("Guest ({})", marker(&token)));
     // Opened: one use of it (one for the visit, whichever way it came).
-    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(&app, &token, &visit.visit))
+    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, false, 0, offer, || use_once(&app, &token, &visit.visit))
         .await
         .map(crate::connect::sdp_response)
 }

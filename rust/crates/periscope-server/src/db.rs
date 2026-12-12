@@ -326,6 +326,16 @@ const STEPS: &[&str] = &[
      ALTER TABLE sessions ADD COLUMN client TEXT;
      ALTER TABLE sessions ADD COLUMN system TEXT;
      ALTER TABLE sessions ADD COLUMN app INTEGER NOT NULL DEFAULT 0;",
+    // Invite a Helper: one-time links into a help session (helper_invite.rs).
+    "CREATE TABLE helper_invites (
+        token TEXT PRIMARY KEY,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created INTEGER NOT NULL,
+        expires INTEGER NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0,
+        used_by INTEGER REFERENCES users(id) ON DELETE CASCADE
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

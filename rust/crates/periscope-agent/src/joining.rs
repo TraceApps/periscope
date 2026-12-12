@@ -440,7 +440,7 @@ impl Joining {
                 self.held = true;
                 // In, watching, as soon as there's room.
                 self.join = true;
-                self.say(&Hello::Busy { same, locked: true, who: b.who, joinable: true, manage: false });
+                self.say(&Hello::Busy { same, locked: true, who: b.who, joinable: true, manage: false, one: false });
                 return None;
             }
             // Together: nobody is let go for a newcomer. It comes in
@@ -456,7 +456,7 @@ impl Joining {
                     logln!("viewer may come in, but {} is on: asking its person to join", b.who);
                 }
                 self.held = true;
-                self.say(&Hello::Busy { same, locked: false, who: b.who, joinable: true, manage });
+                self.say(&Hello::Busy { same, locked: false, who: b.who, joinable: true, manage, one: false });
                 return None;
             }
             self.with_control = self.take && manage && !self.rejoined && self.viewer.rights & rights::CONTROL != 0;

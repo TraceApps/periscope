@@ -109,5 +109,7 @@ void main() {
     expect(line('control_taken', {'viewer': 'Ann'}), 'Ann took control of WIN-DESKTOP');
     expect(line('control_released', {'viewer': 'Sam'}), 'Sam stopped controlling WIN-DESKTOP');
     expect(line('viewer_removed', {'viewer': 'Guest', 'by': 'Sam'}), 'Sam removed Guest from WIN-DESKTOP');
+    expect(line('handed_over', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam handed WIN-DESKTOP over to Jodie');
+    expect(line('helper_invite_used', {'viewer': 'Jodie'}), 'Jodie joined WIN-DESKTOP from a helper invite');
   });
 }

@@ -969,7 +969,7 @@ fn session(
                             // Someone else is watching: the person is asked
                             // whether to take over ("busy", with who, and
                             // "same" when it's this device).
-                            wire::AgentMessage::Hello(wire::Hello::Busy { same, locked, who, joinable, manage }) => {
+                            wire::AgentMessage::Hello(wire::Hello::Busy { same, locked, who, joinable, manage, one }) => {
                                 // Connecting again by itself: never asks
                                 // mid-session; over, with Connect Here.
                                 if again {
@@ -990,6 +990,11 @@ fn session(
                                 }
                                 if manage {
                                     said.push("manage".to_owned());
+                                }
+                                // A phone or browser being helped: one
+                                // helper at a time.
+                                if one {
+                                    said.push("one".to_owned());
                                 }
                                 on_update(auth("busy", &said));
                             }

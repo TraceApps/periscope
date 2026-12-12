@@ -1955,6 +1955,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// Here, which takes it back only when the person says so.
   bool _replaced = false;
 
+  /// Removed by someone on the computer (Together): Reconnect comes back
+  /// watching, as its person says (the agent never gives it control).
+  bool _removed = false;
+
   /// This device's identity for Periscope's agent, made once and kept with
   /// the app's secrets: pairing lasts as long as it does.
   Future<String> _agentIdentity() async {
@@ -2922,6 +2926,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         // connected again by itself; Reconnect is theirs to choose.
         if (reason == _agentRemoved) {
           setState(() {
+            _removed = true;
             _resuming = false;
             _hasFrame = false;
             _ended = true;
@@ -6155,8 +6160,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                   ? context.l10n.sessionConnectHere
                                   : null,
                               onReconnect: () {
-                                if (_replaced && _ended) _takeNext = true;
+                                if ((_replaced || _removed) && _ended) _takeNext = true;
                                 _replaced = false;
+                                _removed = false;
                                 _reconnect(retrying: _retrying && !_ended);
                               },
                               onClose: () => closeSession(context),

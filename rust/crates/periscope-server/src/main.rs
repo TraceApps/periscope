@@ -44,6 +44,7 @@ mod drive;
 mod email;
 mod gateway;
 mod health;
+mod helper_invite;
 mod guard;
 mod host_probe;
 mod oidc;
@@ -398,6 +399,7 @@ async fn main() -> Result<()> {
         .route("/backups/{name}/restore", post(backup::restore))
         .route("/setup/restore", axum::routing::put(backup::setup_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/devices/{id}/connect", post(connect::connect))
+        .route("/devices/{id}/helper-invites", post(helper_invite::make))
         // The picture over HTTPS, where a browser's WebRTC can't get through.
         .route("/devices/{id}/bridge", get(bridge::device))
         .route("/join-links", post(devices::new_link))

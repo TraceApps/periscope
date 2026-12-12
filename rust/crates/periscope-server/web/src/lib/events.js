@@ -42,6 +42,13 @@ export function describe(e) {
       return { icon: 'eye', text: t('evControlReleased', { viewer: s('viewer'), pc }) };
     case 'viewer_removed':
       return { icon: 'user-minus', text: t('evViewerRemoved', { by: s('by'), viewer: s('viewer'), pc }) };
+    // Get Help on a computer: another helper, and handing over.
+    case 'helper_invited':
+      return { icon: 'user-plus', text: t('evHelperInvited', { who, pc }) };
+    case 'helper_invite_used':
+      return { icon: 'users', text: t('evHelperInviteUsed', { viewer: s('viewer'), pc }) };
+    case 'handed_over':
+      return { icon: 'cursor', text: t('evHandedOver', { by: s('by'), pc, viewer: s('viewer') }) };
     case 'session_end':
       return { icon: 'plugs', text: t('evSessionEnd', { viewer: s('viewer'), pc, time: duration(d.seconds ?? 0) }) };
     case 'alert_sent': {

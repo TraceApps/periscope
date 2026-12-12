@@ -3034,16 +3034,25 @@ fn stream(
         }
         let now = Instant::now();
         // What people asked of each other: control, and removing someone.
+        // A help session: Hand Over is there (lock_leave::HELP).
+        room.help = crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed);
         for (actor, t) in asks {
             let (out, removed) = room.asked(&seats(&viewers), actor, t, now);
             if !out.is_empty() {
                 people_rev += 1;
             }
             said.extend(out);
-            if let Some(who) = removed
+            if let Some((who, how)) = removed
                 && let Some(v) = viewers.iter_mut().find(|v| v.person == who)
             {
-                v.gone = Some("removed");
+                v.gone = Some(how);
+            }
+            // Handed over (a help session): the person being helped is told
+            // who's helping them now, in the window they're helped through.
+            for o in said.iter().filter(|o| o.g.e == "handed") {
+                if room.help {
+                    println!("{} is helping you now.", o.g.who);
+                }
             }
         }
         // Those gone this turn: out, and said to the rest.
@@ -3066,6 +3075,11 @@ fn stream(
                 farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("removed")));
             } else if how == "ended" {
                 farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("ended")));
+            } else if how == "handed" {
+                // Handed over to another helper: over for them, said so.
+                logln!("{} handed over and left", v.short());
+                crate::joining::forget(&key);
+                farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("handed")));
             }
             said.extend(room.left(&seats(&viewers), person, &short, &key, dropped, now));
             people_rev += 1;
@@ -3772,6 +3786,7 @@ fn people_for(viewers: &[Viewer], room: &crate::together::Room, me: &Viewer, sho
             .collect(),
         asks: room.asks_ids(),
         shown,
+        help: crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed),
     }
 }
 

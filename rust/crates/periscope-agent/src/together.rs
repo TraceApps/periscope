@@ -84,6 +84,8 @@ pub struct Room {
     kept: Option<(String, Instant)>,
     /// Said to the server for Activity (crate::server sends them).
     pub for_server: Vec<Goings>,
+    /// A help session (Get Help on a computer): Hand Over is offered.
+    pub help: bool,
 }
 
 fn find(seats: &[Seat], id: u32) -> Option<&Seat> {
@@ -113,6 +115,11 @@ impl Room {
             Together::NotNow(asker) => in_control && self.asks.iter().any(|(a, _)| *a == asker),
             Together::Remove(who) => {
                 who != actor && (in_control || me.manages()) && find(seats, who).is_some_and(|t| !t.manages() || me.manages())
+            }
+            // A help session: whoever's in control, to another helper who
+            // may control (Get Help on a computer).
+            Together::HandOver(to) => {
+                self.help && in_control && to != actor && find(seats, to).is_some_and(Seat::may_control)
             }
         }
     }
@@ -159,8 +166,9 @@ impl Room {
         out
     }
 
-    /// [actor] asks [t] at [now]: what's said, and who's to be removed.
-    pub fn asked(&mut self, seats: &[Seat], actor: u32, t: Together, now: Instant) -> (Vec<Out>, Option<u32>) {
+    /// [actor] asks [t] at [now]: what's said, and who's to go and how
+    /// ("removed", or "handed": handed over, and leaving).
+    pub fn asked(&mut self, seats: &[Seat], actor: u32, t: Together, now: Instant) -> (Vec<Out>, Option<(u32, &'static str)>) {
         let mut out = Vec::new();
         if !self.may(seats, actor, t) {
             logln!("together: {t:?} by person {actor} isn't theirs to ask");
@@ -198,7 +206,11 @@ impl Room {
             }
             Together::Remove(who) => {
                 self.say(&mut out, To::AllBut(who), goings("removed", Some(who), &name(who), Some(&me)));
-                return (out, Some(who));
+                return (out, Some((who, "removed")));
+            }
+            Together::HandOver(to) => {
+                taking(self, &mut out, to, "handed", Some(&me));
+                return (out, Some((actor, "handed")));
             }
         }
         (out, None)
@@ -348,7 +360,7 @@ mod tests {
         // Sam, watching now, removes nobody; the owner removes the guest.
         assert!(r.asked(&seats, 1, Together::Remove(3), now).1.is_none());
         let (out, gone) = r.asked(&seats, 2, Together::Remove(3), now);
-        assert_eq!(gone, Some(3));
+        assert_eq!(gone, Some((3, "removed")));
         assert_eq!(said(&out), [(To::AllBut(3), "removed".into(), "Guest".into())]);
         // Nobody removes themselves, and whoever's in control never the owner.
         assert!(!r.may(&seats, 2, Together::Remove(2)));
@@ -357,6 +369,26 @@ mod tests {
         assert!(!r.may(&seats, 1, Together::Remove(2)));
         // Control is never given to a guest.
         assert!(!r.may(&seats, 1, Together::Give(3)));
+    }
+
+    #[test]
+    fn a_helper_in_control_hands_over_and_leaves_only_in_a_help_session() {
+        let now = Instant::now();
+        let mut r = Room { control: Some(1), ..Room::default() };
+        let seats = vec![seat(1, "Sam", SHARE), seat(2, "Jodie", SHARE), seat(3, "Guest", GUEST)];
+        r.help = true;
+        // Only whoever's in control, and only to one who may control.
+        assert!(!r.may(&seats, 2, Together::HandOver(1)));
+        assert!(!r.may(&seats, 1, Together::HandOver(3)));
+        assert!(!r.may(&seats, 1, Together::HandOver(1)));
+        let (out, gone) = r.asked(&seats, 1, Together::HandOver(2), now);
+        assert_eq!(said(&out), [(To::All, "handed".into(), "Jodie".into())]);
+        assert_eq!(out[0].g.by.as_deref(), Some("Sam"));
+        assert_eq!(gone, Some((1, "handed")));
+        assert_eq!(r.control, Some(2));
+        r.help = false;
+        // Not a help session: there's no handing over (Give Control is).
+        assert!(!r.may(&seats, 2, Together::HandOver(1)));
     }
 
     #[test]

@@ -220,7 +220,9 @@ pub enum Hello {
     /// and this one may come in watching ([JOIN]); [manage]: it's the
     /// computer's owner or an admin, whose Take Over comes in with control
     /// (nobody's let go). Viewers from before read neither, and say "T 1".
-    Busy { same: bool, locked: bool, who: String, joinable: bool, manage: bool },
+    /// [one]: a phone or browser being helped, which takes one helper at a
+    /// time (host.rs): connecting here ends the other's session.
+    Busy { same: bool, locked: bool, who: String, joinable: bool, manage: bool, one: bool },
 }
 
 /// The line a viewer held by [Hello::Busy] sends to take over, as its
@@ -244,6 +246,9 @@ pub enum Together {
     Give(u32),
     NotNow(u32),
     Remove(u32),
+    /// A help session: control to person [id], and the one handing it over
+    /// leaves (Get Help on a computer).
+    HandOver(u32),
 }
 
 pub fn together_message(t: Together) -> String {
@@ -254,6 +259,7 @@ pub fn together_message(t: Together) -> String {
         Together::Give(id) => format!("A give {id}"),
         Together::NotNow(id) => format!("A no {id}"),
         Together::Remove(id) => format!("A remove {id}"),
+        Together::HandOver(id) => format!("A hand {id}"),
     }
 }
 
@@ -268,9 +274,9 @@ pub fn hello_message(h: &Hello) -> String {
         Hello::Enter => "h enter".to_owned(),
         Hello::Wrong => "h wrong".to_owned(),
         Hello::Denied => "h denied".to_owned(),
-        Hello::Busy { same, locked, who, joinable, manage } => format!(
+        Hello::Busy { same, locked, who, joinable, manage, one } => format!(
             "h busy {} {}",
-            u8::from(*same) | (u8::from(*locked) << 1) | (u8::from(*joinable) << 2) | (u8::from(*manage) << 3),
+            u8::from(*same) | (u8::from(*locked) << 1) | (u8::from(*joinable) << 2) | (u8::from(*manage) << 3) | (u8::from(*one) << 4),
             name_from(who)
         ),
     }
@@ -382,6 +388,7 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
             "give" => Together::Give(id()?),
             "no" => Together::NotNow(id()?),
             "remove" => Together::Remove(id()?),
+            "hand" => Together::HandOver(id()?),
             _ => return None,
         }));
     }
@@ -641,6 +648,10 @@ pub struct People {
     /// none for every monitor at once.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shown: Option<u16>,
+    /// A help session (Get Help on a computer): whoever's in control may
+    /// hand it over to another helper ([Together::HandOver]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub help: bool,
 }
 
 /// Something among the people on a computer ("G"), told to each as it
@@ -1094,6 +1105,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
                     who: msg.splitn(4, ' ').nth(3).map(name_from).unwrap_or_default(),
                     joinable: flags & 4 != 0,
                     manage: flags & 8 != 0,
+                    one: flags & 16 != 0,
                 }
             }
             _ => Hello::Denied,
@@ -1347,9 +1359,9 @@ mod tests {
             Hello::Enter,
             Hello::Wrong,
             Hello::Denied,
-            Hello::Busy { same: false, locked: false, who: "Alex (Chrome on Linux)".into(), joinable: false, manage: false },
-            Hello::Busy { same: true, locked: false, who: "Alex".into(), joinable: true, manage: false },
-            Hello::Busy { same: false, locked: true, who: "Alex".into(), joinable: false, manage: true },
+            Hello::Busy { same: false, locked: false, who: "Alex (Chrome on Linux)".into(), joinable: false, manage: false, one: false },
+            Hello::Busy { same: true, locked: false, who: "Alex".into(), joinable: true, manage: false, one: false },
+            Hello::Busy { same: false, locked: true, who: "Alex".into(), joinable: false, manage: true, one: true },
         ] {
             assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
         }
@@ -1517,10 +1529,11 @@ mod together_tests {
         assert_eq!(parse("A give 3"), Some(InputEvent::Together(Together::Give(3))));
         assert_eq!(parse("A no 4"), Some(InputEvent::Together(Together::NotNow(4))));
         assert_eq!(parse("A remove 5"), Some(InputEvent::Together(Together::Remove(5))));
+        assert_eq!(parse("A hand 6"), Some(InputEvent::Together(Together::HandOver(6))));
         assert_eq!(parse("A give"), None);
         assert_eq!(parse("A give x"), None);
         assert_eq!(parse("A dance"), None);
-        for t in [Together::Ask, Together::Take, Together::Release, Together::Give(2), Together::NotNow(9), Together::Remove(1)] {
+        for t in [Together::Ask, Together::Take, Together::Release, Together::Give(2), Together::NotNow(9), Together::Remove(1), Together::HandOver(7)] {
             assert_eq!(parse(&together_message(t)), Some(InputEvent::Together(t)));
         }
         assert_eq!(parse(POINT_GONE), Some(InputEvent::PointGone));
@@ -1529,14 +1542,14 @@ mod together_tests {
 
     #[test]
     fn busy_says_whether_it_may_join_and_old_lines_still_read() {
-        let b = Hello::Busy { same: false, locked: false, who: "Sam Rivera (Chrome on Windows)".into(), joinable: true, manage: true };
+        let b = Hello::Busy { same: false, locked: false, who: "Sam Rivera (Chrome on Windows)".into(), joinable: true, manage: true, one: false };
         let line = hello_message(&b);
         assert_eq!(line, "h busy 12 Sam Rivera (Chrome on Windows)");
         assert_eq!(parse_agent(&line), Some(AgentMessage::Hello(b)));
         // From an agent before Together: neither.
         assert_eq!(
             parse_agent("h busy 2 Jay"),
-            Some(AgentMessage::Hello(Hello::Busy { same: false, locked: true, who: "Jay".into(), joinable: false, manage: false }))
+            Some(AgentMessage::Hello(Hello::Busy { same: false, locked: true, who: "Jay".into(), joinable: false, manage: false, one: false }))
         );
     }
 
@@ -1552,6 +1565,7 @@ mod together_tests {
             ],
             asks: vec![2],
             shown: Some(1),
+            help: true,
         };
         assert_eq!(parse_agent(&people_message(&p)), Some(AgentMessage::People(p)));
         assert_eq!(parse_agent(&person_pointer_message(3, Some((0.25, 1.5)))), Some(AgentMessage::PersonPointer { id: 3, at: Some((0.25, 1.0)) }));

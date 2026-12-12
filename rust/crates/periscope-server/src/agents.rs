@@ -1184,6 +1184,7 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
                 Some("taken") => "control_taken",
                 Some("released") => "control_released",
                 Some("removed") => "viewer_removed",
+                Some("handed") => "handed_over",
                 _ => return,
             };
             let clip = |v: &Value| v.as_str().map(|s| s.chars().filter(|c| !c.is_control()).take(120).collect::<String>());
