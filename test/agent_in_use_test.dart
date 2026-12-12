@@ -34,6 +34,7 @@ void main() {
           onPassword: (_, _) {},
           onCode: (_) {},
           onTake: () => took++,
+          onJoin: () {},
           onBusyCancel: () {},
         ),
       ),
@@ -60,6 +61,71 @@ void main() {
     expect(find.textContaining("can't take over"), findsOneWidget);
   });
 
+  // Together: Join (primary, last), Take Over only for its owner or an
+  // admin (with what it does said), and a full computer only waits.
+  testWidgets('In Use offers Join, and Take Over to who manages it', (t) async {
+    var took = 0, joined = 0;
+    final auth = ValueNotifier<AgentAuthState?>((
+      state: 'busy',
+      methods: <String>['Sam Rivera', 'joinable'],
+      code: '',
+    ));
+    await t.pumpWidget(
+      _app(
+        AgentAuthDialog(
+          host: 'DESK-OFFICE',
+          auth: auth,
+          onPair: () {},
+          onPairCode: (_) {},
+          onOnce: () {},
+          onPassword: (_, _) {},
+          onCode: (_) {},
+          onTake: () => took++,
+          onJoin: () => joined++,
+          onBusyCancel: () {},
+        ),
+      ),
+    );
+    expect(find.text('DESK-OFFICE Is In Use'), findsOneWidget);
+    expect(find.textContaining('Join to watch with them'), findsOneWidget);
+    expect(find.text('Take Over'), findsNothing);
+    expect(find.text('Connect Anyway'), findsNothing);
+    // Cancel first, Join last.
+    final cancelX = t.getTopLeft(find.text('Cancel')).dx;
+    expect(t.getTopLeft(find.text('Join')).dx, greaterThan(cancelX));
+    await t.tap(find.text('Join'));
+    await t.pump();
+    expect(joined, 1);
+    // Sent: not twice.
+    await t.tap(find.text('Join'));
+    expect(joined, 1);
+
+    auth.value = (
+      state: 'busy',
+      methods: <String>['Sam Rivera', 'joinable', 'manage'],
+      code: '',
+    );
+    await t.pump();
+    expect(
+      find.text('Take Over gives you control at once. Nobody is disconnected.'),
+      findsOneWidget,
+    );
+    final takeX = t.getTopLeft(find.text('Take Over')).dx;
+    expect(takeX, greaterThan(t.getTopLeft(find.text('Cancel')).dx));
+    expect(t.getTopLeft(find.text('Join')).dx, greaterThan(takeX));
+
+    auth.value = (
+      state: 'busy',
+      methods: <String>['Sam Rivera', 'joinable', 'locked'],
+      code: '',
+    );
+    await t.pump();
+    expect(find.textContaining('as many people on it as it can take'), findsOneWidget);
+    expect(find.text('Join'), findsNothing);
+    expect(find.text('Take Over'), findsNothing);
+    expect(took, 0);
+  });
+
   // A password sent, then someone else is watching: the question's buttons
   // work (they stayed greyed out, as if the password were still on its way).
   testWidgets('after a password, In Use can still be answered', (t) async {
@@ -81,6 +147,7 @@ void main() {
           onPassword: (_, _) {},
           onCode: (_) {},
           onTake: () => took++,
+          onJoin: () {},
           onBusyCancel: () => canceled++,
         ),
       ),
