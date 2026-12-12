@@ -230,6 +230,7 @@ the agent and server are newer, working daily, and changing fast.
 | Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
 | Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone (this release's notifications, chat replies from them, and control turning itself off afterward: tested, not yet tried on a phone) |
 | Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
+| Privacy Mode: the computer's screens hidden behind a page saying who's working on it while you see the desktop, its keyboard, mouse and sound held, locked when you leave (owners and admins; Ctrl+Alt+Del ends it) | New; Windows 10 (2004) and later with the agent as the service, tried on a Windows 11 virtual machine, not yet on a PC; not on Linux yet |
 | Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not yet tried on a PC |
 | Restart and Reconnect: the session waits through a restart and connects again by itself, for every viewer that was on it (app, browser viewer, web console card and page) | New; tried on Linux and on a Windows 11 virtual machine |
 | Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | New; tried on a Windows 11 virtual machine, not yet on a PC |

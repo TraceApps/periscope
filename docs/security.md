@@ -74,6 +74,16 @@
   an admin can turn it off, and **Ctrl+Alt+Del** at the computer always
   gives them back. It ends when the viewer disconnects, and Activity
   records it.
+- **Privacy Mode** is for the same people as Block Keyboard and Mouse, and
+  an admin can turn it off. The page at the computer is left out of the
+  picture by Windows itself (WDA_EXCLUDEFROMCAPTURE), so only the viewer
+  sees the desktop; the keyboard, mouse and speakers there are held.
+  **Ctrl+Alt+Del** at the computer always ends it and locks. If it ends any
+  other way than the viewer turning it off (they leave, the connection
+  doesn't come back, the agent stops or crashes), the computer is locked
+  before the page goes. What it changed is written down while it's on, so
+  the service, or the agent's next start, puts it back and locks. Activity
+  records each start and how it ended.
 - **Lock on Disconnect** locks the computer when the last person
   controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).
 

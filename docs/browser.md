@@ -95,10 +95,14 @@ inside them while they're open, and **Esc** closes them.
   **Ctrl**, then type **c**, for Ctrl+C), and are let go after it.
 - **Safe Mode:** a chip beside the computer's name while it's in Windows'
   Safe Mode; it opens Power, with **Restart Normally**.
+- **Private:** a chip beside the computer's name while Privacy Mode is on
+  (only its icon on a phone); clicking it turns Privacy Mode off.
 - **More:** View Only or Take Control, Capture Mouse (Release Mouse while
   it's captured), Send Ctrl+Alt+Del, Type Clipboard Text, Block Keyboard and
   Mouse (see [Periscope Agent](agent.md#connecting-from-the-app); for a
-  computer's owner and admins, where it can), **Lock on Disconnect** (for the
+  computer's owner and admins, where it can), **Privacy Mode** (see
+  [Privacy Mode](agent.md#privacy-mode); the same people, where it can, or
+  greyed with why; it asks first the first time in each browser), **Lock on Disconnect** (for the
   computer's owner and admins: the computer locks when this session leaves),
   Copy the Computer's Clipboard, Send Files, Browse Files, Game Mode, Mute,
   Save Screenshot, Record Session, Show Performance, Session Info, Frame

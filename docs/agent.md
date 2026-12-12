@@ -424,6 +424,9 @@ In a session:
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
   **Server > Features**.
+- **Privacy Mode** (the session menu) hides the computer's screens behind
+  a page saying you're working on it, while you see the desktop as usual,
+  and holds its keyboard, mouse and sound; see [Privacy Mode](#privacy-mode).
 - **Lock on Disconnect** (the session menu) locks the computer when you
   leave; see [Lock on Disconnect](#lock-on-disconnect).
 - **Game Mode** (the session menu) puts smooth motion and the least delay
@@ -482,6 +485,55 @@ lock (and each change of the default) is in the server's Activity. For
 trying it on a computer that mustn't lock, start the agent with
 `PERISCOPE_DRY_LOCK=1` (for testing only): it logs and reports what it would
 lock instead.
+
+### Privacy Mode
+
+**Privacy Mode** (the session menu, beside Block Keyboard and Mouse, in the
+app and the browser viewer) is for working on a computer without the person
+there, or anyone walking past, seeing what you do: your own accounts on a
+family member's computer, a password typed for them, something confidential
+at an office desk.
+
+- **At the computer:** every monitor shows a calm page: "(your name) is
+  working on this computer", "The screen is hidden while they work. The
+  computer locks when they leave.", and "To end it now, press Ctrl Alt Del".
+  The page is left out of the picture, so you see the desktop as always.
+  It never moves windows or turns a monitor off, it follows monitors being
+  added or changed, and it stays over the sign-in screen and UAC's prompts.
+  Draw's strokes and its pill show above it.
+- **Held:** the computer's keyboard and mouse, as Block Keyboard and Mouse
+  holds them, and its sound: the speakers are muted while you still hear
+  everything (the sound you get is taken before Windows mutes them). Your
+  own input works as usual.
+- **On your side:** a **Private** chip on the bar while it's on (only its
+  icon on a phone); clicking it turns Privacy Mode off. The first time on
+  each device it asks first, with what happens. The menu shows it checked
+  while it's on.
+- **How it ends:**
+  - **You turn it off** (the chip, or the menu): it ends without locking;
+    you're there and chose to be seen.
+  - **Ctrl+Alt+Del at the computer:** always ends it at once and locks the
+    computer. You're told "They ended Privacy Mode at the computer."
+  - **You leave** (Disconnect, End Session), **your connection doesn't come
+    back** within 30 seconds (it stays on meanwhile, and coming back carries
+    on), **or the agent stops or crashes:** the computer is locked first,
+    and only once the lock screen shows does the page go and the keyboard,
+    mouse and sound come back.
+  - What it changed is written down while it's on, so the service puts it
+    back and locks when its worker ends, and an agent that starts and finds
+    one left over (the power going) does the same.
+- **Who and where:** a computer's owner and admins, never through a share
+  and never on a computer someone is being helped on, on Windows 10
+  (version 2004) and later with the agent installed as the service. An
+  admin can turn it off for everyone in **Server > Features**. Elsewhere the
+  menu shows it greyed with why ("Privacy Mode isn't available on Linux yet:
+  X11 can't leave a window out of the picture.", or "Update the agent on
+  Desk for Privacy Mode." for an older agent). Each start and how it ended
+  is in the server's Activity.
+- **Where the page can't cover:** if the page can't be put on a screen
+  Windows switches to (for more than a moment), you're told "Their screen
+  shows while Windows asks." In tests it covered UAC's prompt and the
+  sign-in screen.
 
 ### Video codec
 
@@ -573,6 +625,13 @@ connects again.
 When the computer will lock as someone leaves (Lock on Disconnect), the
 notice that they connected says so ("It locks when they disconnect."), and
 turning it on or off during their session is said too.
+
+While someone connected has **Privacy Mode** on, every monitor here shows a
+page saying who's working on the computer, and the keyboard, mouse and
+sound are held (see [Privacy Mode](#privacy-mode)). **Ctrl+Alt+Del** always
+ends it, and locks the computer: sign in as usual to carry on. When they
+leave with it on, the computer is locked first. When they turn it off
+themselves, a notification says so ("Privacy Mode Off").
 
 If the person connected blocks the keyboard and mouse here, a notification
 says so ("Keyboard and Mouse Blocked") and the tray icon's tip says it too.

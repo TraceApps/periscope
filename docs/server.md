@@ -262,7 +262,7 @@ The other tabs, in order, and what each holds:
 | **General** | **Server Name** |
 | **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
 | **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
-| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures) and [**Block Keyboard and Mouse**](#sessions) |
+| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions) and [**Privacy Mode**](#sessions) |
 | **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
 | **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
 | **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
@@ -912,6 +912,13 @@ helped on. Ctrl+Alt+Del at the computer always gives them back. **Server >
 Features > Block Keyboard and Mouse** turns it off for everyone; it's on to
 start. See [Periscope Agent](agent.md#connecting-from-the-app).
 
+The same people can turn on **Privacy Mode** from a session's menu: the
+computer's screens show a page saying who's working on it while they see
+the desktop, its keyboard, mouse and sound are held, and it locks when they
+leave (on Windows 10 version 2004 and later, with the agent installed as the
+service). **Server > Features > Privacy Mode** turns it off for everyone;
+it's on to start. See [Privacy Mode](agent.md#privacy-mode).
+
 ## Help Someone
 
 **Help Someone** (beside Add on Computers, in the web console and the app
@@ -1422,7 +1429,10 @@ change never overwrites a newer one.
 **Activity** (admins) keeps 90 days of who signed in (and failed to), who
 connected to which computer and for how long, help sessions, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
-Ctrl+Alt+Del at the computer, or as the viewer left), computers added and
+Ctrl+Alt+Del at the computer, or as the viewer left), Privacy Mode turned
+on and how it ended (turned off by the viewer, Ctrl+Alt+Del at the computer,
+the viewer leaving or their connection dropping, or the agent stopping: each
+but the first locked the computer), computers added and
 removed, people invited, email addresses changed, and settings changed
 (a computer's Connection Notices and Lock on Disconnect included), each with
 the address it came from. Who gains power is always there, however it happened: someone a sign-in
