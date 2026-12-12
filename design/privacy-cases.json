@@ -1,5 +1,5 @@
 {
-  "_doc": "Privacy Mode, one set of cases for every side: the app (lib/features/session/privacy_logic.dart, test/privacy_logic_test.dart), the web console's copy (web/src/lib/privacy.js) and the browser viewer's (its <privacy-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/privacy.test.mjs. The agent decides whether this viewer can (About.privacy) and why not (About.privacy_why, a word: windows, service, linux, other, off, rights, layer); the sides only word it. menu: [input, want]: input has agent (an agent session), phone (a phone being helped), viewOnly (watching only, by choice or by a share), on (Privacy Mode is on now), and about as the agent said it (privacy, privacy_why, block_input, id); want says whether More shows Privacy Mode, whether it can be picked, whether it's checked, and why not (a word, worded by why). An agent from before Privacy Mode says neither privacy nor privacy_why: to one it lets block the keyboard and mouse (its owner or an admin, as the service) it's shown off with update on Windows, linux elsewhere; to anyone else it isn't shown. On, it's always there to turn off, watching only too. why: [word, ARB key]; any other word is other. notice: [state the agent said, why, on before, ARB key or null]: what the viewer says as a notice when the agent answers (\"K 1\" on, \"K 0\" off, \"K t\" taken, \"K s 1\" showing, \"K s 0\" covered, \"K x why\" refused).",
+  "_doc": "Privacy Mode, one set of cases for every side: the app (lib/features/session/privacy_logic.dart, test/privacy_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <privacy-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/privacy.test.mjs). The agent decides whether this viewer can (About.privacy) and why not (About.privacy_why, a word: windows, service, linux, other, off, rights, layer); the sides only word it. menu: [input, want]: input has agent (an agent session), phone (a phone being helped), viewOnly (watching only, by choice or by a share), on (Privacy Mode is on now), and about as the agent said it (privacy, privacy_why, block_input, id); want says whether More shows Privacy Mode, whether it can be picked, whether it's checked, and why not (a word, worded by why). An agent from before Privacy Mode says neither privacy nor privacy_why: to one it lets block the keyboard and mouse (its owner or an admin, as the service) it's shown off with update on Windows, linux elsewhere; to anyone else it isn't shown. On, it's always there to turn off, watching only too. why: [word, ARB key]; any other word is other. notice: [state the agent said, why, on before, ARB key or null]: what the viewer says as a notice when the agent answers (\"K 1\" on, \"K 0\" off, \"K t\" taken, \"K s 1\" showing, \"K s 0\" covered, \"K x why\" refused, \"K e\" away: it ended while this viewer was away, and locked). steps: [what happens, in order, the notices said, on at the end]: from off, each is an agent line (\"K 1\"...), \"reconnect\" (the connection dropped and a new one is made) or \"ask\" (the person turns it on or off). A reconnect remembers it was on and shows it off until the agent says; the first K line after it is said as if it were still on (so a \"K 1\" that carries on says nothing again, and \"K e\" says it ended while they were away, and locked), and that memory goes with the first K line or the person's own turn. name: [About.privacy_name, the name the first-time confirm says]: the name the computer's page shows for this viewer, \"Someone\" when there's none.",
   "menu": [
     [{"agent": false, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": true}}, {"show": false, "enabled": false, "checked": false, "why": null}],
     [{"agent": true, "phone": true, "viewOnly": false, "on": false, "about": {"privacy": true}}, {"show": false, "enabled": false, "checked": false, "why": null}],
@@ -42,6 +42,26 @@
     ["covered", null, true, null],
     ["refused", "service", false, "privacyWhyService"],
     ["refused", "input", false, "privacyWhyInput"],
-    ["refused", "something-new", false, "privacyWhyOther"]
+    ["refused", "something-new", false, "privacyWhyOther"],
+    ["away", null, true, "privacyEndedAway"],
+    ["away", null, false, "privacyEndedAway"]
+  ],
+  "steps": [
+    ["turned on", ["K 1"], ["privacyOn"], true],
+    ["reconnect within the wait carries on quietly", ["K 1", "reconnect", "K 1"], ["privacyOn"], true],
+    ["two reconnects carry on quietly", ["K 1", "reconnect", "reconnect", "K 1"], ["privacyOn"], true],
+    ["ended while away is said once, and it's off", ["K 1", "reconnect", "K e"], ["privacyOn", "privacyEndedAway"], false],
+    ["after ending away, turning it on again says so", ["K 1", "reconnect", "K e", "ask", "K 1"], ["privacyOn", "privacyEndedAway", "privacyOn"], true],
+    ["an older agent says nothing after a reconnect: their own turn says so", ["K 1", "reconnect", "ask", "K 1"], ["privacyOn", "privacyOn"], true],
+    ["the memory goes with the first K line", ["K 1", "reconnect", "K 1", "K 0", "K 1"], ["privacyOn", "privacyOff", "privacyOn"], true],
+    ["Ctrl+Alt+Del while connected", ["K 1", "K t"], ["privacyOn", "privacyEndedThere"], false],
+    ["turned off by the person", ["K 1", "ask", "K 0"], ["privacyOn", "privacyOff"], false],
+    ["a reconnect while off says nothing", ["reconnect", "K 0"], [], false]
+  ],
+  "name": [
+    ["Jay", "Jay"],
+    ["", "Someone"],
+    [null, "Someone"],
+    ["  ", "Someone"]
   ]
 }

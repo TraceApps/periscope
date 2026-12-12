@@ -4548,6 +4548,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyEndedThere => 'They ended Privacy Mode at the computer.';
 
   @override
+  String privacyEndedAway(String host) {
+    return 'Privacy Mode ended while you were away, and $host locked.';
+  }
+
+  @override
   String get privacyShowing => 'Their screen shows while Windows asks.';
 
   @override

@@ -480,12 +480,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
 
   /// Privacy Mode: whether this viewer can turn it on there and why not
   /// (the agent's About), and whether it's on (the agent's "K"). Through a
-  /// reconnect it's said again by the agent if it's still on ([_privacyWas]
-  /// keeps that from being a new notice).
+  /// reconnect it's said again by the agent if it's still on, quietly, or
+  /// that it ended while away (see privacyHeard).
   bool _agentPrivacy = false;
   String? _privacyWhy;
-  bool _privacyOn = false;
-  bool _privacyWas = false;
+  String? _privacyName;
+  PrivacyNow _privacyNow = privacyNone;
+  bool get _privacyOn => _privacyNow.on;
 
   PrivacyMenu get _privacyMenu => privacyMenu(
     agent: _isAgent,
@@ -504,17 +505,16 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     if (on) {
       final settings = AppScope.of(context).settings;
       if (!settings.privacyConfirmed) {
-        final name =
-            AppScope.of(context).server?.accountName ?? Platform.localHostname;
         final go = await confirmPrivacy(
           context,
           host: _host.label,
-          name: name,
+          name: privacyConfirmName(_privacyName),
         );
         if (!go || !mounted) return;
         unawaited(settings.setPrivacyConfirmed(true));
       }
     }
+    _privacyNow = privacyAsked(_privacyNow);
     try {
       agent.agentPrivacy(textureId: id, on_: on);
     } catch (_) {
@@ -548,15 +548,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
 
   /// What the agent says of Privacy Mode there, said here.
   void _privacySaid(String state, String? why) {
-    final was = _privacyOn || _privacyWas;
-    _privacyWas = false;
-    final on = switch (state) {
-      'on' || 'showing' || 'covered' => true,
-      _ => false,
-    };
-    setState(() => _privacyOn = on);
-    final say = privacyNotice(context.l10n, state, why, was, _host.label);
-    if (say == null) return;
+    final heard = privacyHeard(_privacyNow, state, why);
+    setState(() => _privacyNow = heard.now);
+    final key = heard.notice;
+    if (key == null) return;
+    final say = privacyText(context.l10n, key, _host.label);
     _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(say)));
@@ -2675,6 +2671,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final points,
         :final privacy,
         :final privacyWhy,
+        :final privacyName,
       ):
         setState(() {
           _agentSystem = agentSystemText(osName, osVersion);
@@ -2690,6 +2687,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _agentBlockInput = blockInput;
           _agentPrivacy = privacy;
           _privacyWhy = privacyWhy;
+          _privacyName = privacyName;
           _agentOsId = osId;
           _aboutHeard = true;
         });
@@ -3083,8 +3081,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           // Let go of there as this viewer's connection dropped.
           _inputBlocked = false;
           // Kept on there for a while to come back to: said again if so.
-          _privacyWas = _privacyOn || _privacyWas;
-          _privacyOn = false;
+          _privacyNow = privacyReconnect(_privacyNow);
           // Said again once pictures come from the card again.
           _picturesOnCard = false;
         });

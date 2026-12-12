@@ -7468,6 +7468,12 @@ abstract class AppLocalizations {
   /// **'They ended Privacy Mode at the computer.'**
   String get privacyEndedThere;
 
+  /// No description provided for @privacyEndedAway.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Mode ended while you were away, and {host} locked.'**
+  String privacyEndedAway(String host);
+
   /// No description provided for @privacyShowing.
   ///
   /// In en, this message translates to:
