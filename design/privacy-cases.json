@@ -1,0 +1,47 @@
+{
+  "_doc": "Privacy Mode, one set of cases for every side: the app (lib/features/session/privacy_logic.dart, test/privacy_logic_test.dart), the web console's copy (web/src/lib/privacy.js) and the browser viewer's (its <privacy-logic> block in rust/crates/periscope-agent/src/viewer.html), both in web/tests/privacy.test.mjs. The agent decides whether this viewer can (About.privacy) and why not (About.privacy_why, a word: windows, service, linux, other, off, rights, layer); the sides only word it. menu: [input, want]: input has agent (an agent session), phone (a phone being helped), viewOnly (watching only, by choice or by a share), on (Privacy Mode is on now), and about as the agent said it (privacy, privacy_why, block_input, id); want says whether More shows Privacy Mode, whether it can be picked, whether it's checked, and why not (a word, worded by why). An agent from before Privacy Mode says neither privacy nor privacy_why: to one it lets block the keyboard and mouse (its owner or an admin, as the service) it's shown off with update on Windows, linux elsewhere; to anyone else it isn't shown. On, it's always there to turn off, watching only too. why: [word, ARB key]; any other word is other. notice: [state the agent said, why, on before, ARB key or null]: what the viewer says as a notice when the agent answers (\"K 1\" on, \"K 0\" off, \"K t\" taken, \"K s 1\" showing, \"K s 0\" covered, \"K x why\" refused).",
+  "menu": [
+    [{"agent": false, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": true}}, {"show": false, "enabled": false, "checked": false, "why": null}],
+    [{"agent": true, "phone": true, "viewOnly": false, "on": false, "about": {"privacy": true}}, {"show": false, "enabled": false, "checked": false, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": true}}, {"show": true, "enabled": true, "checked": false, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": true, "about": {"privacy": true}}, {"show": true, "enabled": true, "checked": true, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": true, "on": true, "about": {"privacy": true}}, {"show": true, "enabled": true, "checked": true, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": true, "on": false, "about": {"privacy": true}}, {"show": false, "enabled": false, "checked": false, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "windows"}}, {"show": true, "enabled": false, "checked": false, "why": "windows"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "service"}}, {"show": true, "enabled": false, "checked": false, "why": "service"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "linux"}}, {"show": true, "enabled": false, "checked": false, "why": "linux"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "off"}}, {"show": true, "enabled": false, "checked": false, "why": "off"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "rights"}}, {"show": true, "enabled": false, "checked": false, "why": "rights"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false, "privacy_why": "layer"}}, {"show": true, "enabled": false, "checked": false, "why": "layer"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"privacy": false}}, {"show": false, "enabled": false, "checked": false, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"block_input": true, "id": "windows"}}, {"show": true, "enabled": false, "checked": false, "why": "update"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"block_input": true, "id": "arch"}}, {"show": true, "enabled": false, "checked": false, "why": "linux"}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {"block_input": false, "id": "windows"}}, {"show": false, "enabled": false, "checked": false, "why": null}],
+    [{"agent": true, "phone": false, "viewOnly": false, "on": false, "about": {}}, {"show": false, "enabled": false, "checked": false, "why": null}]
+  ],
+  "why": [
+    ["windows", "privacyWhyWindows"],
+    ["service", "privacyWhyService"],
+    ["linux", "privacyWhyLinux"],
+    ["other", "privacyWhyOther"],
+    ["off", "privacyWhyOff"],
+    ["rights", "privacyWhyRights"],
+    ["layer", "privacyWhyLayer"],
+    ["input", "privacyWhyInput"],
+    ["update", "privacyWhyUpdate"],
+    ["macos", "privacyWhyOther"],
+    ["", "privacyWhyOther"]
+  ],
+  "notice": [
+    ["on", null, false, "privacyOn"],
+    ["on", null, true, null],
+    ["off", null, true, "privacyOff"],
+    ["off", null, false, null],
+    ["taken", null, true, "privacyEndedThere"],
+    ["showing", null, true, "privacyShowing"],
+    ["covered", null, true, null],
+    ["refused", "service", false, "privacyWhyService"],
+    ["refused", "input", false, "privacyWhyInput"],
+    ["refused", "something-new", false, "privacyWhyOther"]
+  ]
+}
