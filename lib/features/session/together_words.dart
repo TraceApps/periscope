@@ -19,11 +19,7 @@ int togetherBusyFlags(List<String> said) {
 }
 
 /// A notice's (or Watching's why's) ARB [key] with its [args], in words.
-String togetherText(
-  AppLocalizations l,
-  String key,
-  Map<String, String> args,
-) {
+String togetherText(AppLocalizations l, String key, Map<String, String> args) {
   String a(String k) => args[k] ?? '';
   return switch (key) {
     'togetherJoined' => l.togetherJoined(a('who')),
@@ -156,7 +152,9 @@ class TogetherPointer {
 /// name and color; whoever's in control as a tag only (the computer's own
 /// pointer is theirs). None where the computer's picture has them already
 /// ([inPicture]) or with one person on.
-List<({int id, String name, Color color, double x, double y, int at, bool arrow})>
+List<
+  ({int id, String name, Color color, double x, double y, int at, bool arrow})
+>
 togetherPointersShown(
   TogetherPeople? p,
   Map<int, TogetherPointer> at, {

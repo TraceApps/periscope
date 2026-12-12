@@ -3691,6 +3691,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _hasFrame &&
         !_ended &&
         !_keysGivenBack &&
+        // Watching (Together): the keys go nowhere there, so they stay here.
+        !_watching &&
         // Small in a corner, it's there to watch, not to take the keys.
         !PictureInPicture.instance.value &&
         _focus.hasFocus &&
@@ -6338,9 +6340,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   // What the session says, below the toolbar; someone's ask
                   // for control above it (full width on a phone).
                   Positioned(
-                    top: top + (narrowBar ? 56 : 60),
-                    left: narrowBar ? Tk.s2 : Tk.s4,
-                    right: narrowBar ? Tk.s2 : Tk.s4,
+                    top: top + 60,
+                    left: Tk.s4,
+                    right: Tk.s4,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
@@ -6350,7 +6352,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                             Center(child: ask),
                             const SizedBox(height: Tk.s2),
                           ],
-                        SessionNoticeView(notices: _notices),
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: SessionNoticeView(notices: _notices),
+                        ),
                       ],
                     ),
                   ),

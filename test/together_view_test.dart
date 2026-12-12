@@ -25,9 +25,21 @@ TogetherPeople _room({
   manage: manage,
   asks: asks,
   people: const <TogetherPerson>[
-    TogetherPerson(id: 1, name: 'Sam Rivera', color: '#ff9f5f', control: true, active: true, device: 'Chrome on Windows'),
+    TogetherPerson(
+      id: 1,
+      name: 'Sam Rivera',
+      color: '#ff9f5f',
+      control: true,
+      active: true,
+      device: 'Chrome on Windows',
+    ),
     TogetherPerson(id: 2, name: 'Jodie', color: '#5fb4ff', control: true),
-    TogetherPerson(id: 3, name: 'Guest (link Desk)', color: '#c58bff', guest: true),
+    TogetherPerson(
+      id: 3,
+      name: 'Guest (link Desk)',
+      color: '#c58bff',
+      guest: true,
+    ),
   ],
 );
 
@@ -45,34 +57,77 @@ void main() {
 
   test('notices close together are said as one, in words', () {
     final pending = <TogetherPending>[];
-    pending.add(const TogetherPending('togetherJoined', <String, String>{'who': 'Sam'}, 1000));
+    pending.add(
+      const TogetherPending('togetherJoined', <String, String>{
+        'who': 'Sam',
+      }, 1000),
+    );
     expect(togetherNoticeNow(l, pending, 1000), 'Sam joined');
-    pending.add(const TogetherPending('togetherJoined', <String, String>{'who': 'Jodie'}, 1500));
+    pending.add(
+      const TogetherPending('togetherJoined', <String, String>{
+        'who': 'Jodie',
+      }, 1500),
+    );
     expect(togetherNoticeNow(l, pending, 1500), 'Sam and Jodie joined');
-    pending.add(const TogetherPending('togetherJoined', <String, String>{'who': 'Ana'}, 1900));
-    pending.add(const TogetherPending('togetherJoined', <String, String>{'who': 'Lee'}, 2000));
-    expect(togetherNoticeNow(l, pending, 2000), 'Sam, Jodie and 2 more joined');
+    pending.add(
+      const TogetherPending('togetherJoined', <String, String>{
+        'who': 'Ana',
+      }, 1900),
+    );
+    pending.add(
+      const TogetherPending('togetherJoined', <String, String>{
+        'who': 'Lee',
+      }, 2000),
+    );
+    expect(
+      togetherNoticeNow(l, pending, 2000),
+      'Sam, Jodie and 2 more joined',
+    );
     // Long after: alone again, and the old ones let go.
-    pending.add(const TogetherPending('togetherLeft', <String, String>{'who': 'Ana'}, 60000));
+    pending.add(
+      const TogetherPending('togetherLeft', <String, String>{
+        'who': 'Ana',
+      }, 60000),
+    );
     expect(togetherNoticeNow(l, pending, 60000), 'Ana left');
     expect(pending, hasLength(1));
   });
 
   test('every notice key has words', () {
     for (final key in <String>[
-      'togetherJoined', 'togetherLeft', 'togetherLeftNobody', 'togetherGivenYou',
-      'togetherGivenAway', 'togetherGiven', 'togetherTakenYou', 'togetherTakenFromYou',
-      'togetherTaken', 'togetherReleasedYou', 'togetherReleased', 'togetherDeclined',
-      'togetherUnanswered', 'togetherRemoved', 'togetherLocalMouse', 'togetherLocalKeyboard',
-      'togetherWatchingWhy', 'togetherWatchingNobody',
+      'togetherJoined',
+      'togetherLeft',
+      'togetherLeftNobody',
+      'togetherGivenYou',
+      'togetherGivenAway',
+      'togetherGiven',
+      'togetherTakenYou',
+      'togetherTakenFromYou',
+      'togetherTaken',
+      'togetherReleasedYou',
+      'togetherReleased',
+      'togetherDeclined',
+      'togetherUnanswered',
+      'togetherRemoved',
+      'togetherLocalMouse',
+      'togetherLocalKeyboard',
+      'togetherWatchingWhy',
+      'togetherWatchingNobody',
     ]) {
       expect(
-        togetherText(l, key, const <String, String>{'who': 'A', 'by': 'B', 'name': 'C'}),
+        togetherText(l, key, const <String, String>{
+          'who': 'A',
+          'by': 'B',
+          'name': 'C',
+        }),
         isNotEmpty,
         reason: key,
       );
     }
-    expect(togetherWatchingText(l, _room()), "You're watching. Sam Rivera is in control.");
+    expect(
+      togetherWatchingText(l, _room()),
+      "You're watching. Sam Rivera is in control.",
+    );
     expect(togetherWatchingText(l, _room(you: 1)), isNull);
   });
 
@@ -83,10 +138,42 @@ void main() {
   });
 
   test('Invite: made by who manages it, off for others, none off a server', () {
-    expect(togetherInvite(fromServer: false, signedIn: true, manage: true, temporary: false), TogetherInvite.hidden);
-    expect(togetherInvite(fromServer: true, signedIn: true, manage: true, temporary: false), TogetherInvite.make);
-    expect(togetherInvite(fromServer: true, signedIn: true, manage: false, temporary: false), TogetherInvite.none);
-    expect(togetherInvite(fromServer: true, signedIn: true, manage: true, temporary: true), TogetherInvite.none);
+    expect(
+      togetherInvite(
+        fromServer: false,
+        signedIn: true,
+        manage: true,
+        temporary: false,
+      ),
+      TogetherInvite.hidden,
+    );
+    expect(
+      togetherInvite(
+        fromServer: true,
+        signedIn: true,
+        manage: true,
+        temporary: false,
+      ),
+      TogetherInvite.make,
+    );
+    expect(
+      togetherInvite(
+        fromServer: true,
+        signedIn: true,
+        manage: false,
+        temporary: false,
+      ),
+      TogetherInvite.none,
+    );
+    expect(
+      togetherInvite(
+        fromServer: true,
+        signedIn: true,
+        manage: true,
+        temporary: true,
+      ),
+      TogetherInvite.none,
+    );
   });
 
   test('the pointer goes 30 a second at most, and its leaving once', () {
@@ -114,7 +201,9 @@ void main() {
     expect(togetherPointersShown(_room(), at, inPicture: true), isEmpty);
   });
 
-  testWidgets('the people sheet: rows, You, and each row\'s actions', (t) async {
+  testWidgets('the people sheet: rows, You, and each row\'s actions', (
+    t,
+  ) async {
     final did = <String>[];
     await t.pumpWidget(
       _app(
@@ -129,15 +218,30 @@ void main() {
     expect(find.text('On DESK-OFFICE'), findsOneWidget);
     expect(find.text('3 people'), findsOneWidget);
     expect(find.text('You'), findsOneWidget);
-    expect(find.text('In control, Chrome on Windows', findRichText: true), findsOneWidget);
+    expect(
+      find.text('In control, Chrome on Windows', findRichText: true),
+      findsOneWidget,
+    );
     // Watching: ask for control; nobody to give or remove.
     await t.tap(find.text('Ask for Control'));
     expect(did, <String>['ask 2']);
     expect(find.text('Give Control'), findsNothing);
     expect(find.byTooltip('Remove'), findsNothing);
     // Invite is off, and says why.
-    expect(t.widget<OutlinedButton>(find.byKey(const ValueKey<String>('together-invite'))).onPressed, isNull);
-    expect(find.text("You can't share DESK-OFFICE, so you can't invite anyone to it."), findsOneWidget);
+    expect(
+      t
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey<String>('together-invite')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.text(
+        "You can't share DESK-OFFICE, so you can't invite anyone to it.",
+      ),
+      findsOneWidget,
+    );
 
     // Asked: the button says so, and does nothing.
     await t.pumpWidget(
@@ -203,7 +307,13 @@ void main() {
         for (var i = 1; i <= 5; i++) TogetherPerson(id: i, name: 'P$i'),
       ],
     );
-    await t.pumpWidget(_app(Center(child: TogetherFaces(people: room, onTap: () => opened++))));
+    await t.pumpWidget(
+      _app(
+        Center(
+          child: TogetherFaces(people: room, onTap: () => opened++),
+        ),
+      ),
+    );
     expect(find.text('+2'), findsOneWidget);
     expect(find.text('P'), findsNWidgets(3));
     await t.tap(find.byType(TogetherFaces));
@@ -212,7 +322,12 @@ void main() {
     await t.pumpWidget(
       _app(
         TogetherFaces(
-          people: const TogetherPeople(you: 1, control: 1, manage: false, people: <TogetherPerson>[TogetherPerson(id: 1, name: 'Me')]),
+          people: const TogetherPeople(
+            you: 1,
+            control: 1,
+            manage: false,
+            people: <TogetherPerson>[TogetherPerson(id: 1, name: 'Me')],
+          ),
           onTap: () {},
         ),
       ),

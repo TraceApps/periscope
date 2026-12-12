@@ -211,8 +211,8 @@ mixin _SessionTogether on State<_RemoteSession> {
 
   void _openPeople() {
     final box = _facesKey.currentContext?.findRenderObject() as RenderBox?;
-    final stack = _t._desktopStackKey.currentContext?.findRenderObject()
-        as RenderBox?;
+    final stack =
+        _t._desktopStackKey.currentContext?.findRenderObject() as RenderBox?;
     Rect? anchor;
     if (box != null && stack != null && box.attached && stack.attached) {
       final at = box.localToGlobal(Offset.zero, ancestor: stack);

@@ -42,27 +42,36 @@ class TogetherAvatar extends StatelessWidget {
     final c = PsColors.of(context);
     final ringWidth = ring == null ? 0.0 : 2.0;
     final dot = math.max(8.0, size * 0.3);
+    // In control, the ring takes room from the face: all the same size.
+    final inner = control ? size - 7 : size;
     Widget face = Container(
-      width: size,
-      height: size,
+      width: inner,
+      height: inner,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: control
-            ? Border.all(color: c.accent, width: size >= 32 ? 2 : 1.5)
-            : null,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: Text(
         initial,
         style: TextStyle(
-          fontSize: size * 0.46,
+          fontSize: inner * 0.5,
           height: 1,
           fontWeight: FontWeight.w700,
           color: togetherInk(color),
         ),
       ),
     );
+    // In control: an accent ring, apart from the face by a dark gap, so it
+    // shows whatever their color.
+    if (control) {
+      face = Container(
+        padding: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: ring ?? c.surfaceRaised,
+          border: Border.all(color: c.accent, width: 2),
+        ),
+        child: face,
+      );
+    }
     if (ring != null) {
       face = Container(
         padding: EdgeInsets.all(ringWidth),
@@ -313,9 +322,7 @@ class TogetherPeoplePanel extends StatelessWidget {
           child: ListView(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
-            children: <Widget>[
-              for (final r in rows) _row(context, r),
-            ],
+            children: <Widget>[for (final r in rows) _row(context, r)],
           ),
         ),
         if (invite != TogetherInvite.hidden) ...<Widget>[
@@ -368,13 +375,18 @@ class TogetherPeoplePanel extends StatelessWidget {
         EdgeInsets.symmetric(horizontal: 12),
       ),
       minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 32)),
-      textStyle: const WidgetStatePropertyAll<TextStyle>(
-        TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      textStyle: WidgetStatePropertyAll<TextStyle?>(
+        Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
+    // A phone: the row's buttons under the name, so the name keeps its room.
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     final buttons = <Widget>[
-      for (final a in r.actions)
+      for (final a in r.actions.where((a) => a != 'remove'))
         switch (a) {
           'ask' => OutlinedButton(
             key: ValueKey<String>('together-ask-${p.id}'),
@@ -406,7 +418,11 @@ class TogetherPeoplePanel extends StatelessWidget {
             onPressed: () => onAction('give', p),
             child: Text(l.togetherGiveControl),
           ),
-          'remove' => IconButton(
+          _ => const SizedBox.shrink(),
+        },
+    ];
+    final remove = r.actions.contains('remove')
+        ? IconButton(
             key: ValueKey<String>('together-remove-${p.id}'),
             tooltip: l.togetherRemove,
             visualDensity: VisualDensity.compact,
@@ -414,10 +430,8 @@ class TogetherPeoplePanel extends StatelessWidget {
             hoverColor: c.dangerMuted,
             icon: const Icon(PsIcons.userMinus, size: 18),
             onPressed: () => onAction('remove', p),
-          ),
-          _ => const SizedBox.shrink(),
-        },
-    ];
+          )
+        : null;
     return Padding(
       key: ValueKey<String>('together-row-${p.id}'),
       padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: 6),
@@ -502,15 +516,23 @@ class TogetherPeoplePanel extends StatelessWidget {
                     color: c.textFaint,
                   ),
                 ),
+                if (narrow && buttons.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: Tk.s2),
+                  Wrap(spacing: Tk.s2, runSpacing: Tk.s2, children: buttons),
+                ],
               ],
             ),
           ),
-          if (buttons.isNotEmpty) ...<Widget>[
+          if (!narrow && buttons.isNotEmpty) ...<Widget>[
             const SizedBox(width: Tk.s2),
             for (final (i, b) in buttons.indexed) ...<Widget>[
               if (i > 0) const SizedBox(width: Tk.s1),
               b,
             ],
+          ],
+          if (remove != null) ...<Widget>[
+            const SizedBox(width: Tk.s1),
+            remove,
           ],
         ],
       ),
@@ -656,20 +678,19 @@ class TogetherPopover extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxHeight: math.max(160, box.maxHeight - top - Tk.s4),
                   ),
-                  child: Material(
-                    key: const ValueKey<String>('together-popover'),
-                    color: c.surfaceRaised,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(Tk.radius),
-                      side: BorderSide(color: c.borderStrong),
+                      boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
                     ),
-                    shadowColor: Colors.black,
-                    clipBehavior: Clip.antiAlias,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
+                    child: Material(
+                      key: const ValueKey<String>('together-popover'),
+                      color: c.surfaceRaised,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(Tk.radius),
+                        side: BorderSide(color: c.borderStrong),
                       ),
+                      clipBehavior: Clip.antiAlias,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: Tk.s1),
                         child: child,
@@ -710,7 +731,11 @@ class TogetherAskCard extends StatelessWidget {
     final l = context.l10n;
     final said = l.togetherAsks(name);
     final at = said.indexOf(name);
-    final style = TextStyle(fontSize: 14, height: 20 / 14, color: c.textPrimary);
+    final style = TextStyle(
+      fontSize: 14,
+      height: 20 / 14,
+      color: c.textPrimary,
+    );
     final words = Text.rich(
       at < 0
           ? TextSpan(text: said)
@@ -741,18 +766,19 @@ class TogetherAskCard extends StatelessWidget {
       onPressed: onGive,
       child: Text(l.togetherGiveControl),
     );
-    return Material(
-      key: const ValueKey<String>('together-ask'),
-      color: c.surfaceRaised,
-      shape: RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Tk.radius),
-        side: BorderSide(color: c.borderStrong),
+        boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
+      child: Material(
+        key: const ValueKey<String>('together-ask'),
+        color: c.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tk.radius),
+          side: BorderSide(color: c.borderStrong),
         ),
+        clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s3, Tk.s3, Tk.s3),
           child: wide
@@ -804,13 +830,11 @@ class TogetherAskCard extends StatelessWidget {
 /// its tip, or the name only for whoever's in control (the computer's own
 /// pointer is theirs); each fades once still for 5 s.
 class TogetherPointersView extends StatefulWidget {
-  const TogetherPointersView({
-    required this.pointers,
-    this.now,
-    super.key,
-  });
+  const TogetherPointersView({required this.pointers, this.now, super.key});
 
-  final List<({int id, String name, Color color, double x, double y, int at, bool arrow})>
+  final List<
+    ({int id, String name, Color color, double x, double y, int at, bool arrow})
+  >
   pointers;
 
   /// The clock (ms), for tests.
@@ -873,6 +897,7 @@ class _TogetherPointersViewState extends State<TogetherPointersView>
                   (p.name, p.color, p.x, p.y, a, p.arrow),
             ],
             Directionality.of(context),
+            DefaultTextStyle.of(context).style,
           ),
           size: Size.infinite,
         ),
@@ -882,10 +907,13 @@ class _TogetherPointersViewState extends State<TogetherPointersView>
 }
 
 class _PointersPainter extends CustomPainter {
-  _PointersPainter(this.list, this.dir);
+  _PointersPainter(this.list, this.dir, this.base);
 
   final List<(String, Color, double, double, double, bool)> list;
   final TextDirection dir;
+
+  /// The app's type, for the names.
+  final TextStyle base;
 
   static const Color _edge = Color(0xFF14161A);
 
@@ -918,11 +946,13 @@ class _PointersPainter extends CustomPainter {
       final text = TextPainter(
         text: TextSpan(
           text: name,
-          style: TextStyle(
+          style: base.copyWith(
             fontSize: 12,
             height: 1.2,
             fontWeight: FontWeight.w600,
             color: ink.withValues(alpha: alpha),
+            decoration: TextDecoration.none,
+            letterSpacing: 0,
           ),
         ),
         textDirection: dir,
