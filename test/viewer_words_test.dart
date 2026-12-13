@@ -141,4 +141,11 @@ void main() {
       }
     }
   });
+
+  test("an invite that doesn't work: the server says the app's words", () {
+    final arb = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync()) as Map<String, Object?>;
+    final server = File('rust/crates/periscope-server/src/helper_invite.rs').readAsStringSync();
+    expect(server, contains('pub const GONE: &str = "${arb['helperInviteGone']}";'));
+    expect(server, contains('pub const BAD_TITLE: &str = "${arb['helperInviteBadTitle']}";'));
+  });
 }

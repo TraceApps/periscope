@@ -199,20 +199,24 @@ pub async fn connect(
     let (name, ask, rights, join, invite) = crate::helper_invite::reach(&app, &user, id, &invited)?;
     // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
     let by = viewer_label(&headers, &user.name);
-    let (a, said) = (app.clone(), by.clone());
-    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || invite_used(&a, &user, id, &name, invite, &said, &ip))
-        .await
-        .map(sdp_response)
+    invite_claimed(&app, &user, id, &name, invite, &by, &ip)?;
+    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || {}).await.map(sdp_response)
 }
 
-/// An invite to a help session, used: it works no more, and Activity says
-/// who came through it.
-pub(crate) fn invite_used(app: &App, user: &User, id: i64, name: &str, invite: Option<String>, by: &str, ip: &ClientIp) {
-    if let Some(code) = invite {
-        let db = app.db.lock().unwrap();
-        if crate::helper_invite::used(&db, &code, user.id) {
+/// An invite to a help session, claimed as the offer goes to the computer
+/// (in one step: two opening it at once can't both get in): it works no
+/// more for anyone else, and Activity says who came through it. Refused
+/// once another has it.
+pub(crate) fn invite_claimed(app: &App, user: &User, id: i64, name: &str, invite: Option<String>, by: &str, ip: &ClientIp) -> ApiResult<()> {
+    let Some(code) = invite else { return Ok(()) };
+    let db = app.db.lock().unwrap();
+    match crate::helper_invite::claim(&db, id, &code, user.id) {
+        Some(true) => {
             activity::record(&db, Actor::User(user), "helper_invite_used", Some((id, name)), json!({ "viewer": by }), ip);
+            Ok(())
         }
+        Some(false) => Ok(()),
+        None => Err(ApiError::new(StatusCode::GONE, crate::helper_invite::GONE)),
     }
 }
 
@@ -348,7 +352,9 @@ pub(crate) async fn open_session(
 /// The viewer page for device [id], signed in; the sign-in page otherwise.
 pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Path(id): Path<i64>, Query(invited): Query<crate::helper_invite::Invited>) -> Response {
     let Ok(user) = user else {
-        return Redirect::to("/").into_response();
+        // Signing in first, then back here (an invite keeps working
+        // through it, by password or single sign-on).
+        return Redirect::to(&sign_in_then(id, &invited)).into_response();
     };
     // A helper invited to a help session: the invite goes with the offer.
     match crate::helper_invite::reach(&app, &user, id, &invited) {
@@ -356,20 +362,28 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
             viewer_page(&app, &format!("/api/devices/{id}/connect?invite={code}"), &name, String::new(), Some(id), serde_json::Value::Null)
         }
         Ok((name, ..)) => viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id), Some(id), serde_json::Value::Null),
-        Err(ApiError(StatusCode::GONE, why)) if invited.invite.is_some() => (StatusCode::GONE, Html(gone_page(&why))).into_response(),
+        Err(ApiError(StatusCode::GONE, why)) if invited.invite.is_some() => invite_gone(&app, &why),
         Err(_) => Redirect::to("/devices").into_response(),
     }
 }
 
-/// An invite that's been used or has run out: said plainly.
-fn gone_page(why: &str) -> String {
-    let why = why.replace('&', "&amp;").replace('<', "&lt;");
-    format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Invite a Helper</title>\
-         <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#16181c;color:#eceae4;font:15px/22px system-ui,sans-serif}}\
-         main{{max-width:420px;padding:24px}}h1{{font-size:20px}}a{{color:#e2b451}}</style></head>\
-         <body><main><h1>This Invite Doesn't Work</h1><p>{why}</p><p><a href=\"/devices\">Back to Computers</a></p></main></body></html>"
-    )
+/// The start page's sign-in, coming back to device [id]'s page (with its
+/// invite) once signed in.
+fn sign_in_then(id: i64, invited: &crate::helper_invite::Invited) -> String {
+    let back = match invited.invite.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        Some(code) => format!("/connect/{id}?invite={}", crate::oidc::encode(code)),
+        None => format!("/connect/{id}"),
+    };
+    format!("/?next={}", crate::oidc::encode(&back))
+}
+
+/// An invite that's been used or has run out: said on the viewer's own
+/// page (its look, light or dark), as a share link that no longer works
+/// is, in the app's words (helperInviteBadTitle).
+fn invite_gone(app: &App, why: &str) -> Response {
+    let mut gone = viewer_page(app, "", "Periscope", String::new(), None, json!({ "gone": why, "title": crate::helper_invite::BAD_TITLE, "signedIn": true }));
+    *gone.status_mut() = StatusCode::GONE;
+    gone
 }
 
 /// Where the computer's picture goes, when the server keeps them.
@@ -477,6 +491,66 @@ mod tests {
         assert_eq!(rights(false, 2, 8), Some(71));
         assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32 | 64)), Some(0));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two helpers open one invite at once: the first offer claims it
+    /// (Activity says so once), the second is refused, and the first may
+    /// connect again. Signed in, an invite that's gone says so on the
+    /// viewer's own page, in the app's words.
+    #[tokio::test]
+    async fn an_invite_lets_one_helper_in_however_many_try() {
+        use crate::activity::ClientIp;
+        use crate::auth::{ApiError, User};
+        use axum::http::StatusCode;
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-invite-twice-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute_batch(
+                "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'member', 0), (2, 'Kim', 'kim', 'x', 'member', 0), (3, 'Pat', 'pat', 'x', 'member', 0);
+                 INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary) VALUES (7, 'Help', 1, 'g', 'ask', 'f7', 's', 0, 0, 1);",
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO helper_invites (token, device_id, created_by, created, expires) VALUES ('code', 7, 1, ?1, ?2)",
+                rusqlite::params![crate::auth::now(), crate::auth::now() + crate::helper_invite::LASTS],
+            )
+            .unwrap();
+        }
+        let who = |id: i64, name: &str| User { id, name: name.into(), username: name.to_lowercase(), role: "member".into(), two_step: false };
+        let ip = ClientIp(Some("192.0.2.5".into()));
+        let invited = crate::helper_invite::Invited { invite: Some("code".into()) };
+        // Both had the page while it was unused.
+        assert!(crate::helper_invite::reach(&app, &who(2, "Kim"), 7, &invited).is_ok());
+        assert!(crate::helper_invite::reach(&app, &who(3, "Pat"), 7, &invited).is_ok());
+        let kim = super::invite_claimed(&app, &who(2, "Kim"), 7, "Help", Some("code".into()), "Kim (Chrome on Linux)", &ip);
+        let pat = super::invite_claimed(&app, &who(3, "Pat"), 7, "Help", Some("code".into()), "Pat (Firefox on Windows)", &ip);
+        assert!(kim.is_ok());
+        assert!(matches!(pat, Err(ApiError(StatusCode::GONE, ref why)) if why == crate::helper_invite::GONE));
+        assert!(super::invite_claimed(&app, &who(2, "Kim"), 7, "Help", Some("code".into()), "Kim (Chrome on Linux)", &ip).is_ok());
+        let used: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM events WHERE kind = 'helper_invite_used'", [], |r| r.get(0)).unwrap();
+        assert_eq!(used, 1);
+        // Pat's page now: the invite's gone, said on the viewer's page.
+        let gone = match crate::helper_invite::reach(&app, &who(3, "Pat"), 7, &invited) {
+            Err(ApiError(StatusCode::GONE, why)) => super::invite_gone(&app, &why),
+            _ => panic!("still works for Pat"),
+        };
+        assert_eq!(gone.status(), StatusCode::GONE);
+        let page = String::from_utf8(axum::body::to_bytes(gone.into_body(), 1 << 24).await.unwrap().to_vec()).unwrap();
+        assert!(page.contains(r#""title":"This Invite Doesn't Work""#));
+        assert!(page.contains(crate::helper_invite::GONE));
+        assert!(page.contains("CONFIG.guest.title"));
+        let _ = std::fs::remove_dir_all(&app.data_dir);
+    }
+
+    #[test]
+    fn signed_out_an_invite_comes_back_through_sign_in() {
+        use crate::helper_invite::Invited;
+        assert_eq!(super::sign_in_then(7, &Invited { invite: Some("ab12".into()) }), "/?next=%2Fconnect%2F7%3Finvite%3Dab12");
+        assert_eq!(super::sign_in_then(7, &Invited { invite: None }), "/?next=%2Fconnect%2F7");
+        // Whatever's in the link stays inside the path it comes back to.
+        assert_eq!(super::sign_in_then(7, &Invited { invite: Some("x&next=//evil.example".into()) }), "/?next=%2Fconnect%2F7%3Finvite%3Dx%2526next%253D%252F%252Fevil.example");
+        // And the way back is a page here.
+        assert_eq!(crate::auth::local_path("/connect/7?invite=ab12").as_deref(), Some("/connect/7?invite=ab12"));
     }
 
     #[test]

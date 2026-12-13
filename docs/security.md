@@ -106,8 +106,9 @@
 - **Invite a Helper** (a help session on a Windows or Linux computer) asks
   the person being helped before the new helper sees anything, the same as
   for the first helper: an invite never lets anyone in silently. The link
-  works once, for 15 minutes, only for someone signed in to your server,
-  and afterwards only for the one who used it (to reconnect, while the help
+  works once, for 15 minutes, only for someone signed in to your server
+  (claimed by the first to connect with it, so two opening it at once
+  can't both get in), and afterwards only for the one who used it (to reconnect, while the help
   session lasts). Only a helper in the session or an admin can make one,
   never a helper who came in through an invite. Making one, using it and
   **Hand Over** are in Activity. A phone or a browser being helped takes one

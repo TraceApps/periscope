@@ -101,6 +101,19 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
+/// [path] if it's a page on this server to go back to after signing in
+/// ("/connect/7?invite=..."): a path from its root, never another site
+/// ("//elsewhere", "/\\elsewhere", "https:..."), with nothing a header could
+/// be split on. design/return-path-cases.json; the web console's
+/// return-path.js is the same.
+pub fn local_path(path: &str) -> Option<String> {
+    let ok = path.starts_with('/')
+        && !path.starts_with("//")
+        && path.len() <= 1024
+        && !path.chars().any(|c| c == '\\' || c.is_control());
+    ok.then(|| path.to_owned())
+}
+
 /// Random letters and digits, for tokens.
 pub fn token(bytes: usize) -> String {
     let mut b = vec![0u8; bytes];
@@ -592,6 +605,14 @@ mod tests {
         assert!(!h.contains("good"));
         assert!(matches("a good long password", &h));
         assert!(!matches("wrong", &h));
+    }
+
+    #[test]
+    fn signing_in_goes_back_only_to_a_page_here() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("../../../../design/return-path-cases.json")).unwrap();
+        for c in cases["cases"].as_array().unwrap() {
+            assert_eq!(local_path(c[0].as_str().unwrap()).as_deref(), c[1].as_str(), "{}", c[0]);
+        }
     }
 
     #[test]

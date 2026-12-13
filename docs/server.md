@@ -968,10 +968,14 @@ helped through the agent (Periscope Help or the Linux command) takes up to
   once the person being helped allows them, as they allowed the first
   helper. Only a helper in the session (or an admin) can make one, and a
   helper who came in through an invite can't invite another ("Only a
-  helper in this session can invite another."). The link works for one
-  person: after it's used, only they can use it again, to reconnect, for
-  as long as the help session lasts. A link that's used or has run out
-  says "That invite has been used or has run out. Ask for a new one."
+  helper in this session can invite another."). Opened by someone not
+  signed in yet, it asks them to sign in (with a password or single
+  sign-on) and then carries on to the help session. The link works for one
+  person, the first to connect with it, even if two open it at once: after
+  that, only they can use it again, to reconnect, for as long as the help
+  session lasts. A link that's used or has run out says "This Invite
+  Doesn't Work" with "That invite has been used or has run out. Ask for a
+  new one."
 - **Hand Over:** the helper in control can hand over to another helper on
   the session (their row in the people sheet, asked first: "Hand Over to
   Sam?"). Sam gets control, and the one who handed over leaves: "You handed
@@ -983,8 +987,11 @@ helped through the agent (Periscope Help or the Linux command) takes up to
 A phone being helped (the Android app) and a browser sharing its screen
 (Share My Screen) have one helper at a time: a second helper is told so in
 In Use ("Alex is helping on Desk. A phone or browser being helped has one
-helper at a time, so connecting here ends their session."), and Invite a
-Helper isn't offered there.
+helper at a time, so connecting here ends their session."), with
+**Cancel** or **Connect Anyway**, and Invite a Helper isn't offered there.
+Connect Anyway asks the person being helped about the new helper (the
+first keeps watching until they allow it), then the first helper's session
+ends.
 
 **On any computer, in the browser:** the /help page on a Windows PC, a
 Mac, a Chromebook or a Linux computer offers **Share My Screen** (Chrome,

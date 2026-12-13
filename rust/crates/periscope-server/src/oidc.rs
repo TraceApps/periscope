@@ -128,8 +128,10 @@ struct Pending {
     /// (Set a Password): the person, and the stored hash of the session
     /// that's then [fresh].
     reauth: Option<(i64, String)>,
-    /// A browser sign-in that goes back to Account, not the start page.
-    to_account: bool,
+    /// Where a browser goes once signed in: Account ("/account"), the page
+    /// it was on (an invite it opened signed out; [crate::auth::local_path]),
+    /// or the start page (None).
+    to: Option<String>,
     /// For a browser: the value of the [BROWSER_COOKIE] set when it started.
     /// The callback only counts in the browser that started it, so a start
     /// link sent to someone else (whose browser, signed in at the provider,
@@ -497,7 +499,7 @@ fn failed(app: bool, ret: Option<&str>, message: &str) -> Response {
 }
 
 /// Percent-encoded, for a query.
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
@@ -526,7 +528,8 @@ pub struct StartQuery {
     /// "1": sign in again, to prove it's you (see [Pending::reauth]).
     #[serde(default)]
     reauth: Option<String>,
-    /// "account": a browser comes back to Account.
+    /// "account": a browser comes back to Account; a path on this server
+    /// ("/connect/7?invite=..."): back to it (see [crate::auth::local_path]).
     #[serde(default)]
     next: Option<String>,
 }
@@ -573,7 +576,11 @@ pub async fn start(
     } else {
         (None, None)
     };
-    let to_account = q.next.as_deref() == Some("account");
+    let to = match q.next.as_deref() {
+        Some("account") => Some("/account".to_owned()),
+        Some(path) => crate::auth::local_path(path),
+        None => None,
+    };
     let challenge = q.challenge.clone().filter(|c| for_app && challenge_ok(c));
     // The app's sign-in, and its signing in again, come back as a code only
     // its secret redeems; without one the session would go back in the link
@@ -585,7 +592,7 @@ pub async fn start(
     // A browser's is tied to that browser.
     let browser = (!for_app).then(|| random_token(24));
     let redirect = redirect_url(&app, &headers);
-    match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to_account, browser.clone()).await {
+    match begin(&p, &redirect, for_app, ret.clone(), challenge, link, again, to, browser.clone()).await {
         Ok(url) => {
             let mut response = Redirect::to(&url).into_response();
             if let Some(b) = &browser {
@@ -623,7 +630,7 @@ async fn begin(
     app_challenge: Option<String>,
     link: Option<i64>,
     reauth: Option<(i64, String)>,
-    to_account: bool,
+    to: Option<String>,
     browser: Option<String>,
 ) -> anyhow::Result<String> {
     let http = http()?;
@@ -655,7 +662,7 @@ async fn begin(
             challenge: app_challenge,
             link,
             reauth,
-            to_account,
+            to,
             browser,
             at: Instant::now(),
         },
@@ -820,7 +827,7 @@ async fn came_back(app: &Arc<App>, q: CallbackQuery, headers: &HeaderMap, ip: &C
         handoffs().lock().unwrap().insert(code.clone(), (Handoff::Session(token), challenge, Instant::now()));
         return Redirect::to(&format!("{back}{join}code={code}")).into_response();
     }
-    let mut response = Redirect::to(if wait.to_account { "/account" } else { "/" }).into_response();
+    let mut response = Redirect::to(wait.to.as_deref().unwrap_or("/")).into_response();
     response
         .headers_mut()
         .insert(header::SET_COOKIE, session_cookie(app, &token, SESSION_DAYS * 86_400));
@@ -1848,7 +1855,7 @@ mod tests {
                 challenge,
                 link: None,
                 reauth: Some((1, session.to_owned())),
-                to_account: true,
+                to: Some("/account".into()),
                 browser: browser.map(str::to_owned),
                 at: Instant::now(),
             },
@@ -1883,7 +1890,7 @@ mod tests {
         // An ordinary sign-in brought to another browser signs nobody in.
         pending().lock().unwrap().insert(
             "st-login".into(),
-            Pending { provider: 1, verifier: "v".into(), nonce: "n".into(), app: false, ret: None, challenge: None, link: None, reauth: None, to_account: false, browser: Some("a-browser".into()), at: Instant::now() },
+            Pending { provider: 1, verifier: "v".into(), nonce: "n".into(), app: false, ret: None, challenge: None, link: None, reauth: None, to: None, browser: Some("a-browser".into()), at: Instant::now() },
         );
         let q = CallbackQuery { code: Some("c".into()), state: Some("st-login".into()), error: None, error_description: None };
         let r = callback(State(app.clone()), Query(q), HeaderMap::new(), ip.clone()).await;

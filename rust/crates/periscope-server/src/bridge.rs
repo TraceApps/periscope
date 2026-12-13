@@ -234,8 +234,8 @@ pub async fn device(
     let signed_in = Some(crate::signed_in::hash_of(&headers));
     upgrade(ws, app, format!("d{id}"), signed_in, move |offer, viewer| async move {
         let by = crate::connect::label_with(viewer.as_deref(), &user.name);
-        let said = by.clone();
-        crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || crate::connect::invite_used(&a, &user, id, &name, invite, &said, &ip)).await
+        crate::connect::invite_claimed(&a, &user, id, &name, invite, &by, &ip)?;
+        crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || {}).await
     })
 }
 

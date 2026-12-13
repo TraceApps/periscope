@@ -7,7 +7,9 @@
   import PasswordInput from '../lib/PasswordInput.svelte';
   import PlainHttpNote from '../lib/PlainHttpNote.svelte';
 
-  let { onDone } = $props();
+  // [next]: the page to go back to once signed in (single sign-on is
+  // sent back there by the server; a password sign-in by App).
+  let { onDone, next = null } = $props();
   let username = $state('');
   let password = $state('');
   let error = $state('');
@@ -167,7 +169,7 @@
       {#if providers.length}
         <div class="sso">
           {#each providers as p (p.id)}
-            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>{t('serverSsoContinue', { provider: p.name })}</span></a>
+            <a class="button provider" href={next ? `/auth/oidc/${p.id}/start?next=${encodeURIComponent(next)}` : `/auth/oidc/${p.id}/start`}>{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>{t('serverSsoContinue', { provider: p.name })}</span></a>
           {/each}
         </div>
         {#if passwords || forced}<div class="or"><span>{t('serverSsoOr')}</span></div>{/if}

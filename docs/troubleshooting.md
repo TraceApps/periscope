@@ -624,14 +624,18 @@ To stop someone for good, see [Sessions](server.md#sessions).
 **I can't Remove someone.** An owner or admin of the computer can only be
 removed by another owner or admin.
 
-**Invite is grayed out.** It makes a share link, which only the computer's
-owner and admins can make ("You can't share Desk, so you can't invite
-anyone to it."). In a help session, **Invite a Helper** is for a helper in
-the session; one who came in through an invite can't invite another.
+**Invite is grayed out, or not there.** It makes a share link, which only
+the computer's owner and admins can make ("You can't share Desk, so you
+can't invite anyone to it."). In a help session, **Invite a Helper** is for
+a helper in the session; one who came in through an invite can't invite
+another. Neither is there when you're not signed in to the server (a
+session from a share link, or a computer connected to directly).
 
-**"That invite has been used or has run out."** A helper invite works once,
-for 15 minutes; ask for a new one. The helper who used it can still use it
-to reconnect while the help session lasts.
+**"This Invite Doesn't Work": "That invite has been used or has run
+out."** A helper invite works once, for 15 minutes; ask for a new one. The
+helper who used it can still use it to reconnect while the help session
+lasts. If two people open it at once, the first to connect gets in. In
+the Periscope app, open the invite in a browser for now.
 
 **Invite a Helper isn't there, or a second helper is told the phone has
 one helper.** A phone being helped (the Android app) and a browser sharing

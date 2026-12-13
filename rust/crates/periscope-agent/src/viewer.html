@@ -8524,7 +8524,8 @@ function stateHide() {
   stateGhost();
   stateEl.hidden = true;
 }
-const signedIn = !!CONFIG.offer?.startsWith('/api/devices/');
+// (An invite that no longer works says so to someone signed in, too.)
+const signedIn = !!CONFIG.offer?.startsWith('/api/devices/') || CONFIG.guest?.signedIn === true;
 // Power is for whoever manages the computer, never a help session's (the
 // server's rule, as the web console's page and the app's menus show it):
 // learned once, so More offers it only where it works.
@@ -9330,15 +9331,17 @@ async function connect() {
 // A share link that no longer works (turned off, out of time or opens):
 // said on the page, with nothing to try, when it's opened and when a
 // session through it ends and can't come back.
-function linkGone(why) {
+// [title]: the server's, where it's another kind of link (an invite to
+// help: "This Invite Doesn't Work").
+function linkGone(why, title) {
   say('');
   showEnded(why, "Couldn't Connect", 'Try Again');
-  stateParts('endedTitle').textContent = 'This Link No Longer Works';
+  stateParts('endedTitle').textContent = title || 'This Link No Longer Works';
   stateParts('again').hidden = true;
   stateParts('stateBroken').hidden = true;
   stateParts('stateMark').hidden = false;
 }
-if (CONFIG.guest?.gone) linkGone(CONFIG.guest.gone);
+if (CONFIG.guest?.gone) linkGone(CONFIG.guest.gone, CONFIG.guest.title);
 else connect().catch(e => { say(''); if (e.gone) linkGone(e.message); else showEnded(e.message, "Couldn't Connect", 'Try Again'); });
 </script>
 </body>

@@ -1,0 +1,20 @@
+{
+ "_doc": "Where a browser goes back to once signed in (an invite opened signed out): a path on this server only, never another site. Read by the server (auth.rs local_path) and the web console (web/src/lib/return-path.js, tests/return-path.test.mjs). [given, want] want is the path kept, or null.",
+ "cases": [
+  ["/connect/7?invite=abc123", "/connect/7?invite=abc123"],
+  ["/connect/7", "/connect/7"],
+  ["/devices/7", "/devices/7"],
+  ["/", "/"],
+  ["//evil.example/x", null],
+  ["/\\evil.example", null],
+  ["/x\\y", null],
+  ["https://evil.example/", null],
+  ["http:/evil.example", null],
+  ["javascript:alert(1)", null],
+  ["connect/7", null],
+  ["", null],
+  ["/a\nb", null],
+  ["/a\tb", null],
+  ["/%0a", "/%0a"]
+ ]
+}

@@ -23,6 +23,12 @@ use crate::devices::base_url;
 /// How long an invite works.
 pub const LASTS: i64 = 15 * 60;
 
+/// Why an invite doesn't work (the ARB's helperInviteGone).
+pub const GONE: &str = "That invite has been used or has run out. Ask for a new one.";
+
+/// Its page's title (the ARB's helperInviteBadTitle).
+pub const BAD_TITLE: &str = "This Invite Doesn't Work";
+
 /// "?invite=..." on the viewer page and its offer.
 #[derive(Deserialize, Default)]
 pub struct Invited {
@@ -82,16 +88,29 @@ pub fn valid(db: &rusqlite::Connection, id: i64, code: &str, user: i64) -> Optio
     .flatten()
 }
 
-/// Used by [user]: it works for nobody else. Whether this was its first
-/// use (not its helper connecting again).
-pub fn used(db: &rusqlite::Connection, code: &str, user: i64) -> bool {
-    db.execute("UPDATE helper_invites SET used = 1, used_by = ?2 WHERE token = ?1 AND used = 0", params![code, user]).is_ok_and(|n| n == 1)
+/// Claims [code] for [user] as their offer goes to the computer, in one
+/// UPDATE, so two opening it at once can't both get in: Some(true) the
+/// first use, Some(false) its helper connecting again, None for anyone
+/// else (used by another, run out, or not this help session's).
+pub fn claim(db: &rusqlite::Connection, id: i64, code: &str, user: i64) -> Option<bool> {
+    let first = db
+        .execute(
+            "UPDATE helper_invites SET used = 1, used_by = ?3
+             WHERE token = ?1 AND device_id = ?2 AND used = 0 AND expires > ?4
+               AND device_id IN (SELECT id FROM devices WHERE temporary)",
+            params![code, id, user, now()],
+        )
+        .ok()?;
+    if first == 1 {
+        return Some(true);
+    }
+    valid(db, id, code, user).map(|_| false)
 }
 
 /// Device [id] as [user] reaches it: by their own access, or through an
 /// invite (then [RIGHTS], asked at the computer, and joining). The name,
 /// whether to ask, what they may do, whether they join watching, and the
-/// invite to mark used once they're answered.
+/// invite to claim as the offer goes ([claim]; this only checks it).
 pub fn reach(app: &App, user: &User, id: i64, invited: &Invited) -> ApiResult<(String, bool, i64, bool, Option<String>)> {
     let code = invited.invite.as_deref().map(str::trim).filter(|c| !c.is_empty());
     match crate::connect::reachable(app, user, id) {
@@ -100,7 +119,7 @@ pub fn reach(app: &App, user: &User, id: i64, invited: &Invited) -> ApiResult<(S
             let Some(code) = code else { return Err(e) };
             let db = app.db.lock().unwrap();
             if valid(&db, id, code, user.id).is_none() {
-                return Err(ApiError::new(StatusCode::GONE, "That invite has been used or has run out. Ask for a new one."));
+                return Err(ApiError::new(StatusCode::GONE, GONE));
             }
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
             Ok((name, true, RIGHTS, true, Some(code.to_owned())))
@@ -135,12 +154,41 @@ mod tests {
         assert!(valid(&db, 8, "desk", 2).is_none());
         // Once: for whoever used it (connecting again), and nobody else,
         // even after its time.
-        assert!(used(&db, "a", 2));
-        assert!(!used(&db, "a", 2));
+        assert_eq!(claim(&db, 7, "a", 2), Some(true));
+        assert_eq!(claim(&db, 7, "a", 2), Some(false));
         assert!(valid(&db, 7, "a", 3).is_none());
         assert!(valid(&db, 7, "a", 2).is_some());
         db.execute("UPDATE helper_invites SET expires = 0", []).unwrap();
         assert!(valid(&db, 7, "a", 2).is_some());
         assert!(valid(&db, 7, "a", 3).is_none());
+    }
+
+    #[test]
+    fn two_opening_it_at_once_one_gets_in() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
+             CREATE TABLE devices (id INTEGER PRIMARY KEY, name TEXT, temporary INTEGER);
+             CREATE TABLE helper_invites (token TEXT PRIMARY KEY, device_id INTEGER, created_by INTEGER, created INTEGER, expires INTEGER, used INTEGER NOT NULL DEFAULT 0, used_by INTEGER);
+             INSERT INTO users VALUES (1, 'Sam'), (2, 'Kim'), (3, 'Pat');
+             INSERT INTO devices VALUES (7, 'Help', 1), (8, 'Desk', 0);",
+        )
+        .unwrap();
+        let t = now();
+        db.execute("INSERT INTO helper_invites (token, device_id, created_by, created, expires) VALUES ('a', 7, 1, ?1, ?2)", params![t, t + LASTS]).unwrap();
+        db.execute("INSERT INTO helper_invites (token, device_id, created_by, created, expires) VALUES ('desk', 8, 1, ?1, ?2)", params![t, t + LASTS]).unwrap();
+        // Both had the page (each checked it while it was unused) ...
+        assert!(valid(&db, 7, "a", 2).is_some());
+        assert!(valid(&db, 7, "a", 3).is_some());
+        // ... and both offers come: the first claims it, the second is
+        // refused, and only the first may connect again.
+        assert_eq!(claim(&db, 7, "a", 2), Some(true));
+        assert_eq!(claim(&db, 7, "a", 3), None);
+        assert_eq!(claim(&db, 7, "a", 2), Some(false));
+        let used_by: i64 = db.query_row("SELECT used_by FROM helper_invites WHERE token = 'a'", [], |r| r.get(0)).unwrap();
+        assert_eq!(used_by, 2);
+        // Not for another computer, nor one that isn't being helped.
+        assert_eq!(claim(&db, 8, "a", 3), None);
+        assert_eq!(claim(&db, 8, "desk", 3), None);
     }
 }

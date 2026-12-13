@@ -268,7 +268,9 @@ choices before it opens the tab.
   it works once, for an hour, and its guest isn't asked about at the
   computer (unless the computer asks every time). It's for the
   computer's owner and admins, who may make share links; for anyone else
-  it's grayed with why. A help session has **Invite a Helper** in its place
+  it's grayed with why, and it isn't there at all when you're not signed
+  in to the server. The people sheet closes once it's done, and the notice
+  says what happened. A help session has **Invite a Helper** in its place
   (see [Help Someone](server.md#help-someone)).
 - **What goes to everyone:** the picture, the sound, Draw and Chat (one
   conversation for all, each message by who wrote it; a share link's guest
