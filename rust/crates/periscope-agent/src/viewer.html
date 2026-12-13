@@ -4315,6 +4315,9 @@ async function restartTakesOver() {
 async function waitForRestart(first) {
   const round = ++restartRound;
   const gone = () => round !== restartRound;
+  // Together: others were on too, so whoever's back second joins the first
+  // watching, rather than stopping on In Use (each try lasts 10 s).
+  if (together.others) joinNext = true;
   // Whatever was retrying stops: this page has it now.
   retryRound++;
   reconnecting = false;
@@ -5774,6 +5777,7 @@ function wireTogether() {
   return {
     set send(f) { raw = f; },
     get watching() { return watching; },
+    get others() { return (people?.people.length ?? 0) > 1; },
     whyNot,
     inviteRow,
     // A line from the agent: "W", "U" or "G"; false when it's none of them.
