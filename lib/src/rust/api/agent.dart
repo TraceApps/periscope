@@ -250,6 +250,28 @@ void agentDraw({required PlatformInt64 textureId, required String json}) =>
       json: json,
     );
 
+/// Join those on the computer, watching (Together): the answer to its In
+/// Use question.
+void agentJoin({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentJoin(textureId: textureId);
+
+/// Control among the people on the computer (Together): "ask", "take",
+/// "release", or "give", "no" (Not Now) or "remove" with [person].
+void agentTogether({
+  required PlatformInt64 textureId,
+  required String action,
+  int? person,
+}) => RustLib.instance.api.crateApiAgentAgentTogether(
+  textureId: textureId,
+  action: action,
+  person: person,
+);
+
+/// This device's pointer left the picture, while watching (Together): its
+/// named pointer goes for the others.
+void agentPointGone({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentPointGone(textureId: textureId);
+
 /// A soft two-note chime for a chat message, through this device's sound
 /// output (nothing where there's none).
 Future<void> chatChime() => RustLib.instance.api.crateApiAgentChatChime();

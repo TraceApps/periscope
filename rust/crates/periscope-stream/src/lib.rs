@@ -160,6 +160,12 @@ pub enum StreamUpdate {
     /// Another viewer's drawing (wire::AgentMessage::Draw): its JSON, with
     /// "from" and "name", for the app's draw layer.
     Draw(String),
+    /// Who's on the computer (Together, wire::AgentMessage::People).
+    People(wire::People),
+    /// Where another person points (wire::AgentMessage::PersonPointer).
+    PersonPointer { id: u32, at: Option<(f32, f32)> },
+    /// Something among the people on it (wire::AgentMessage::Goings).
+    Goings(wire::Goings),
 }
 
 /// What the app asks of a session, beyond input.
@@ -247,6 +253,13 @@ pub enum Control {
     /// Take over from whoever is watching, as the person said to (see
     /// wire::Hello::Busy): "T 1".
     Take,
+    /// Join whoever is watching, watching (Together; see
+    /// wire::Hello::Busy's joinable): "J 1".
+    Join,
+    /// Asks of the people on the computer (wire::Together): "A ...".
+    Together(wire::Together),
+    /// The pointer left the picture ("u -"): its named pointer goes.
+    PointGone,
 }
 
 /// This device, as the agent knows it: its identity (kept by the app, so
@@ -875,6 +888,9 @@ fn session(
                             wire::AgentMessage::ChatSeen(id) => on_update(StreamUpdate::ChatSeen(id)),
                             wire::AgentMessage::ChatTyping(on) => on_update(StreamUpdate::ChatTyping(on)),
                             wire::AgentMessage::Draw(json) => on_update(StreamUpdate::Draw(json)),
+                            wire::AgentMessage::People(p) => on_update(StreamUpdate::People(p)),
+                            wire::AgentMessage::PersonPointer { id, at } => on_update(StreamUpdate::PersonPointer { id, at }),
+                            wire::AgentMessage::Goings(g) => on_update(StreamUpdate::Goings(g)),
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -953,7 +969,7 @@ fn session(
                             // Someone else is watching: the person is asked
                             // whether to take over ("busy", with who, and
                             // "same" when it's this device).
-                            wire::AgentMessage::Hello(wire::Hello::Busy { same, locked, who }) => {
+                            wire::AgentMessage::Hello(wire::Hello::Busy { same, locked, who, joinable, manage, one }) => {
                                 // Connecting again by itself: never asks
                                 // mid-session; over, with Connect Here.
                                 if again {
@@ -965,6 +981,20 @@ fn session(
                                 }
                                 if locked {
                                     said.push("locked".to_owned());
+                                }
+                                // Together: it may come in watching ("J 1"),
+                                // and an owner or admin's Take Over comes in
+                                // with control.
+                                if joinable {
+                                    said.push("joinable".to_owned());
+                                }
+                                if manage {
+                                    said.push("manage".to_owned());
+                                }
+                                // A phone or browser being helped: one
+                                // helper at a time.
+                                if one {
+                                    said.push("one".to_owned());
                                 }
                                 on_update(auth("busy", &said));
                             }
@@ -1260,6 +1290,9 @@ fn session(
                 }
                 Control::Leave => "L 1".to_owned(),
                 Control::Take => wire::TAKE.to_owned(),
+                Control::Join => wire::JOIN.to_owned(),
+                Control::Together(t) => wire::together_message(t),
+                Control::PointGone => wire::POINT_GONE.to_owned(),
                 Control::BlockInput(on) => format!("B {}", u8::from(on)),
                 Control::Privacy(on) => format!("K {}", u8::from(on)),
                 Control::LockOnLeave(on) => format!("X {}", u8::from(on)),

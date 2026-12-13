@@ -783,7 +783,7 @@ impl Session {
                 if !n.busy_told {
                     n.busy_told = true;
                     let who = old.by.clone();
-                    send(n, &wire::hello_message(&Hello::Busy { same, locked, who }));
+                    send(n, &wire::hello_message(&Hello::Busy { same, locked, who, joinable: false, manage: false, one: true }));
                 }
             }
             Newcomer::Refused => {

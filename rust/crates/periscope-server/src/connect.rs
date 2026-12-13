@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use rusqlite::{OptionalExtension, params};
@@ -43,6 +43,8 @@ pub(crate) fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, S
     // Privacy Mode (16) only for an admin or its owner, never on a computer
     // someone is being helped on (temporary), and not once an admin has
     // turned that off (32 says Privacy Mode is, so the viewer is told why).
+    // An admin or its owner manages who's on it too (64, Together): takes
+    // control without asking and removes anyone.
     reach(&app.db.lock().unwrap(), user.admin(), user.id, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
 }
 
@@ -53,7 +55,7 @@ fn reach(db: &rusqlite::Connection, admin: bool, user: i64, id: i64) -> rusqlite
     db.query_row(
         &format!(
             "SELECT name, access,
-                CASE WHEN ?1 OR d.owner_id = ?2 THEN 7 + (CASE WHEN ?4 AND d.temporary = 0 THEN 8 ELSE 0 END)
+                CASE WHEN ?1 OR d.owner_id = ?2 THEN 7 + 64 + (CASE WHEN ?4 AND d.temporary = 0 THEN 8 ELSE 0 END)
                          + (CASE WHEN d.temporary = 0 THEN (CASE WHEN ?5 THEN 16 ELSE 32 END) ELSE 0 END)
                      ELSE COALESCE((SELECT s.rights & 7 FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2), 7) END
              FROM devices d WHERE id = ?3 AND {}",
@@ -188,14 +190,30 @@ pub async fn connect(
     State(app): State<Arc<App>>,
     user: User,
     Path(id): Path<i64>,
+    Query(invited): Query<crate::helper_invite::Invited>,
     headers: HeaderMap,
     ip: ClientIp,
     offer: String,
 ) -> ApiResult<Response> {
-    let (name, access, rights) = reachable(&app, &user, id)?;
+    // Theirs to reach, or a help session they were invited to.
+    let (name, ask, rights, join, invite) = crate::helper_invite::reach(&app, &user, id, &invited)?;
     // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
     let by = viewer_label(&headers, &user.name);
-    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await.map(sdp_response)
+    let (a, said) = (app.clone(), by.clone());
+    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || invite_used(&a, &user, id, &name, invite, &said, &ip))
+        .await
+        .map(sdp_response)
+}
+
+/// An invite to a help session, used: it works no more, and Activity says
+/// who came through it.
+pub(crate) fn invite_used(app: &App, user: &User, id: i64, name: &str, invite: Option<String>, by: &str, ip: &ClientIp) {
+    if let Some(code) = invite {
+        let db = app.db.lock().unwrap();
+        if crate::helper_invite::used(&db, &code, user.id) {
+            activity::record(&db, Actor::User(user), "helper_invite_used", Some((id, name)), json!({ "viewer": by }), ip);
+        }
+    }
 }
 
 /// An agent's answer, as the viewer takes it.
@@ -233,6 +251,7 @@ pub(crate) async fn open_session(
     actor: Actor<'_>,
     by: String,
     ask: bool,
+    join: bool,
     rights: i64,
     offer: String,
     in_: impl FnOnce(),
@@ -268,6 +287,9 @@ pub(crate) async fn open_session(
         "offer": offer,
         "by": by,
         "ask": ask,
+        // In beside whoever's on, watching, without being asked to choose
+        // (a helper invited to a help session, or one who said Join).
+        "join": join,
         // What they may do there; the agent holds to it.
         "rights": rights,
         "relay": addr.map(|a| a.to_string()),
@@ -324,14 +346,30 @@ pub(crate) async fn open_session(
 }
 
 /// The viewer page for device [id], signed in; the sign-in page otherwise.
-pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Path(id): Path<i64>) -> Response {
+pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Path(id): Path<i64>, Query(invited): Query<crate::helper_invite::Invited>) -> Response {
     let Ok(user) = user else {
         return Redirect::to("/").into_response();
     };
-    let Ok((name, _, _)) = reachable(&app, &user, id) else {
-        return Redirect::to("/devices").into_response();
-    };
-    viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id), Some(id), serde_json::Value::Null)
+    // A helper invited to a help session: the invite goes with the offer.
+    match crate::helper_invite::reach(&app, &user, id, &invited) {
+        Ok((name, _, _, _, Some(code))) => {
+            viewer_page(&app, &format!("/api/devices/{id}/connect?invite={code}"), &name, String::new(), Some(id), serde_json::Value::Null)
+        }
+        Ok((name, ..)) => viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id), Some(id), serde_json::Value::Null),
+        Err(ApiError(StatusCode::GONE, why)) if invited.invite.is_some() => (StatusCode::GONE, Html(gone_page(&why))).into_response(),
+        Err(_) => Redirect::to("/devices").into_response(),
+    }
+}
+
+/// An invite that's been used or has run out: said plainly.
+fn gone_page(why: &str) -> String {
+    let why = why.replace('&', "&amp;").replace('<', "&lt;");
+    format!(
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Invite a Helper</title>\
+         <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#16181c;color:#eceae4;font:15px/22px system-ui,sans-serif}}\
+         main{{max-width:420px;padding:24px}}h1{{font-size:20px}}a{{color:#e2b451}}</style></head>\
+         <body><main><h1>This Invite Doesn't Work</h1><p>{why}</p><p><a href=\"/devices\">Back to Computers</a></p></main></body></html>"
+    )
 }
 
 /// Where the computer's picture goes, when the server keeps them.
@@ -424,20 +462,20 @@ mod tests {
         db.execute("INSERT INTO device_shares (device_id, user_id, rights) VALUES (7, 3, 15)", []).unwrap();
         let rights = |admin, user, device| super::reach(&db, admin, user, device).unwrap().map(|r| r.2);
         // Its owner and an admin; someone it's shared with, whatever the share says.
-        // Privacy Mode (16) goes with them.
-        assert_eq!(rights(false, 2, 7), Some(31));
-        assert_eq!(rights(true, 1, 7), Some(31));
-        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32)), Some(0));
+        // Privacy Mode (16) goes with them, and managing who's on it (64).
+        assert_eq!(rights(false, 2, 7), Some(95));
+        assert_eq!(rights(true, 1, 7), Some(95));
+        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32 | 64)), Some(0));
         // A computer someone is being helped on.
-        assert_eq!(rights(false, 2, 8), Some(7));
+        assert_eq!(rights(false, 2, 8), Some(71));
         // Turned off by an admin.
         db.execute("INSERT INTO settings (key, value) VALUES ('block_input', 'off')", []).unwrap();
-        assert_eq!(rights(false, 2, 7), Some(23));
+        assert_eq!(rights(false, 2, 7), Some(87));
         // Privacy Mode turned off: 32 says so, to word why.
         db.execute("INSERT INTO settings (key, value) VALUES ('privacy_mode', 'off')", []).unwrap();
-        assert_eq!(rights(false, 2, 7), Some(39));
-        assert_eq!(rights(false, 2, 8), Some(7));
-        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32)), Some(0));
+        assert_eq!(rights(false, 2, 7), Some(103));
+        assert_eq!(rights(false, 2, 8), Some(71));
+        assert_eq!(rights(false, 3, 7).map(|r| r & (8 | 16 | 32 | 64)), Some(0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

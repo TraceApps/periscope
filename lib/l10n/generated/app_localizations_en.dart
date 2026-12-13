@@ -4597,6 +4597,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get privacyWhyControl =>
+      'Only whoever\'s in control can turn on Privacy Mode.';
+
+  @override
   String get sessionGameModeOn =>
       'Game Mode: smooth motion first, and the least delay.';
 
@@ -8581,6 +8585,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evSessionJoined(String viewer, String pc) {
+    return '$viewer joined the session on $pc';
+  }
+
+  @override
+  String evControlAsked(String viewer, String pc) {
+    return '$viewer asked for control of $pc';
+  }
+
+  @override
+  String evControlGiven(String by, String pc, String viewer) {
+    return '$by gave control of $pc to $viewer';
+  }
+
+  @override
+  String evControlTaken(String viewer, String pc) {
+    return '$viewer took control of $pc';
+  }
+
+  @override
+  String evControlReleased(String viewer, String pc) {
+    return '$viewer stopped controlling $pc';
+  }
+
+  @override
+  String evViewerRemoved(String by, String viewer, String pc) {
+    return '$by removed $viewer from $pc';
+  }
+
+  @override
   String evPrivacyModeOn(String who) {
     return '$who let owners and admins use Privacy Mode';
   }
@@ -10879,6 +10913,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionsInAnotherTab => 'In another tab';
 
   @override
+  String get sessionsInControl => 'in control';
+
+  @override
   String get sessionsIntroAdmin =>
       'What\'s open now: yours, then everyone else\'s.';
 
@@ -12117,5 +12154,265 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String safeModeTip(String host) {
     return '$host started in Safe Mode. Restart Normally from Power to leave it.';
+  }
+
+  @override
+  String get sessionJoin => 'Join';
+
+  @override
+  String get sessionTakeOver => 'Take Over';
+
+  @override
+  String sessionInUseJoin(String who, String host) {
+    return '$who is connected to $host. Join to watch with them; you can ask for control once you\'re in.';
+  }
+
+  @override
+  String get sessionInUseTakeOverNote =>
+      'Take Over gives you control at once. Nobody is disconnected.';
+
+  @override
+  String sessionInUseFull(String host) {
+    return '$host has as many people on it as it can take. You\'re connected once someone leaves.';
+  }
+
+  @override
+  String sessionRemoved(String host) {
+    return 'You were removed from $host.';
+  }
+
+  @override
+  String get togetherPeople => 'People';
+
+  @override
+  String togetherOn(String host) {
+    return 'On $host';
+  }
+
+  @override
+  String togetherCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get togetherInControl => 'In control';
+
+  @override
+  String get togetherWatching => 'Watching';
+
+  @override
+  String get togetherYou => 'You';
+
+  @override
+  String get togetherGuest => 'Guest';
+
+  @override
+  String get togetherActive => 'Using the mouse or keyboard now';
+
+  @override
+  String get togetherAskForControl => 'Ask for Control';
+
+  @override
+  String get togetherAsked => 'Asked';
+
+  @override
+  String get togetherTakeControl => 'Take Control';
+
+  @override
+  String get togetherStopControlling => 'Stop Controlling';
+
+  @override
+  String get togetherGiveControl => 'Give Control';
+
+  @override
+  String get togetherRemove => 'Remove';
+
+  @override
+  String togetherRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String togetherRemoveBody(String name, String host) {
+    return '$name is disconnected from $host. They can connect again.';
+  }
+
+  @override
+  String get togetherInvite => 'Invite';
+
+  @override
+  String get togetherInviteCopied =>
+      'Link copied. Whoever opens it joins watching.';
+
+  @override
+  String togetherInviteNone(String host) {
+    return 'You can\'t share $host, so you can\'t invite anyone to it.';
+  }
+
+  @override
+  String togetherAsks(String name) {
+    return '$name asks for control. You\'ll keep watching.';
+  }
+
+  @override
+  String get togetherNotNow => 'Not Now';
+
+  @override
+  String togetherWatchingWhy(String name) {
+    return 'You\'re watching. $name is in control.';
+  }
+
+  @override
+  String get togetherWatchingNobody =>
+      'You\'re watching. Nobody is in control.';
+
+  @override
+  String togetherJoined(String who) {
+    return '$who joined';
+  }
+
+  @override
+  String togetherLeft(String who) {
+    return '$who left';
+  }
+
+  @override
+  String togetherLeftNobody(String who) {
+    return '$who left. Nobody is in control now.';
+  }
+
+  @override
+  String togetherGivenYou(String by) {
+    return '$by gave you control';
+  }
+
+  @override
+  String togetherGivenAway(String who) {
+    return '$who has control now. You\'re watching.';
+  }
+
+  @override
+  String togetherGiven(String by, String who) {
+    return '$by gave control to $who';
+  }
+
+  @override
+  String get togetherTakenYou => 'You have control';
+
+  @override
+  String togetherTakenFromYou(String who) {
+    return '$who took control. You\'re watching.';
+  }
+
+  @override
+  String togetherTaken(String who) {
+    return '$who took control';
+  }
+
+  @override
+  String get togetherReleasedYou =>
+      'You stopped controlling. You\'re watching.';
+
+  @override
+  String togetherReleased(String who) {
+    return '$who stopped controlling. Nobody is in control now.';
+  }
+
+  @override
+  String togetherDeclined(String by) {
+    return '$by said not now';
+  }
+
+  @override
+  String get togetherUnanswered => 'Nobody answered your ask for control';
+
+  @override
+  String togetherRemoved(String by, String who) {
+    return '$by removed $who';
+  }
+
+  @override
+  String togetherLocalMouse(String who) {
+    return '$who at the computer moved the mouse';
+  }
+
+  @override
+  String togetherLocalKeyboard(String who) {
+    return '$who at the computer is typing';
+  }
+
+  @override
+  String togetherNamesTwo(String a, String b) {
+    return '$a and $b';
+  }
+
+  @override
+  String togetherNamesMany(String a, String b, int n) {
+    return '$a, $b and $n more';
+  }
+
+  @override
+  String get togetherHandOver => 'Hand Over';
+
+  @override
+  String togetherHandOverTitle(String name) {
+    return 'Hand Over to $name?';
+  }
+
+  @override
+  String togetherHandOverBody(String name, String host) {
+    return '$name gets control and keeps helping. You leave $host, and the person you\'re helping stays connected.';
+  }
+
+  @override
+  String togetherHandedYou(String by) {
+    return '$by handed over to you. You have control.';
+  }
+
+  @override
+  String togetherHanded(String by, String who) {
+    return '$by handed over to $who';
+  }
+
+  @override
+  String get togetherInviteHelper => 'Invite a Helper';
+
+  @override
+  String get togetherInviteHelperCopied =>
+      'Link copied. It works once, for 15 minutes, and the person you\'re helping is asked to allow it.';
+
+  @override
+  String get togetherInviteHelperNone =>
+      'Only a helper in this session can invite another.';
+
+  @override
+  String sessionHandedOver(String host) {
+    return 'You handed $host over. Your session ended.';
+  }
+
+  @override
+  String sessionInUseOne(String who, String host) {
+    return '$who is helping on $host. A phone or browser being helped has one helper at a time, so connecting here ends their session.';
+  }
+
+  @override
+  String evHelperInvited(String who, String pc) {
+    return '$who invited a helper to $pc';
+  }
+
+  @override
+  String evHelperInviteUsed(String viewer, String pc) {
+    return '$viewer joined $pc from a helper invite';
+  }
+
+  @override
+  String evHandedOver(String by, String pc, String viewer) {
+    return '$by handed $pc over to $viewer';
   }
 }

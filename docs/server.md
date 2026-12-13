@@ -894,14 +894,26 @@ error or the log. Each alert is noted in Activity.
 or disconnect; in the web console, the computers open in that browser's
 other tabs, with **Disconnect**. Then, for an admin, **Everyone** connected to
 a computer on the server, and for anyone else, who is **On Your Computers**,
-each with how long they've been on. **End Session** lets the
-viewer go (the page, or the app, says it was ended from the server and
-doesn't connect again by itself). It isn't a ban: they can connect again.
+each with how long they've been on. With several people on one computer
+(see [Together](browser.md#together)), each is a row of their own, and
+whoever's in control says **in control**; your own session there stays
+under Yours, and the others on it are listed. **End Session** lets that
+viewer go, the others staying on (an agent older than 1.0.0-dev20 lets
+everyone on it go). The page, or the app, says it was ended from the server
+and doesn't connect again by itself. It isn't a ban: they can connect again.
 On a help session, End Session on a phone being helped ends the whole help
-session; on a computer or a browser being helped, it lets go of whoever is
-watching.
+session; on a computer or a browser being helped, it lets go of that
+helper.
 To stop someone for good, share the computer with fewer people or remove
-their account. Ending a session is recorded in Activity.
+their account. Ending a session is recorded in Activity. Taking someone's
+access to a computer away, or turning off the share link they came in
+through, ends their session alone, too.
+
+**In Use**, on Computers and a computer's page, offers **Join** for a
+computer someone is on (with who's on it), and **Take Over** to its owner
+and admins, who come in with control; nobody is disconnected. Inside a
+session, whoever's in control, the computer's owner and admins can give
+control and remove people; see [Together](browser.md#together).
 
 A computer's owner and admins can **Block Keyboard and Mouse** from a
 session's menu, so only their input works at the computer while they help
@@ -943,6 +955,36 @@ or download in its window and can stop them by typing `/stop`. Each code
 works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
+
+**More than one helper, on a Windows or Linux computer:** a computer being
+helped through the agent (Periscope Help or the Linux command) takes up to
+6 people, as any computer does (see [Together](browser.md#together)).
+
+- **Invite a Helper**, at the foot of the people sheet and in **More** (so
+  it's there before anyone else is on), copies a one-time link for a
+  colleague on this server: "Link copied. It works once, for 15 minutes,
+  and the person you're helping is asked to allow it." Opened by someone
+  signed in to the server, it joins them to the help session watching,
+  once the person being helped allows them, as they allowed the first
+  helper. Only a helper in the session (or an admin) can make one, and a
+  helper who came in through an invite can't invite another ("Only a
+  helper in this session can invite another."). The link works for one
+  person: after it's used, only they can use it again, to reconnect, for
+  as long as the help session lasts. A link that's used or has run out
+  says "That invite has been used or has run out. Ask for a new one."
+- **Hand Over:** the helper in control can hand over to another helper on
+  the session (their row in the people sheet, asked first: "Hand Over to
+  Sam?"). Sam gets control, and the one who handed over leaves: "You handed
+  Desk over. Your session ended." The person being helped stays connected,
+  and their help window says "Sam is helping you now."
+- Activity records "Jay invited a helper to Desk", "Sam joined Desk from a
+  helper invite" and "Jay handed Desk over to Sam".
+
+A phone being helped (the Android app) and a browser sharing its screen
+(Share My Screen) have one helper at a time: a second helper is told so in
+In Use ("Alex is helping on Desk. A phone or browser being helped has one
+helper at a time, so connecting here ends their session."), and Invite a
+Helper isn't offered there.
 
 **On any computer, in the browser:** the /help page on a Windows PC, a
 Mac, a Chromebook or a Linux computer offers **Share My Screen** (Chrome,
@@ -1309,9 +1351,8 @@ A computer's page (and the app's) has **Share Link**: **Make a Link** opens
 the choices and **Make and Copy** puts the link on the clipboard. It's a link for someone with
 no account to watch that computer for a while (15 minutes to 7 days, and
 optionally a number of opens; an open is one visit to the link, however its
-viewer ends up connecting, and it covers reconnecting for ten minutes;
-the computer takes one viewer at a time, so a visit's key passed on only
-swaps who watches). They get a watch-only viewer with the computer's sound: no pointer,
+viewer ends up connecting, and it covers reconnecting for ten minutes).
+They get a watch-only viewer with the computer's sound: no pointer,
 keyboard, files, clipboard or chat, though they can **Draw** to point
 things out (as "Guest", see [Drawing on the screen](input.md#drawing-on-the-screen)),
 and its bar says whose computer it is and how
@@ -1328,6 +1369,12 @@ computer nobody sits at. When the time is up, or you turn the link off, new
 opens are refused and a session made through it ends. Links and their use are
 in Activity. Only the computer's owner and admins can make them, and not
 for a help session.
+
+**Invite**, in a session's people sheet and its **More** menu (see
+[Together](browser.md#together)), makes one of these links in a step: one
+open, for an hour, not asked at the computer (unless the computer asks every
+time), and copies it. Whoever opens it joins whoever's on, watching. It's
+listed with the computer's other links, to turn off like any other.
 
 ## Syncing connections
 
@@ -1428,6 +1475,11 @@ change never overwrites a newer one.
 
 **Activity** (admins) keeps 90 days of who signed in (and failed to), who
 connected to which computer and for how long, help sessions, a computer's
+who joined a session already going, asked for, gave, took or stopped
+controlling a computer and who removed whom (Together: "Sam joined the
+session on Desk", "Jay gave control of Desk to Sam", "Jay removed Sam from
+Desk"), helpers invited to a help session, joining from an invite and
+handing over, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
 Ctrl+Alt+Del at the computer, or as the viewer left), Privacy Mode turned
 on and how it ended (turned off by the viewer, Ctrl+Alt+Del at the computer,

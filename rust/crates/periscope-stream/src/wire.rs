@@ -122,6 +122,14 @@ pub enum InputEvent {
     /// (`u x y`, fractions of the picture): a circle shows there for a
     /// moment. Nothing is pressed. A computer ignores it.
     Point { x: f64, y: f64 },
+    /// The viewer's pointer left the picture (`u -`): its named pointer at
+    /// the computer and on the others' pictures goes (see Together below).
+    PointGone,
+    /// Together (several people on one computer, one of them in control):
+    /// what this person asks of it (`A ask`, `A take`, `A release`, `A give
+    /// 3`, `A no 3`, `A remove 3`; see [Together]). The agent holds to who
+    /// may, whatever the page says. Agents from before ignore it.
+    Together(Together),
     /// Drawing on the computer's screen, by a viewer in Draw (watching only
     /// too): "D" and a JSON object, as it's drawn, about every 33 ms. A
     /// stroke's points as whole numbers from 0 to 10000 across and down the
@@ -208,12 +216,55 @@ pub enum Hello {
     /// [locked]: it may not take over from them (it may do less there than
     /// they may: a share link's guest, a View Only share), so it waits for
     /// them to leave and is let in then.
-    Busy { same: bool, locked: bool, who: String },
+    /// [joinable]: the agent takes several people at once (Together),
+    /// and this one may come in watching ([JOIN]); [manage]: it's the
+    /// computer's owner or an admin, whose Take Over comes in with control
+    /// (nobody's let go). Viewers from before read neither, and say "T 1".
+    /// [one]: a phone or browser being helped, which takes one helper at a
+    /// time (host.rs): connecting here ends the other's session.
+    Busy { same: bool, locked: bool, who: String, joinable: bool, manage: bool, one: bool },
 }
 
 /// The line a viewer held by [Hello::Busy] sends to take over, as its
 /// person said to. Read by the agent before it's let in, never as input.
 pub const TAKE: &str = "T 1";
+
+/// The line a viewer held by [Hello::Busy] sends to join whoever's there,
+/// watching (Together), when the agent said it may ([Hello::Busy]'s
+/// [joinable]). Read by the agent before it's let in, never as input.
+pub const JOIN: &str = "J 1";
+
+/// What a person on a computer with others asks of it (`A ...`): control
+/// for themselves (asked of whoever's in control, or theirs at once when
+/// nobody is), taken without asking (its owner or an admin), let go, given
+/// to person [id], an ask turned down ("Not Now"), or someone removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Together {
+    Ask,
+    Take,
+    Release,
+    Give(u32),
+    NotNow(u32),
+    Remove(u32),
+    /// A help session: control to person [id], and the one handing it over
+    /// leaves (Get Help on a computer).
+    HandOver(u32),
+}
+
+pub fn together_message(t: Together) -> String {
+    match t {
+        Together::Ask => "A ask".to_owned(),
+        Together::Take => "A take".to_owned(),
+        Together::Release => "A release".to_owned(),
+        Together::Give(id) => format!("A give {id}"),
+        Together::NotNow(id) => format!("A no {id}"),
+        Together::Remove(id) => format!("A remove {id}"),
+        Together::HandOver(id) => format!("A hand {id}"),
+    }
+}
+
+/// The line a viewer sends as its pointer leaves the picture.
+pub const POINT_GONE: &str = "u -";
 
 pub fn hello_message(h: &Hello) -> String {
     match h {
@@ -223,7 +274,11 @@ pub fn hello_message(h: &Hello) -> String {
         Hello::Enter => "h enter".to_owned(),
         Hello::Wrong => "h wrong".to_owned(),
         Hello::Denied => "h denied".to_owned(),
-        Hello::Busy { same, locked, who } => format!("h busy {} {}", u8::from(*same) | (u8::from(*locked) << 1), name_from(who)),
+        Hello::Busy { same, locked, who, joinable, manage, one } => format!(
+            "h busy {} {}",
+            u8::from(*same) | (u8::from(*locked) << 1) | (u8::from(*joinable) << 2) | (u8::from(*manage) << 3) | (u8::from(*one) << 4),
+            name_from(who)
+        ),
     }
 }
 
@@ -320,6 +375,22 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "n" {
         return Some(InputEvent::Nav(Nav::from_word(a)?));
+    }
+    if kind == "u" && a == "-" {
+        return Some(InputEvent::PointGone);
+    }
+    if kind == "A" {
+        let mut id = || parts.next().and_then(|n| n.parse::<u32>().ok());
+        return Some(InputEvent::Together(match a {
+            "ask" => Together::Ask,
+            "take" => Together::Take,
+            "release" => Together::Release,
+            "give" => Together::Give(id()?),
+            "no" => Together::NotNow(id()?),
+            "remove" => Together::Remove(id()?),
+            "hand" => Together::HandOver(id()?),
+            _ => return None,
+        }));
     }
     if kind == "u" {
         let x: f64 = a.parse().ok()?;
@@ -521,6 +592,98 @@ pub enum AgentMessage {
     /// with "from": who drew it, a key of the agent's, and "name"), for
     /// every viewer of the session to draw too.
     Draw(String),
+    /// Who's on this computer (Together, "W" and [People] as JSON): sent as
+    /// it changes. Agents from before say nothing: one viewer, in control.
+    People(People),
+    /// Where another person points on the picture ("U id x y" as fractions
+    /// of it), or that their pointer left it ("U id").
+    PersonPointer { id: u32, at: Option<(f32, f32)> },
+    /// Something that happened among the people on it ("G" and [Goings] as
+    /// JSON): joined, left, asked for, given or took control, and so on.
+    Goings(Goings),
+}
+
+/// Most people on one computer at once (Together).
+pub const PEOPLE_MOST: usize = 6;
+
+/// One person on a computer, as [People] lists them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Person {
+    /// Theirs for as long as the agent runs.
+    pub id: u32,
+    /// Their name ("Sam Rivera"), without their device.
+    pub name: String,
+    /// Their device, as its name says it ("Chrome on Windows").
+    pub device: Option<String>,
+    /// Their color ("#5fb4ff"): the one they draw in.
+    pub color: String,
+    /// They may control the computer, if given control (not a share link's
+    /// guest, nor a View Only share).
+    pub control: bool,
+    /// A share link's guest.
+    pub guest: bool,
+    /// The computer's owner or an admin (only they remove one another).
+    pub manage: bool,
+    /// Moving the mouse or typing right now (the green dot).
+    pub active: bool,
+}
+
+/// Who's on the computer, to each of them ("W").
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct People {
+    /// The one told: their own id.
+    pub you: u32,
+    /// Who's in control, if anyone.
+    pub control: Option<u32>,
+    /// The one told is the computer's owner or an admin (takes control
+    /// without asking, removes anyone).
+    pub manage: bool,
+    /// In the order they came.
+    pub people: Vec<Person>,
+    /// Who's asked for control, waiting for an answer (oldest first).
+    pub asks: Vec<u32>,
+    /// The monitor shown (whoever's in control chooses it): its index, or
+    /// none for every monitor at once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<u16>,
+    /// A help session (Get Help on a computer): whoever's in control may
+    /// hand it over to another helper ([Together::HandOver]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub help: bool,
+}
+
+/// Something among the people on a computer ("G"), told to each as it
+/// happens. [e]: "joined", "left", "asks" (to whoever's in control),
+/// "given" ([who] has control now, [by] gave it), "taken" ([who] took it),
+/// "released" ([who] let it go), "nobody" ([who] had it and left), "declined"
+/// (to the one who asked: [by] said Not Now), "unanswered" (to the one who
+/// asked), "removed" ([who], by [by]), "local" (someone at the computer used
+/// its [what], "mouse" or "keyboard", [who] as the computer knows them).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Goings {
+    pub e: String,
+    pub id: Option<u32>,
+    pub who: String,
+    pub by: Option<String>,
+    pub what: Option<String>,
+}
+
+pub fn people_message(p: &People) -> String {
+    format!("W {}", serde_json::to_string(p).unwrap_or_default())
+}
+
+pub fn person_pointer_message(id: u32, at: Option<(f64, f64)>) -> String {
+    match at {
+        Some((x, y)) => format!("U {id} {:.4} {:.4}", x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)),
+        None => format!("U {id}"),
+    }
+}
+
+pub fn goings_message(g: &Goings) -> String {
+    format!("G {}", serde_json::to_string(g).unwrap_or_default())
 }
 
 /// The longest "D" message taken: a 33 ms batch is far less.
@@ -801,6 +964,10 @@ pub struct About {
     /// offered; the viewer's confirm says the same. None from an agent
     /// from before it.
     pub privacy_name: Option<String>,
+    /// Together: how many people may be on this computer at once (watching,
+    /// one of them in control; "W", "U", "G", "A"). 0 from an agent from
+    /// before it, which takes one viewer at a time.
+    pub viewers: u8,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -870,6 +1037,19 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             }
         }
         "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
+        "W" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::People),
+        "G" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Goings),
+        "U" => {
+            let id = parts.next()?.parse().ok()?;
+            let at = match (parts.next(), parts.next()) {
+                (Some(x), Some(y)) => Some((
+                    x.parse::<f32>().ok().filter(|v| v.is_finite())?.clamp(0.0, 1.0),
+                    y.parse::<f32>().ok().filter(|v| v.is_finite())?.clamp(0.0, 1.0),
+                )),
+                _ => None,
+            };
+            Some(AgentMessage::PersonPointer { id, at })
+        }
         "D" => draw_json(msg).map(AgentMessage::Draw),
         "H" => Some(AgentMessage::Handoff(parts.next()?.parse().ok().filter(|d| *d > 0)?)),
         "B" => Some(AgentMessage::InputBlock(match parts.next()? {
@@ -923,6 +1103,9 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
                     same: flags & 1 != 0,
                     locked: flags & 2 != 0,
                     who: msg.splitn(4, ' ').nth(3).map(name_from).unwrap_or_default(),
+                    joinable: flags & 4 != 0,
+                    manage: flags & 8 != 0,
+                    one: flags & 16 != 0,
                 }
             }
             _ => Hello::Denied,
@@ -1176,9 +1359,9 @@ mod tests {
             Hello::Enter,
             Hello::Wrong,
             Hello::Denied,
-            Hello::Busy { same: false, locked: false, who: "Alex (Chrome on Linux)".into() },
-            Hello::Busy { same: true, locked: false, who: "Alex".into() },
-            Hello::Busy { same: false, locked: true, who: "Alex".into() },
+            Hello::Busy { same: false, locked: false, who: "Alex (Chrome on Linux)".into(), joinable: false, manage: false, one: false },
+            Hello::Busy { same: true, locked: false, who: "Alex".into(), joinable: true, manage: false, one: false },
+            Hello::Busy { same: false, locked: true, who: "Alex".into(), joinable: false, manage: true, one: true },
         ] {
             assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
         }
@@ -1331,5 +1514,66 @@ mod tests {
         let old: About = serde_json::from_str("{}").unwrap();
         assert!(!old.draws && !old.draws_in_picture);
         assert!(!old.privacy && old.privacy_why.is_none(), "an agent from before says nothing of Privacy Mode");
+    }
+}
+
+#[cfg(test)]
+mod together_tests {
+    use super::*;
+
+    #[test]
+    fn asks_of_the_people_on_a_computer_are_read() {
+        assert_eq!(parse("A ask"), Some(InputEvent::Together(Together::Ask)));
+        assert_eq!(parse("A take"), Some(InputEvent::Together(Together::Take)));
+        assert_eq!(parse("A release"), Some(InputEvent::Together(Together::Release)));
+        assert_eq!(parse("A give 3"), Some(InputEvent::Together(Together::Give(3))));
+        assert_eq!(parse("A no 4"), Some(InputEvent::Together(Together::NotNow(4))));
+        assert_eq!(parse("A remove 5"), Some(InputEvent::Together(Together::Remove(5))));
+        assert_eq!(parse("A hand 6"), Some(InputEvent::Together(Together::HandOver(6))));
+        assert_eq!(parse("A give"), None);
+        assert_eq!(parse("A give x"), None);
+        assert_eq!(parse("A dance"), None);
+        for t in [Together::Ask, Together::Take, Together::Release, Together::Give(2), Together::NotNow(9), Together::Remove(1), Together::HandOver(7)] {
+            assert_eq!(parse(&together_message(t)), Some(InputEvent::Together(t)));
+        }
+        assert_eq!(parse(POINT_GONE), Some(InputEvent::PointGone));
+        assert_eq!(parse("u 0.5 0.25"), Some(InputEvent::Point { x: 0.5, y: 0.25 }));
+    }
+
+    #[test]
+    fn busy_says_whether_it_may_join_and_old_lines_still_read() {
+        let b = Hello::Busy { same: false, locked: false, who: "Sam Rivera (Chrome on Windows)".into(), joinable: true, manage: true, one: false };
+        let line = hello_message(&b);
+        assert_eq!(line, "h busy 12 Sam Rivera (Chrome on Windows)");
+        assert_eq!(parse_agent(&line), Some(AgentMessage::Hello(b)));
+        // From an agent before Together: neither.
+        assert_eq!(
+            parse_agent("h busy 2 Jay"),
+            Some(AgentMessage::Hello(Hello::Busy { same: false, locked: true, who: "Jay".into(), joinable: false, manage: false, one: false }))
+        );
+    }
+
+    #[test]
+    fn people_pointers_and_goings_go_both_ways() {
+        let p = People {
+            you: 2,
+            control: Some(1),
+            manage: false,
+            people: vec![
+                Person { id: 1, name: "Sam".into(), device: Some("Chrome on Windows".into()), color: "#5fb4ff".into(), control: true, guest: false, manage: false, active: true },
+                Person { id: 2, name: "Jodie".into(), device: None, color: "#f06a7e".into(), control: true, guest: false, manage: true, active: false },
+            ],
+            asks: vec![2],
+            shown: Some(1),
+            help: true,
+        };
+        assert_eq!(parse_agent(&people_message(&p)), Some(AgentMessage::People(p)));
+        assert_eq!(parse_agent(&person_pointer_message(3, Some((0.25, 1.5)))), Some(AgentMessage::PersonPointer { id: 3, at: Some((0.25, 1.0)) }));
+        assert_eq!(parse_agent(&person_pointer_message(3, None)), Some(AgentMessage::PersonPointer { id: 3, at: None }));
+        assert_eq!(parse_agent("U x"), None);
+        let g = Goings { e: "given".into(), id: Some(2), who: "Jodie".into(), by: Some("Sam".into()), what: None };
+        assert_eq!(parse_agent(&goings_message(&g)), Some(AgentMessage::Goings(g)));
+        // Missing fields are empty, not a refusal.
+        assert_eq!(parse_agent("W {}"), Some(AgentMessage::People(People::default())));
     }
 }

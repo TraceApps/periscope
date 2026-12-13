@@ -336,18 +336,6 @@ impl Farewell {
     }
 }
 
-/// What the viewer watching is told as another is let in in its place:
-/// "replaced", or "replaced tab" for another tab of the same browser (or
-/// session of the same app); nothing for the same tab back on a new
-/// connection, or one that already left on purpose (Disconnect, its page
-/// closed), which is neither told nor kept from coming back.
-fn farewell_word(old: &Viewer, new_key: &str, new_fingerprint: &str) -> Option<&'static str> {
-    if old.left || old.key() == new_key {
-        return None;
-    }
-    Some(if old.fingerprint == new_fingerprint { "replaced tab" } else { "replaced" })
-}
-
 /// The same tab trying again (once its channel says which tab it is) has
 /// given up on its earlier try: that one goes, and is given back.
 fn earlier_try(joining: &mut Vec<Joining>) -> Option<Joining> {
@@ -514,6 +502,43 @@ impl Viewer {
             other_format: false,
             codec_pref: "auto".to_owned(),
             codec: VideoCodec::H264,
+            person: 0,
+            name: String::new(),
+            out: std::collections::VecDeque::new(),
+            pointer: None,
+            pointer_moved: false,
+            pointer_said: None,
+            active_at: None,
+            people_told: 0,
+            behind: false,
+            credit: 0.0,
+            credit_at: None,
+            gone: None,
+            color: None,
+        }
+    }
+
+    /// Its person's name alone ("Sam", not "Sam (Chrome on Windows)").
+    pub(crate) fn short(&self) -> String {
+        crate::chat::split_name(&self.name).0
+    }
+
+    /// A line to say on its input channel, in order, after what's waiting.
+    fn tell(&mut self, line: String) {
+        if self.out.len() < 512 {
+            self.out.push_back(line);
+        }
+    }
+
+    /// What's waiting to be said, as far as its channel takes it now.
+    fn flush(&mut self) {
+        let Some(id) = self.channel else { return };
+        let Some(mut ch) = self.peer.rtc.channel(id) else { return };
+        while let Some(line) = self.out.front() {
+            if !matches!(ch.write(false, line.as_bytes()), Ok(true)) {
+                break;
+            }
+            self.out.pop_front();
         }
     }
 }
@@ -650,6 +675,31 @@ pub(crate) struct Viewer {
     pub(crate) lock_on_leave: Option<bool>,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
+    /// Together (see crate::together): who it is among the people on the
+    /// computer, its name as the computer knows it ("Sam (Chrome on
+    /// Windows)"), and what's waiting to be said to it, in order.
+    pub(crate) person: u32,
+    pub(crate) name: String,
+    pub(crate) out: std::collections::VecDeque<String>,
+    /// Where it points on the picture (fractions), whether that's new, and
+    /// when it was last said to the others.
+    pub(crate) pointer: Option<(f64, f64)>,
+    pub(crate) pointer_moved: bool,
+    pub(crate) pointer_said: Option<Instant>,
+    /// Its last move, click or key (the green dot).
+    pub(crate) active_at: Option<Instant>,
+    /// The people list it was last told, by its count.
+    pub(crate) people_told: u64,
+    /// Watching on a slower link than the picture is made for: pictures
+    /// are skipped for it until a keyframe it has room for, and what it has
+    /// room for (bytes, at what the network to it carries).
+    pub(crate) behind: bool,
+    pub(crate) credit: f64,
+    pub(crate) credit_at: Option<Instant>,
+    /// Gone this turn, and how ("left", "dropped", "silent", "removed").
+    pub(crate) gone: Option<&'static str>,
+    /// Their color: the one they last drew in (else theirs by name).
+    pub(crate) color: Option<String>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -1101,13 +1151,21 @@ pub(crate) fn ring() {
     }
 }
 
-/// Who's watching now, in the status the tray and settings page show: a
-/// new viewer isn't recording yet.
-fn set_viewer(status: &Mutex<settings::Status>, who: Option<String>) {
+/// Who's on now, in the status the tray, the settings page and the server
+/// show: whoever's in control (or the first on), and everyone.
+fn set_people(status: &Mutex<settings::Status>, viewers: &[Viewer], control: Option<u32>) {
+    let lead = viewers.iter().find(|v| Some(v.person) == control).or(viewers.first()).map(|v| v.name.clone());
+    let people: Vec<(String, bool)> = viewers.iter().map(|v| (v.name.clone(), Some(v.person) == control)).collect();
     let mut s = status.lock().unwrap();
-    s.viewer = who;
-    s.screen = true;
-    s.recording = false;
+    if s.viewer.is_none() && lead.is_some() {
+        // Someone new: not recording yet.
+        s.recording = false;
+    }
+    if lead.is_some() {
+        s.screen = true;
+    }
+    s.viewer = lead;
+    s.people = people;
 }
 
 /// How long a viewer has to be gone before whoever's at the computer is told
@@ -1115,45 +1173,50 @@ fn set_viewer(status: &Mutex<settings::Status>, who: Option<String>) {
 /// isn't said to have left and connected again.
 const GONE_FOR: Duration = Duration::from_secs(10);
 
-/// Tells whoever's at the computer when a viewer connects and when it
-/// leaves, as notifications, unless that's turned off (the computer's page,
-/// or the settings page here); the tray icon shows it either way.
+/// Tells whoever's at the computer when someone connects and when they
+/// leave, as notifications, unless that's turned off (the computer's page,
+/// or the settings page here); the tray icon shows it either way. With
+/// several people on (Together), each is said once as they come and go.
 #[derive(Default)]
 struct ConnectionNotices {
-    /// The viewer last said to have connected.
-    told: Option<String>,
-    /// Since when nobody's been watching, after that one.
-    gone_since: Option<Instant>,
+    /// Those said to have connected, and since when each has been gone.
+    told: Vec<(String, Option<Instant>)>,
 }
 
 impl ConnectionNotices {
-    /// [locks]: the computer locks when this viewer leaves (see
-    /// crate::lock_leave), said with who connected.
-    fn follow(&mut self, now: Option<&str>, locks: bool, approvals: Option<&approve::Approvals>) {
+    /// [now]: who's connected, and whether the computer locks when each of
+    /// them leaves (see crate::lock_leave), said with who connected.
+    fn follow(&mut self, now: &[(String, bool)], approvals: Option<&approve::Approvals>) {
         let on = || approvals.is_some() && !crate::access::Access::load().quiet_connections;
-        match now {
-            Some(name) => {
-                self.gone_since = None;
-                if self.told.as_deref() != Some(name) {
-                    self.told = Some(name.to_owned());
+        for (name, locks) in now {
+            match self.told.iter_mut().find(|(n, _)| n == name) {
+                Some((_, gone)) => *gone = None,
+                None => {
+                    self.told.push((name.clone(), None));
                     if on() && let Some(a) = approvals {
-                        let then = if locks { " It locks when they disconnect." } else { "" };
-                        logln!("told the computer: {name} connected{}", if locks { " (it locks when they disconnect)" } else { "" });
+                        let then = if *locks { " It locks when they disconnect." } else { "" };
+                        logln!("told the computer: {name} connected{}", if *locks { " (it locks when they disconnect)" } else { "" });
                         a.note("Connected".to_owned(), format!("{name} is connected to this computer.{then}"));
                     }
                 }
             }
-            None => {
-                let Some(name) = self.told.clone() else { return };
-                let since = *self.gone_since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= GONE_FOR {
-                    self.told = None;
-                    self.gone_since = None;
-                    if on() && let Some(a) = approvals {
-                        logln!("told the computer: {name} disconnected");
-                        a.note("Disconnected".to_owned(), format!("{name} disconnected."));
-                    }
-                }
+        }
+        let mut left = Vec::new();
+        self.told.retain_mut(|(name, gone)| {
+            if now.iter().any(|(n, _)| n == name) {
+                return true;
+            }
+            let since = *gone.get_or_insert_with(Instant::now);
+            if since.elapsed() < GONE_FOR {
+                return true;
+            }
+            left.push(name.clone());
+            false
+        });
+        for name in left {
+            if on() && let Some(a) = approvals {
+                logln!("told the computer: {name} disconnected");
+                a.note("Disconnected".to_owned(), format!("{name} disconnected."));
             }
         }
     }
@@ -1247,32 +1310,31 @@ fn block_said(
     }
 }
 
-/// Privacy Mode as the stream loop holds it: whose it is (their name and
-/// key), the connection told last, whether the keyboard and mouse are held
-/// yet, since when its viewer's been gone, and whether Windows is showing
-/// something the page can't cover.
+/// Privacy Mode as the stream loop holds it: whose it is (everyone who
+/// turned it on while in control: it stays on until the last of them
+/// leaves or turns it off, AnyDesk's rule, and never sends anyone else
+/// away), whether the keyboard and mouse are held yet, and whether Windows
+/// is showing something the page can't cover.
 struct Private {
     p: crate::privacy::Private,
-    key: String,
-    serial: u64,
+    owners: Vec<Owner>,
     held: bool,
-    /// The viewer said Disconnect ("L 1"): leaving locks at once.
-    left: bool,
-    gone: Option<Instant>,
     uncovered: Option<Instant>,
     showing: bool,
 }
 
-fn privacy_say(state: &input::Privacy) -> String {
-    input::privacy_message(state)
+/// One who turned Privacy Mode on: their key, the connection told last,
+/// whether they said Disconnect ("L 1": leaving ends it at once), and since
+/// when they've been gone.
+struct Owner {
+    key: String,
+    serial: u64,
+    left: bool,
+    gone: Option<Instant>,
 }
 
-/// Who Privacy Mode's page names: the viewer by their name alone ("Jay",
-/// not "Jay (Chrome on Android)"), as Draw's pill; the page says "Someone"
-/// for none (stage::page::shown_name), and so does the viewer's confirm
-/// (About::privacy_name).
-fn privacy_name(status: &Mutex<settings::Status>) -> String {
-    crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0
+fn privacy_say(state: &input::Privacy) -> String {
+    input::privacy_message(state)
 }
 
 fn privacy_refused(why: &str) -> String {
@@ -1312,17 +1374,22 @@ fn privacy_end(
     });
 }
 
-/// Privacy Mode's turn of the stream loop: what the viewer asked, what the
-/// input thread said, the viewer gone (locked, at once for Disconnect or
-/// someone else in its place, after a drop's wait otherwise), and whether
-/// the page still covers the screen.
+/// How long one whose Privacy Mode ended while they were away is told so
+/// as they come back ("K e"; "K 0" when it went on for others).
+const AWAY_KEPT: Duration = Duration::from_secs(600);
+
+/// Privacy Mode's turn of the stream loop: what each viewer asked (only
+/// whoever's in control turns it on), what the input thread said, its
+/// owners gone (each let go at once for Disconnect, after a drop's wait
+/// otherwise; locked as the last goes), and whether the page still covers
+/// the screen.
 fn privacy_turn(
     private: &mut Option<Private>,
     releasing: &mut Option<std::sync::mpsc::Receiver<()>>,
-    away: &mut Option<String>,
-    mut viewer: Option<&mut Viewer>,
+    away: &mut Vec<(String, Instant, bool)>,
+    viewers: &mut [Viewer],
+    control: Option<u32>,
     tx_in: Option<&tokio::sync::mpsc::UnboundedSender<InputEvent>>,
-    status: &Mutex<settings::Status>,
     approvals: Option<&approve::Approvals>,
 ) {
     use periscope_stream::wire::Privacy as K;
@@ -1335,71 +1402,82 @@ fn privacy_turn(
             let _ = tx.send(InputEvent::Privacy(false));
         }
     }
-    // What the viewer asked.
-    if let Some(v) = viewer.as_deref_mut()
-        && let Some(on) = v.privacy_ask.take()
-    {
-        let mine = private.as_ref().is_some_and(|p| p.key == v.key());
+    // What each viewer asked.
+    for v in viewers.iter_mut() {
+        let Some(on) = v.privacy_ask.take() else { continue };
+        let key = v.key();
+        let mine = private.as_ref().is_some_and(|p| p.owners.iter().any(|o| o.key == key));
         if !on {
-            match private.take() {
-                Some(p) if mine => {
-                    privacy_end(p, "viewer", releasing, tx_in, approvals);
-                    v.privacy_say = Some(privacy_say(&K::Off));
-                }
-                other => {
-                    *private = other;
-                    v.privacy_say = Some(privacy_say(&K::Off));
+            if mine && let Some(p) = private.as_mut() {
+                p.owners.retain(|o| o.key != key);
+                if p.owners.is_empty() {
+                    privacy_end(private.take().unwrap(), "viewer", releasing, tx_in, approvals);
+                } else {
+                    logln!("privacy mode: one who turned it on turned it off; it stays on for the others who did");
                 }
             }
+            v.privacy_say = Some(privacy_say(&K::Off));
         } else if mine {
             v.privacy_say = Some(privacy_say(if private.as_ref().is_some_and(|p| p.held) { &K::On } else { &K::Off }));
-        } else if let Some(why) = crate::privacy::why_not(v.rights).or_else(|| crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed).then_some("other")) {
+        } else if let Some(why) = crate::privacy::why_not(v.rights)
+            .or_else(|| crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed).then_some("other"))
+            .or_else(|| (control != Some(v.person)).then_some("control"))
+        {
             logln!("privacy mode refused: {}", crate::privacy::words(why));
             v.privacy_say = Some(privacy_refused(why));
         } else if releasing.is_some() || tx_in.is_none() {
             v.privacy_say = Some(privacy_refused("input"));
+        } else if let Some(p) = private.as_mut() {
+            // On already, for another who turned it on: theirs too now.
+            logln!("privacy mode: {} turns it on too", v.short());
+            p.owners.push(Owner { key, serial: v.serial, left: false, gone: None });
+            if p.held {
+                v.privacy_say = Some(privacy_say(&K::On));
+            }
         } else {
-            let who = privacy_name(status);
+            let who = v.short();
             logln!("{who} turns on privacy mode");
             let p = crate::privacy::begin(&who);
             if let Some(tx) = tx_in {
                 let _ = tx.send(InputEvent::Privacy(true));
             }
-            *private = Some(Private { p, key: v.key(), serial: v.serial, held: false, left: false, gone: None, uncovered: None, showing: false });
+            *private = Some(Private { p, owners: vec![Owner { key, serial: v.serial, left: false, gone: None }], held: false, uncovered: None, showing: false });
         }
     }
-    // What the input thread said.
+    // What the input thread said, to each owner here.
     for held in crate::privacy::take() {
         use crate::privacy::Held;
         let Some(p) = private.as_mut() else { continue };
-        let here = viewer.as_deref_mut().filter(|v| v.serial == p.serial);
+        let owners: Vec<u64> = p.owners.iter().map(|o| o.serial).collect();
+        let tell = |viewers: &mut [Viewer], say: &str| {
+            for v in viewers.iter_mut().filter(|v| owners.contains(&v.serial)) {
+                v.privacy_say = Some(say.to_owned());
+            }
+        };
         match held {
             Held::On => {
                 if !p.held {
                     p.held = true;
                     crate::privacy::tell_server(crate::privacy::Told { on: true, by: p.p.who.clone(), how: "viewer" });
-                    if let Some(v) = here {
-                        v.privacy_say = Some(privacy_say(&K::On));
-                    }
+                    tell(viewers, &privacy_say(&K::On));
                 }
             }
             Held::Refused(why) if !p.held => {
                 logln!("privacy mode: the keyboard and mouse couldn't be held ({why})");
                 let p = private.take().unwrap();
                 crate::privacy::finish(p.p, false, "refused");
-                if let Some(v) = here {
-                    v.privacy_say = Some(privacy_refused("input"));
-                }
+                tell(viewers, &privacy_refused("input"));
             }
             Held::TakenBack => {
                 let p = private.take().unwrap();
-                let key = p.key.clone();
-                privacy_end(p, "computer", releasing, None, approvals);
-                match here {
-                    Some(v) => v.privacy_say = Some(privacy_say(&K::EndedThere)),
-                    // Its viewer away: told as it comes back.
-                    None => *away = Some(key),
+                for o in &p.owners {
+                    if !viewers.iter().any(|v| v.serial == o.serial) {
+                        // Away: told as they come back.
+                        away.push((o.key.clone(), Instant::now(), true));
+                    }
                 }
+                privacy_end(p, "computer", releasing, None, approvals);
+                tell(viewers, &privacy_say(&K::EndedThere));
             }
             // The input thread ended (the capture started again): held on
             // the next one, sent as it's made (put_screen); with none, it
@@ -1408,9 +1486,7 @@ fn privacy_turn(
                 if tx_in.is_none() {
                     let p = private.take().unwrap();
                     privacy_end(p, "ended", releasing, None, approvals);
-                    if let Some(v) = here {
-                        v.privacy_say = Some(privacy_refused("input"));
-                    }
+                    tell(viewers, &privacy_refused("input"));
                 } else if let Some(tx) = tx_in {
                     let _ = tx.send(InputEvent::Privacy(true));
                 }
@@ -1418,45 +1494,62 @@ fn privacy_turn(
             Held::Off | Held::Refused(_) => {}
         }
     }
-    // Its viewer: here (a new connection of it told it's on), gone on
-    // purpose or replaced (ends at once, locked), or dropped (ends locked
-    // once it's had Lock on Disconnect's wait to come back).
+    // Its owners: here (a new connection of one told it's on), gone on
+    // purpose (let go at once), or dropped (let go once they've had Lock
+    // on Disconnect's wait to come back). The last one gone ends it,
+    // locked.
     if let Some(p) = private.as_mut() {
         let now = Instant::now();
-        let how = match viewer.as_deref_mut() {
-            Some(v) if v.key() == p.key => {
-                p.gone = None;
-                p.left = v.disconnected;
-                if v.serial != p.serial {
-                    p.serial = v.serial;
-                    v.privacy_say = Some(privacy_say(if p.held { &K::On } else { &K::Off }));
-                    p.showing = false;
+        let held = p.held;
+        let mut how = None;
+        let mut reconnected = false;
+        p.owners.retain_mut(|o| match viewers.iter_mut().find(|v| v.key() == o.key) {
+            Some(v) => {
+                o.gone = None;
+                o.left = v.disconnected;
+                if v.serial != o.serial {
+                    o.serial = v.serial;
+                    v.privacy_say = Some(privacy_say(if held { &K::On } else { &K::Off }));
+                    reconnected = true;
                 }
-                None
+                true
             }
-            Some(_) => Some("left"),
-            None if p.left => Some("left"),
+            None if o.left => {
+                how = Some("left");
+                false
+            }
             None => {
-                let since = *p.gone.get_or_insert(now);
-                (now.duration_since(since) >= crate::lock_leave::DROP_WAIT).then_some("dropped")
+                let since = *o.gone.get_or_insert(now);
+                if now.duration_since(since) >= crate::lock_leave::DROP_WAIT {
+                    how = Some("dropped");
+                    away.push((o.key.clone(), now, false));
+                    false
+                } else {
+                    true
+                }
             }
-        };
-        if let Some(how) = how {
-            let p = private.take().unwrap();
-            if how == "dropped" {
-                *away = Some(p.key.clone());
+        });
+        if reconnected {
+            p.showing = false;
+        }
+        if p.owners.is_empty() {
+            let how = how.unwrap_or("left");
+            // Ended while they were away: "K e" as they come back.
+            for a in away.iter_mut() {
+                a.2 = true;
             }
-            privacy_end(p, how, releasing, None, approvals);
+            privacy_end(private.take().unwrap(), how, releasing, None, approvals);
         }
     }
-    // It ended while its viewer was away: said once as that viewer comes
-    // back ("K e"), forgotten once anyone else is here.
-    if let Some(v) = viewer.as_deref_mut()
-        && let Some(key) = away.take()
-        && private.is_none()
-    {
-        if v.key() == key {
-            v.privacy_say = Some(privacy_say(&K::EndedAway));
+    // Ended (or theirs no more, on for others) while they were away: said
+    // once as they come back.
+    away.retain(|(_, at, _)| at.elapsed() < AWAY_KEPT);
+    for v in viewers.iter_mut() {
+        if let Some(i) = away.iter().position(|(key, _, _)| *key == v.key()) {
+            let (_, _, ended) = away.remove(i);
+            if !private.as_ref().is_some_and(|p| p.owners.iter().any(|o| o.key == v.key())) {
+                v.privacy_say = Some(privacy_say(if ended { &K::EndedAway } else { &K::Off }));
+            }
         }
     }
     // The page over the screen, or Windows showing something it can't cover.
@@ -1472,7 +1565,7 @@ fn privacy_turn(
         let showing = p.uncovered.is_some_and(|t| t.elapsed() > Duration::from_millis(800));
         if showing != p.showing {
             p.showing = showing;
-            if let Some(v) = viewer.filter(|v| v.serial == p.serial) {
+            for v in viewers.iter_mut().filter(|v| p.owners.iter().any(|o| o.serial == v.serial)) {
                 v.privacy_say = Some(privacy_say(&K::Showing(showing)));
             }
         }
@@ -1875,7 +1968,7 @@ fn put_screen(
     input: &mut Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
     source: &mut Source,
     view: &mut View,
-    viewer: Option<&mut Viewer>,
+    viewers: &mut [Viewer],
 ) {
     // Why the one before ended is about it, not this one.
     let _ = capture::take_ended();
@@ -1891,7 +1984,7 @@ fn put_screen(
     *input = c.input.clone();
     *slot = Some(c);
     *source = Source::default();
-    if let Some(v) = viewer {
+    for v in viewers {
         v.monitors_sent = false;
         v.keyframe = true;
     }
@@ -1947,13 +2040,17 @@ impl Retakes {
     }
 }
 
-/// The one watching can't be shown the screen any more: told why ("couldn't
-/// share its screen"), as one being let in is, and let go.
-fn end_for_screen(viewer: &mut Option<Viewer>, farewells: &mut Vec<Farewell>, status: &Mutex<settings::Status>, why: &str) {
-    let Some(v) = viewer.take() else { return };
+/// Those on can't be shown the screen any more: told why ("couldn't share
+/// its screen"), as one being let in is, and let go.
+fn end_for_screen(viewers: &mut Vec<Viewer>, farewells: &mut Vec<Farewell>, status: &Mutex<settings::Status>, why: &str) {
+    if viewers.is_empty() {
+        return;
+    }
     logln!("the screen can't be shown: {why}");
-    set_viewer(status, None);
-    farewells.push(Farewell::new(v.peer, v.channel, input::no_screen_message(why)));
+    for v in viewers.drain(..) {
+        farewells.push(Farewell::new(v.peer, v.channel, input::no_screen_message(why)));
+    }
+    set_people(status, &[], None);
 }
 
 /// The viewer let in while the screen is being taken: its connection
@@ -1990,7 +2087,7 @@ const MAX_JOINING: usize = 4;
 
 fn stream(
     pattern: Option<u32>,
-    viewers: Receiver<Arrival>,
+    arrivals: Receiver<Arrival>,
     bitrate: i64,
     sound: Option<Receiver<audio::Packet>>,
     clipboard: Option<clipboard::Clipboard>,
@@ -2000,15 +2097,18 @@ fn stream(
     status: Arc<Mutex<settings::Status>>,
     talk: Talk,
 ) -> Result<()> {
+    use crate::together::{Out, Room, Seat};
     about.chat = true;
     // Sent, Seen and typing, both ways (see crate::chat).
     about.chat_live = true;
     about.game_mode = true;
+    // Together: up to this many people at once (see crate::together).
+    about.viewers = input::PEOPLE_MOST as u8;
     boost::picture_thread();
     // Finer timers and full speed while someone's here (see crate::boost).
     let mut boosted: Option<Boost> = None;
-    // Viewers being let in, beside the one watching (see crate::joining):
-    // more than one at a time, so another device connecting (or a browser
+    // Viewers being let in, beside those on (see crate::joining): more
+    // than one at a time, so another device connecting (or a browser
     // trying again) doesn't drop one that's halfway in.
     let mut joining: Vec<Joining> = Vec::new();
     // Viewers let go with a word, kept until it has got there.
@@ -2018,14 +2118,14 @@ fn stream(
     let mut slot: Option<capture::Capture> = None;
     let mut idle_since: Option<Instant> = None;
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = None;
-    // When the screen was last taken again under a viewer (see below).
+    // When the screen was last taken again under those on (see below).
     let mut retaken: Option<Instant> = None;
     // The screen being taken, beside the stream (see crate::taking), and
     // the viewer let in that waits for it.
     let mut taking: Option<crate::taking::Taking<capture::Capture>> = None;
     let mut waiting: Option<Joining> = None;
-    // The screen taken again under the one watching, and how it's going:
-    // see Retakes.
+    // The screen taken again under those on, and how it's going: see
+    // Retakes.
     let mut retakes = Retakes::default();
     let mut source = Source::default();
     let mut view = View::All;
@@ -2038,14 +2138,31 @@ fn stream(
         }
     }
     let _quiet = Quiet;
-    let mut viewer: Option<Viewer> = None;
+    // Everyone on (Together), in the order they came; who's in control,
+    // and who asked (see crate::together).
+    let mut viewers: Vec<Viewer> = Vec::new();
+    let mut room = Room::default();
+    let mut next_person: u32 = 1;
+    // The people list's count: each viewer is told it again when it goes
+    // up; and who was active (the green dot) when it was last said.
+    let mut people_rev: u64 = 1;
+    let mut actives: Vec<(u32, bool)> = Vec::new();
+    let mut last_control: Option<u32> = None;
+    // The last keyframe made for a watcher that fell behind.
+    let mut resynced: Option<Instant> = None;
+    // Whose connection the encoder and the capture ring (see [BELL]): the
+    // one the loop waits on.
+    let mut belled: Option<u64> = None;
+    // The person at the computer using their own mouse or keyboard.
+    crate::physical::start();
+    let mut physical = crate::physical::Watch::default();
     // Encoding runs on a thread of its own, so capturing, encoding and
     // sending overlap rather than take turns.
     let (encoding, encoded) = spawn_encoder()?;
     let mut last_sent: Option<Instant> = None;
     // The frame rate frames last went at, for when the next is due.
     let mut last_rate = MAX_RATE;
-    // When the watching viewer was last noted as here (joining::seen_now).
+    // When those on were last noted as here (joining::seen_now).
     let mut noted = Instant::now();
     let mut notices = ConnectionNotices::default();
     let mut file_notices = FileNotices::default();
@@ -2056,7 +2173,7 @@ fn stream(
     let mut blocking: Option<(String, u64)> = None;
     // Who's drawn on the layer (see crate::stage): what they drew goes
     // when they do, whichever way they leave.
-    let mut drawn_by: Option<String> = None;
+    let mut drawn_by: Vec<String> = Vec::new();
     // Privacy Mode (see crate::privacy): put back first what one left on
     // when the agent last stopped, then whose it is now, if anyone's.
     crate::privacy::recover(false);
@@ -2064,39 +2181,57 @@ fn stream(
     // One ending, locking first on a thread of its own: the keyboard and
     // mouse are let go once it's done.
     let mut releasing: Option<std::sync::mpsc::Receiver<()>> = None;
-    // The viewer whose Privacy Mode ended while it was away (see privacy_turn).
-    let mut privacy_away: Option<String> = None;
+    // Those whose Privacy Mode ended (or was theirs no more) while they
+    // were away (see privacy_turn).
+    let mut privacy_away: Vec<(String, Instant, bool)> = Vec::new();
+    let seats = |viewers: &[Viewer]| -> Vec<Seat> { viewers.iter().map(|v| Seat { id: v.person, name: v.short(), rights: v.rights }).collect() };
     loop {
-        crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
-        if drawn_by.is_some() && drawn_by != viewer.as_ref().map(Viewer::key) {
-            drew_gone(drawn_by.take());
-        }
+        crate::logs::viewers(joining.len() + viewers.len());
+        // What someone drew goes when they do.
+        drawn_by.retain(|k| {
+            let here = viewers.iter().any(|v| v.key() == *k);
+            if !here {
+                drew_gone(Some(k.clone()));
+            }
+            here
+        });
         // Someone at the computer being asked to let a viewer in (the tray
         // icon shows it), and told who connects and leaves.
         let asking = joining.iter().any(Joining::waiting_at_computer);
-        let now = {
-            let mut s = status.lock().unwrap();
-            s.asking = asking;
-            s.viewer.clone()
-        };
-        // Lock on Disconnect: whether this viewer's leaving locks the
-        // computer, and locked once it has (see crate::lock_leave).
-        let locks = viewer.as_ref().is_some_and(|v| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
-        let present = viewer.as_ref().map(|v| crate::lock_leave::Present { who: now.as_deref().unwrap_or("A viewer"), locks, left: v.disconnected });
-        if let Some((who, how)) = lock_watch.follow(present, Instant::now()) {
-            crate::lock_leave::lock(who, how);
+        status.lock().unwrap().asking = asking;
+        // Lock on Disconnect: whether leaving locks the computer, for the
+        // one it would lock for (whoever's in control first), and locked
+        // once they've gone (see crate::lock_leave). Someone in control who
+        // chose not to lock stands in: it doesn't lock under them.
+        let locks_for = |v: &Viewer| crate::lock_leave::locks_for(v.rights, v.lock_on_leave);
+        {
+            let in_control = |v: &&Viewer| Some(v.person) == room.control;
+            let locker = viewers.iter().filter(|v| locks_for(v)).min_by_key(|v| !in_control(v));
+            let present = match locker {
+                Some(v) => Some(crate::lock_leave::Present { who: &v.name, locks: true, left: v.disconnected, control: false }),
+                None => viewers
+                    .iter()
+                    .find(in_control)
+                    .map(|v| crate::lock_leave::Present { who: &v.name, locks: false, left: v.disconnected, control: true })
+                    .or_else(|| viewers.first().map(|v| crate::lock_leave::Present { who: &v.name, locks: false, left: v.disconnected, control: false })),
+            };
+            if let Some((who, how)) = lock_watch.follow(present, Instant::now()) {
+                crate::lock_leave::lock(who, how);
+            }
         }
-        // Not in the moment a viewer is named before it's taken in below:
-        // the notice says whether it locks, which goes by that viewer.
-        if now.is_none() || viewer.is_some() {
-            notices.follow(now.as_deref(), locks, approvals.as_ref());
-        }
+        let on: Vec<(String, bool)> = viewers.iter().map(|v| (v.name.clone(), locks_for(v))).collect();
+        notices.follow(&on, approvals.as_ref());
         file_notices.follow(&status, approvals.as_ref(), talk.terminal);
         // The keyboard and mouse at the computer, as the platform says:
-        // told to the viewer, whoever's here, and the server.
+        // told to the viewer it's about, whoever's here, and the server.
         for said in crate::block::take() {
+            use crate::block::Said;
+            let mine = match &said {
+                Said::State(input::InputBlock::On | input::InputBlock::Refused(_)) => viewers.iter().position(|v| v.blocked),
+                _ => blocking.as_ref().and_then(|w| viewers.iter().position(|v| v.serial == w.1)),
+            };
             let let_go;
-            (blocking, let_go) = block_said(&said, blocking.take(), viewer.as_mut(), &status, approvals.as_ref());
+            (blocking, let_go) = block_said(&said, blocking.take(), mine.and_then(|i| viewers.get_mut(i)), &status, approvals.as_ref());
             // Blocked for nobody who still wants it (the viewer that asked
             // went before it was done): let go at once.
             if let_go && let Some(tx) = &input {
@@ -2107,7 +2242,7 @@ fn stream(
         // Blocked for a connection that's gone (dropped, or another in its
         // place): working again.
         if let Some((who, serial)) = blocking.clone()
-            && viewer.as_ref().is_none_or(|v| v.serial != serial)
+            && viewers.iter().all(|v| v.serial != serial)
         {
             blocking = None;
             logln!("{who} isn't connected any more: input at the computer unblocked");
@@ -2121,25 +2256,21 @@ fn stream(
                 a.tell("Keyboard and Mouse Work Again".into(), format!("{who} isn't connected any more, so this computer's keyboard and mouse work again."));
             }
         }
-        privacy_turn(&mut private, &mut releasing, &mut privacy_away, viewer.as_mut(), input.as_ref(), &status, approvals.as_ref());
+        privacy_turn(&mut private, &mut releasing, &mut privacy_away, &mut viewers, room.control, input.as_ref(), approvals.as_ref());
         // Its page over every monitor there is (see crate::stage).
         if private.is_some()
             && let Some(cap) = slot.as_ref()
         {
             crate::stage::set_monitors(stage_rects(cap));
         }
-        LISTENING.store(
-            viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        if let Some(v) = viewer.as_ref()
-            && !v.left
-            && noted.elapsed() > Duration::from_secs(1)
-        {
-            crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
+        LISTENING.store(viewers.iter().any(|v| !v.paused && v.sound_on && v.sound.is_some()), std::sync::atomic::Ordering::Relaxed);
+        if noted.elapsed() > Duration::from_secs(1) {
+            for v in viewers.iter().filter(|v| !v.left) {
+                crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
+            }
             noted = Instant::now();
         }
-        if let Ok(arrival) = viewers.try_recv() {
+        if let Ok(arrival) = arrivals.try_recv() {
             // Past the most at once, the one waiting longest goes. (The same
             // tab trying again gives way below, once its channel says which
             // tab it is: one browser's tabs share a certificate.)
@@ -2147,13 +2278,7 @@ fn stream(
                 let oldest = joining.remove(0);
                 logln!("viewer joining gives way to a newer one ({})", oldest.trail());
             }
-            joining.push(Joining::new(
-                arrival.peer,
-                arrival.fingerprint,
-                me.clone(),
-                arrival.vouched,
-                arrival.session,
-            ));
+            joining.push(Joining::new(arrival.peer, arrival.fingerprint, me.clone(), arrival.vouched, arrival.session));
             match joining.len() {
                 1 => logln!("viewer joining"),
                 n => logln!("viewer joining ({n} joining now)"),
@@ -2162,22 +2287,26 @@ fn stream(
         // Each joining viewer has its turn; the first let in is taken.
         let mut admitted: Option<Joining> = None;
         {
-            // Only a moment when someone's watching, or more than one is
-            // joining; the stream goes on.
-            let wait = if viewer.is_some() || joining.len() > 1 {
-                Duration::ZERO
-            } else {
-                Duration::from_millis(2)
-            };
-            // Who's watching now, for one that would come in in their place.
-            let watching_key = viewer.as_ref().filter(|v| !v.left).map(Viewer::key);
+            // Only a moment when someone's on, or more than one is joining;
+            // the stream goes on.
+            let wait = if !viewers.is_empty() || joining.len() > 1 { Duration::ZERO } else { Duration::from_millis(2) };
+            // Who's on, for one that would come in beside them: whoever's
+            // in control, or the first on.
+            let on: Vec<&Viewer> = viewers.iter().filter(|v| !v.left).collect();
+            let lead = on.iter().find(|v| Some(v.person) == room.control).or(on.first()).copied();
+            let full = viewers.len() >= input::PEOPLE_MOST;
             let mut i = 0;
             while i < joining.len() {
-                let watching = viewer.as_ref().zip(watching_key.as_deref()).map(|(v, key)| crate::joining::Watching {
+                // Its own tab back on a new connection is nobody else.
+                let jkey = joining[i].key();
+                let same = on.iter().find(|v| v.key() == jkey).copied();
+                let w = same.or(lead);
+                let wkey = w.map(Viewer::key);
+                let watching = w.zip(wkey.as_deref()).map(|(v, key)| crate::joining::Watching {
                     key,
                     fingerprint: &v.fingerprint,
-                    who: now.as_deref().unwrap_or("A viewer"),
-                    rights: v.rights,
+                    who: &v.name,
+                    full: full && same.is_none(),
                 });
                 match joining[i].step(wait, approvals.as_ref(), watching) {
                     Step::Waiting => i += 1,
@@ -2198,6 +2327,14 @@ fn stream(
         }
         farewells.retain_mut(Farewell::step);
         step_waiting(&mut waiting);
+        // Everyone let go at once (the screen can't be shown): nobody's
+        // in control, and nobody's asked.
+        macro_rules! end_all {
+            ($why:expr) => {{
+                end_for_screen(&mut viewers, &mut farewells, &status, $why);
+                room = Room::default();
+            }};
+        }
         // The screen taken beside the stream: in place now, and the viewer
         // waiting for it let in; or why not, told to that viewer.
         let polled = taking.as_mut().map(crate::taking::Taking::poll);
@@ -2207,10 +2344,10 @@ fn stream(
             let why = crate::taking::NOT_IN_TIME;
             logln!("couldn't take the screen: {why}");
             if waiting.is_none()
-                && viewer.is_some()
+                && !viewers.is_empty()
                 && let Some(why) = retakes.failed(why.to_owned())
             {
-                end_for_screen(&mut viewer, &mut farewells, &status, &why);
+                end_all!(&why);
             }
             if let Some(gone) = waiting.take().map(|w| w.viewer) {
                 farewells.push(Farewell::new(gone.peer, gone.channel, input::no_screen_message(why)));
@@ -2221,7 +2358,7 @@ fn stream(
             match done {
                 Ok(c) => {
                     retakes.taken();
-                    put_screen(c, &mut slot, &mut input, &mut source, &mut view, viewer.as_mut());
+                    put_screen(c, &mut slot, &mut input, &mut source, &mut view, &mut viewers);
                     // Privacy Mode holds the new input thread's keyboard and mouse too.
                     if private.is_some()
                         && let Some(tx) = &input
@@ -2237,13 +2374,13 @@ fn stream(
                 }
                 Err(e) => {
                     logln!("couldn't take the screen: {e:#}");
-                    // Under the one watching: past a few tries, it's told why
+                    // Under those on: past a few tries, they're told why
                     // rather than left on a still picture.
                     if waiting.is_none()
-                        && viewer.is_some()
+                        && !viewers.is_empty()
                         && let Some(why) = retakes.failed(format!("{e:#}"))
                     {
-                        end_for_screen(&mut viewer, &mut farewells, &status, &why);
+                        end_all!(&why);
                     }
                     // Told why, so its page says so and stops, rather
                     // than a bare drop it would try again for a minute
@@ -2278,80 +2415,91 @@ fn stream(
                 }
                 continue;
             }
-            // In, and watching now, in place of whoever was. Another
-            // device is told, so it doesn't connect again and take it
-            // back; the same one, connecting again, needn't be.
-            let j = Some(admitted);
-            if let Some(old) = viewer.take() {
-                logln!("the viewer before gives way");
-                // Another device, or another tab of the same browser, took
-                // its place: told so, kept a few seconds so the word gets
-                // there (a relay may lose one sending), and it goes through
-                // its door again rather than straight back in; while the
-                // other watches, it isn't let back by connecting again by
-                // itself (only by its person's Connect Here). The same tab
-                // back on a new connection needn't be told.
-                let old_key = old.key();
-                if let Some(j) = j.as_ref()
-                    && let Some(why) = farewell_word(&old, &j.key(), &j.viewer.fingerprint)
-                {
-                    crate::joining::forget(&old_key);
-                    crate::joining::mark_replaced(&old_key);
-                    farewells.push(Farewell::new(old.peer, old.channel, input::ended_message(why)));
-                }
+            let who = admitted.who();
+            let key = admitted.key();
+            let with_control = admitted.with_control;
+            let mut v = admitted.viewer;
+            v.name = who.clone();
+            let first = viewers.is_empty();
+            if let Some(i) = viewers.iter().position(|o| o.key() == key) {
+                // Its own tab back on a new connection (another network):
+                // in its place, as the same person, said to nobody.
+                let old = viewers.remove(i);
+                logln!("the same viewer, on a new connection");
+                v.person = old.person;
+                viewers.insert(i, v);
+            } else {
+                v.person = next_person;
+                next_person += 1;
+                let id = v.person;
+                viewers.push(v);
+                let out = room.joined(&seats(&viewers), id, &key, with_control, Instant::now());
+                deliver(&mut viewers, out);
             }
-            let who = j.as_ref().map(Joining::who);
-            set_viewer(&status, who.clone());
-            viewer = j.map(|j| j.viewer);
-            if let Some(v) = viewer.as_mut() {
-                *BELL.lock().unwrap() = v.peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
-                crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
-                // Its conversation: the one before, if it's the same
-                // viewer back; a new one otherwise.
-                talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
-                // A virtual display kept for a viewer that dropped
-                // is theirs, not this one's: it goes.
-                if let Some(cap) = slot.as_ref() {
+            people_rev += 1;
+            set_people(&status, &viewers, room.control);
+            let names: Vec<String> = viewers.iter().map(Viewer::short).collect();
+            let fingerprints: Vec<String> = viewers.iter().map(|v| v.fingerprint.clone()).collect();
+            let control = room.control;
+            let v = viewers.iter_mut().find(|v| v.key() == key).expect("just let in");
+            crate::joining::seen_now(&v.key(), &v.grant, v.rights, v.asked);
+            // The conversation: the one before, if it's the same viewer back
+            // or others are on; a new one otherwise.
+            {
+                let mut chat = talk.chat.lock().unwrap();
+                chat.begin(&v.fingerprint, &who, !first);
+                chat.present(&names);
+            }
+            if let Some(cap) = slot.as_ref() {
+                // A virtual display kept for a viewer that dropped is
+                // theirs, not anyone else's: it goes, unless they're on.
+                {
                     let mut kept = cap.virtual_display.lock().unwrap();
-                    if kept.as_ref().is_some_and(|d| d.owner != v.fingerprint)
+                    if kept.as_ref().is_some_and(|d| !fingerprints.contains(&d.owner))
                         && let Some(old) = kept.take()
                     {
                         logln!("a different viewer: the virtual display goes");
                         std::thread::spawn(move || drop(old));
                     }
                 }
-                // What it asked to see, or every monitor: never what
-                // the viewer before was looking at.
-                if let Some(cap) = slot.as_ref() {
+                // The first on: what it asked to see, or every monitor (never
+                // what the viewer before was looking at). Anyone after sees
+                // what's shown, which is whoever's in control's to choose.
+                v.keyframe = true;
+                if first {
                     view = match v.show.take().flatten() {
                         Some(i) if usize::from(i) < cap.screen_count() => View::One(usize::from(i)),
                         _ => View::All,
                     };
                     *cap.view.lock().unwrap() = view;
-                    v.keyframe = true;
-                    // The virtual display it asked for while signing in
-                    // (a kept one of its own is reshaped to it).
-                    // Only for someone who may control the computer: it
-                    // changes the desktop's own layout.
-                    if let Some(Some((width, height, scale))) = v.virtual_asked.take()
-                        && crate::joining::rights::may_change_displays(v.rights)
-                    {
-                        let old = cap.virtual_display.lock().unwrap().take();
-                        v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
-                    }
+                }
+                // The virtual display it asked for while signing in (a kept
+                // one of its own is reshaped to it). Only for someone in
+                // control: it changes the desktop's own layout.
+                let asked = v.virtual_asked.take();
+                if control == Some(v.person)
+                    && let Some(Some((width, height, scale))) = asked
+                    && crate::joining::rights::may_change_displays(v.rights)
+                {
+                    let old = cap.virtual_display.lock().unwrap().take();
+                    v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
                 }
             }
         }
-        let Some(v) = viewer.as_mut() else {
-            // Told to end a session while nobody's watching (between a drop
-            // and its reconnect): nobody comes straight back, and the next
+        if viewers.is_empty() {
+            // Told to end a session while nobody's on (between a drop and
+            // its reconnect): nobody comes straight back, and the next
             // viewer isn't ended for it.
             if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
                 logln!("the server ended this session");
                 crate::joining::forget_all();
             }
+            let _ = crate::server::take_end_for();
             *BELL.lock().unwrap() = None;
+            belled = None;
             boosted = None;
+            room = Room::default();
+            crate::stage::pointers().set(Vec::new());
             // The chat card says they've gone (and goes a few seconds later).
             talk.chat.lock().unwrap().left();
             // Nobody to hear it, or paste it.
@@ -2369,16 +2517,8 @@ fn stream(
                         d.set_primary(false);
                     }
                     source.next(cap, view, wait, false);
-                    {
-                        let mut s = status.lock().unwrap();
-                        s.viewer = None;
-                        s.recording = false;
-                    }
                     // AGENT_LET_GO=seconds, for testing.
-                    let after = std::env::var("AGENT_LET_GO")
-                        .ok()
-                        .and_then(|s| s.parse().ok())
-                        .map_or(LET_GO_AFTER, Duration::from_secs);
+                    let after = std::env::var("AGENT_LET_GO").ok().and_then(|s| s.parse().ok()).map_or(LET_GO_AFTER, Duration::from_secs);
                     if idle_since.get_or_insert_with(Instant::now).elapsed() > after {
                         logln!("letting the screen go: nobody's watching");
                         status.lock().unwrap().screen = false;
@@ -2396,43 +2536,87 @@ fn stream(
             {
                 let mut s = status.lock().unwrap();
                 s.viewer = None;
+                s.people.clear();
                 s.recording = false;
             }
             continue;
-        };
+        }
         idle_since = None;
         boosted.get_or_insert_with(Boost::new);
         tally.turns += 1;
-        // The screen changed under the one watching (a game switching the
+        // The screen changed under those on (a game switching the
         // resolution, a monitor plugged in or out, the desktop's session
         // ended): taken again now, so the picture goes on instead of
         // stopping on the last frame with input going nowhere. Once a
         // second at most, and the old capture kept if it can't be.
         // Taken beside the stream (see crate::taking): the old capture is
-        // kept until the new one is ready, and the viewer stepped meanwhile.
+        // kept until the new one is ready, and those on stepped meanwhile.
         if slot.as_ref().is_some_and(|c| !c.alive()) && taking.is_none() && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             retaken = Some(Instant::now());
             // Why it ended, when it said: one taking it again can't mend (a
             // picture the graphics card can't read), or one that keeps
-            // ending, is told to the viewer instead of a black picture.
+            // ending, is told to those on instead of a black picture.
             if let Some(why) = retakes.ended(capture::take_ended()) {
-                end_for_screen(&mut viewer, &mut farewells, &status, &why);
+                end_all!(&why);
                 continue;
             }
             logln!("taking the screen again");
             taking = Some(crate::taking::Taking::start(move || take_screen(pattern)));
         }
         let Some(cap) = slot.as_ref() else {
-            viewer = None;
+            viewers.clear();
+            room = Room::default();
             continue;
         };
 
+        // Told by the server to end this session (an admin or the owner,
+        // from the Sessions page), or by the person being helped closing
+        // the window (help_link): everyone is let go like one who left.
+        if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            let here = crate::help_link::STOPPED_HERE.load(std::sync::atomic::Ordering::SeqCst);
+            logln!("{}", if here { "stopped at the computer" } else { "the server ended this session" });
+            crate::joining::forget_all();
+            // Ended on purpose: Lock on Disconnect locks at once.
+            crate::lock_leave::ended_by_server();
+            // Told, so they don't connect again by themselves and undo it.
+            for old in viewers.iter_mut() {
+                if let Some(id) = old.channel
+                    && let Some(mut ch) = old.peer.rtc.channel(id)
+                    && ch.write(false, input::ended_message(if here { "stopped" } else { "ended" }).as_bytes()).is_ok()
+                {
+                    let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+                }
+            }
+            viewers.clear();
+            room = Room::default();
+            set_people(&status, &viewers, None);
+            continue;
+        }
+        // One person's session ended from the server (Sessions): them alone.
+        for name in crate::server::take_end_for() {
+            for v in viewers.iter_mut().filter(|v| v.name == name) {
+                logln!("the server ended one person's session");
+                crate::joining::forget(&v.key());
+                v.tell(input::ended_message("ended"));
+                v.flush();
+                v.gone = Some("ended");
+            }
+        }
+
+        // The connection waited on (whoever's in control, or the first on),
+        // which the encoder and the capture ring; the others are looked
+        // after without waiting, each turn.
+        let lead = viewers.iter().position(|v| Some(v.person) == room.control).unwrap_or(0);
+        if belled != Some(viewers[lead].serial) {
+            belled = Some(viewers[lead].serial);
+            *BELL.lock().unwrap() = viewers[lead].peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
+        }
         // Back as soon as anything arrives or rings (a frame captured or
         // encoded, sound), and otherwise when the next frame's due or it's
         // time to look round.
         let now = Instant::now();
         let mut until = now + LOOK_ROUND;
-        if v.connected
+        if viewers[lead].connected
             && let Some(at) = last_sent
         {
             let due = at + Duration::from_secs_f64(0.9 / f64::from(last_rate.max(1)));
@@ -2440,677 +2624,848 @@ fn stream(
                 until = until.min(due);
             }
         }
-        let events = match v.peer.step(until) {
-            Ok(e) if v.leftover.is_empty() => e,
-            Ok(e) => std::mem::take(&mut v.leftover).into_iter().chain(e).collect(),
-            Err(e) => {
-                logln!("viewer dropped: {e:#}");
-                viewer = None;
+        // What each person asked of the others (control), said to them
+        // ("G"), and passed on to the rest (drawing, chat).
+        let mut asks: Vec<(u32, periscope_stream::wire::Together)> = Vec::new();
+        let mut said: Vec<Out> = Vec::new();
+        let mut echo: Vec<(u32, String)> = Vec::new();
+        let holding = crate::physical::holding();
+        let shown_before = view;
+        for vi in 0..viewers.len() {
+            let in_control = Some(viewers[vi].person) == room.control;
+            let v = &mut viewers[vi];
+            if v.gone.is_some() {
                 continue;
             }
-        };
-        let mut gone = false;
-        // Nothing from it for a long while: it went without saying so, and
-        // the computer must not stay "in use" (and held back from an update)
-        // by one that isn't there.
-        if v.connected && viewer_silent(v.peer.silent_for()) {
-            logln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
-            set_viewer(&status, None);
-            viewer = None;
-            continue;
-        }
-        // Told by the server to end this session (an admin or the owner, from
-        // the Sessions page): the viewer is let go like one who left.
-        if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
-            // Or the person being helped closed the window (help_link).
-            let here = crate::help_link::STOPPED_HERE.load(std::sync::atomic::Ordering::SeqCst);
-            logln!("{}", if here { "stopped at the computer" } else { "the server ended this session" });
-            crate::joining::forget_all();
-            // Ended on purpose: Lock on Disconnect locks at once.
-            crate::lock_leave::ended_by_server();
-            // Told, so it doesn't connect again by itself and undo it.
-            if let Some(old) = viewer.as_mut()
-                && let Some(id) = old.channel
-                && let Some(mut ch) = old.peer.rtc.channel(id)
-                && ch.write(false, input::ended_message(if here { "stopped" } else { "ended" }).as_bytes()).is_ok()
-            {
-                let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
-            }
-            set_viewer(&status, None);
-            viewer = None;
-            continue;
-        }
-        for e in events {
-            // Not the reports that come several times a second (the
-            // network's numbers are in the per-second line already).
-            if crate::diagnostics::on()
-                && !matches!(
-                    e,
-                    Event::ChannelData(_)
-                        | Event::MediaEgressStats(_)
-                        | Event::MediaIngressStats(_)
-                        | Event::PeerStats(_)
-                        | Event::ChannelBufferedAmountLow(_)
-                        | Event::EgressBitrateEstimate(_)
-                )
-            {
-                logln!("viewer event {e:?}");
-            }
-            match e {
-                Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
-                Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.sound = Some(m.mid),
-                Event::Connected => {
-                    logln!("viewer connected");
-                    v.connected = true;
-                    v.keyframe = true;
-                }
-                // The viewer's reports: what the network carries.
-                Event::MediaEgressStats(s) if Some(s.mid) == v.mid => {
-                    let before = v.adapt.bitrate(wanted(bitrate, v.aim));
-                    let report = adapt::Report {
-                        bytes: s.bytes,
-                        packets: s.packets,
-                        nacks: s.nacks,
-                        rtt: s.rtt,
-                        loss: s.loss,
-                    };
-                    // Through the relay's WebSocket, round trips wobble: more
-                    // of it is let pass before the picture gives.
-                    v.adapt.set_tunneled(v.peer.tunneled());
-                    if v.adapt.report(report, Instant::now(), wanted(bitrate, v.aim)) {
-                        let after = v.adapt.bitrate(wanted(bitrate, v.aim));
-                        logln!(
-                            "network: {} kbit/s, was {} (loss {:.0}%, round trip {} ms)",
-                            after / 1000,
-                            before / 1000,
-                            s.loss.unwrap_or(0.0) * 100.0,
-                            s.rtt.map_or(0, |d| d.as_millis())
-                        );
-                    }
-                }
-                Event::KeyframeRequest(_) => {
-                    // At most two a second, however often it's asked.
-                    v.keyframe_owed = true;
-                }
-                Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
-                Event::ChannelOpen(id, label) if label == "moves" => v.moves_channel = Some(id),
-                // Not for one shared this computer without files: its
-                // messages go unanswered, whatever its page says.
-                Event::ChannelData(d) if Some(d.id) == v.files_channel && v.rights & crate::joining::rights::FILES == 0 => {}
-                Event::ChannelData(d) if Some(d.id) == v.files_channel => {
-                    let work = v.files.get_or_insert_with(|| Files::start(clipboard.as_ref().map(|c| c.setter())));
-                    if d.binary {
-                        work.binary(&d.data);
-                    } else if let Ok(text) = std::str::from_utf8(&d.data) {
-                        work.text(text);
-                    }
-                }
-                Event::ChannelOpen(id, _) => {
-                    v.channel = Some(id);
-                    v.told = None;
-                    v.cursor_sent = 0;
-                    v.place_sent = None;
-                    v.monitors_sent = false;
-                }
-                // Copied at the viewer: onto this computer's clipboard.
-                Event::ChannelData(d) if d.binary => {
-                    if let Some(text) = input::parse_clipboard(&d.data) {
-                        if v.rights & crate::joining::rights::CLIPBOARD == 0 {
-                            logln!("clipboard from the viewer not taken: it isn't allowed the clipboard here");
-                        } else if let Some(c) = &clipboard {
-                            if crate::diagnostics::on() {
-                                logln!("clipboard from the viewer: {} characters, for this computer's", text.chars().count());
-                            }
-                            // Set before what comes next (a Ctrl+V right behind it).
-                            c.set_now(Clip::Text(text));
-                        } else {
-                            logln!("clipboard from the viewer not taken: this computer's clipboard couldn't be reached at start");
-                        }
-                    }
-                }
-                Event::ChannelData(d) => {
-                    let Ok(text) = std::str::from_utf8(&d.data) else { continue };
-                    // Moves come on either channel, numbered: one overtaken
-                    // by a newer is dropped (see wire::fresh_input).
-                    let from_moves = Some(d.id) == v.moves_channel;
-                    let mut last = v.move_seq;
-                    let events: Vec<InputEvent> =
-                        text.lines().filter(|l| input::fresh_input(l, from_moves, &mut last)).filter_map(input::parse).collect();
-                    v.move_seq = last;
-                    // AGENT_TRACE_INPUT=1: each event and its channel, for testing.
-                    if std::env::var_os("AGENT_TRACE_INPUT").is_some() {
-                        for ev in &events {
-                            logln!("input from {}: {ev:?}", if from_moves { "moves" } else { "input" });
-                        }
-                    }
-                    for ev in events {
-                        if let InputEvent::ViewerStats(stats) = &ev {
-                            // Each second: with detailed logging only.
-                            if crate::diagnostics::on() {
-                                logln!("viewer says: {stats}");
-                            }
-                        } else if let InputEvent::MaxRate(rate) = ev {
-                            if rate != v.max_rate {
-                                logln!("viewer takes up to {rate} fps");
-                            }
-                            v.max_rate = rate;
-                        } else if let InputEvent::MaxBitrate(kbit) = ev {
-                            let cap = (kbit > 0).then(|| i64::from(kbit) * 1000);
-                            let full = wanted(bitrate, v.aim);
-                            let before = v.adapt.bitrate(full);
-                            if v.adapt.set_cap(cap, full) {
-                                logln!("network: {} kbit/s, was {} (the most the viewer's side takes)", v.adapt.bitrate(full) / 1000, before / 1000);
-                            }
-                        } else if let InputEvent::Sound(on) = ev {
-                            v.sound_on = on;
-                        } else if let InputEvent::DisplaySize { width, height } = ev {
-                            v.display = Some((width, height));
-                        } else if let InputEvent::Gamepad { pad, buttons, sticks, triggers } = ev {
-                            if v.rights & crate::joining::rights::CONTROL != 0 {
-                                v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
-                            }
-                        } else if let InputEvent::GamepadGone(pad) = ev {
-                            v.pads.unplug(pad);
-                        } else if let InputEvent::Draw(json) = ev {
-                            // Drawing: watching only too (a guest, a View
-                            // Only share): it's never input.
-                            // By their name alone ("Jay", not "Jay (Chrome on Android)").
-                            let who = crate::chat::split_name(&status.lock().unwrap().viewer.clone().unwrap_or_default()).0;
-                            if draw_in(&cap, view, &v.key(), &who, &json) {
-                                drawn_by = Some(v.key());
-                            }
-                        } else if let InputEvent::Chat { id, text } = ev {
-                            // Answered by its id, new or sent again.
-                            // A share link's guest has no chat: nothing it
-                            // sends is taken, so nothing is said to be (its
-                            // page showed a dropped message as sent).
-                            let (new, guest) = {
-                                let mut chat = talk.chat.lock().unwrap();
-                                (chat.from_viewer(&id, &text), chat.guest())
-                            };
-                            if !guest {
-                                v.chat_acks.push(id);
-                            }
-                            if let Some(m) = new {
-                                if talk.terminal {
-                                    println!("\n{}: {}", m.from, m.text);
-                                }
-                                chat_arrived(&talk, approvals.as_ref());
-                            }
-                        } else if let InputEvent::ChatAck(id) = ev {
-                            // Sent: the viewer has the message from here.
-                            if talk.chat.lock().unwrap().acked(&id) && talk.terminal {
-                                println!("Sent");
-                            }
-                        } else if let InputEvent::ChatSeen(id) = ev {
-                            talk.chat.lock().unwrap().seen_by_viewer(&id);
-                        } else if let InputEvent::ChatTyping(on) = ev {
-                            talk.chat.lock().unwrap().their_typing(on, Instant::now());
-                        } else if let InputEvent::CodecPref(pref) = ev {
-                            if pref != v.codec_pref {
-                                logln!("the viewer prefers {pref}");
-                            }
-                            v.codec_pref = pref;
-                        } else if let InputEvent::Recording(on) = ev {
-                            // Whoever is at the computer is told, either way.
-                            let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
-                            logln!("{who} {} recording", if on { "started" } else { "stopped" });
-                            status.lock().unwrap().recording = on;
-                            if let Some(a) = &approvals {
-                                a.tell(
-                                    if on { "Session Being Recorded".to_owned() } else { "Recording Stopped".to_owned() },
-                                    if on {
-                                        format!("{who} is recording what's on this screen.")
-                                    } else {
-                                        format!("{who} stopped recording.")
-                                    },
-                                );
-                            }
-                        } else if let InputEvent::BlockInput(on) = ev {
-                            use crate::joining::rights::{BLOCK, CONTROL};
-                            let refused = if !on {
-                                None
-                            } else if v.rights & BLOCK == 0 || v.rights & CONTROL == 0 {
-                                Some(crate::block::NOT_YOURS)
-                            } else if !crate::block::possible() {
-                                Some(crate::block::NOT_HERE)
-                            } else {
-                                None
-                            };
-                            match (refused, &input) {
-                                (Some(why), _) => {
-                                    v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(why.to_owned())));
-                                }
-                                // Done by the platform's input thread, which says how it went.
-                                (None, Some(tx)) => {
-                                    logln!("the viewer asks to {} input at the computer", if on { "block" } else { "unblock" });
-                                    v.blocked = on;
-                                    let _ = tx.send(InputEvent::BlockInput(on));
-                                }
-                                (None, None) => {
-                                    v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(crate::block::NOT_HERE.to_owned())));
-                                }
-                            }
-                        } else if let InputEvent::Privacy(on) = ev {
-                            // The stream loop's (privacy_turn), with whose it is.
-                            v.privacy_ask = Some(on);
-                            ring();
-                        } else if let InputEvent::LockOnLeave(on) = ev {
-                            // Only its owner or an admin, with control (it's
-                            // only offered to them); said again in About.
-                            if crate::lock_leave::may_change(v.rights) {
-                                let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
-                                logln!("{who} turned lock on disconnect {} for this session", if on { "on" } else { "off" });
-                                v.lock_on_leave = Some(on);
-                                v.about_sent = false;
-                                if let Some(a) = &approvals {
-                                    a.tell(
-                                        "Lock on Disconnect".to_owned(),
-                                        if on {
-                                            format!("This computer locks when {who} disconnects.")
-                                        } else {
-                                            format!("This computer won't lock when {who} disconnects.")
-                                        },
-                                    );
-                                }
-                            } else {
-                                logln!("lock on disconnect asked by a viewer that may not change it");
-                            }
-                        } else if let InputEvent::GameMode(on) = ev {
-                            if on != v.game {
-                                logln!("game mode {}", if on { "on" } else { "off" });
-                            }
-                            v.game = on;
-                        } else if let InputEvent::Leaving(disconnect) = ev {
-                            // Gone on purpose: not let back in without its
-                            // door, and its virtual display isn't kept for it
-                            // to come back to. Locked at once only for a
-                            // Disconnect: a page closing may be a reload.
-                            crate::joining::forget(&v.key());
-                            v.left = true;
-                            v.disconnected |= disconnect;
-                            if let Some(old) = cap.virtual_display.lock().unwrap().take() {
-                                logln!("the viewer disconnected");
-                                std::thread::spawn(move || drop(old));
-                            }
-                            if view == View::One(cap.monitors.len()) {
-                                view = View::All;
-                                *cap.view.lock().unwrap() = view;
-                            }
-                        } else if let InputEvent::VirtualDisplay(_) = ev
-                            && !crate::joining::rights::may_change_displays(v.rights)
-                        {
-                            // Watching only (a share link's guest, a View
-                            // Only share): the desktop's displays aren't
-                            // theirs to add to or take away, whatever
-                            // their page sends.
-                            logln!("a virtual display was asked for by a viewer who may only watch: ignored");
-                        } else if let InputEvent::VirtualDisplay(asked) = ev {
-                            // Made, reshaped or taken away beside the stream
-                            // (kscreen-doctor and the desktop take a moment):
-                            // the result's picked up below.
-                            let old = cap.virtual_display.lock().unwrap().take();
-                            match asked {
-                                Some((width, height, scale)) => {
-                                    v.virtual_job = Some(virtual_job(
-                                        old,
-                                        (width, height, scale, v.max_rate.max(60)),
-                                        cap.cursor.clone(),
-                                        v.fingerprint.clone(),
-                                    ));
-                                }
-                                None => {
-                                    if let Some(old) = old {
-                                        std::thread::spawn(move || drop(old));
-                                    }
-                                    let at = cap.monitors.len();
-                                    if view == View::One(at) {
-                                        view = View::All;
-                                        *cap.view.lock().unwrap() = view;
-                                        v.keyframe = true;
-                                    }
-                                    v.virtual_say = Some("v".to_owned());
-                                }
-                            }
-                        } else if let InputEvent::Paused(paused) = ev {
-                            logln!("viewer {}", if paused { "paused" } else { "back" });
-                            v.paused = paused;
-                            // Back: a whole picture to start from.
-                            v.keyframe |= !paused;
-                        } else if let InputEvent::ShowMonitor(n) = ev {
-                            view = match n {
-                                Some(i) if usize::from(i) < cap.screen_count() => {
-                                    View::One(usize::from(i))
-                                }
-                                _ => View::All,
-                            };
-                            *cap.view.lock().unwrap() = view;
-                            // A different picture: a keyframe of it, now.
-                            v.keyframe = true;
-                            logln!(
-                                "showing {}",
-                                match view {
-                                    View::All => "every monitor".to_owned(),
-                                    View::One(i) if i == cap.monitors.len() => "the virtual display".to_owned(),
-                                    View::One(i) => format!("monitor {}", i + 1),
-                                }
-                            );
-
-                        } else if v.rights & crate::joining::rights::CONTROL == 0 {
-                            // View only: what's typed or clicked goes nowhere.
-                        } else if let Some(tx) = &input {
-                            tally.input += 1;
-                            if tx.send(ev).is_err()
-                                && let Some(skipped) = crate::logs::now_and_then("input lost", Duration::from_secs(10))
-                            {
-                                logln!("input isn't reaching the desktop: its session has ended{}", crate::logs::more(skipped));
-                            }
-                        }
-                    }
-                }
-                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
-                // Closed by the viewer (it hung up): gone now, not after
-                // 30 s of silence while the screen is still being sent.
-                Event::Closed => gone = true,
-                _ => {}
-            }
-        }
-        if gone {
-            logln!("viewer left");
-            viewer = None;
-            continue;
-        }
-        let Some(mid) = v.mid.filter(|_| v.connected) else {
-            continue;
-        };
-        // Which monitors there are, once.
-        if let Some(id) = v.channel
-            && !v.monitors_sent
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch
-                .write(false, input::monitors_message(&monitor_rects(&cap.monitors)).as_bytes())
-                .is_ok()
-        {
-            v.monitors_sent = true;
-        }
-        // What this computer is, once. Whether it can make a virtual display
-        // is asked afresh: the desktop may have caught up with the app menu
-        // entry that allows it since this started.
-        if let Some(id) = v.channel
-            && !v.about_sent
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-        {
-            about.virtual_display = crate::virtual_display::available();
-            // Controllers too: a driver installed since this started counts.
-            let pads = gamepad::available();
-            if pads != about.gamepads {
-                logln!("game controllers: {}", if pads { "ready" } else { gamepad::NEEDS });
-                about.gamepads = pads;
-            }
-            // Said as it is for this viewer: what it isn't allowed is left out.
-            let mut mine = about.clone();
-            mine.limits = crate::joining::rights::limits(v.rights);
-            if v.rights & crate::joining::rights::FILES == 0 {
-                mine.files = false;
-            }
-            if v.rights & crate::joining::rights::CONTROL == 0 {
-                mine.gamepads = false;
-                mine.virtual_display = false;
-            }
-            mine.block_input = crate::block::possible()
-                && v.rights & crate::joining::rights::BLOCK != 0
-                && v.rights & crate::joining::rights::CONTROL != 0;
-            // Lock on Disconnect, as this session has it, to one who may
-            // change it (see crate::lock_leave).
-            mine.lock_on_disconnect = crate::lock_leave::may_change(v.rights).then(|| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
-            // A share link's guest has no chat (see crate::chat): not shown it.
-            if talk.chat.lock().unwrap().guest() {
-                mine.chat = false;
-            }
-            // Draw: where a layer can be shown here (see crate::stage).
-            mine.draws = crate::stage::possible();
-            mine.draws_in_picture = crate::stage::in_picture();
-            // Privacy Mode: offered to one with control outside a help
-            // session, on or with why not (see crate::privacy).
-            if !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && v.rights & crate::joining::rights::CONTROL != 0 {
-                let why = crate::privacy::why_not(v.rights);
-                mine.privacy = why.is_none();
-                mine.privacy_why = why.map(str::to_owned);
-                mine.privacy_name = Some(crate::stage::page::shown_name(&privacy_name(&status)).to_owned());
-            }
-            if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
-                v.about_sent = true;
-            }
-        }
-        // A virtual display made or reshaped (see virtual_job): there now,
-        // and said; the viewer shows it ("o"), as it was or once it's new.
-        let finished = match v.virtual_job.as_ref().map(std::sync::mpsc::Receiver::try_recv) {
-            Some(Ok(result)) => Some(result),
-            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => Some(Err(anyhow::anyhow!("it stopped"))),
-            _ => None,
-        };
-        if let Some(result) = finished {
-            v.virtual_job = None;
-            let at = cap.monitors.len();
-            match result {
-                Ok((display, _)) => {
-                    *cap.virtual_display.lock().unwrap() = Some(display);
-                    v.virtual_say = Some(format!("v {at}"));
-                }
+            let events = match v.peer.step(if vi == lead { until } else { Instant::now() }) {
+                Ok(e) if v.leftover.is_empty() => e,
+                Ok(e) => std::mem::take(&mut v.leftover).into_iter().chain(e).collect(),
                 Err(e) => {
-                    logln!("no virtual display: {e:#}");
-                    if view == View::One(at) {
-                        view = View::All;
-                    }
-                    v.virtual_say = Some("v".to_owned());
-                }
-            }
-            *cap.view.lock().unwrap() = view;
-            v.keyframe = true;
-        }
-        // In Game Mode, the virtual display is the primary display while
-        // it's shown, so games open on it (switched on its own thread).
-        // Otherwise it's a display beside the others: the desktop's panels
-        // stay where they are (KDE moves them with the primary display).
-        if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
-            d.set_primary(v.game && view == View::One(cap.monitors.len()));
-        }
-        // Chat: its messages acknowledged, and what's written here sent.
-        if let Some(id) = v.channel
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-        {
-            for ack in v.chat_acks.drain(..) {
-                let _ = ch.write(false, input::chat_ack(&ack).as_bytes());
-            }
-            let mut chat = talk.chat.lock().unwrap();
-            while let Some(m) = chat.to_send.pop_front() {
-                let out = input::ChatMessage { id: m.id.clone(), from: m.from.clone(), text: m.text.clone(), at: m.at };
-                if !matches!(ch.write(false, input::chat_message(&out).as_bytes()), Ok(true)) {
-                    chat.to_send.push_front(m);
-                    break;
-                }
-            }
-            // Seen and typing, after the messages they follow.
-            while chat.to_send.is_empty()
-                && let Some(line) = chat.to_say.pop_front()
-            {
-                if !matches!(ch.write(false, line.as_bytes()), Ok(true)) {
-                    chat.to_say.push_front(line);
-                    break;
-                }
-            }
-        }
-        // The sign-in or lock screen up where this agent can't show it (it
-        // runs for one person), or gone: said, rather than a frozen picture.
-        let sign_in = sign_in_out_of_reach();
-        if sign_in != v.sign_in_told
-            && let Some(id) = v.channel
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(false, input::sign_in_screen_message(sign_in).as_bytes()).is_ok()
-        {
-            v.sign_in_told = sign_in;
-            logln!("told the viewer the sign-in or lock screen is {}", if sign_in { "up, out of reach" } else { "gone" });
-        }
-        // The keyboard and mouse at the computer, blocked or not.
-        if let Some(say) = v.block_say.take()
-            && let Some(id) = v.channel
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(false, say.as_bytes()).is_err()
-        {
-            v.block_say = Some(say);
-        }
-        // Privacy Mode, on or not.
-        if let Some(say) = v.privacy_say.take()
-            && let Some(id) = v.channel
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(false, say.as_bytes()).is_err()
-        {
-            v.privacy_say = Some(say);
-        }
-        // Its virtual display, made or gone.
-        if let Some(say) = v.virtual_say.take()
-            && let Some(id) = v.channel
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-        {
-            let _ = ch.write(false, say.as_bytes());
-        }
-        // The pointer's image, whenever it changes.
-        if let Some(id) = v.channel
-            && let Some((count, shape)) = cap.cursor.cursor_since(v.cursor_sent)
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
-        {
-            v.cursor_sent = count;
-            tally.shapes += 1;
-        }
-        // And where it is, in what's shown ("p x y" as fractions; "p" alone
-        // when it's on a monitor not shown), for a viewer whose mouse is
-        // captured, which can't draw it where its own mouse is.
-        if let Some(id) = v.channel
-            && let Some((count, place)) =
-                cap.cursor.place_since(v.place_sent.filter(|(_, was)| *was == view).map_or(u64::MAX, |(n, _)| n))
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-        {
-            let shown = cap.virtual_monitor();
-            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&cap.monitors, shown.as_ref(), view, node, x, y)) {
-                Some((x, y)) => format!("p {x:.4} {y:.4}"),
-                None => "p".to_owned(),
-            };
-            if ch.write(false, say.as_bytes()).is_ok() {
-                v.place_sent = Some((count, view));
-            }
-        }
-
-        // Answers and file data, as fast as the channel takes them; one it
-        // has no room for yet waits for the next turn.
-        if let (Some(work), Some(id)) = (&v.files, v.files_channel)
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-        {
-            while ch.buffered_amount() < FILES_BUFFER {
-                let Some(out) = v.files_held.take().or_else(|| work.next()) else { break };
-                // One the channel can never take (it holds no more than
-                // this): dropped, rather than holding up everything after it.
-                let size = match &out {
-                    files::Out::Text(t) => t.len(),
-                    files::Out::Binary(b) => b.len(),
-                };
-                if size > periscope_stream::files::MESSAGE_MOST {
-                    logln!("files: a message of {size} bytes is too big to send; dropped");
+                    logln!("viewer dropped: {e:#}");
+                    v.gone = Some("dropped");
                     continue;
                 }
-                let taken = match &out {
-                    files::Out::Text(t) => ch.write(false, t.as_bytes()),
-                    files::Out::Binary(b) => ch.write(true, b),
-                };
-                match taken {
-                    Ok(true) => {}
-                    // No room yet: it waits for the next turn.
-                    Ok(false) => {
-                        v.files_held = Some(out);
-                        break;
+            };
+            // Nothing from it for a long while: it went without saying so, and
+            // the computer must not stay "in use" (and held back from an update)
+            // by one that isn't there.
+            if v.connected && viewer_silent(v.peer.silent_for()) {
+                logln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
+                v.gone = Some("dropped");
+                continue;
+            }
+            let mut gone = false;
+            for e in events {
+                // Not the reports that come several times a second (the
+                // network's numbers are in the per-second line already).
+                if crate::diagnostics::on()
+                    && !matches!(
+                        e,
+                        Event::ChannelData(_)
+                            | Event::MediaEgressStats(_)
+                            | Event::MediaIngressStats(_)
+                            | Event::PeerStats(_)
+                            | Event::ChannelBufferedAmountLow(_)
+                            | Event::EgressBitrateEstimate(_)
+                    )
+                {
+                    logln!("viewer event {e:?}");
+                }
+                match e {
+                    Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                    Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.sound = Some(m.mid),
+                    Event::Connected => {
+                        logln!("viewer connected");
+                        v.connected = true;
+                        v.keyframe = true;
                     }
-                    // The channel's gone or going: nothing more to send.
-                    Err(e) => logln!("files: a message couldn't be sent: {e}"),
+                    // The viewer's reports: what the network carries.
+                    Event::MediaEgressStats(s) if Some(s.mid) == v.mid => {
+                        let before = v.adapt.bitrate(wanted(bitrate, v.aim));
+                        let report = adapt::Report { bytes: s.bytes, packets: s.packets, nacks: s.nacks, rtt: s.rtt, loss: s.loss };
+                        // Through the relay's WebSocket, round trips wobble: more
+                        // of it is let pass before the picture gives.
+                        v.adapt.set_tunneled(v.peer.tunneled());
+                        if v.adapt.report(report, Instant::now(), wanted(bitrate, v.aim)) {
+                            let after = v.adapt.bitrate(wanted(bitrate, v.aim));
+                            logln!(
+                                "network{}: {} kbit/s, was {} (loss {:.0}%, round trip {} ms)",
+                                if viewers_len_label(in_control) { "" } else { " to one watching" },
+                                after / 1000,
+                                before / 1000,
+                                s.loss.unwrap_or(0.0) * 100.0,
+                                s.rtt.map_or(0, |d| d.as_millis())
+                            );
+                        }
+                    }
+                    Event::KeyframeRequest(_) => {
+                        // At most two a second, however often it's asked.
+                        v.keyframe_owed = true;
+                    }
+                    Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
+                    Event::ChannelOpen(id, label) if label == "moves" => v.moves_channel = Some(id),
+                    // Not for one shared this computer without files, nor
+                    // one watching (files are whoever's in control's): its
+                    // messages go unanswered, whatever its page says.
+                    Event::ChannelData(d) if Some(d.id) == v.files_channel && (v.rights & crate::joining::rights::FILES == 0 || !in_control) => {}
+                    Event::ChannelData(d) if Some(d.id) == v.files_channel => {
+                        let work = v.files.get_or_insert_with(|| Files::start(clipboard.as_ref().map(|c| c.setter())));
+                        if d.binary {
+                            work.binary(&d.data);
+                        } else if let Ok(text) = std::str::from_utf8(&d.data) {
+                            work.text(text);
+                        }
+                    }
+                    Event::ChannelOpen(id, _) => {
+                        v.channel = Some(id);
+                        v.told = None;
+                        v.cursor_sent = 0;
+                        v.place_sent = None;
+                        v.monitors_sent = false;
+                    }
+                    // Copied at the viewer: onto this computer's clipboard.
+                    Event::ChannelData(d) if d.binary => {
+                        if let Some(text) = input::parse_clipboard(&d.data) {
+                            if v.rights & crate::joining::rights::CLIPBOARD == 0 {
+                                logln!("clipboard from the viewer not taken: it isn't allowed the clipboard here");
+                            } else if !in_control {
+                                logln!("clipboard from the viewer not taken: it's watching");
+                            } else if let Some(c) = &clipboard {
+                                if crate::diagnostics::on() {
+                                    logln!("clipboard from the viewer: {} characters, for this computer's", text.chars().count());
+                                }
+                                // Set before what comes next (a Ctrl+V right behind it).
+                                c.set_now(Clip::Text(text));
+                            } else {
+                                logln!("clipboard from the viewer not taken: this computer's clipboard couldn't be reached at start");
+                            }
+                        }
+                    }
+                    Event::ChannelData(d) => {
+                        let Ok(text) = std::str::from_utf8(&d.data) else { continue };
+                        // Moves come on either channel, numbered: one overtaken
+                        // by a newer is dropped (see wire::fresh_input).
+                        let from_moves = Some(d.id) == v.moves_channel;
+                        let mut last = v.move_seq;
+                        let events: Vec<InputEvent> = text.lines().filter(|l| input::fresh_input(l, from_moves, &mut last)).filter_map(input::parse).collect();
+                        v.move_seq = last;
+                        // AGENT_TRACE_INPUT=1: each event and its channel, for testing.
+                        if std::env::var_os("AGENT_TRACE_INPUT").is_some() {
+                            for ev in &events {
+                                logln!("input from {} ({}): {ev:?}", if from_moves { "moves" } else { "input" }, if in_control { "in control" } else { "watching" });
+                            }
+                        }
+                        for ev in events {
+                            if let InputEvent::ViewerStats(stats) = &ev {
+                                // Each second: with detailed logging only.
+                                if crate::diagnostics::on() {
+                                    logln!("viewer says: {stats}");
+                                }
+                            } else if let InputEvent::MaxRate(rate) = ev {
+                                if rate != v.max_rate {
+                                    logln!("viewer takes up to {rate} fps");
+                                }
+                                v.max_rate = rate;
+                            } else if let InputEvent::MaxBitrate(kbit) = ev {
+                                let cap = (kbit > 0).then(|| i64::from(kbit) * 1000);
+                                let full = wanted(bitrate, v.aim);
+                                let before = v.adapt.bitrate(full);
+                                if v.adapt.set_cap(cap, full) {
+                                    logln!("network: {} kbit/s, was {} (the most the viewer's side takes)", v.adapt.bitrate(full) / 1000, before / 1000);
+                                }
+                            } else if let InputEvent::Sound(on) = ev {
+                                v.sound_on = on;
+                            } else if let InputEvent::DisplaySize { width, height } = ev {
+                                v.display = Some((width, height));
+                            } else if let InputEvent::Gamepad { pad, buttons, sticks, triggers } = ev {
+                                if v.rights & crate::joining::rights::CONTROL != 0 && in_control {
+                                    v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
+                                }
+                            } else if let InputEvent::GamepadGone(pad) = ev {
+                                v.pads.unplug(pad);
+                            } else if let InputEvent::Draw(json) = ev {
+                                // Drawing: watching only too (a guest, a View
+                                // Only share): it's never input. By their name
+                                // alone ("Jay", not "Jay (Chrome on Android)").
+                                let who = v.short();
+                                if draw_in(cap, view, &v.key(), &who, &json) {
+                                    if !drawn_by.contains(&v.key()) {
+                                        drawn_by.push(v.key());
+                                    }
+                                    // Their color is the one they draw in.
+                                    if let Some(c) = serde_json::from_str::<serde_json::Value>(&json).ok().and_then(|m| m["c"].as_str().map(str::to_owned))
+                                        && c.len() == 7
+                                        && c.starts_with('#')
+                                        && v.color.as_deref() != Some(c.as_str())
+                                    {
+                                        v.color = Some(c);
+                                        people_rev += 1;
+                                    }
+                                    // To everyone else to draw too, where the
+                                    // picture doesn't have it (see About.draws_in_picture).
+                                    if !crate::stage::in_picture() {
+                                        echo.push((v.person, input::draw_message(&input::drawn_by(&json, &format!("p{}", v.person), &who))));
+                                    }
+                                }
+                            } else if let InputEvent::Chat { id, text } = ev {
+                                // Answered by its id, new or sent again.
+                                // A share link's guest has no chat: nothing it
+                                // sends is taken, so nothing is said to be (its
+                                // page showed a dropped message as sent).
+                                let guest = crate::joining::is_guest(&v.name);
+                                let new = talk.chat.lock().unwrap().from_person(&id, &text, &v.short(), guest);
+                                if !guest {
+                                    v.chat_acks.push(id.clone());
+                                }
+                                if let Some(m) = new {
+                                    if talk.terminal {
+                                        println!("\n{}: {}", m.from, m.text);
+                                    }
+                                    chat_arrived(&talk, approvals.as_ref());
+                                    // One conversation for everyone: the
+                                    // others see it, by who wrote it.
+                                    let out = input::ChatMessage { id: format!("p{}-{}", v.person, m.id), from: m.from.clone(), text: m.text.clone(), at: m.at };
+                                    echo.push((v.person, input::chat_message(&out)));
+                                }
+                            } else if let InputEvent::ChatAck(id) = ev {
+                                // Sent: the viewer has the message from here.
+                                if talk.chat.lock().unwrap().acked(&id) && talk.terminal {
+                                    println!("Sent");
+                                }
+                            } else if let InputEvent::ChatSeen(id) = ev {
+                                talk.chat.lock().unwrap().seen_by_viewer(&id);
+                            } else if let InputEvent::ChatTyping(on) = ev {
+                                talk.chat.lock().unwrap().their_typing(on, Instant::now());
+                            } else if let InputEvent::CodecPref(pref) = ev {
+                                if pref != v.codec_pref {
+                                    logln!("the viewer prefers {pref}");
+                                }
+                                v.codec_pref = pref;
+                            } else if let InputEvent::Recording(on) = ev {
+                                // Whoever is at the computer is told, either way.
+                                let who = v.name.clone();
+                                logln!("{who} {} recording", if on { "started" } else { "stopped" });
+                                status.lock().unwrap().recording = on;
+                                if let Some(a) = &approvals {
+                                    a.tell(
+                                        if on { "Session Being Recorded".to_owned() } else { "Recording Stopped".to_owned() },
+                                        if on { format!("{who} is recording what's on this screen.") } else { format!("{who} stopped recording.") },
+                                    );
+                                }
+                            } else if let InputEvent::BlockInput(on) = ev {
+                                use crate::joining::rights::{BLOCK, CONTROL};
+                                let refused = if !on {
+                                    None
+                                } else if v.rights & BLOCK == 0 || v.rights & CONTROL == 0 {
+                                    Some(crate::block::NOT_YOURS)
+                                } else if !in_control {
+                                    Some(crate::block::NOT_IN_CONTROL)
+                                } else if !crate::block::possible() {
+                                    Some(crate::block::NOT_HERE)
+                                } else {
+                                    None
+                                };
+                                match (refused, &input) {
+                                    (Some(why), _) => {
+                                        v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(why.to_owned())));
+                                    }
+                                    // Done by the platform's input thread, which says how it went.
+                                    (None, Some(tx)) => {
+                                        logln!("the viewer asks to {} input at the computer", if on { "block" } else { "unblock" });
+                                        v.blocked = on;
+                                        let _ = tx.send(InputEvent::BlockInput(on));
+                                    }
+                                    (None, None) => {
+                                        v.block_say = Some(input::input_block_message(&input::InputBlock::Refused(crate::block::NOT_HERE.to_owned())));
+                                    }
+                                }
+                            } else if let InputEvent::Privacy(on) = ev {
+                                // The stream loop's (privacy_turn), with whose it is.
+                                v.privacy_ask = Some(on);
+                                ring();
+                            } else if let InputEvent::LockOnLeave(on) = ev {
+                                // Only its owner or an admin, with control (it's
+                                // only offered to them); said again in About.
+                                if crate::lock_leave::may_change(v.rights) {
+                                    let who = v.name.clone();
+                                    logln!("{who} turned lock on disconnect {} for this session", if on { "on" } else { "off" });
+                                    v.lock_on_leave = Some(on);
+                                    v.about_sent = false;
+                                    if let Some(a) = &approvals {
+                                        a.tell(
+                                            "Lock on Disconnect".to_owned(),
+                                            if on { format!("This computer locks when {who} disconnects.") } else { format!("This computer won't lock when {who} disconnects.") },
+                                        );
+                                    }
+                                } else {
+                                    logln!("lock on disconnect asked by a viewer that may not change it");
+                                }
+                            } else if let InputEvent::GameMode(on) = ev {
+                                if on != v.game {
+                                    logln!("game mode {}", if on { "on" } else { "off" });
+                                }
+                                v.game = on;
+                            } else if let InputEvent::Leaving(disconnect) = ev {
+                                // Gone on purpose: not let back in without its
+                                // door, and its virtual display isn't kept for it
+                                // to come back to. Locked at once only for a
+                                // Disconnect: a page closing may be a reload.
+                                crate::joining::forget(&v.key());
+                                v.left = true;
+                                v.disconnected |= disconnect;
+                                let mine = cap.virtual_display.lock().unwrap().as_ref().is_some_and(|d| d.owner == v.fingerprint);
+                                if mine && let Some(old) = cap.virtual_display.lock().unwrap().take() {
+                                    logln!("the viewer disconnected");
+                                    std::thread::spawn(move || drop(old));
+                                    if view == View::One(cap.monitors.len()) {
+                                        view = View::All;
+                                        *cap.view.lock().unwrap() = view;
+                                    }
+                                }
+                            } else if let InputEvent::VirtualDisplay(_) = ev
+                                && (!crate::joining::rights::may_change_displays(v.rights) || !in_control)
+                            {
+                                // Watching (a share link's guest, a View Only
+                                // share, or someone else in control): the
+                                // desktop's displays aren't theirs to add to or
+                                // take away, whatever their page sends.
+                                logln!("a virtual display was asked for by a viewer who's watching: ignored");
+                            } else if let InputEvent::VirtualDisplay(asked) = ev {
+                                // Made, reshaped or taken away beside the stream
+                                // (kscreen-doctor and the desktop take a moment):
+                                // the result's picked up below.
+                                let old = cap.virtual_display.lock().unwrap().take();
+                                match asked {
+                                    Some((width, height, scale)) => {
+                                        v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
+                                    }
+                                    None => {
+                                        if let Some(old) = old {
+                                            std::thread::spawn(move || drop(old));
+                                        }
+                                        let at = cap.monitors.len();
+                                        if view == View::One(at) {
+                                            view = View::All;
+                                            *cap.view.lock().unwrap() = view;
+                                        }
+                                        v.virtual_say = Some("v".to_owned());
+                                    }
+                                }
+                            } else if let InputEvent::Paused(paused) = ev {
+                                logln!("viewer {}", if paused { "paused" } else { "back" });
+                                v.paused = paused;
+                                // Back: a whole picture to start from.
+                                v.keyframe |= !paused;
+                            } else if let InputEvent::ShowMonitor(n) = ev {
+                                // What's shown is whoever's in control's to
+                                // choose (nobody in control: anyone's).
+                                if !in_control && room.control.is_some() {
+                                    continue;
+                                }
+                                view = match n {
+                                    Some(i) if usize::from(i) < cap.screen_count() => View::One(usize::from(i)),
+                                    _ => View::All,
+                                };
+                                *cap.view.lock().unwrap() = view;
+                                logln!(
+                                    "showing {}",
+                                    match view {
+                                        View::All => "every monitor".to_owned(),
+                                        View::One(i) if i == cap.monitors.len() => "the virtual display".to_owned(),
+                                        View::One(i) => format!("monitor {}", i + 1),
+                                    }
+                                );
+                            } else if let InputEvent::Point { x, y } = ev {
+                                // Where they point (watching too): their named
+                                // pointer, at the computer and for the others.
+                                v.pointer = Some((x, y));
+                                v.pointer_moved = true;
+                                v.active_at = Some(Instant::now());
+                            } else if let InputEvent::PointGone = ev {
+                                v.pointer = None;
+                                v.pointer_moved = true;
+                            } else if let InputEvent::Together(t) = ev {
+                                asks.push((v.person, t));
+                            } else if v.rights & crate::joining::rights::CONTROL == 0 || !in_control {
+                                // View only, or watching: what's typed or
+                                // clicked goes nowhere. A viewer from before
+                                // Together still moves its pointer: shown as
+                                // where it points.
+                                if let InputEvent::Move { x, y } = ev {
+                                    v.pointer = Some((x, y));
+                                    v.pointer_moved = true;
+                                }
+                            } else if holding && !crate::physical::passes(&ev) {
+                                // The person at the computer is using it: theirs
+                                // for a moment (what's let go still goes).
+                            } else if let Some(tx) = &input {
+                                v.active_at = Some(Instant::now());
+                                if let InputEvent::Move { x, y } = ev {
+                                    v.pointer = Some((x, y));
+                                    v.pointer_moved = true;
+                                }
+                                tally.input += 1;
+                                if tx.send(ev).is_err()
+                                    && let Some(skipped) = crate::logs::now_and_then("input lost", Duration::from_secs(10))
+                                {
+                                    logln!("input isn't reaching the desktop: its session has ended{}", crate::logs::more(skipped));
+                                }
+                            }
+                        }
+                    }
+                    Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
+                    // Closed by the viewer (it hung up): gone now, not after
+                    // 30 s of silence while the screen is still being sent.
+                    Event::Closed => gone = true,
+                    _ => {}
+                }
+            }
+            if gone {
+                logln!("viewer left");
+                v.gone = Some("dropped");
+            }
+        }
+        // The shown monitor changed: a whole picture of it for everyone.
+        if view != shown_before {
+            for v in viewers.iter_mut() {
+                v.keyframe = true;
+            }
+            people_rev += 1;
+        }
+        let now = Instant::now();
+        // What people asked of each other: control, and removing someone.
+        // A help session: Hand Over is there (lock_leave::HELP).
+        room.help = crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed);
+        for (actor, t) in asks {
+            let (out, removed) = room.asked(&seats(&viewers), actor, t, now);
+            if !out.is_empty() {
+                people_rev += 1;
+            }
+            said.extend(out);
+            if let Some((who, how)) = removed
+                && let Some(v) = viewers.iter_mut().find(|v| v.person == who)
+            {
+                v.gone = Some(how);
+            }
+            // Handed over (a help session): the person being helped is told
+            // who's helping them now, in the window they're helped through.
+            for o in said.iter().filter(|o| o.g.e == "handed") {
+                if room.help {
+                    println!("{} is helping you now.", o.g.who);
                 }
             }
         }
-        if v.keyframe_owed
-            && v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500))
-        {
-            v.keyframe = true;
-            v.keyframe_owed = false;
+        // Those gone this turn: out, and said to the rest.
+        let mut i = 0;
+        while i < viewers.len() {
+            let Some(how) = viewers[i].gone else {
+                i += 1;
+                continue;
+            };
+            let v = viewers.remove(i);
+            let key = v.key();
+            let (person, short) = (v.person, v.short());
+            let dropped = how == "dropped" && !v.left;
+            if how == "removed" {
+                // Not let back in by itself (its person's Connect Here
+                // asks again), told why, and kept a moment so it hears.
+                logln!("{} removed", v.short());
+                crate::joining::forget(&key);
+                crate::joining::mark_replaced(&key);
+                farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("removed")));
+            } else if how == "ended" {
+                farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("ended")));
+            } else if how == "handed" {
+                // Handed over to another helper: over for them, said so.
+                logln!("{} handed over and left", v.short());
+                crate::joining::forget(&key);
+                farewells.push(Farewell::new(v.peer, v.channel, input::ended_message("handed")));
+            }
+            said.extend(room.left(&seats(&viewers), person, &short, &key, dropped, now));
+            people_rev += 1;
+            set_people(&status, &viewers, room.control);
+            if !viewers.is_empty() {
+                let names: Vec<String> = viewers.iter().map(Viewer::short).collect();
+                talk.chat.lock().unwrap().present(&names);
+            }
         }
-        // The newest frame; with a keyframe owed and a still screen, the
-        // last one again, so a new viewer isn't left looking at nothing.
+        if viewers.is_empty() {
+            continue;
+        }
+        // Whoever's waited on, again: someone may have left this turn, or
+        // control changed hands.
+        let lead = viewers.iter().position(|v| Some(v.person) == room.control).unwrap_or(0);
+        let tick = room.tick(now);
+        if !tick.is_empty() {
+            people_rev += 1;
+        }
+        said.extend(tick);
+        // The person at the computer started using their mouse or keyboard
+        // while someone's in control: said to everyone.
+        if let Some(what) = physical.started()
+            && room.control.is_some()
+        {
+            logln!("the person at the computer used its {what}: input from afar waits a moment");
+            said.extend(room.local(&crate::os::local_name(), what));
+        }
+        for g in room.for_server.drain(..) {
+            crate::together::tell_server(g);
+        }
+        deliver(&mut viewers, said);
+        for (from, line) in echo {
+            for v in viewers.iter_mut().filter(|v| v.person != from) {
+                v.tell(line.clone());
+            }
+        }
+        // Control changed hands: what each is offered goes with it (About),
+        // and the status says who.
+        if room.control != last_control {
+            last_control = room.control;
+            for v in viewers.iter_mut() {
+                v.about_sent = false;
+            }
+            set_people(&status, &viewers, room.control);
+            people_rev += 1;
+        }
+        // Named pointers: each one moved said to the others ("U"), 30 a
+        // second at most, and put on the layer at the computer.
+        let mut pointers_moved = false;
+        for i in 0..viewers.len() {
+            let v = &viewers[i];
+            if !v.pointer_moved || v.pointer_said.is_some_and(|t| now.duration_since(t) < Duration::from_millis(33)) {
+                continue;
+            }
+            let line = input::person_pointer_message(v.person, v.pointer);
+            let from = v.person;
+            viewers[i].pointer_moved = false;
+            viewers[i].pointer_said = Some(now);
+            pointers_moved = true;
+            for o in viewers.iter_mut().filter(|o| o.person != from) {
+                o.tell(line.clone());
+            }
+        }
+        if pointers_moved && crate::stage::possible() {
+            let stamp = crate::stage::now_ms();
+            let list: Vec<crate::stage::pointers::Named> = viewers
+                .iter()
+                .filter(|_| viewers.len() > 1)
+                .filter_map(|v| {
+                    let (fx, fy) = v.pointer?;
+                    let (x, y) = to_desktop(cap, view, fx, fy)?;
+                    let at = v.pointer_said.map_or(stamp, |t| stamp.saturating_sub(t.elapsed().as_millis() as u64));
+                    Some(crate::stage::pointers::Named { id: v.person, name: v.short(), hex: person_color(v), x, y, arrow: Some(v.person) != room.control, at })
+                })
+                .collect();
+            crate::stage::set_monitors(stage_rects(cap));
+            crate::stage::pointers().set(list);
+        }
+        // The green dot: who's moving the mouse or typing right now.
+        let active: Vec<(u32, bool)> = viewers.iter().map(|v| (v.person, v.active_at.is_some_and(|t| now.duration_since(t) < crate::together::ACTIVE_FOR))).collect();
+        if active != actives {
+            actives = active;
+            people_rev += 1;
+        }
+        // Who's on, to each (from a computer with only one on, said too:
+        // its bar shows the one face).
+        let shown = match view {
+            View::One(i) => u16::try_from(i).ok(),
+            View::All => None,
+        };
+        for i in 0..viewers.len() {
+            if viewers[i].people_told == people_rev {
+                continue;
+            }
+            let line = input::people_message(&people_for(&viewers, &room, &viewers[i], shown));
+            viewers[i].people_told = people_rev;
+            viewers[i].tell(line);
+        }
+        // Chat from here: to everyone on (but a share link's guest), as it's
+        // written; Seen and typing after the messages they follow.
+        {
+            let mut chat = talk.chat.lock().unwrap();
+            let listeners = viewers.iter().any(|v| !crate::joining::is_guest(&v.name));
+            if listeners {
+                let mut lines = Vec::new();
+                while let Some(m) = chat.to_send.pop_front() {
+                    lines.push(input::chat_message(&input::ChatMessage { id: m.id.clone(), from: m.from.clone(), text: m.text.clone(), at: m.at }));
+                }
+                lines.extend(chat.to_say.drain(..));
+                for v in viewers.iter_mut().filter(|v| !crate::joining::is_guest(&v.name)) {
+                    for line in &lines {
+                        v.tell(line.clone());
+                    }
+                }
+            }
+        }
+
+        // Each one: what's to be said to it.
+        let sign_in = sign_in_out_of_reach();
+        for (vi, v) in viewers.iter_mut().enumerate() {
+            let in_control = Some(v.person) == room.control;
+            if v.mid.filter(|_| v.connected).is_none() {
+                continue;
+            }
+            // Which monitors there are, once.
+            if let Some(id) = v.channel
+                && !v.monitors_sent
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, input::monitors_message(&monitor_rects(&cap.monitors)).as_bytes()).is_ok()
+            {
+                v.monitors_sent = true;
+            }
+            // What this computer is, once (and again as control changes
+            // hands). Whether it can make a virtual display is asked afresh:
+            // the desktop may have caught up with the app menu entry that
+            // allows it since this started.
+            if let Some(id) = v.channel
+                && !v.about_sent
+            {
+                about.virtual_display = crate::virtual_display::available();
+                // Controllers too: a driver installed since this started counts.
+                let pads = gamepad::available();
+                if pads != about.gamepads {
+                    logln!("game controllers: {}", if pads { "ready" } else { gamepad::NEEDS });
+                    about.gamepads = pads;
+                }
+                let mine = about_for(&about, v, in_control, talk.chat.lock().unwrap().guest() || crate::joining::is_guest(&v.name));
+                if let Some(mut ch) = v.peer.rtc.channel(id)
+                    && ch.write(false, input::about_message(&mine).as_bytes()).is_ok()
+                {
+                    v.about_sent = true;
+                }
+            }
+            // A virtual display made or reshaped (see virtual_job): there now,
+            // and said; the viewer shows it ("o"), as it was or once it's new.
+            let finished = match v.virtual_job.as_ref().map(std::sync::mpsc::Receiver::try_recv) {
+                Some(Ok(result)) => Some(result),
+                Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => Some(Err(anyhow::anyhow!("it stopped"))),
+                _ => None,
+            };
+            if let Some(result) = finished {
+                v.virtual_job = None;
+                let at = cap.monitors.len();
+                match result {
+                    Ok((display, _)) => {
+                        *cap.virtual_display.lock().unwrap() = Some(display);
+                        v.virtual_say = Some(format!("v {at}"));
+                    }
+                    Err(e) => {
+                        logln!("no virtual display: {e:#}");
+                        if view == View::One(at) {
+                            view = View::All;
+                        }
+                        v.virtual_say = Some("v".to_owned());
+                    }
+                }
+                *cap.view.lock().unwrap() = view;
+                v.keyframe = true;
+            }
+            // In Game Mode, the virtual display is the primary display while
+            // it's shown, so games open on it (switched on its own thread).
+            // Otherwise it's a display beside the others: the desktop's panels
+            // stay where they are (KDE moves them with the primary display).
+            if vi == lead
+                && let Some(d) = cap.virtual_display.lock().unwrap().as_mut()
+            {
+                d.set_primary(v.game && view == View::One(cap.monitors.len()));
+            }
+            // Chat: its messages acknowledged.
+            if let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                for ack in v.chat_acks.drain(..) {
+                    let _ = ch.write(false, input::chat_ack(&ack).as_bytes());
+                }
+            }
+            // What's waiting for it, in order: what happened among the
+            // people on, who they are, where they point, chat, drawing.
+            v.flush();
+            // The sign-in or lock screen up where this agent can't show it (it
+            // runs for one person), or gone: said, rather than a frozen picture.
+            if sign_in != v.sign_in_told
+                && let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, input::sign_in_screen_message(sign_in).as_bytes()).is_ok()
+            {
+                v.sign_in_told = sign_in;
+                logln!("told the viewer the sign-in or lock screen is {}", if sign_in { "up, out of reach" } else { "gone" });
+            }
+            // The keyboard and mouse at the computer, blocked or not.
+            if let Some(say) = v.block_say.take()
+                && let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, say.as_bytes()).is_err()
+            {
+                v.block_say = Some(say);
+            }
+            // Privacy Mode, on or not.
+            if let Some(say) = v.privacy_say.take()
+                && let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, say.as_bytes()).is_err()
+            {
+                v.privacy_say = Some(say);
+            }
+            // Its virtual display, made or gone.
+            if let Some(say) = v.virtual_say.take()
+                && let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                let _ = ch.write(false, say.as_bytes());
+            }
+            // The pointer's image, whenever it changes.
+            if let Some(id) = v.channel
+                && let Some((count, shape)) = cap.cursor.cursor_since(v.cursor_sent)
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
+            {
+                v.cursor_sent = count;
+                tally.shapes += 1;
+            }
+            // And where it is, in what's shown ("p x y" as fractions; "p" alone
+            // when it's on a monitor not shown), for a viewer whose mouse is
+            // captured, which can't draw it where its own mouse is.
+            if let Some(id) = v.channel
+                && let Some((count, place)) = cap.cursor.place_since(v.place_sent.filter(|(_, was)| *was == view).map_or(u64::MAX, |(n, _)| n))
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                let shown = cap.virtual_monitor();
+                let say = match place.and_then(|(node, x, y)| capture::place_in_view(&cap.monitors, shown.as_ref(), view, node, x, y)) {
+                    Some((x, y)) => format!("p {x:.4} {y:.4}"),
+                    None => "p".to_owned(),
+                };
+                if ch.write(false, say.as_bytes()).is_ok() {
+                    v.place_sent = Some((count, view));
+                }
+            }
+            // Answers and file data, as fast as the channel takes them; one it
+            // has no room for yet waits for the next turn.
+            if let (Some(work), Some(id)) = (&v.files, v.files_channel)
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                while ch.buffered_amount() < FILES_BUFFER {
+                    let Some(out) = v.files_held.take().or_else(|| work.next()) else { break };
+                    // One the channel can never take (it holds no more than
+                    // this): dropped, rather than holding up everything after it.
+                    let size = match &out {
+                        files::Out::Text(t) => t.len(),
+                        files::Out::Binary(b) => b.len(),
+                    };
+                    if size > periscope_stream::files::MESSAGE_MOST {
+                        logln!("files: a message of {size} bytes is too big to send; dropped");
+                        continue;
+                    }
+                    let taken = match &out {
+                        files::Out::Text(t) => ch.write(false, t.as_bytes()),
+                        files::Out::Binary(b) => ch.write(true, b),
+                    };
+                    match taken {
+                        Ok(true) => {}
+                        // No room yet: it waits for the next turn.
+                        Ok(false) => {
+                            v.files_held = Some(out);
+                            break;
+                        }
+                        // The channel's gone or going: nothing more to send.
+                        Err(e) => logln!("files: a message couldn't be sent: {e}"),
+                    }
+                }
+            }
+            if v.keyframe_owed && v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
+                v.keyframe = true;
+                v.keyframe_owed = false;
+            }
+        }
+
+        // One picture for everyone, made as the one waited on (whoever's
+        // in control, or the first on) can take it; see shared_quality.
         // No more often than the screen refreshes: every monitor at once
         // would otherwise send one for each monitor's frame, twice the rate
         // with two, more than a phone can decode. Frames waiting meanwhile
         // are replaced by newer ones.
-        v.aim = target_rate(v.max_rate, cap, view);
-        // The codec: H.265 where it can be, and a keyframe when it changes.
-        if let Some(writer) = v.peer.rtc.writer(mid) {
-            let offered: Vec<Codec> = writer.payload_params().map(|p| p.spec().codec).collect();
-            let codec = pick_codec(&v.codec_pref, &offered);
-            if codec != v.codec {
-                logln!("sending {} to this viewer", codec.label());
-                v.codec = codec;
-                v.keyframe = true;
-                v.started = false;
-            }
+        let aim = target_rate(viewers[lead].max_rate, cap, view);
+        for v in viewers.iter_mut() {
+            v.aim = aim;
         }
-        update_boost(v);
+        // The codec: H.265 where everyone on can take it, and a keyframe
+        // when it changes.
+        let codec = viewers
+            .iter_mut()
+            .map(|v| {
+                let offered: Vec<Codec> = v.mid.and_then(|mid| v.peer.rtc.writer(mid)).map(|w| w.payload_params().map(|p| p.spec().codec).collect()).unwrap_or_default();
+                pick_codec(&v.codec_pref, &offered)
+            })
+            .reduce(|a, b| if a == b { a } else { VideoCodec::H264 })
+            .unwrap_or(VideoCodec::H264);
+        for v in viewers.iter_mut().filter(|v| v.codec != codec) {
+            logln!("sending {} to this viewer", codec.label());
+            v.codec = codec;
+            v.keyframe = true;
+            v.started = false;
+        }
+        update_boost(&mut viewers[lead]);
         // Frames stay on the graphics card only while one monitor is shown:
         // every monitor at once is put together in memory.
         #[cfg(windows)]
-        crate::win::capture::GPU_SINGLE.store(
-            matches!(view, View::One(_)) || cap.monitors.len() == 1,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        let q = quality(v, v.aim, bitrate);
-        v.sent_rate = q.rate;
+        crate::win::capture::GPU_SINGLE.store(matches!(view, View::One(_)) || cap.monitors.len() == 1, std::sync::atomic::Ordering::Relaxed);
+        let q = shared_quality(&viewers, lead, room.control.is_some(), aim, bitrate);
+        viewers[lead].sent_rate = q.rate;
         let rate = q.rate;
         tally.rate = rate;
         last_rate = rate;
-        // How the connection is doing: whenever the picture changes for it,
-        // and every couple of seconds for the round trip.
-        let full = wanted(bitrate, v.aim);
-        let level = v.adapt.level(q.sends, full);
-        let side = if v.game { Adapt::max_side_for_games(q.sends) } else { Adapt::max_side(q.sends) };
-        let due = v.told_quality.as_ref().is_none_or(|(was, at)| {
-            at.elapsed() > Duration::from_secs(2) || (was.level.as_str(), was.fps, was.side) != (level, q.rate, side)
-        });
-        if due && let Some(id) = v.channel {
-            let report = input::Quality {
-                level: level.to_owned(),
-                rtt: v.adapt.rtt().map(|d| d.as_millis() as u32),
-                loss: (v.adapt.loss() * 1000.0).round() as u32,
-                kbps: (q.sends / 1000) as u32,
-                full_kbps: (full / 1000) as u32,
-                fps: q.rate,
-                full_fps: v.aim,
-                side,
-                path: v.peer.path().to_owned(),
-            };
-            if let Some(mut ch) = v.peer.rtc.channel(id)
-                && ch.write(false, input::quality_message(&report).as_bytes()).is_ok()
-            {
-                v.told_quality = Some((report, Instant::now()));
+        // How the connection is doing, to each: whenever the picture changes
+        // for it, and every couple of seconds for the round trip.
+        let full = wanted(bitrate, aim);
+        for v in viewers.iter_mut() {
+            let own = quality(v, aim, bitrate);
+            let level = v.adapt.level(own.sends.min(q.sends.max(own.sends)), full);
+            let side = if v.game { Adapt::max_side_for_games(q.sends) } else { Adapt::max_side(q.sends) };
+            let due = v.told_quality.as_ref().is_none_or(|(was, at)| at.elapsed() > Duration::from_secs(2) || (was.level.as_str(), was.fps, was.side) != (level, q.rate, side));
+            if due && let Some(id) = v.channel {
+                let report = input::Quality {
+                    level: level.to_owned(),
+                    rtt: v.adapt.rtt().map(|d| d.as_millis() as u32),
+                    loss: (v.adapt.loss() * 1000.0).round() as u32,
+                    kbps: (q.sends.min(own.sends) / 1000) as u32,
+                    full_kbps: (full / 1000) as u32,
+                    fps: q.rate,
+                    full_fps: aim,
+                    side,
+                    path: v.peer.path().to_owned(),
+                };
+                if let Some(mut ch) = v.peer.rtc.channel(id)
+                    && ch.write(false, input::quality_message(&report).as_bytes()).is_ok()
+                {
+                    v.told_quality = Some((report, Instant::now()));
+                }
             }
         }
+        // One watching that fell behind and has room again: a keyframe to
+        // start from, one every few seconds at most (each costs the others
+        // a moment's bitrate).
+        if resynced.is_none_or(|t| t.elapsed() >= RESYNC_EVERY)
+            && let Some(v) = viewers.iter_mut().find(|v| v.behind && v.credit >= 0.0 && !v.paused)
+        {
+            v.keyframe = true;
+            resynced = Some(Instant::now());
+        }
+        let key = viewers.iter().any(|v| v.keyframe && !v.paused);
+        let awake = viewers.iter().any(|v| !v.paused);
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
-        let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
-        let frame = match paced.then(|| source.next(&cap, view, Duration::ZERO, v.keyframe)).flatten() {
+        let paced = awake && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
+        let l = &mut viewers[lead];
+        let frame = match paced.then(|| source.next(cap, view, Duration::ZERO, key)).flatten() {
             // A new picture (not the same one again, for a keyframe on a
             // still screen): sharpened once it stops, and counted.
             Some(f) if source.was_fresh => {
                 let now = Instant::now();
-                v.changed_at = Some(now);
-                v.changes.push_back(now);
+                l.changed_at = Some(now);
+                l.changes.push_back(now);
                 // Only after motion (scrolling, a window dragged), which is
                 // what leaves a picture soft: a lone change (a blinking
                 // caret, a clock) went at the full bitrate, and is sharp.
-                let moving = v.changes.iter().filter(|t| now.duration_since(**t) <= Duration::from_millis(500)).count() >= 3;
-                v.sharpen_left = if moving { SHARPEN_FRAMES } else { 0 };
+                let moving = l.changes.iter().filter(|t| now.duration_since(**t) <= Duration::from_millis(500)).count() >= 3;
+                l.sharpen_left = if moving { SHARPEN_FRAMES } else { 0 };
                 Some(f)
             }
             Some(f) => Some(f),
@@ -3118,9 +3473,9 @@ fn stream(
             // constant bitrate each one spends its share on what the last
             // left soft, so text that was blurred while moving turns sharp,
             // rather than staying as it was when the screen stopped.
-            None if paced && v.sharpen_left > 0 && v.changed_at.is_some_and(|t| t.elapsed() >= SHARPEN_AFTER) => {
-                v.sharpen_left -= 1;
-                source.next(&cap, view, Duration::ZERO, true)
+            None if paced && l.sharpen_left > 0 && l.changed_at.is_some_and(|t| t.elapsed() >= SHARPEN_AFTER) => {
+                l.sharpen_left -= 1;
+                source.next(cap, view, Duration::ZERO, true)
             }
             None => None,
         };
@@ -3128,96 +3483,105 @@ fn stream(
             last_sent = Some(Instant::now());
             // To the encoder thread, replacing any frame still waiting there:
             // it always works on the newest.
-            encoding.submit(f.clone(), v.keyframe, q);
-            if v.keyframe {
-                v.last_keyframe = Some(Instant::now());
-                v.keyframe_owed = false;
+            encoding.submit(f.clone(), key, q);
+            for v in viewers.iter_mut() {
+                if key && v.keyframe {
+                    v.last_keyframe = Some(Instant::now());
+                    v.keyframe_owed = false;
+                }
+                v.keyframe = false;
             }
-            v.keyframe = false;
         }
 
-        // Whatever the encoder has finished, out to the viewer.
+        // Whatever the encoder has finished, out to everyone.
         while let Ok(done) = encoded.try_recv() {
-            // A new viewer starts from a whole picture.
-            if !v.started && !done.keyframe {
-                continue;
-            }
-            v.started = true;
             tally.frames += 1;
             tally.encode += done.took;
             tally.bytes += done.data.len();
             tally.keyframes += u32::from(done.keyframe);
             tally.largest = tally.largest.max(done.data.len());
+            let l = &mut viewers[lead];
             // One large change, not motion: sharpened all the same.
-            if !done.keyframe && done.data.len() >= BIG_FRAME && v.sharpen_left == 0 && v.changed_at.is_some() && v.sharpened_for != v.changed_at {
-                v.sharpened_for = v.changed_at;
-                v.sharpen_left = SHARPEN_FRAMES;
+            if !done.keyframe && done.data.len() >= BIG_FRAME && l.sharpen_left == 0 && l.changed_at.is_some() && l.sharpened_for != l.changed_at {
+                l.sharpened_for = l.changed_at;
+                l.sharpen_left = SHARPEN_FRAMES;
             }
             let encoded = (done.submitted.saturating_duration_since(done.captured), done.finished - done.submitted);
-            // The viewer is told the real size: decoders round it up.
-            if let Some(id) = v.channel
-                && v.told != Some((done.width, done.height))
-                && let Some(mut ch) = v.peer.rtc.channel(id)
-                && ch
-                    .write(false, input::screen_size(done.width, done.height).as_bytes())
-                    .is_ok()
-            {
-                v.told = Some((done.width, done.height));
-            }
-            if done.data.is_empty() {
-                continue;
-            }
-            // A new size: on the other of two H.264 formats, when there are
-            // two (below).
-            let size = (done.width, done.height);
-            if v.sent_size.is_some_and(|was| was != size) {
-                v.other_format = !v.other_format;
-            }
-            v.sent_size = Some(size);
-            let Some(writer) = v.peer.rtc.writer(mid) else { continue };
-            // H.264 as the viewer offered it, in packets of any size (mode 1),
-            // High profile first for the sharper picture. With two formats,
-            // each new size goes on the other, so the browser decodes it with
-            // a decoder of its own, fresh: some phones' stop when the picture
-            // gets smaller (one monitor after all of them), and a fresh one
-            // shows it at once.
-            // The payload type for this frame's codec: H.265 as offered (Main
-            // profile first), or H.264 in packets of any size (mode 1), High
-            // profile first, and with two H.264 formats each new size on the
-            // other.
-            let mut formats: Vec<_> = if done.codec == VideoCodec::H265 {
-                writer
-                    .payload_params()
-                    .filter(|p| p.spec().codec == Codec::H265)
-                    .map(|p| (None, p.pt()))
-                    .collect()
-            } else {
-                writer
-                    .payload_params()
-                    .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
-                    .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
-                    .collect()
-            };
-            formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
-            let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
-                logln!("the browser didn't offer {}", done.codec.label());
-                // Back to H.264 for this viewer.
-                v.codec_pref = "h264".to_owned();
-                continue;
-            };
-            let rtp = (done.captured - start).as_micros() as u64 * 9 / 100;
-            if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data)
-                && let Some(skipped) = crate::logs::now_and_then("send failed", Duration::from_secs(10))
-            {
-                logln!("send failed: {e}{}", crate::logs::more(skipped));
+            let several = viewers.len() > 1;
+            for v in viewers.iter_mut() {
+                let Some(mid) = v.mid.filter(|_| v.connected) else { continue };
+                if v.paused {
+                    continue;
+                }
+                // A new viewer starts from a whole picture.
+                if !v.started && !done.keyframe {
+                    continue;
+                }
+                // Watching on a slower link: pictures it has no room for are
+                // skipped for it alone, and it starts again from the next
+                // keyframe it has room for (MeshControl's way; whoever's in
+                // control is never slowed by it).
+                if several && Some(v.person) != room.control && !flow(v, done.data.len(), done.keyframe, wanted(bitrate, aim)) {
+                    continue;
+                }
+                v.started = true;
+                // The viewer is told the real size: decoders round it up.
+                if let Some(id) = v.channel
+                    && v.told != Some((done.width, done.height))
+                    && let Some(mut ch) = v.peer.rtc.channel(id)
+                    && ch.write(false, input::screen_size(done.width, done.height).as_bytes()).is_ok()
+                {
+                    v.told = Some((done.width, done.height));
+                }
+                if done.data.is_empty() {
+                    continue;
+                }
+                // A new size: on the other of two H.264 formats, when there are
+                // two (below).
+                let size = (done.width, done.height);
+                if v.sent_size.is_some_and(|was| was != size) {
+                    v.other_format = !v.other_format;
+                }
+                v.sent_size = Some(size);
+                let Some(writer) = v.peer.rtc.writer(mid) else { continue };
+                // The payload type for this frame's codec: H.265 as offered (Main
+                // profile first), or H.264 in packets of any size (mode 1), High
+                // profile first, and with two H.264 formats each new size on the
+                // other, so the browser decodes it with a decoder of its own,
+                // fresh: some phones' stop when the picture gets smaller (one
+                // monitor after all of them), and a fresh one shows it at once.
+                let mut formats: Vec<_> = if done.codec == VideoCodec::H265 {
+                    writer.payload_params().filter(|p| p.spec().codec == Codec::H265).map(|p| (None, p.pt())).collect()
+                } else {
+                    writer
+                        .payload_params()
+                        .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
+                        .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
+                        .collect()
+                };
+                formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
+                let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
+                    logln!("the browser didn't offer {}", done.codec.label());
+                    // Back to H.264 for this viewer.
+                    v.codec_pref = "h264".to_owned();
+                    continue;
+                };
+                let rtp = (done.captured - start).as_micros() as u64 * 9 / 100;
+                if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data.clone())
+                    && let Some(skipped) = crate::logs::now_and_then("send failed", Duration::from_secs(10))
+                {
+                    logln!("send failed: {e}{}", crate::logs::more(skipped));
+                }
+                let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
             }
             tally.stages.push([encoded.0, encoded.1, done.finished.elapsed()]);
-            let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
 
-        // Copied on this computer: to the viewer. A picture goes with the
-        // files, which a viewer from before doesn't take.
+        // Copied on this computer: to whoever's in control (the clipboard is
+        // theirs). A picture goes with the files, which a viewer from before
+        // doesn't take.
         while let Some(clip) = clipboard.as_ref().and_then(|c| c.changes.try_recv().ok()) {
+            let Some(v) = viewers.iter_mut().find(|v| Some(v.person) == room.control) else { continue };
             // Nothing of it for one shared this computer without the clipboard.
             if v.rights & crate::joining::rights::CLIPBOARD == 0 {
                 continue;
@@ -3250,25 +3614,25 @@ fn stream(
             }
         }
 
-        // The sound, as it comes; any held up past a moment is dropped
-        // rather than played late.
+        // The sound, as it comes, to everyone who wants it; any held up past
+        // a moment is dropped rather than played late.
         while let Some(p) = sound.as_ref().and_then(|s| s.try_recv().ok()) {
-            if v.paused || !v.sound_on || p.captured.elapsed() > Duration::from_millis(100) {
+            if p.captured.elapsed() > Duration::from_millis(100) {
                 continue;
             }
-            let Some(writer) = v.sound.and_then(|m| v.peer.rtc.writer(m)) else { continue };
-            let Some(pt) = writer
-                .payload_params()
-                .find(|p| p.spec().codec == Codec::Opus)
-                .map(|p| p.pt())
-            else {
-                continue;
-            };
             let at = MediaTime::new(p.samples, Frequency::FORTY_EIGHT_KHZ);
-            if writer.write(pt, p.captured, at, p.data).is_ok() {
+            let mut sent = false;
+            for v in viewers.iter_mut().filter(|v| !v.paused && v.sound_on) {
+                let Some(writer) = v.sound.and_then(|m| v.peer.rtc.writer(m)) else { continue };
+                let Some(pt) = writer.payload_params().find(|p| p.spec().codec == Codec::Opus).map(|p| p.pt()) else {
+                    continue;
+                };
+                sent |= writer.write(pt, p.captured, at, p.data.clone()).is_ok();
+                let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+            }
+            if sent {
                 tally.sound += 1;
             }
-            let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
 
         if tally.since.elapsed() >= Duration::from_secs(1) {
@@ -3280,11 +3644,7 @@ fn stream(
                     .map(|m| {
                         let pointer = m.latest.take_cursor_only();
                         let frames = f64::from(m.latest.take_delivered()) / secs;
-                        if pointer > 0 {
-                            format!("{frames:.0}, {pointer} pointer-only")
-                        } else {
-                            format!("{frames:.0}")
-                        }
+                        if pointer > 0 { format!("{frames:.0}, {pointer} pointer-only") } else { format!("{frames:.0}") }
                     })
                     .collect();
                 let pointer = match *cap.cursor.at.lock().unwrap() {
@@ -3300,14 +3660,17 @@ fn stream(
                     tally.largest / 1024,
                     tally.turns,
                 );
+                let skipped: Vec<String> = viewers.iter().filter(|v| v.behind).map(Viewer::short).collect();
                 logln!(
-                    "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}{timings}",
+                    "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}{timings}; {} on{}",
                     f64::from(tally.frames) / secs,
                     tally.rate,
                     captured.join(" + "),
                     tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),
                     tally.keyframes,
                     tally.bytes as f64 * 8.0 / 1e3 / secs,
+                    viewers.len(),
+                    if skipped.is_empty() { String::new() } else { format!(", behind: {}", skipped.join(", ")) },
                 );
             }
             tally = Tally::default();
@@ -3315,11 +3678,175 @@ fn stream(
     }
 }
 
+/// Whether the network says "to one watching" in the log.
+fn viewers_len_label(in_control: bool) -> bool {
+    in_control
+}
+
+/// How often at most a keyframe is made for one watching that fell behind.
+const RESYNC_EVERY: Duration = Duration::from_secs(3);
+
+/// The least bitrate the picture is made at while nobody's in control and
+/// everyone watches: one watcher on a very poor link skips pictures rather
+/// than making everyone's softer.
+const WATCH_FLOOR: i64 = 1_000_000;
+
+/// How the one picture is made for everyone on. Whoever's in control sets
+/// it: their link, their screen, Game Mode or not (they're the one working,
+/// and every keystroke's answer is theirs to see); one watching on a
+/// slower link skips pictures for itself instead (see [flow]), so it never
+/// slows them. With nobody in control, everyone watches: the slowest link
+/// sets the bitrate, but never below [WATCH_FLOOR].
+fn shared_quality(viewers: &[Viewer], lead: usize, controlled: bool, aim: u32, bitrate: i64) -> Quality {
+    let mut q = quality(&viewers[lead], aim, bitrate);
+    if !controlled && viewers.len() > 1 {
+        let slowest = viewers.iter().filter(|v| !v.paused).map(|v| quality(v, aim, bitrate).sends).min().unwrap_or(q.sends);
+        let sends = slowest.max(WATCH_FLOOR).min(q.sends);
+        if sends < q.sends {
+            q.bitrate = (q.bitrate as f64 * sends as f64 / q.sends as f64) as i64;
+            q.sends = sends;
+        }
+    }
+    q
+}
+
+/// Whether a picture of [bytes] goes to [v], watching beside someone in
+/// control: what its link carries ([full] at its best) is counted as room,
+/// half a second's worth at most; past half a second behind, pictures are
+/// skipped for it until a keyframe it has room for.
+fn flow(v: &mut Viewer, bytes: usize, keyframe: bool, full: i64) -> bool {
+    let now = Instant::now();
+    let per_second = v.adapt.bitrate(full) as f64 / 8.0;
+    // Starting (just come in, or just stopped being in control): half a
+    // second's room.
+    let since = v.credit_at.map_or(0.5, |t| now.duration_since(t).as_secs_f64());
+    v.credit_at = Some(now);
+    v.credit = (v.credit + since * per_second).min(per_second * 0.5);
+    if v.behind {
+        if !keyframe || v.credit < 0.0 {
+            return false;
+        }
+        logln!("{} caught up: pictures go to them again", v.short());
+        v.behind = false;
+    } else if v.credit < -per_second * 0.5 {
+        logln!("{} is watching on a slower link: pictures skipped for them until they catch up", v.short());
+        v.behind = true;
+        return false;
+    }
+    v.credit -= bytes as f64;
+    true
+}
+
+/// [out] said to whom it's for ("G").
+fn deliver(viewers: &mut [Viewer], out: Vec<crate::together::Out>) {
+    use crate::together::To;
+    for o in out {
+        let line = input::goings_message(&o.g);
+        for v in viewers.iter_mut() {
+            let to = match o.to {
+                To::All => true,
+                To::One(id) => v.person == id,
+                To::AllBut(id) => v.person != id,
+            };
+            if to {
+                v.tell(line.clone());
+            }
+        }
+    }
+}
+
+/// A person's color: the one they draw in, else theirs by name.
+fn person_color(v: &Viewer) -> String {
+    v.color.clone().unwrap_or_else(|| crate::together::color_for(&v.short()).to_owned())
+}
+
+/// Who's on, as [me] is told it ("W").
+fn people_for(viewers: &[Viewer], room: &crate::together::Room, me: &Viewer, shown: Option<u16>) -> input::People {
+    use crate::joining::rights;
+    let now = Instant::now();
+    input::People {
+        you: me.person,
+        control: room.control,
+        manage: rights::manages(me.rights),
+        people: viewers
+            .iter()
+            .map(|v| {
+                let (name, device) = crate::chat::split_name(&v.name);
+                input::Person {
+                    id: v.person,
+                    name,
+                    device,
+                    color: person_color(v),
+                    control: v.rights & rights::CONTROL != 0,
+                    guest: crate::joining::is_guest(&v.name),
+                    manage: rights::manages(v.rights),
+                    active: v.active_at.is_some_and(|t| now.duration_since(t) < crate::together::ACTIVE_FOR),
+                }
+            })
+            .collect(),
+        asks: room.asks_ids(),
+        shown,
+        help: crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed),
+    }
+}
+
+/// What this computer is, as [v] is told it: what it isn't allowed is left
+/// out, and what goes with control ([in_control]: blocking the keyboard and
+/// mouse, Privacy Mode, a virtual display, game controllers, files) is
+/// offered to whoever has it.
+fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) -> input::About {
+    use crate::joining::rights;
+    let mut mine = about.clone();
+    mine.limits = rights::limits(v.rights);
+    if v.rights & rights::FILES == 0 || !in_control {
+        mine.files = false;
+    }
+    if v.rights & rights::CONTROL == 0 || !in_control {
+        mine.gamepads = false;
+        mine.virtual_display = false;
+    }
+    mine.block_input = crate::block::possible() && v.rights & rights::BLOCK != 0 && v.rights & rights::CONTROL != 0 && in_control;
+    // Lock on Disconnect, as this session has it, to one who may change it
+    // (see crate::lock_leave).
+    mine.lock_on_disconnect = crate::lock_leave::may_change(v.rights).then(|| crate::lock_leave::locks_for(v.rights, v.lock_on_leave));
+    // A share link's guest has no chat (see crate::chat): not shown it.
+    if no_chat {
+        mine.chat = false;
+    }
+    // Draw: where a layer can be shown here (see crate::stage).
+    mine.draws = crate::stage::possible();
+    mine.draws_in_picture = crate::stage::in_picture();
+    // Privacy Mode: offered to one with control outside a help session, on
+    // or with why not (see crate::privacy); to one watching, why not.
+    if !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && v.rights & rights::CONTROL != 0 {
+        let why = crate::privacy::why_not(v.rights).or((!in_control).then_some("control"));
+        mine.privacy = why.is_none();
+        mine.privacy_why = why.map(str::to_owned);
+        mine.privacy_name = Some(crate::stage::page::shown_name(&v.short()).to_owned());
+    }
+    mine
+}
 
 /// The monitors the layer covers: the capture's, and a virtual display.
 fn stage_rects(cap: &capture::Capture) -> Vec<crate::stage::Rect> {
     let virt = cap.virtual_monitor();
     cap.monitors.iter().chain(virt.as_ref()).map(|m| crate::stage::Rect { x: m.x, y: m.y, width: m.width, height: m.height }).collect()
+}
+
+/// What's shown in [view], on the desktop: left, top, width, height.
+fn shown_rect(cap: &capture::Capture, view: View) -> Option<(i32, i32, i32, i32)> {
+    let virt = cap.virtual_monitor();
+    match view {
+        View::One(i) => cap.monitors.get(i).or(virt.as_ref().filter(|_| i == cap.monitors.len())).map(|m| (m.x, m.y, m.width as i32, m.height as i32)),
+        View::All => capture::bounds(&cap.monitors).map(|(l, t, r, b)| (l, t, r - l, b - t)),
+    }
+}
+
+/// A place in what's shown ([view]; fractions, as viewers say it) on the
+/// desktop.
+fn to_desktop(cap: &capture::Capture, view: View, fx: f64, fy: f64) -> Option<(f32, f32)> {
+    let (x, y, w, h) = shown_rect(cap, view)?;
+    Some(((f64::from(x) + fx * f64::from(w)) as f32, (f64::from(y) + fy * f64::from(h)) as f32))
 }
 
 /// A viewer's drawing ("D", see crate::stage::draw) onto the layer: its
@@ -3330,12 +3857,7 @@ fn draw_in(cap: &capture::Capture, view: View, from: &str, name: &str, json: &st
         return false;
     }
     let Ok(msg) = serde_json::from_str::<serde_json::Value>(json) else { return false };
-    let virt = cap.virtual_monitor();
-    let shown = match view {
-        View::One(i) => cap.monitors.get(i).or(virt.as_ref().filter(|_| i == cap.monitors.len())).map(|m| (m.x, m.y, m.width as i32, m.height as i32)),
-        View::All => capture::bounds(&cap.monitors).map(|(l, t, r, b)| (l, t, r - l, b - t)),
-    };
-    let Some((x, y, w, h)) = shown else { return false };
+    let Some((x, y, w, h)) = shown_rect(cap, view) else { return false };
     crate::stage::set_monitors(stage_rects(cap));
     let place = move |fx: f64, fy: f64| ((f64::from(x) + fx * f64::from(w)) as f32, (f64::from(y) + fy * f64::from(h)) as f32);
     crate::stage::drawing().board.lock().unwrap().apply(&msg, from, name, crate::stage::now_ms(), &place, h as f32 / 10_000.0);
@@ -3588,18 +4110,27 @@ mod give_way_tests {
     }
 
     #[test]
-    fn the_one_watching_is_told_unless_it_is_the_same_tab_or_left() {
-        let old = viewer("fp-a", "tab-1");
-        // Another device.
-        assert_eq!(farewell_word(&old, &crate::joining::key_of("fp-b", "x"), "fp-b"), Some("replaced"));
-        // Another tab of the same browser.
-        assert_eq!(farewell_word(&old, &crate::joining::key_of("fp-a", "tab-2"), "fp-a"), Some("replaced tab"));
-        // The same tab back on a new connection: not a word.
-        assert_eq!(farewell_word(&old, &old.key(), "fp-a"), None);
-        // Left on purpose (Disconnect, "L 2"): neither told nor kept out.
-        let mut gone = viewer("fp-a", "tab-1");
-        gone.left = true;
-        assert_eq!(farewell_word(&gone, &crate::joining::key_of("fp-b", "x"), "fp-b"), None);
+    fn one_watching_on_a_slower_link_skips_pictures_until_a_keyframe_it_has_room_for() {
+        let mut v = viewer("fp-slow", "t");
+        // 1 Mbit/s at most: 125 KB a second, half a second's room.
+        v.adapt.set_cap(Some(1_000_000), 8_000_000);
+        let full = 8_000_000;
+        // Pictures about half a second's worth each: half a second's room
+        // to start with, half a second behind at most, then it's behind,
+        // and nothing but a keyframe with room goes after.
+        assert!(flow(&mut v, 60_000, true, full));
+        assert!(flow(&mut v, 60_000, false, full));
+        assert!(flow(&mut v, 60_000, false, full));
+        assert!(!flow(&mut v, 60_000, false, full));
+        assert!(v.behind);
+        assert!(!flow(&mut v, 60_000, false, full));
+        assert!(!flow(&mut v, 60_000, true, full), "no room yet");
+        // Time passes: room again, and the next keyframe goes.
+        v.credit_at = Some(Instant::now() - Duration::from_secs(2));
+        assert!(!flow(&mut v, 10_000, false, full));
+        v.credit_at = Some(Instant::now() - Duration::from_secs(2));
+        assert!(flow(&mut v, 10_000, true, full));
+        assert!(!v.behind);
     }
 
     #[test]

@@ -31,8 +31,9 @@ void main() {
     expect(viewer, contains('if (asMouse && pointerShown && !captured() && !viewOnly)'));
     final sendMove = viewer.substring(viewer.indexOf('const sendMove = '));
     expect(sendMove.substring(0, sendMove.indexOf('};')), contains('if (viewOnly) return;'));
-    // A captured mouse is let go, both ways View Only comes on.
-    expect(RegExp(r'viewOnly = true;\s*letMouseGo\(\);').allMatches(viewer).length, 2);
+    // A captured mouse is let go, both ways View Only comes on, and when
+    // someone else takes control (Together: watching).
+    expect(RegExp(r'viewOnly = true;\s*letMouseGo\(\);').allMatches(viewer).length, 3);
     // Let go by View Only, the computer's pointer stays drawn.
     expect(viewer, contains('pointerShown = (captured() || viewOnly) && !!placed;'));
   });

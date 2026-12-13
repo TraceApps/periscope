@@ -29,6 +29,7 @@
     ["layer", "privacyWhyLayer"],
     ["input", "privacyWhyInput"],
     ["update", "privacyWhyUpdate"],
+    ["control", "privacyWhyControl"],
     ["macos", "privacyWhyOther"],
     ["", "privacyWhyOther"]
   ],

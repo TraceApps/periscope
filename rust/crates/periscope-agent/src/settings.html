@@ -244,7 +244,12 @@ function show(s) {
     + (s.server ? ` It also leaves ${s.server}, which drops it from its list.` : '');
   $('computer').textContent = [a.host, a.name].filter(Boolean).join(', ');
   $('dot').classList.toggle('on', !!s.viewer);
-  $('now').textContent = s.viewer
+  // Together: everyone on, whoever's in control first.
+  const people = (s.people || []).map(p => p.name);
+  const names = people.length > 1 ? `${people.slice(0, -1).join(', ')} and ${people[people.length - 1]}` : '';
+  $('now').textContent = names
+    ? `${names} are connected, and see this screen.`
+    : s.viewer
     ? `${s.viewer} is connected, and sees this screen.`
     : s.screen ? 'Nobody is connected. The screen is let go in a minute.' : 'Nobody is connected.';
 

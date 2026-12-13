@@ -95,10 +95,10 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap, P
         })?
         .collect::<Result<Vec<_>, _>>()?
     };
-    let viewer = app.agents.lock().unwrap().get(&id).and_then(|live| live.watching().map(str::to_owned));
+    let on: Vec<String> = app.agents.lock().unwrap().get(&id).map(|live| live.everyone().into_iter().map(str::to_owned).collect()).unwrap_or_default();
     for link in &mut links {
         let token = link["token"].as_str().unwrap_or_default().to_owned();
-        link["in_use"] = json!(viewer.as_deref().is_some_and(|v| through(v, &token)));
+        link["in_use"] = json!(on.iter().any(|v| through(v, &token)));
     }
     Ok(Json(json!({ "links": links })))
 }
@@ -139,10 +139,10 @@ fn through(viewer: &str, token: &str) -> bool {
 /// Disconnects whoever is connected through [token]'s link.
 pub(crate) fn end_sessions(app: &App, id: i64, token: &str) {
     let agents = app.agents.lock().unwrap();
-    if let Some(live) = agents.get(&id)
-        && live.watching().is_some_and(|v| through(v, token))
-    {
-        let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
+    if let Some(live) = agents.get(&id) {
+        for who in live.everyone().into_iter().filter(|v| through(v, token)) {
+            live.end_for(who);
+        }
     }
 }
 
@@ -294,7 +294,7 @@ pub(crate) async fn bridged(app: &Arc<App>, headers: &HeaderMap, ip: &ClientIp, 
         return Err(ApiError::new(StatusCode::GONE, "This link has run out or been turned off."));
     };
     let by = crate::connect::label_with(viewer.as_deref(), &format!("Guest ({})", marker(token)));
-    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(app, token, visit)).await
+    crate::connect::open_session(app, headers, ip, id, &name, Actor::Nobody, by, ask, false, 0, offer, || use_once(app, token, visit)).await
 }
 
 /// A guest's offer, through a link.
@@ -313,7 +313,7 @@ pub async fn connect(
     };
     let by = crate::connect::viewer_label(&headers, &format!("Guest ({})", marker(&token)));
     // Opened: one use of it (one for the visit, whichever way it came).
-    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, 0, offer, || use_once(&app, &token, &visit.visit))
+    crate::connect::open_session(&app, &headers, &ip, id, &name, Actor::Nobody, by, ask, false, 0, offer, || use_once(&app, &token, &visit.visit))
         .await
         .map(crate::connect::sdp_response)
 }

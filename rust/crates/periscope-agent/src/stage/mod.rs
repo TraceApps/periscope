@@ -2,7 +2,7 @@
 //! never takes a click or the keyboard, shown only while something is on
 //! it, for what viewers put over the desktop: their drawing (draw.rs),
 //! Privacy Mode's page (page.rs, under the drawing), and named pointers
-//! later. Each user of it is a
+//! (pointers.rs, over it). Each user of it is a
 //! [Scene]; the stage's own thread draws them all into each monitor's
 //! pixels (raster.rs) and hands those to the platform:
 //!
@@ -22,6 +22,7 @@
 pub mod draw;
 pub mod page;
 mod pill;
+pub mod pointers;
 pub mod raster;
 #[cfg(windows)]
 mod win;
@@ -378,6 +379,18 @@ pub fn drawing() -> &'static Arc<draw::Drawing> {
         let d = Arc::new(draw::Drawing::default());
         add(d.clone());
         d
+    })
+}
+
+/// Named pointers (Together), on the layer over the drawing (see serve.rs).
+pub fn pointers() -> &'static Arc<pointers::Pointers> {
+    static POINTERS: OnceLock<Arc<pointers::Pointers>> = OnceLock::new();
+    POINTERS.get_or_init(|| {
+        // Over the drawing: it's on the layer first.
+        let _ = drawing();
+        let p = Arc::new(pointers::Pointers::default());
+        add(p.clone());
+        p
     })
 }
 

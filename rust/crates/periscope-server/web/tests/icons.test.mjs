@@ -57,7 +57,7 @@ test('every icon the browser viewer asks for is one it has', () => {
   for (const m of body.matchAll(/\brow\(([^;]*?),\s*'[^']*'/g)) for (const q of m[1].matchAll(/'([a-z0-9-]+)'/g)) asked.add(q[1]);
   for (const m of body.matchAll(/\[\s*'[A-Za-z]+',\s*'([a-z0-9-]+)'\s*\]/g)) asked.add(m[1]);
   // Words in those calls that aren't icons (a level, an event name).
-  for (const w of ['good', 'fair', 'poor', 'done', 'failed', 'completed', 'pageswap', 'pagereveal']) asked.delete(w);
+  for (const w of ['good', 'fair', 'poor', 'done', 'failed', 'completed', 'pageswap', 'pagereveal', 'anyway', 'join']) asked.delete(w);
   assert.ok(asked.size > 30, `only found ${asked.size} names`);
   assert.deepEqual([...asked].filter((n) => !(n in have)).sort(), []);
 });

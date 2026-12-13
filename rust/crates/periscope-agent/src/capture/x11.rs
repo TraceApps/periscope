@@ -199,6 +199,9 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
     // An X11 session now (after a greeter on DRM, say): blocking works here.
     crate::block::ON_DRM.store(false, Ordering::Relaxed);
     let screen = open(display, auth)?;
+    // Telling the person's own mouse and keyboard from this agent's
+    // (Together: the person at the computer wins).
+    crate::physical::start_x11(display.to_owned(), auth.map(Path::to_path_buf));
     let alive = Arc::new(AtomicBool::new(true));
     let cursor = Arc::new(CursorSlot::default());
     let mut monitors = Vec::new();

@@ -33,6 +33,8 @@ mod server;
 mod settings;
 mod stage;
 mod taking;
+mod together;
+mod physical;
 mod uninstall;
 mod update;
 mod upgrade;

@@ -6,7 +6,11 @@
 //! Messages are JSON, one per WebSocket message:
 //! * agent → server: `{"type":"hello","about":{…},"agent":{…},
 //!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 11 Pro
-//!   Fold"}` (or `null`) as it changes, `{"type":"machine",…}` every so
+//!   Fold","people":[{"name":"Pixel 11 Pro Fold","control":true},…]}` (or
+//!   `null` and `[]`) as it changes (Together: "viewer" is whoever's in
+//!   control, or the first on; agents before it send "viewer" alone),
+//!   `{"type":"together","e":"given","who":"Sam","by":"Jay"}` as control
+//!   is asked for, given, taken or let go, or someone's removed (Activity), `{"type":"machine",…}` every so
 //!   often (its hardware, disks and addresses, for its page), and
 //!   `{"type":"diagnostics","minutes":N,"keep":false}` when detailed
 //!   logging goes on or off (`keep`: kept on until turned off);
@@ -58,8 +62,16 @@ pub struct Live {
     /// Which connection this is: a computer that reconnects replaces its
     /// old one, and the old one's ending mustn't take the new one with it.
     pub connection: u64,
-    /// Who's watching it, as it last said, and since when.
+    /// Who's watching it, as it last said, and since when: whoever's in
+    /// control, or the first on (Together).
     pub viewer: Option<String>,
+    /// Everyone on it (Together), as the agent names them, in the order
+    /// they came: whether they're in control, and since when. One entry
+    /// for an agent from before Together, from [viewer].
+    pub people: Vec<OnIt>,
+    /// Its agent says who's on (Together): one person's session ends alone
+    /// ("disconnect" with "who"); an agent from before ends everyone's.
+    pub together: bool,
     /// The people this server lately let in here, by the name the agent
     /// knows each under ("Alex (Chrome on Linux)") and who that is: how a
     /// session is found again when its person's access is taken away (see
@@ -107,6 +119,41 @@ pub struct Live {
     /// which can't say hello to the relay: its sessions' relay learns it
     /// from its own checks instead (relay.rs).
     pub browser: bool,
+}
+
+/// Someone on a computer (Together).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnIt {
+    pub name: String,
+    pub control: bool,
+    pub since: i64,
+}
+
+impl Live {
+    /// Everyone on it, as the agent names them: or, in the moment before it
+    /// has said, whoever the server just let in too.
+    pub fn everyone(&self) -> Vec<&str> {
+        let mut all: Vec<&str> = self.people.iter().map(|p| p.name.as_str()).collect();
+        if all.is_empty()
+            && let Some(v) = self.viewer.as_deref()
+        {
+            all.push(v);
+        }
+        if let Some((label, at)) = &self.arriving
+            && at.elapsed() < std::time::Duration::from_secs(30)
+            && !all.contains(&label.as_str())
+        {
+            all.push(label);
+        }
+        all
+    }
+
+    /// Ends [who]'s session: theirs alone where the agent can, everyone's
+    /// otherwise (an agent from before Together has one person on).
+    pub fn end_for(&self, who: &str) {
+        let message = if self.together { serde_json::json!({ "type": "disconnect", "who": who }) } else { serde_json::json!({ "type": "disconnect" }) };
+        let _ = self.tx.send(message.to_string());
+    }
 }
 
 /// Checks asked of agents (Check From the Network), waiting for their
@@ -205,15 +252,6 @@ pub fn note_arriving(app: &App, id: i64, label: &str) {
     }
 }
 
-impl Live {
-    /// Who's watching, as the agent names them: or, in the moment before it
-    /// has said, whoever the server just let in.
-    pub fn watching(&self) -> Option<&str> {
-        self.viewer.as_deref().or_else(|| {
-            self.arriving.as_ref().filter(|(_, at)| at.elapsed() < std::time::Duration::from_secs(30)).map(|(label, _)| label.as_str())
-        })
-    }
-}
 
 /// Notes that person [user] was let in to computer [id] as [label], from
 /// the sign-in [session] (its stored hash).
@@ -237,7 +275,7 @@ pub fn note_vouched(app: &App, id: i64, label: &str, user: i64, session: &str) {
 }
 
 /// Who was last let in as [label].
-fn user_of(vouched: &[(String, i64)], label: &str) -> Option<i64> {
+pub(crate) fn user_of(vouched: &[(String, i64)], label: &str) -> Option<i64> {
     vouched.iter().rev().find(|(l, _)| l == label).map(|(_, u)| *u)
 }
 
@@ -264,10 +302,17 @@ pub fn end_sessions_of(app: &App, user: i64, name: &str, which: impl Fn(i64) -> 
     let agents = app.agents.lock().unwrap();
     let mut ended = 0;
     for (id, live) in agents.iter() {
-        let known = live.viewer_user.or_else(|| live.watching().and_then(|v| user_of(&live.vouched, v)));
-        if which(*id) && is_session_of(live.watching(), known, user, name) {
-            let _ = live.tx.send(serde_json::json!({ "type": "disconnect" }).to_string());
-            ended += 1;
+        if !which(*id) {
+            continue;
+        }
+        for who in live.everyone() {
+            // The one whose user the server worked out when they came in,
+            // or whoever was last let in under that name.
+            let known = if live.viewer.as_deref() == Some(who) { live.viewer_user } else { None }.or_else(|| user_of(&live.vouched, who));
+            if is_session_of(Some(who), known, user, name) {
+                live.end_for(who);
+                ended += 1;
+            }
         }
     }
     ended
@@ -281,6 +326,8 @@ pub(crate) fn test_live() -> (Live, mpsc::UnboundedReceiver<String>) {
     let live = Live {
         connection: 0,
         viewer: None,
+        people: Vec::new(),
+        together: false,
         vouched: Vec::new(),
         signed_in: Vec::new(),
         viewer_user: None,
@@ -308,9 +355,11 @@ pub fn end_sessions_signed_in_as(app: &App, hashes: &[String]) -> usize {
     let agents = app.agents.lock().unwrap();
     let mut ended = 0;
     for live in agents.values() {
-        if from_sign_in(live.watching(), &live.signed_in, hashes) {
-            let _ = live.tx.send(serde_json::json!({ "type": "disconnect" }).to_string());
-            ended += 1;
+        for who in live.everyone() {
+            if from_sign_in(Some(who), &live.signed_in, hashes) {
+                live.end_for(who);
+                ended += 1;
+            }
         }
     }
     ended
@@ -687,6 +736,8 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         Live {
             connection,
             viewer: None,
+            people: Vec::new(),
+            together: false,
             vouched,
             signed_in,
             viewer_user: None,
@@ -808,8 +859,10 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         }
     };
     // Off while someone was on it: that's when they stopped.
-    if let Some(Live { viewer: Some(viewer), since, .. }) = gone {
-        in_use(&app, id, "session_end", &viewer, (last - since).max(0));
+    if let Some(live) = gone {
+        for p in &live.people {
+            in_use(&app, id, "session_end", &p.name, (last - p.since).max(0));
+        }
     }
     let _ = app
         .db
@@ -1080,24 +1133,69 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
         }
         Some("status") => {
             let viewer = message["viewer"].as_str().map(str::to_owned);
-            let changed = {
+            // Together: everyone on; an agent from before says one.
+            let together = message["people"].is_array();
+            let named: Vec<(String, bool)> = match message["people"].as_array() {
+                Some(list) => list.iter().filter_map(|p| Some((p["name"].as_str()?.to_owned(), p["control"] == true))).take(16).collect(),
+                None => viewer.iter().map(|v| (v.clone(), true)).collect(),
+            };
+            let (started, ended) = {
                 let mut agents = app.agents.lock().unwrap();
                 let Some(live) = agents.get_mut(&id) else { return };
-                if live.viewer == viewer {
+                live.together = together;
+                let same = live.viewer == viewer && live.people.len() == named.len() && live.people.iter().zip(&named).all(|(p, (n, c))| p.name == *n && p.control == *c);
+                if same {
                     return;
                 }
-                live.viewer_user = viewer.as_deref().and_then(|v| user_of(&live.vouched, v));
+                if live.viewer != viewer {
+                    live.viewer_user = viewer.as_deref().and_then(|v| user_of(&live.vouched, v));
+                    live.since = now();
+                }
                 live.arriving = None;
-                let before = std::mem::replace(&mut live.viewer, viewer.clone());
-                let since = std::mem::replace(&mut live.since, now());
-                (before, since)
+                live.viewer = viewer;
+                let before = std::mem::take(&mut live.people);
+                let t = now();
+                live.people = named.iter().map(|(name, control)| OnIt { name: name.clone(), control: *control, since: before.iter().find(|p| p.name == *name).map_or(t, |p| p.since) }).collect();
+                let ended: Vec<OnIt> = before.iter().filter(|p| !named.iter().any(|(n, _)| *n == p.name)).cloned().collect();
+                // Who came: the first on started using it; anyone after
+                // joined them.
+                let started: Vec<(String, bool)> = live
+                    .people
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| !before.iter().any(|b| b.name == p.name))
+                    .map(|(i, p)| (p.name.clone(), i == 0 && ended.len() == before.len()))
+                    .collect();
+                (started, ended)
             };
-            if let (Some(before), since) = changed {
-                in_use(app, id, "session_end", &before, now() - since);
+            for p in ended {
+                in_use(app, id, "session_end", &p.name, now() - p.since);
             }
-            if let Some(viewer) = viewer {
-                in_use(app, id, "session_start", &viewer, 0);
+            for (name, first) in started {
+                in_use(app, id, if first { "session_start" } else { "session_joined" }, &name, 0);
             }
+        }
+        // Together: control asked for, given, taken or let go, or someone
+        // removed, for Activity (who joined and left is in the status).
+        Some("together") => {
+            let kind = match message["e"].as_str() {
+                Some("asks") => "control_asked",
+                Some("given") => "control_given",
+                Some("taken") => "control_taken",
+                Some("released") => "control_released",
+                Some("removed") => "viewer_removed",
+                Some("handed") => "handed_over",
+                _ => return,
+            };
+            let clip = |v: &Value| v.as_str().map(|s| s.chars().filter(|c| !c.is_control()).take(120).collect::<String>());
+            let Some(who) = clip(&message["who"]) else { return };
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            let mut detail = serde_json::json!({ "viewer": who });
+            if let Some(by) = clip(&message["by"]) {
+                detail["by"] = by.into();
+            }
+            activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
         }
         _ => {}
     }
@@ -1140,6 +1238,60 @@ mod tests {
         let stuck = update_failure_words("can't write /usr/local/libexec/periscope-agent/periscope-agent.new: Read-only file system (os error 30)");
         assert!(stuck.contains("install command from Add a Computer"), "{stuck}");
         assert_eq!(update_failure_words("the download stopped coming"), "the download stopped coming");
+    }
+
+    #[tokio::test]
+    async fn everyone_on_a_computer_is_in_activity_and_ends_alone() {
+        let dir = std::env::temp_dir().join(format!("periscope-together-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let app = crate::test_app(&dir);
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'admin', 0), (2, 'Jodie', 'jodie', 'x', 'member', 0);
+             INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'Desk', 1, '', 'ask', 'f7', 's', 0, 0);",
+        ).unwrap();
+        let (desk, mut told) = test_live();
+        app.agents.lock().unwrap().insert(7, desk);
+        let kinds = || -> Vec<(String, String)> {
+            let db = app.db.lock().unwrap();
+            let mut q = db.prepare("SELECT kind, detail FROM events ORDER BY id").unwrap();
+            q.query_map([], |r| Ok((r.get::<_, String>(0)?, serde_json::from_str::<Value>(&r.get::<_, String>(1)?).unwrap()["viewer"].as_str().unwrap_or_default().to_owned()))).unwrap().map(Result::unwrap).collect()
+        };
+        let status = |people: &[(&str, bool)]| {
+            let list: Vec<Value> = people.iter().map(|(n, c)| serde_json::json!({ "name": n, "control": c })).collect();
+            let viewer = people.iter().find(|(_, c)| *c).or(people.first()).map(|(n, _)| *n);
+            handle(&app, 7, &serde_json::json!({ "type": "status", "viewer": viewer, "people": list }).to_string());
+        };
+        status(&[("Sam (Chrome on Linux)", true)]);
+        status(&[("Sam (Chrome on Linux)", true), ("Jodie (Periscope for Android)", false)]);
+        handle(&app, 7, r#"{"type":"together","e":"given","who":"Jodie","by":"Sam"}"#);
+        handle(&app, 7, r#"{"type":"together","e":"declined","who":"Sam"}"#);
+        status(&[("Sam (Chrome on Linux)", false), ("Jodie (Periscope for Android)", true)]);
+        status(&[("Jodie (Periscope for Android)", true)]);
+        assert_eq!(
+            kinds(),
+            [
+                ("session_start".to_owned(), "Sam (Chrome on Linux)".to_owned()),
+                ("session_joined".to_owned(), "Jodie (Periscope for Android)".to_owned()),
+                ("control_given".to_owned(), "Jodie".to_owned()),
+                ("session_end".to_owned(), "Sam (Chrome on Linux)".to_owned()),
+            ]
+        );
+        {
+            let agents = app.agents.lock().unwrap();
+            let live = &agents[&7];
+            assert_eq!(live.viewer.as_deref(), Some("Jodie (Periscope for Android)"));
+            assert!(live.together);
+            // Jodie's access taken away: his session alone ends.
+            live.end_for("Jodie (Periscope for Android)");
+        }
+        let sent: Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+        assert_eq!(sent["who"], "Jodie (Periscope for Android)");
+        // An agent from before Together: everyone's ends.
+        handle(&app, 7, r#"{"type":"status","viewer":"Ann"}"#);
+        app.agents.lock().unwrap()[&7].end_for("Ann");
+        let sent: Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();
+        assert!(sent["who"].is_null());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

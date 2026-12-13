@@ -212,17 +212,22 @@ same for screen recorders and other remote desktop apps, and Periscope
 doesn't get around it. Watch it in the service's own app on the device
 you're holding instead.
 
-**"Another device connected to …"** Someone (or another of your devices,
-or another tab of this browser) connected to the same computer and chose to
-take it over; one connection at a time is shown the screen. The session
-that was taken over never takes it back by itself: **Connect Here** does,
-when you mean it, and the other one is then told the same way.
+**"Another device connected to …"** On a computer whose agent is older
+than 1.0.0-dev20, someone (or another of your devices, or another tab of
+this browser) connected to the same computer and chose to take it over; one
+connection at a time is shown the screen there. The session that was taken
+over never takes it back by itself: **Connect Here** does, when you mean it,
+and the other one is then told the same way.
 
-**"… Is In Use"** when you connect. Someone else is connected; connecting
-ends their session, so you're asked first (**Connect Anyway** or
-**Cancel**). The web console asks before it opens the tab, and Connect
-there brings forward a tab already showing that computer instead of opening
-a second. A second tab of the same browser asks **Use This Tab**.
+**"… Is In Use"** when you connect. Someone else is connected. With a
+current agent you're offered **Join**, to watch beside them (and **Take
+Over** for the computer's owner and admins), and nobody is disconnected;
+see [Together](#together-several-people-on-one-computer). An older agent
+takes one person at a time, so connecting ends their session, and you're
+asked first (**Connect Anyway** or **Cancel**); a second tab of the same
+browser asks **Use This Tab** there. The web console asks before it opens
+the tab, and Connect there brings forward a tab already showing that
+computer instead of opening a second.
 
 **"… didn't let this browser in"** (or this device). Someone at the
 computer (or the phone) said no, or didn't answer in time. Nothing is
@@ -577,6 +582,78 @@ to Periscope. Graphics drivers aren't loaded in Safe Mode either, so the
 picture comes from Windows' basic display at a fixed size, and Windows turns
 Media Foundation off there: the agent encodes in software (OpenH264), which
 is slower but shows the sign-in screen and the desktop.
+
+## Together: several people on one computer
+
+**Someone else's mouse still moves while I use mine at the computer (Linux
+on Wayland).** The person at the computer wins on Windows and X11: their own
+mouse or keyboard pauses the input from afar for a moment, and everyone on
+is told. On Wayland a program can't tell the person's own mouse and
+keyboard from the input Periscope sends through the desktop's remote
+desktop portal (they look the same), so nothing is paused there. Ask
+whoever's in control to stop, or use **Remove**, Disconnect, or the
+desktop's own screen-sharing indicator's **Stop**.
+
+**My mouse and keyboard do nothing.** You're watching: the **Watching**
+chip in the bar says who's in control ("You're watching. Alex is in
+control."). Use **Ask for Control** in the people sheet (the faces in the
+bar), or **Take Control** when nobody is in control. A share link's guest
+and someone the computer is shared with to watch only can't take control.
+Files, the computer's clipboard, which monitor is shown, a virtual display,
+Block Keyboard and Mouse and Privacy Mode are whoever's in control's too,
+so those rows are grayed while you watch.
+
+**The picture is choppy for me but not for the others.** Your link can't
+carry the picture as fast as it's made for whoever's in control, so the
+computer skips pictures for you alone and starts you again from the next
+whole one you have room for, rather than slowing everyone. On a link of a
+few hundred kbit/s that can be about one picture a second. Take control
+(the picture is then made for your link), or use a faster network.
+
+**The picture went from H.265 to H.264 when someone joined.** One picture
+is made for everyone, so it's H.265 only while everyone on can take it.
+
+**"… has as many people on it as it can take."** 6 people are on the
+computer already. You're connected once someone leaves.
+
+**"You were removed from …"** Whoever was in control, the computer's owner
+or an admin removed you. **Reconnect** joins again, watching; connecting
+again by itself while someone else is still on only says you were removed.
+To stop someone for good, see [Sessions](server.md#sessions).
+
+**I can't Remove someone.** An owner or admin of the computer can only be
+removed by another owner or admin.
+
+**Invite is grayed out.** It makes a share link, which only the computer's
+owner and admins can make ("You can't share Desk, so you can't invite
+anyone to it."). In a help session, **Invite a Helper** is for a helper in
+the session; one who came in through an invite can't invite another.
+
+**"That invite has been used or has run out."** A helper invite works once,
+for 15 minutes; ask for a new one. The helper who used it can still use it
+to reconnect while the help session lasts.
+
+**Invite a Helper isn't there, or a second helper is told the phone has
+one helper.** A phone being helped (the Android app) and a browser sharing
+its screen (Share My Screen) take one helper at a time. A Windows or Linux
+computer being helped through Periscope Help or the Linux command takes
+several.
+
+**Names don't show beside the pointers at the computer.** They're drawn on
+the same layer as Draw's strokes, so they show where Draw does (see
+[At the computer](agent.md#at-the-computer)): not on a Linux computer with
+the agent installed as the system service and nobody signed in, and not on
+the rare Wayland desktop with no overlay layer and no Xwayland. Viewers
+still show everyone's pointers on the picture.
+
+**Privacy Mode stayed on after I left.** Someone else on the computer
+turned it on too: it stays on until the last person who turned it on
+leaves or turns it off.
+
+**Everyone was disconnected at once.** The computer's agent is older than
+1.0.0-dev20 (End Session and a share link turned off let everyone on it go
+there), the computer couldn't share its screen any more (each viewer is
+told why), or the help session ended.
 
 ## Files
 

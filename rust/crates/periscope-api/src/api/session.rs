@@ -391,6 +391,17 @@ pub enum BridgeEvent {
     /// Another viewer's drawing on the agent's computer: the "D" message's
     /// JSON, with "from" and "name" (see lib/features/draw/draw_logic.dart).
     AgentDraw { json: String },
+    /// Who's on the agent's computer (Together): the "W" message's JSON
+    /// (you, control, manage, people, asks, shown; see
+    /// lib/features/session/together_logic.dart).
+    AgentPeople { json: String },
+    /// Where another person on the agent's computer points ([x], [y] as
+    /// fractions of the picture), or that their pointer went ([shown]
+    /// false).
+    AgentPersonPointer { id: u32, x: f64, y: f64, shown: bool },
+    /// Something among the people on the agent's computer (joined, left,
+    /// asks, given, taken...): the "G" message's JSON.
+    AgentGoings { json: String },
     /// The remote's microphone channel is taking audio (it asked for the
     /// microphone and a program there is listening), or stopped.
     Microphone { open: bool },
@@ -457,6 +468,9 @@ pub enum BridgeEvent {
         /// The name the computer's Privacy Mode page shows for this viewer
         /// (for the confirm); None from an older agent.
         privacy_name: Option<String>,
+        /// How many people may be on it at once (Together); 0 from an agent
+        /// from before it, which has one at a time.
+        viewers: u8,
     },
 }
 

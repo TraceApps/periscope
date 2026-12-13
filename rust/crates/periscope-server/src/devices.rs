@@ -561,6 +561,9 @@ struct Listed {
     restart: Option<Value>,
     online: bool,
     viewer: Option<String>,
+    /// Everyone on it (Together), whoever's in control marked: In Use's
+    /// Join shows who.
+    people: Vec<Value>,
     last_seen: i64,
     /// It's off, but has told this server a wired or Wi-Fi network address
     /// to wake it by (see [wake]).
@@ -673,6 +676,7 @@ fn listed_in(
                 restart: None,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
+                people: live.map(|a| a.people.iter().map(|p| json!({ "name": p.name, "control": p.control })).collect()).unwrap_or_default(),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
                 can_wake: live.is_none() && wake_nets(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
                 lan: networks(&r.get::<_, String>(13)?).iter().filter_map(|n| n.v4.map(|a| a.to_string())).collect(),
@@ -1009,16 +1013,28 @@ pub async fn diagnostics(
 /// Who is connected to which computer right now, longest first: every one
 /// for an admin, those on their own computers for anyone else.
 pub async fn sessions(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
-    let live: Vec<(i64, String, i64)> = app
+    // One row per person on (Together: several on one computer), whoever's
+    // in control marked.
+    // Which is this person's own (the app and the web console show theirs
+    // under Yours, not twice).
+    let live: Vec<(i64, String, i64, bool, bool, bool)> = app
         .agents
         .lock()
         .unwrap()
         .iter()
-        .filter_map(|(id, l)| l.viewer.clone().map(|v| (*id, v, l.since)))
+        .flat_map(|(id, l)| {
+            let you = |name: &str| crate::agents::user_of(&l.vouched, name) == Some(user.id);
+            let people: Vec<_> = if l.people.is_empty() {
+                l.viewer.iter().map(|v| (*id, v.clone(), l.since, true, l.together, you(v))).collect()
+            } else {
+                l.people.iter().map(|p| (*id, p.name.clone(), p.since, p.control, l.together, you(&p.name))).collect()
+            };
+            people
+        })
         .collect();
     let db = app.db.lock().unwrap();
     let mut rows = Vec::new();
-    for (id, viewer, since) in live {
+    for (id, viewer, since, control, together, you) in live {
         let found: Option<(String, String, String, i64)> = db
             .query_row(
                 "SELECT d.name, d.about, u.name, d.owner_id FROM devices d JOIN users u ON u.id = d.owner_id WHERE d.id = ?1",
@@ -1031,19 +1047,28 @@ pub async fn sessions(State(app): State<Arc<App>>, user: User) -> ApiResult<Json
             continue;
         }
         let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
-        rows.push(json!({ "device_id": id, "device": device, "owner": owner, "viewer": viewer, "since": since, "os": about["id"] }));
+        rows.push(json!({ "device_id": id, "device": device, "owner": owner, "viewer": viewer, "since": since, "os": about["id"], "control": control, "alone": !together, "you": you }));
     }
     rows.sort_by_key(|r| r["since"].as_i64().unwrap_or(0));
     Ok(Json(json!({ "sessions": rows })))
 }
 
+/// Whose session to end, of those on a computer (Together): everyone's when
+/// not said.
+#[derive(serde::Deserialize, Default)]
+pub struct EndFor {
+    who: Option<String>,
+}
+
 /// Ends the session on a computer: the viewer is let go, and can connect
-/// again (this is not a ban).
+/// again (this is not a ban). With `?who=`, that one person's alone, the
+/// others staying on (an agent from before Together lets everyone go).
 pub async fn disconnect(
     State(app): State<Arc<App>>,
     user: User,
     ip: ClientIp,
     Path(id): Path<i64>,
+    axum::extract::Query(end): axum::extract::Query<EndFor>,
 ) -> ApiResult<Json<Value>> {
     let name: String = {
         let db = app.db.lock().unwrap();
@@ -1055,11 +1080,22 @@ pub async fn disconnect(
         let Some(live) = agents.get(&id) else {
             return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
         };
-        let Some(viewer) = live.viewer.clone() else {
-            return Err(ApiError::new(StatusCode::CONFLICT, format!("Nobody is connected to {name}.")));
-        };
-        let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
-        viewer
+        match end.who {
+            Some(who) => {
+                if !live.everyone().contains(&who.as_str()) {
+                    return Err(ApiError::new(StatusCode::CONFLICT, format!("{who} isn't connected to {name} any more.")));
+                }
+                live.end_for(&who);
+                who
+            }
+            None => {
+                let Some(viewer) = live.viewer.clone() else {
+                    return Err(ApiError::new(StatusCode::CONFLICT, format!("Nobody is connected to {name}.")));
+                };
+                let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
+                viewer
+            }
+        }
     };
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "session_ended", Some((id, &name)), json!({ "viewer": viewer }), &ip);
     Ok(Json(json!({ "ok": true })))

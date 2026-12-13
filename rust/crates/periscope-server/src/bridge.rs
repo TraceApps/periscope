@@ -218,6 +218,7 @@ pub async fn device(
     State(app): State<Arc<App>>,
     user: User,
     Path(id): Path<i64>,
+    Query(invited): Query<crate::helper_invite::Invited>,
     headers: HeaderMap,
     ip: ClientIp,
     ws: WebSocketUpgrade,
@@ -225,7 +226,7 @@ pub async fn device(
     if let Err(e) = crate::gateway::same_origin(&headers) {
         return e.into_response();
     }
-    let (name, access, rights) = match crate::connect::reachable(&app, &user, id) {
+    let (name, ask, rights, join, invite) = match crate::helper_invite::reach(&app, &user, id, &invited) {
         Ok(found) => found,
         Err(e) => return e.into_response(),
     };
@@ -233,7 +234,8 @@ pub async fn device(
     let signed_in = Some(crate::signed_in::hash_of(&headers));
     upgrade(ws, app, format!("d{id}"), signed_in, move |offer, viewer| async move {
         let by = crate::connect::label_with(viewer.as_deref(), &user.name);
-        crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await
+        let said = by.clone();
+        crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || crate::connect::invite_used(&a, &user, id, &name, invite, &said, &ip)).await
     })
 }
 

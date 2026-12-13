@@ -85,3 +85,14 @@ test('Privacy Mode in Activity: on, and each way it ends, as the app words them'
   assert.equal(line('privacy_mode_off', {}), 'Jay turned off Privacy Mode');
   assert.equal(describe({ kind: 'privacy_started', actor: null, device: 'PC', detail: { viewer: 'Jo' } }).icon, 'detective');
 });
+
+test('Together: joining, control and removing read as the app words them', () => {
+  assert.equal(line('session_joined', { viewer: 'Jodie (Chrome on Linux)' }), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
+  assert.equal(line('control_asked', { viewer: 'Jodie' }), 'Jodie asked for control of WIN-DESKTOP');
+  assert.equal(line('control_given', { viewer: 'Jodie', by: 'Sam' }), 'Sam gave control of WIN-DESKTOP to Jodie');
+  assert.equal(line('control_taken', { viewer: 'Ann' }), 'Ann took control of WIN-DESKTOP');
+  assert.equal(line('control_released', { viewer: 'Sam' }), 'Sam stopped controlling WIN-DESKTOP');
+  assert.equal(line('viewer_removed', { viewer: 'Guest', by: 'Sam' }), 'Sam removed Guest from WIN-DESKTOP');
+  assert.equal(line('handed_over', { viewer: 'Jodie', by: 'Sam' }), 'Sam handed WIN-DESKTOP over to Jodie');
+  assert.equal(line('helper_invite_used', { viewer: 'Jodie' }), 'Jodie joined WIN-DESKTOP from a helper invite');
+});

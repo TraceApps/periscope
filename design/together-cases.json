@@ -1,0 +1,2124 @@
+{
+ "_doc": "Together (several people on one computer), one set of cases for every side: the app (lib/features/session/together_logic.dart, test/together_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <together-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/together.test.mjs). rooms: the people list as the agent sends it (\"W\", wire::People: you, control, manage, people [id, name, device, color, control (may control), guest, manage (owner or admin), active (the green dot)], asks, help (a help session)). faces: [room, want] the faces in the bar (in control first, three at most, and how many more). bar: [room, want] this viewer in control, watching or alone, and who's in control. why: [room, want] why input doesn't reach the computer while watching. rows: [room, want] the people sheet: in control first, then you, then the rest; each row's label (you, control, watching) and what this viewer may do there (ask, asked, take, release, give, hand (a help session: hand over and leave), remove), the agent's own rules (together.rs Room::may). asking: [room, want] the ask the one in control answers now. parse: [line, want] the agent's W, U and G lines. notice: [G, you, in control before, want] what's said, as an ARB key and its words. group: [pending notices with ms, want] notices close together said once. names: [names, want]. alpha: [ms still, want] a named pointer fading after 5 s still. inUse: [Busy flags, want] the In Use question's words and buttons.",
+ "rooms": {
+  "alone": {
+   "you": 1,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "samControls": {
+   "you": 2,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "iControl": {
+   "you": 1,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [
+    2
+   ],
+   "shown": null
+  },
+  "iAsked": {
+   "you": 2,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [
+    2
+   ],
+   "shown": null
+  },
+  "nobody": {
+   "you": 2,
+   "control": null,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "guestWatches": {
+   "you": 3,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "ownerWatches": {
+   "you": 4,
+   "control": 1,
+   "manage": true,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 4,
+     "name": "Ann",
+     "device": null,
+     "color": "#c58bff",
+     "control": true,
+     "guest": false,
+     "manage": true,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "ownerControls": {
+   "you": 4,
+   "control": 4,
+   "manage": true,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 4,
+     "name": "Ann",
+     "device": null,
+     "color": "#c58bff",
+     "control": true,
+     "guest": false,
+     "manage": true,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "sharerControlsOwnerOn": {
+   "you": 1,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 4,
+     "name": "Ann",
+     "device": null,
+     "color": "#c58bff",
+     "control": true,
+     "guest": false,
+     "manage": true,
+     "active": false
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  },
+  "helpControls": {
+   "you": 1,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null,
+   "help": true
+  },
+  "helpWatches": {
+   "you": 2,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null,
+   "help": true
+  },
+  "many": {
+   "you": 2,
+   "control": 1,
+   "manage": false,
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Rivera",
+     "device": "Chrome on Windows",
+     "color": "#e2b451",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": true
+    },
+    {
+     "id": 2,
+     "name": "Jodie",
+     "device": "Periscope for Android",
+     "color": "#f06a7e",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 3,
+     "name": "Guest",
+     "device": null,
+     "color": "#3dd9a4",
+     "control": false,
+     "guest": true,
+     "manage": false,
+     "active": false
+    },
+    {
+     "id": 4,
+     "name": "Ann",
+     "device": null,
+     "color": "#c58bff",
+     "control": true,
+     "guest": false,
+     "manage": true,
+     "active": false
+    },
+    {
+     "id": 5,
+     "name": "Kim",
+     "device": null,
+     "color": "#ff9a52",
+     "control": true,
+     "guest": false,
+     "manage": false,
+     "active": false
+    }
+   ],
+   "asks": [],
+   "shown": null
+  }
+ },
+ "faces": [
+  [
+   "alone",
+   {
+    "faces": [],
+    "more": 0,
+    "count": 1
+   }
+  ],
+  [
+   "samControls",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "iControl",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": true,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "iAsked",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "nobody",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": false,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "guestWatches",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": true,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "ownerWatches",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 4,
+      "initial": "A",
+      "color": "#c58bff",
+      "you": true,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "ownerControls",
+   {
+    "faces": [
+     {
+      "id": 4,
+      "initial": "A",
+      "color": "#c58bff",
+      "you": true,
+      "control": true,
+      "active": false
+     },
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": false,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "sharerControlsOwnerOn",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": true,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 4,
+      "initial": "A",
+      "color": "#c58bff",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "helpControls",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": true,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": false,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 3
+   }
+  ],
+  [
+   "helpWatches",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 0,
+    "count": 2
+   }
+  ],
+  [
+   "many",
+   {
+    "faces": [
+     {
+      "id": 1,
+      "initial": "S",
+      "color": "#e2b451",
+      "you": false,
+      "control": true,
+      "active": true
+     },
+     {
+      "id": 2,
+      "initial": "J",
+      "color": "#f06a7e",
+      "you": true,
+      "control": false,
+      "active": false
+     },
+     {
+      "id": 3,
+      "initial": "G",
+      "color": "#3dd9a4",
+      "you": false,
+      "control": false,
+      "active": false
+     }
+    ],
+    "more": 2,
+    "count": 5
+   }
+  ]
+ ],
+ "bar": [
+  [
+   "alone",
+   {
+    "state": "alone",
+    "controller": null,
+    "count": 1
+   }
+  ],
+  [
+   "samControls",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "iControl",
+   {
+    "state": "control",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "iAsked",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "nobody",
+   {
+    "state": "watching",
+    "controller": null,
+    "count": 3
+   }
+  ],
+  [
+   "guestWatches",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "ownerWatches",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "ownerControls",
+   {
+    "state": "control",
+    "controller": "Ann",
+    "count": 3
+   }
+  ],
+  [
+   "sharerControlsOwnerOn",
+   {
+    "state": "control",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "helpControls",
+   {
+    "state": "control",
+    "controller": "Sam Rivera",
+    "count": 3
+   }
+  ],
+  [
+   "helpWatches",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 2
+   }
+  ],
+  [
+   "many",
+   {
+    "state": "watching",
+    "controller": "Sam Rivera",
+    "count": 5
+   }
+  ]
+ ],
+ "why": [
+  [
+   "alone",
+   null
+  ],
+  [
+   "samControls",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ],
+  [
+   "iControl",
+   null
+  ],
+  [
+   "iAsked",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ],
+  [
+   "nobody",
+   {
+    "key": "togetherWatchingNobody",
+    "args": {}
+   }
+  ],
+  [
+   "guestWatches",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ],
+  [
+   "ownerWatches",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ],
+  [
+   "ownerControls",
+   null
+  ],
+  [
+   "sharerControlsOwnerOn",
+   null
+  ],
+  [
+   "helpControls",
+   null
+  ],
+  [
+   "helpWatches",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ],
+  [
+   "many",
+   {
+    "key": "togetherWatchingWhy",
+    "args": {
+     "name": "Sam Rivera"
+    }
+   }
+  ]
+ ],
+ "rows": [
+  [
+   "alone",
+   [
+    {
+     "id": 1,
+     "label": "you",
+     "actions": []
+    }
+   ]
+  ],
+  [
+   "samControls",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "ask"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": []
+    }
+   ]
+  ],
+  [
+   "iControl",
+   [
+    {
+     "id": 1,
+     "label": "you",
+     "actions": [
+      "release"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "remove"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": [
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "iAsked",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "asked"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": []
+    }
+   ]
+  ],
+  [
+   "nobody",
+   [
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "take"
+     ]
+    },
+    {
+     "id": 1,
+     "label": "watching",
+     "actions": []
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": []
+    }
+   ]
+  ],
+  [
+   "guestWatches",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 3,
+     "label": "you",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": []
+    }
+   ]
+  ],
+  [
+   "ownerWatches",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": [
+      "remove"
+     ]
+    },
+    {
+     "id": 4,
+     "label": "you",
+     "actions": [
+      "take"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "ownerControls",
+   [
+    {
+     "id": 4,
+     "label": "you",
+     "actions": [
+      "release"
+     ]
+    },
+    {
+     "id": 1,
+     "label": "watching",
+     "actions": [
+      "give",
+      "remove"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "sharerControlsOwnerOn",
+   [
+    {
+     "id": 1,
+     "label": "you",
+     "actions": [
+      "release"
+     ]
+    },
+    {
+     "id": 4,
+     "label": "watching",
+     "actions": [
+      "give"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "helpControls",
+   [
+    {
+     "id": 1,
+     "label": "you",
+     "actions": [
+      "release"
+     ]
+    },
+    {
+     "id": 2,
+     "label": "watching",
+     "actions": [
+      "give",
+      "hand",
+      "remove"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": [
+      "remove"
+     ]
+    }
+   ]
+  ],
+  [
+   "helpWatches",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "ask"
+     ]
+    }
+   ]
+  ],
+  [
+   "many",
+   [
+    {
+     "id": 1,
+     "label": "control",
+     "actions": []
+    },
+    {
+     "id": 2,
+     "label": "you",
+     "actions": [
+      "ask"
+     ]
+    },
+    {
+     "id": 3,
+     "label": "watching",
+     "actions": []
+    },
+    {
+     "id": 4,
+     "label": "watching",
+     "actions": []
+    },
+    {
+     "id": 5,
+     "label": "watching",
+     "actions": []
+    }
+   ]
+  ]
+ ],
+ "asking": [
+  [
+   "alone",
+   null
+  ],
+  [
+   "samControls",
+   null
+  ],
+  [
+   "iControl",
+   {
+    "id": 2,
+    "name": "Jodie"
+   }
+  ],
+  [
+   "iAsked",
+   null
+  ],
+  [
+   "nobody",
+   null
+  ],
+  [
+   "guestWatches",
+   null
+  ],
+  [
+   "ownerWatches",
+   null
+  ],
+  [
+   "ownerControls",
+   null
+  ],
+  [
+   "sharerControlsOwnerOn",
+   null
+  ],
+  [
+   "helpControls",
+   null
+  ],
+  [
+   "helpWatches",
+   null
+  ],
+  [
+   "many",
+   null
+  ]
+ ],
+ "parse": [
+  [
+   "W {\"you\":2,\"control\":1,\"manage\":false,\"people\":[{\"id\":1,\"name\":\"Sam\",\"color\":\"#e2b451\",\"control\":true}],\"asks\":[]}",
+   {
+    "kind": "people",
+    "people": {
+     "you": 2,
+     "control": 1,
+     "manage": false,
+     "people": [
+      {
+       "id": 1,
+       "name": "Sam",
+       "color": "#e2b451",
+       "control": true
+      }
+     ],
+     "asks": [],
+     "shown": null,
+     "help": false
+    }
+   }
+  ],
+  [
+   "U 3 0.25 0.5",
+   {
+    "kind": "pointer",
+    "id": 3,
+    "at": [
+     0.25,
+     0.5
+    ]
+   }
+  ],
+  [
+   "U 3 1.5 -1",
+   {
+    "kind": "pointer",
+    "id": 3,
+    "at": [
+     1,
+     0
+    ]
+   }
+  ],
+  [
+   "U 3",
+   {
+    "kind": "pointer",
+    "id": 3,
+    "at": null
+   }
+  ],
+  [
+   "U x",
+   null
+  ],
+  [
+   "U 3 a b",
+   null
+  ],
+  [
+   "G {\"e\":\"given\",\"id\":2,\"who\":\"Jodie\",\"by\":\"Sam\"}",
+   {
+    "kind": "goings",
+    "g": {
+     "e": "given",
+     "id": 2,
+     "who": "Jodie",
+     "by": "Sam"
+    }
+   }
+  ],
+  [
+   "G nonsense",
+   null
+  ],
+  [
+   "W []",
+   null
+  ],
+  [
+   "K 1",
+   null
+  ]
+ ],
+ "notice": [
+  [
+   {
+    "e": "joined",
+    "id": 2,
+    "who": "Jodie"
+   },
+   1,
+   1,
+   {
+    "key": "togetherJoined",
+    "args": {
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "left",
+    "id": 2,
+    "who": "Jodie"
+   },
+   1,
+   1,
+   {
+    "key": "togetherLeft",
+    "args": {
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "nobody",
+    "id": 1,
+    "who": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherLeftNobody",
+    "args": {
+     "who": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "given",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherGivenYou",
+    "args": {
+     "by": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "given",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   1,
+   1,
+   {
+    "key": "togetherGivenAway",
+    "args": {
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "given",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   3,
+   1,
+   {
+    "key": "togetherGiven",
+    "args": {
+     "by": "Sam",
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "given",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Ann"
+   },
+   1,
+   1,
+   {
+    "key": "togetherGivenAway",
+    "args": {
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "taken",
+    "id": 4,
+    "who": "Ann"
+   },
+   4,
+   1,
+   {
+    "key": "togetherTakenYou",
+    "args": {}
+   }
+  ],
+  [
+   {
+    "e": "taken",
+    "id": 4,
+    "who": "Ann"
+   },
+   1,
+   1,
+   {
+    "key": "togetherTakenFromYou",
+    "args": {
+     "who": "Ann"
+    }
+   }
+  ],
+  [
+   {
+    "e": "taken",
+    "id": 4,
+    "who": "Ann"
+   },
+   2,
+   1,
+   {
+    "key": "togetherTaken",
+    "args": {
+     "who": "Ann"
+    }
+   }
+  ],
+  [
+   {
+    "e": "released",
+    "id": 1,
+    "who": "Sam"
+   },
+   1,
+   1,
+   {
+    "key": "togetherReleasedYou",
+    "args": {}
+   }
+  ],
+  [
+   {
+    "e": "released",
+    "id": 1,
+    "who": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherReleased",
+    "args": {
+     "who": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "declined",
+    "id": 1,
+    "who": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherDeclined",
+    "args": {
+     "by": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "unanswered",
+    "id": 2,
+    "who": ""
+   },
+   2,
+   1,
+   {
+    "key": "togetherUnanswered",
+    "args": {}
+   }
+  ],
+  [
+   {
+    "e": "removed",
+    "id": 3,
+    "who": "Guest",
+    "by": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherRemoved",
+    "args": {
+     "by": "Sam",
+     "who": "Guest"
+    }
+   }
+  ],
+  [
+   {
+    "e": "local",
+    "who": "Pat",
+    "what": "mouse"
+   },
+   1,
+   1,
+   {
+    "key": "togetherLocalMouse",
+    "args": {
+     "who": "Pat"
+    }
+   }
+  ],
+  [
+   {
+    "e": "local",
+    "who": "Pat",
+    "what": "keyboard"
+   },
+   1,
+   1,
+   {
+    "key": "togetherLocalKeyboard",
+    "args": {
+     "who": "Pat"
+    }
+   }
+  ],
+  [
+   {
+    "e": "handed",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   2,
+   1,
+   {
+    "key": "togetherHandedYou",
+    "args": {
+     "by": "Sam"
+    }
+   }
+  ],
+  [
+   {
+    "e": "handed",
+    "id": 2,
+    "who": "Jodie",
+    "by": "Sam"
+   },
+   3,
+   1,
+   {
+    "key": "togetherHanded",
+    "args": {
+     "by": "Sam",
+     "who": "Jodie"
+    }
+   }
+  ],
+  [
+   {
+    "e": "asks",
+    "id": 2,
+    "who": "Jodie"
+   },
+   1,
+   1,
+   null
+  ],
+  [
+   {
+    "e": "later",
+    "who": "x"
+   },
+   1,
+   1,
+   null
+  ]
+ ],
+ "group": [
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    }
+   ],
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 900
+    }
+   ],
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie and Guest"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 900
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Kim"
+     },
+     "at": 1800
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Ann"
+     },
+     "at": 2700
+    }
+   ],
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie, Guest and 2 more"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 5000
+    }
+   ],
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     }
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherLeft",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 100
+    }
+   ],
+   [
+    {
+     "key": "togetherLeft",
+     "args": {
+      "who": "Jodie"
+     }
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherLocalMouse",
+     "args": {
+      "who": "Pat"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherLocalMouse",
+     "args": {
+      "who": "Pat"
+     },
+     "at": 500
+    }
+   ],
+   [
+    {
+     "key": "togetherLocalMouse",
+     "args": {
+      "who": "Pat"
+     }
+    }
+   ]
+  ],
+  [
+   [
+    {
+     "key": "togetherTaken",
+     "args": {
+      "who": "Ann"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherGiven",
+     "args": {
+      "by": "Ann",
+      "who": "Sam"
+     },
+     "at": 300
+    }
+   ],
+   [
+    {
+     "key": "togetherTaken",
+     "args": {
+      "who": "Ann"
+     }
+    },
+    {
+     "key": "togetherGiven",
+     "args": {
+      "by": "Ann",
+      "who": "Sam"
+     }
+    }
+   ]
+  ]
+ ],
+ "names": [
+  [
+   [
+    "Sam"
+   ],
+   "Sam"
+  ],
+  [
+   [
+    "Sam",
+    "Jodie"
+   ],
+   "Sam and Jodie"
+  ],
+  [
+   [
+    "Sam",
+    "Jodie",
+    "Guest"
+   ],
+   "Sam, Jodie and 1 more"
+  ],
+  [
+   [
+    "Sam",
+    "Jodie",
+    "Guest",
+    "Kim"
+   ],
+   "Sam, Jodie and 2 more"
+  ]
+ ],
+ "alpha": [
+  [
+   0,
+   1
+  ],
+  [
+   5000,
+   1
+  ],
+  [
+   5200,
+   0.5
+  ],
+  [
+   5400,
+   0
+  ],
+  [
+   9000,
+   0
+  ]
+ ],
+ "inUse": [
+  [
+   0,
+   {
+    "body": "takeover",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   1,
+   {
+    "body": "tab",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   2,
+   {
+    "body": "wait",
+    "buttons": [
+     "cancel"
+    ]
+   }
+  ],
+  [
+   4,
+   {
+    "body": "join",
+    "buttons": [
+     "cancel",
+     "join"
+    ]
+   }
+  ],
+  [
+   5,
+   {
+    "body": "join",
+    "buttons": [
+     "cancel",
+     "join"
+    ]
+   }
+  ],
+  [
+   6,
+   {
+    "body": "full",
+    "buttons": [
+     "cancel"
+    ]
+   }
+  ],
+  [
+   12,
+   {
+    "body": "join",
+    "buttons": [
+     "cancel",
+     "take",
+     "join"
+    ]
+   }
+  ],
+  [
+   13,
+   {
+    "body": "join",
+    "buttons": [
+     "cancel",
+     "take",
+     "join"
+    ]
+   }
+  ],
+  [
+   16,
+   {
+    "body": "one",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   17,
+   {
+    "body": "tab",
+    "buttons": [
+     "cancel",
+     "anyway"
+    ]
+   }
+  ],
+  [
+   18,
+   {
+    "body": "wait",
+    "buttons": [
+     "cancel"
+    ]
+   }
+  ]
+ ]
+}

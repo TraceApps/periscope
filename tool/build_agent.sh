@@ -23,10 +23,11 @@ cd "$(dirname "$0")/.."
 FFMPEG=8.1
 
 if [ -z "${IN_CONTAINER:-}" ]; then
+  # The container's memory is capped (PERISCOPE_DOCKER_MEM, 6g unless set).
   # The build tools, installed once (tool/linux-builder.Dockerfile); Docker
   # keeps the image, so this is instant after the first time.
   docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
-  exec docker run --rm \
+  exec docker run --rm --memory="${PERISCOPE_DOCKER_MEM:-6g}" --memory-swap="${PERISCOPE_DOCKER_MEM:-6g}" \
     -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e WITH_HWDEC -e PROFILE -e CARGO_BUILD_JOBS \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \

@@ -56,7 +56,7 @@ extension BridgeEventPatterns on BridgeEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,TResult Function( BridgeEvent_CursorShape value)?  cursorShape,TResult Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult Function( BridgeEvent_Bell value)?  bell,TResult Function( BridgeEvent_Monitors value)?  monitors,TResult Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult Function( BridgeEvent_Security value)?  security,TResult Function( BridgeEvent_DesktopName value)?  desktopName,TResult Function( BridgeEvent_Stats value)?  stats,TResult Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult Function( BridgeEvent_RemoteFilesHere value)?  remoteFilesHere,TResult Function( BridgeEvent_FilesOffered value)?  filesOffered,TResult Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult Function( BridgeEvent_Certificate value)?  certificate,TResult Function( BridgeEvent_AgentAuth value)?  agentAuth,TResult Function( BridgeEvent_AgentTrusted value)?  agentTrusted,TResult Function( BridgeEvent_AgentOffer value)?  agentOffer,TResult Function( BridgeEvent_AgentQuality value)?  agentQuality,TResult Function( BridgeEvent_AgentReconnecting value)?  agentReconnecting,TResult Function( BridgeEvent_AgentPointer value)?  agentPointer,TResult Function( BridgeEvent_AgentVirtualDisplay value)?  agentVirtualDisplay,TResult Function( BridgeEvent_AgentSignInScreen value)?  agentSignInScreen,TResult Function( BridgeEvent_AgentPicturesOnCard value)?  agentPicturesOnCard,TResult Function( BridgeEvent_AgentInputBlock value)?  agentInputBlock,TResult Function( BridgeEvent_AgentPrivacy value)?  agentPrivacy,TResult Function( BridgeEvent_AgentHandoff value)?  agentHandoff,TResult Function( BridgeEvent_AgentChat value)?  agentChat,TResult Function( BridgeEvent_AgentChatAck value)?  agentChatAck,TResult Function( BridgeEvent_AgentChatSeen value)?  agentChatSeen,TResult Function( BridgeEvent_AgentChatTyping value)?  agentChatTyping,TResult Function( BridgeEvent_AgentDraw value)?  agentDraw,TResult Function( BridgeEvent_Microphone value)?  microphone,TResult Function( BridgeEvent_MicrophoneFailed value)?  microphoneFailed,TResult Function( BridgeEvent_AgentClipboardImage value)?  agentClipboardImage,TResult Function( BridgeEvent_AgentFilesCopied value)?  agentFilesCopied,TResult Function( BridgeEvent_AgentControllerSeen value)?  agentControllerSeen,TResult Function( BridgeEvent_AgentAbout value)?  agentAbout,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,TResult Function( BridgeEvent_CursorShape value)?  cursorShape,TResult Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult Function( BridgeEvent_Bell value)?  bell,TResult Function( BridgeEvent_Monitors value)?  monitors,TResult Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult Function( BridgeEvent_Security value)?  security,TResult Function( BridgeEvent_DesktopName value)?  desktopName,TResult Function( BridgeEvent_Stats value)?  stats,TResult Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult Function( BridgeEvent_RemoteFilesHere value)?  remoteFilesHere,TResult Function( BridgeEvent_FilesOffered value)?  filesOffered,TResult Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult Function( BridgeEvent_Certificate value)?  certificate,TResult Function( BridgeEvent_AgentAuth value)?  agentAuth,TResult Function( BridgeEvent_AgentTrusted value)?  agentTrusted,TResult Function( BridgeEvent_AgentOffer value)?  agentOffer,TResult Function( BridgeEvent_AgentQuality value)?  agentQuality,TResult Function( BridgeEvent_AgentReconnecting value)?  agentReconnecting,TResult Function( BridgeEvent_AgentPointer value)?  agentPointer,TResult Function( BridgeEvent_AgentVirtualDisplay value)?  agentVirtualDisplay,TResult Function( BridgeEvent_AgentSignInScreen value)?  agentSignInScreen,TResult Function( BridgeEvent_AgentPicturesOnCard value)?  agentPicturesOnCard,TResult Function( BridgeEvent_AgentInputBlock value)?  agentInputBlock,TResult Function( BridgeEvent_AgentPrivacy value)?  agentPrivacy,TResult Function( BridgeEvent_AgentHandoff value)?  agentHandoff,TResult Function( BridgeEvent_AgentChat value)?  agentChat,TResult Function( BridgeEvent_AgentChatAck value)?  agentChatAck,TResult Function( BridgeEvent_AgentChatSeen value)?  agentChatSeen,TResult Function( BridgeEvent_AgentChatTyping value)?  agentChatTyping,TResult Function( BridgeEvent_AgentDraw value)?  agentDraw,TResult Function( BridgeEvent_AgentPeople value)?  agentPeople,TResult Function( BridgeEvent_AgentPersonPointer value)?  agentPersonPointer,TResult Function( BridgeEvent_AgentGoings value)?  agentGoings,TResult Function( BridgeEvent_Microphone value)?  microphone,TResult Function( BridgeEvent_MicrophoneFailed value)?  microphoneFailed,TResult Function( BridgeEvent_AgentClipboardImage value)?  agentClipboardImage,TResult Function( BridgeEvent_AgentFilesCopied value)?  agentFilesCopied,TResult Function( BridgeEvent_AgentControllerSeen value)?  agentControllerSeen,TResult Function( BridgeEvent_AgentAbout value)?  agentAbout,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -100,7 +100,10 @@ return agentChat(_that);case BridgeEvent_AgentChatAck() when agentChatAck != nul
 return agentChatAck(_that);case BridgeEvent_AgentChatSeen() when agentChatSeen != null:
 return agentChatSeen(_that);case BridgeEvent_AgentChatTyping() when agentChatTyping != null:
 return agentChatTyping(_that);case BridgeEvent_AgentDraw() when agentDraw != null:
-return agentDraw(_that);case BridgeEvent_Microphone() when microphone != null:
+return agentDraw(_that);case BridgeEvent_AgentPeople() when agentPeople != null:
+return agentPeople(_that);case BridgeEvent_AgentPersonPointer() when agentPersonPointer != null:
+return agentPersonPointer(_that);case BridgeEvent_AgentGoings() when agentGoings != null:
+return agentGoings(_that);case BridgeEvent_Microphone() when microphone != null:
 return microphone(_that);case BridgeEvent_MicrophoneFailed() when microphoneFailed != null:
 return microphoneFailed(_that);case BridgeEvent_AgentClipboardImage() when agentClipboardImage != null:
 return agentClipboardImage(_that);case BridgeEvent_AgentFilesCopied() when agentFilesCopied != null:
@@ -124,7 +127,7 @@ return agentAbout(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,required TResult Function( BridgeEvent_CursorShape value)  cursorShape,required TResult Function( BridgeEvent_CursorDefault value)  cursorDefault,required TResult Function( BridgeEvent_CursorHidden value)  cursorHidden,required TResult Function( BridgeEvent_Bell value)  bell,required TResult Function( BridgeEvent_Monitors value)  monitors,required TResult Function( BridgeEvent_ServerPlatform value)  serverPlatform,required TResult Function( BridgeEvent_ServerVersion value)  serverVersion,required TResult Function( BridgeEvent_Security value)  security,required TResult Function( BridgeEvent_DesktopName value)  desktopName,required TResult Function( BridgeEvent_Stats value)  stats,required TResult Function( BridgeEvent_FilesSupported value)  filesSupported,required TResult Function( BridgeEvent_RemoteFiles value)  remoteFiles,required TResult Function( BridgeEvent_RemoteFilesHere value)  remoteFilesHere,required TResult Function( BridgeEvent_FilesOffered value)  filesOffered,required TResult Function( BridgeEvent_FileTransfer value)  fileTransfer,required TResult Function( BridgeEvent_Certificate value)  certificate,required TResult Function( BridgeEvent_AgentAuth value)  agentAuth,required TResult Function( BridgeEvent_AgentTrusted value)  agentTrusted,required TResult Function( BridgeEvent_AgentOffer value)  agentOffer,required TResult Function( BridgeEvent_AgentQuality value)  agentQuality,required TResult Function( BridgeEvent_AgentReconnecting value)  agentReconnecting,required TResult Function( BridgeEvent_AgentPointer value)  agentPointer,required TResult Function( BridgeEvent_AgentVirtualDisplay value)  agentVirtualDisplay,required TResult Function( BridgeEvent_AgentSignInScreen value)  agentSignInScreen,required TResult Function( BridgeEvent_AgentPicturesOnCard value)  agentPicturesOnCard,required TResult Function( BridgeEvent_AgentInputBlock value)  agentInputBlock,required TResult Function( BridgeEvent_AgentPrivacy value)  agentPrivacy,required TResult Function( BridgeEvent_AgentHandoff value)  agentHandoff,required TResult Function( BridgeEvent_AgentChat value)  agentChat,required TResult Function( BridgeEvent_AgentChatAck value)  agentChatAck,required TResult Function( BridgeEvent_AgentChatSeen value)  agentChatSeen,required TResult Function( BridgeEvent_AgentChatTyping value)  agentChatTyping,required TResult Function( BridgeEvent_AgentDraw value)  agentDraw,required TResult Function( BridgeEvent_Microphone value)  microphone,required TResult Function( BridgeEvent_MicrophoneFailed value)  microphoneFailed,required TResult Function( BridgeEvent_AgentClipboardImage value)  agentClipboardImage,required TResult Function( BridgeEvent_AgentFilesCopied value)  agentFilesCopied,required TResult Function( BridgeEvent_AgentControllerSeen value)  agentControllerSeen,required TResult Function( BridgeEvent_AgentAbout value)  agentAbout,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,required TResult Function( BridgeEvent_CursorShape value)  cursorShape,required TResult Function( BridgeEvent_CursorDefault value)  cursorDefault,required TResult Function( BridgeEvent_CursorHidden value)  cursorHidden,required TResult Function( BridgeEvent_Bell value)  bell,required TResult Function( BridgeEvent_Monitors value)  monitors,required TResult Function( BridgeEvent_ServerPlatform value)  serverPlatform,required TResult Function( BridgeEvent_ServerVersion value)  serverVersion,required TResult Function( BridgeEvent_Security value)  security,required TResult Function( BridgeEvent_DesktopName value)  desktopName,required TResult Function( BridgeEvent_Stats value)  stats,required TResult Function( BridgeEvent_FilesSupported value)  filesSupported,required TResult Function( BridgeEvent_RemoteFiles value)  remoteFiles,required TResult Function( BridgeEvent_RemoteFilesHere value)  remoteFilesHere,required TResult Function( BridgeEvent_FilesOffered value)  filesOffered,required TResult Function( BridgeEvent_FileTransfer value)  fileTransfer,required TResult Function( BridgeEvent_Certificate value)  certificate,required TResult Function( BridgeEvent_AgentAuth value)  agentAuth,required TResult Function( BridgeEvent_AgentTrusted value)  agentTrusted,required TResult Function( BridgeEvent_AgentOffer value)  agentOffer,required TResult Function( BridgeEvent_AgentQuality value)  agentQuality,required TResult Function( BridgeEvent_AgentReconnecting value)  agentReconnecting,required TResult Function( BridgeEvent_AgentPointer value)  agentPointer,required TResult Function( BridgeEvent_AgentVirtualDisplay value)  agentVirtualDisplay,required TResult Function( BridgeEvent_AgentSignInScreen value)  agentSignInScreen,required TResult Function( BridgeEvent_AgentPicturesOnCard value)  agentPicturesOnCard,required TResult Function( BridgeEvent_AgentInputBlock value)  agentInputBlock,required TResult Function( BridgeEvent_AgentPrivacy value)  agentPrivacy,required TResult Function( BridgeEvent_AgentHandoff value)  agentHandoff,required TResult Function( BridgeEvent_AgentChat value)  agentChat,required TResult Function( BridgeEvent_AgentChatAck value)  agentChatAck,required TResult Function( BridgeEvent_AgentChatSeen value)  agentChatSeen,required TResult Function( BridgeEvent_AgentChatTyping value)  agentChatTyping,required TResult Function( BridgeEvent_AgentDraw value)  agentDraw,required TResult Function( BridgeEvent_AgentPeople value)  agentPeople,required TResult Function( BridgeEvent_AgentPersonPointer value)  agentPersonPointer,required TResult Function( BridgeEvent_AgentGoings value)  agentGoings,required TResult Function( BridgeEvent_Microphone value)  microphone,required TResult Function( BridgeEvent_MicrophoneFailed value)  microphoneFailed,required TResult Function( BridgeEvent_AgentClipboardImage value)  agentClipboardImage,required TResult Function( BridgeEvent_AgentFilesCopied value)  agentFilesCopied,required TResult Function( BridgeEvent_AgentControllerSeen value)  agentControllerSeen,required TResult Function( BridgeEvent_AgentAbout value)  agentAbout,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
@@ -168,7 +171,10 @@ return agentChat(_that);case BridgeEvent_AgentChatAck():
 return agentChatAck(_that);case BridgeEvent_AgentChatSeen():
 return agentChatSeen(_that);case BridgeEvent_AgentChatTyping():
 return agentChatTyping(_that);case BridgeEvent_AgentDraw():
-return agentDraw(_that);case BridgeEvent_Microphone():
+return agentDraw(_that);case BridgeEvent_AgentPeople():
+return agentPeople(_that);case BridgeEvent_AgentPersonPointer():
+return agentPersonPointer(_that);case BridgeEvent_AgentGoings():
+return agentGoings(_that);case BridgeEvent_Microphone():
 return microphone(_that);case BridgeEvent_MicrophoneFailed():
 return microphoneFailed(_that);case BridgeEvent_AgentClipboardImage():
 return agentClipboardImage(_that);case BridgeEvent_AgentFilesCopied():
@@ -188,7 +194,7 @@ return agentAbout(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,TResult? Function( BridgeEvent_CursorShape value)?  cursorShape,TResult? Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult? Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult? Function( BridgeEvent_Bell value)?  bell,TResult? Function( BridgeEvent_Monitors value)?  monitors,TResult? Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult? Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult? Function( BridgeEvent_Security value)?  security,TResult? Function( BridgeEvent_DesktopName value)?  desktopName,TResult? Function( BridgeEvent_Stats value)?  stats,TResult? Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult? Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult? Function( BridgeEvent_RemoteFilesHere value)?  remoteFilesHere,TResult? Function( BridgeEvent_FilesOffered value)?  filesOffered,TResult? Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult? Function( BridgeEvent_Certificate value)?  certificate,TResult? Function( BridgeEvent_AgentAuth value)?  agentAuth,TResult? Function( BridgeEvent_AgentTrusted value)?  agentTrusted,TResult? Function( BridgeEvent_AgentOffer value)?  agentOffer,TResult? Function( BridgeEvent_AgentQuality value)?  agentQuality,TResult? Function( BridgeEvent_AgentReconnecting value)?  agentReconnecting,TResult? Function( BridgeEvent_AgentPointer value)?  agentPointer,TResult? Function( BridgeEvent_AgentVirtualDisplay value)?  agentVirtualDisplay,TResult? Function( BridgeEvent_AgentSignInScreen value)?  agentSignInScreen,TResult? Function( BridgeEvent_AgentPicturesOnCard value)?  agentPicturesOnCard,TResult? Function( BridgeEvent_AgentInputBlock value)?  agentInputBlock,TResult? Function( BridgeEvent_AgentPrivacy value)?  agentPrivacy,TResult? Function( BridgeEvent_AgentHandoff value)?  agentHandoff,TResult? Function( BridgeEvent_AgentChat value)?  agentChat,TResult? Function( BridgeEvent_AgentChatAck value)?  agentChatAck,TResult? Function( BridgeEvent_AgentChatSeen value)?  agentChatSeen,TResult? Function( BridgeEvent_AgentChatTyping value)?  agentChatTyping,TResult? Function( BridgeEvent_AgentDraw value)?  agentDraw,TResult? Function( BridgeEvent_Microphone value)?  microphone,TResult? Function( BridgeEvent_MicrophoneFailed value)?  microphoneFailed,TResult? Function( BridgeEvent_AgentClipboardImage value)?  agentClipboardImage,TResult? Function( BridgeEvent_AgentFilesCopied value)?  agentFilesCopied,TResult? Function( BridgeEvent_AgentControllerSeen value)?  agentControllerSeen,TResult? Function( BridgeEvent_AgentAbout value)?  agentAbout,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,TResult? Function( BridgeEvent_CursorShape value)?  cursorShape,TResult? Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult? Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult? Function( BridgeEvent_Bell value)?  bell,TResult? Function( BridgeEvent_Monitors value)?  monitors,TResult? Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult? Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult? Function( BridgeEvent_Security value)?  security,TResult? Function( BridgeEvent_DesktopName value)?  desktopName,TResult? Function( BridgeEvent_Stats value)?  stats,TResult? Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult? Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult? Function( BridgeEvent_RemoteFilesHere value)?  remoteFilesHere,TResult? Function( BridgeEvent_FilesOffered value)?  filesOffered,TResult? Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult? Function( BridgeEvent_Certificate value)?  certificate,TResult? Function( BridgeEvent_AgentAuth value)?  agentAuth,TResult? Function( BridgeEvent_AgentTrusted value)?  agentTrusted,TResult? Function( BridgeEvent_AgentOffer value)?  agentOffer,TResult? Function( BridgeEvent_AgentQuality value)?  agentQuality,TResult? Function( BridgeEvent_AgentReconnecting value)?  agentReconnecting,TResult? Function( BridgeEvent_AgentPointer value)?  agentPointer,TResult? Function( BridgeEvent_AgentVirtualDisplay value)?  agentVirtualDisplay,TResult? Function( BridgeEvent_AgentSignInScreen value)?  agentSignInScreen,TResult? Function( BridgeEvent_AgentPicturesOnCard value)?  agentPicturesOnCard,TResult? Function( BridgeEvent_AgentInputBlock value)?  agentInputBlock,TResult? Function( BridgeEvent_AgentPrivacy value)?  agentPrivacy,TResult? Function( BridgeEvent_AgentHandoff value)?  agentHandoff,TResult? Function( BridgeEvent_AgentChat value)?  agentChat,TResult? Function( BridgeEvent_AgentChatAck value)?  agentChatAck,TResult? Function( BridgeEvent_AgentChatSeen value)?  agentChatSeen,TResult? Function( BridgeEvent_AgentChatTyping value)?  agentChatTyping,TResult? Function( BridgeEvent_AgentDraw value)?  agentDraw,TResult? Function( BridgeEvent_AgentPeople value)?  agentPeople,TResult? Function( BridgeEvent_AgentPersonPointer value)?  agentPersonPointer,TResult? Function( BridgeEvent_AgentGoings value)?  agentGoings,TResult? Function( BridgeEvent_Microphone value)?  microphone,TResult? Function( BridgeEvent_MicrophoneFailed value)?  microphoneFailed,TResult? Function( BridgeEvent_AgentClipboardImage value)?  agentClipboardImage,TResult? Function( BridgeEvent_AgentFilesCopied value)?  agentFilesCopied,TResult? Function( BridgeEvent_AgentControllerSeen value)?  agentControllerSeen,TResult? Function( BridgeEvent_AgentAbout value)?  agentAbout,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -232,7 +238,10 @@ return agentChat(_that);case BridgeEvent_AgentChatAck() when agentChatAck != nul
 return agentChatAck(_that);case BridgeEvent_AgentChatSeen() when agentChatSeen != null:
 return agentChatSeen(_that);case BridgeEvent_AgentChatTyping() when agentChatTyping != null:
 return agentChatTyping(_that);case BridgeEvent_AgentDraw() when agentDraw != null:
-return agentDraw(_that);case BridgeEvent_Microphone() when microphone != null:
+return agentDraw(_that);case BridgeEvent_AgentPeople() when agentPeople != null:
+return agentPeople(_that);case BridgeEvent_AgentPersonPointer() when agentPersonPointer != null:
+return agentPersonPointer(_that);case BridgeEvent_AgentGoings() when agentGoings != null:
+return agentGoings(_that);case BridgeEvent_Microphone() when microphone != null:
 return microphone(_that);case BridgeEvent_MicrophoneFailed() when microphoneFailed != null:
 return microphoneFailed(_that);case BridgeEvent_AgentClipboardImage() when agentClipboardImage != null:
 return agentClipboardImage(_that);case BridgeEvent_AgentFilesCopied() when agentFilesCopied != null:
@@ -255,7 +264,7 @@ return agentAbout(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult Function()?  cursorDefault,TResult Function()?  cursorHidden,TResult Function()?  bell,TResult Function( List<BridgeMonitor> monitors)?  monitors,TResult Function( String platform,  int? windowsBuild)?  serverPlatform,TResult Function( String version)?  serverVersion,TResult Function( bool encrypted,  bool verified)?  security,TResult Function( String name)?  desktopName,TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)?  stats,TResult Function( bool supported)?  filesSupported,TResult Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult Function( List<String> paths)?  remoteFilesHere,TResult Function( bool ok)?  filesOffered,TResult Function( BridgeTransfer progress)?  fileTransfer,TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,TResult Function( String state,  List<String> methods,  String code)?  agentAuth,TResult Function( String sha256)?  agentTrusted,TResult Function( String sdp)?  agentOffer,TResult Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)?  agentQuality,TResult Function()?  agentReconnecting,TResult Function( double x,  double y,  bool shown)?  agentPointer,TResult Function( int? screen)?  agentVirtualDisplay,TResult Function( bool up)?  agentSignInScreen,TResult Function( bool fromCard)?  agentPicturesOnCard,TResult Function( String state,  String? why)?  agentInputBlock,TResult Function( String state,  String? why,  String? words)?  agentPrivacy,TResult Function( PlatformInt64 device)?  agentHandoff,TResult Function( String id,  String from,  String text,  PlatformInt64 at)?  agentChat,TResult Function( String id)?  agentChatAck,TResult Function( String id)?  agentChatSeen,TResult Function( bool typing)?  agentChatTyping,TResult Function( String json)?  agentDraw,TResult Function( bool open)?  microphone,TResult Function()?  microphoneFailed,TResult Function( Uint8List png)?  agentClipboardImage,TResult Function( List<AgentCopiedFile> files)?  agentFilesCopied,TResult Function( String description)?  agentControllerSeen,TResult Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName)?  agentAbout,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult Function()?  cursorDefault,TResult Function()?  cursorHidden,TResult Function()?  bell,TResult Function( List<BridgeMonitor> monitors)?  monitors,TResult Function( String platform,  int? windowsBuild)?  serverPlatform,TResult Function( String version)?  serverVersion,TResult Function( bool encrypted,  bool verified)?  security,TResult Function( String name)?  desktopName,TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)?  stats,TResult Function( bool supported)?  filesSupported,TResult Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult Function( List<String> paths)?  remoteFilesHere,TResult Function( bool ok)?  filesOffered,TResult Function( BridgeTransfer progress)?  fileTransfer,TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,TResult Function( String state,  List<String> methods,  String code)?  agentAuth,TResult Function( String sha256)?  agentTrusted,TResult Function( String sdp)?  agentOffer,TResult Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)?  agentQuality,TResult Function()?  agentReconnecting,TResult Function( double x,  double y,  bool shown)?  agentPointer,TResult Function( int? screen)?  agentVirtualDisplay,TResult Function( bool up)?  agentSignInScreen,TResult Function( bool fromCard)?  agentPicturesOnCard,TResult Function( String state,  String? why)?  agentInputBlock,TResult Function( String state,  String? why,  String? words)?  agentPrivacy,TResult Function( PlatformInt64 device)?  agentHandoff,TResult Function( String id,  String from,  String text,  PlatformInt64 at)?  agentChat,TResult Function( String id)?  agentChatAck,TResult Function( String id)?  agentChatSeen,TResult Function( bool typing)?  agentChatTyping,TResult Function( String json)?  agentDraw,TResult Function( String json)?  agentPeople,TResult Function( int id,  double x,  double y,  bool shown)?  agentPersonPointer,TResult Function( String json)?  agentGoings,TResult Function( bool open)?  microphone,TResult Function()?  microphoneFailed,TResult Function( Uint8List png)?  agentClipboardImage,TResult Function( List<AgentCopiedFile> files)?  agentFilesCopied,TResult Function( String description)?  agentControllerSeen,TResult Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName,  int viewers)?  agentAbout,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -298,13 +307,16 @@ return agentChat(_that.id,_that.from,_that.text,_that.at);case BridgeEvent_Agent
 return agentChatAck(_that.id);case BridgeEvent_AgentChatSeen() when agentChatSeen != null:
 return agentChatSeen(_that.id);case BridgeEvent_AgentChatTyping() when agentChatTyping != null:
 return agentChatTyping(_that.typing);case BridgeEvent_AgentDraw() when agentDraw != null:
-return agentDraw(_that.json);case BridgeEvent_Microphone() when microphone != null:
+return agentDraw(_that.json);case BridgeEvent_AgentPeople() when agentPeople != null:
+return agentPeople(_that.json);case BridgeEvent_AgentPersonPointer() when agentPersonPointer != null:
+return agentPersonPointer(_that.id,_that.x,_that.y,_that.shown);case BridgeEvent_AgentGoings() when agentGoings != null:
+return agentGoings(_that.json);case BridgeEvent_Microphone() when microphone != null:
 return microphone(_that.open);case BridgeEvent_MicrophoneFailed() when microphoneFailed != null:
 return microphoneFailed();case BridgeEvent_AgentClipboardImage() when agentClipboardImage != null:
 return agentClipboardImage(_that.png);case BridgeEvent_AgentFilesCopied() when agentFilesCopied != null:
 return agentFilesCopied(_that.files);case BridgeEvent_AgentControllerSeen() when agentControllerSeen != null:
 return agentControllerSeen(_that.description);case BridgeEvent_AgentAbout() when agentAbout != null:
-return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName);case _:
+return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName,_that.viewers);case _:
   return orElse();
 
 }
@@ -322,7 +334,7 @@ return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arc
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,required TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)  cursorShape,required TResult Function()  cursorDefault,required TResult Function()  cursorHidden,required TResult Function()  bell,required TResult Function( List<BridgeMonitor> monitors)  monitors,required TResult Function( String platform,  int? windowsBuild)  serverPlatform,required TResult Function( String version)  serverVersion,required TResult Function( bool encrypted,  bool verified)  security,required TResult Function( String name)  desktopName,required TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)  stats,required TResult Function( bool supported)  filesSupported,required TResult Function( List<BridgeRemoteFile> files)  remoteFiles,required TResult Function( List<String> paths)  remoteFilesHere,required TResult Function( bool ok)  filesOffered,required TResult Function( BridgeTransfer progress)  fileTransfer,required TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)  certificate,required TResult Function( String state,  List<String> methods,  String code)  agentAuth,required TResult Function( String sha256)  agentTrusted,required TResult Function( String sdp)  agentOffer,required TResult Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)  agentQuality,required TResult Function()  agentReconnecting,required TResult Function( double x,  double y,  bool shown)  agentPointer,required TResult Function( int? screen)  agentVirtualDisplay,required TResult Function( bool up)  agentSignInScreen,required TResult Function( bool fromCard)  agentPicturesOnCard,required TResult Function( String state,  String? why)  agentInputBlock,required TResult Function( String state,  String? why,  String? words)  agentPrivacy,required TResult Function( PlatformInt64 device)  agentHandoff,required TResult Function( String id,  String from,  String text,  PlatformInt64 at)  agentChat,required TResult Function( String id)  agentChatAck,required TResult Function( String id)  agentChatSeen,required TResult Function( bool typing)  agentChatTyping,required TResult Function( String json)  agentDraw,required TResult Function( bool open)  microphone,required TResult Function()  microphoneFailed,required TResult Function( Uint8List png)  agentClipboardImage,required TResult Function( List<AgentCopiedFile> files)  agentFilesCopied,required TResult Function( String description)  agentControllerSeen,required TResult Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName)  agentAbout,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,required TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)  cursorShape,required TResult Function()  cursorDefault,required TResult Function()  cursorHidden,required TResult Function()  bell,required TResult Function( List<BridgeMonitor> monitors)  monitors,required TResult Function( String platform,  int? windowsBuild)  serverPlatform,required TResult Function( String version)  serverVersion,required TResult Function( bool encrypted,  bool verified)  security,required TResult Function( String name)  desktopName,required TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)  stats,required TResult Function( bool supported)  filesSupported,required TResult Function( List<BridgeRemoteFile> files)  remoteFiles,required TResult Function( List<String> paths)  remoteFilesHere,required TResult Function( bool ok)  filesOffered,required TResult Function( BridgeTransfer progress)  fileTransfer,required TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)  certificate,required TResult Function( String state,  List<String> methods,  String code)  agentAuth,required TResult Function( String sha256)  agentTrusted,required TResult Function( String sdp)  agentOffer,required TResult Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)  agentQuality,required TResult Function()  agentReconnecting,required TResult Function( double x,  double y,  bool shown)  agentPointer,required TResult Function( int? screen)  agentVirtualDisplay,required TResult Function( bool up)  agentSignInScreen,required TResult Function( bool fromCard)  agentPicturesOnCard,required TResult Function( String state,  String? why)  agentInputBlock,required TResult Function( String state,  String? why,  String? words)  agentPrivacy,required TResult Function( PlatformInt64 device)  agentHandoff,required TResult Function( String id,  String from,  String text,  PlatformInt64 at)  agentChat,required TResult Function( String id)  agentChatAck,required TResult Function( String id)  agentChatSeen,required TResult Function( bool typing)  agentChatTyping,required TResult Function( String json)  agentDraw,required TResult Function( String json)  agentPeople,required TResult Function( int id,  double x,  double y,  bool shown)  agentPersonPointer,required TResult Function( String json)  agentGoings,required TResult Function( bool open)  microphone,required TResult Function()  microphoneFailed,required TResult Function( Uint8List png)  agentClipboardImage,required TResult Function( List<AgentCopiedFile> files)  agentFilesCopied,required TResult Function( String description)  agentControllerSeen,required TResult Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName,  int viewers)  agentAbout,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
 return connecting();case BridgeEvent_Authenticating():
@@ -365,13 +377,16 @@ return agentChat(_that.id,_that.from,_that.text,_that.at);case BridgeEvent_Agent
 return agentChatAck(_that.id);case BridgeEvent_AgentChatSeen():
 return agentChatSeen(_that.id);case BridgeEvent_AgentChatTyping():
 return agentChatTyping(_that.typing);case BridgeEvent_AgentDraw():
-return agentDraw(_that.json);case BridgeEvent_Microphone():
+return agentDraw(_that.json);case BridgeEvent_AgentPeople():
+return agentPeople(_that.json);case BridgeEvent_AgentPersonPointer():
+return agentPersonPointer(_that.id,_that.x,_that.y,_that.shown);case BridgeEvent_AgentGoings():
+return agentGoings(_that.json);case BridgeEvent_Microphone():
 return microphone(_that.open);case BridgeEvent_MicrophoneFailed():
 return microphoneFailed();case BridgeEvent_AgentClipboardImage():
 return agentClipboardImage(_that.png);case BridgeEvent_AgentFilesCopied():
 return agentFilesCopied(_that.files);case BridgeEvent_AgentControllerSeen():
 return agentControllerSeen(_that.description);case BridgeEvent_AgentAbout():
-return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName);}
+return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName,_that.viewers);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -385,7 +400,7 @@ return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arc
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,TResult? Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult? Function()?  cursorDefault,TResult? Function()?  cursorHidden,TResult? Function()?  bell,TResult? Function( List<BridgeMonitor> monitors)?  monitors,TResult? Function( String platform,  int? windowsBuild)?  serverPlatform,TResult? Function( String version)?  serverVersion,TResult? Function( bool encrypted,  bool verified)?  security,TResult? Function( String name)?  desktopName,TResult? Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)?  stats,TResult? Function( bool supported)?  filesSupported,TResult? Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult? Function( List<String> paths)?  remoteFilesHere,TResult? Function( bool ok)?  filesOffered,TResult? Function( BridgeTransfer progress)?  fileTransfer,TResult? Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,TResult? Function( String state,  List<String> methods,  String code)?  agentAuth,TResult? Function( String sha256)?  agentTrusted,TResult? Function( String sdp)?  agentOffer,TResult? Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)?  agentQuality,TResult? Function()?  agentReconnecting,TResult? Function( double x,  double y,  bool shown)?  agentPointer,TResult? Function( int? screen)?  agentVirtualDisplay,TResult? Function( bool up)?  agentSignInScreen,TResult? Function( bool fromCard)?  agentPicturesOnCard,TResult? Function( String state,  String? why)?  agentInputBlock,TResult? Function( String state,  String? why,  String? words)?  agentPrivacy,TResult? Function( PlatformInt64 device)?  agentHandoff,TResult? Function( String id,  String from,  String text,  PlatformInt64 at)?  agentChat,TResult? Function( String id)?  agentChatAck,TResult? Function( String id)?  agentChatSeen,TResult? Function( bool typing)?  agentChatTyping,TResult? Function( String json)?  agentDraw,TResult? Function( bool open)?  microphone,TResult? Function()?  microphoneFailed,TResult? Function( Uint8List png)?  agentClipboardImage,TResult? Function( List<AgentCopiedFile> files)?  agentFilesCopied,TResult? Function( String description)?  agentControllerSeen,TResult? Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName)?  agentAbout,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,TResult? Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult? Function()?  cursorDefault,TResult? Function()?  cursorHidden,TResult? Function()?  bell,TResult? Function( List<BridgeMonitor> monitors)?  monitors,TResult? Function( String platform,  int? windowsBuild)?  serverPlatform,TResult? Function( String version)?  serverVersion,TResult? Function( bool encrypted,  bool verified)?  security,TResult? Function( String name)?  desktopName,TResult? Function( double fps,  int kbps,  int? rttMs,  String? codec,  double? decodeMs,  int width,  int height,  int? dropped,  int? gaps)?  stats,TResult? Function( bool supported)?  filesSupported,TResult? Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult? Function( List<String> paths)?  remoteFilesHere,TResult? Function( bool ok)?  filesOffered,TResult? Function( BridgeTransfer progress)?  fileTransfer,TResult? Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,TResult? Function( String state,  List<String> methods,  String code)?  agentAuth,TResult? Function( String sha256)?  agentTrusted,TResult? Function( String sdp)?  agentOffer,TResult? Function( String level,  int? rttMs,  int loss,  int kbps,  int fullKbps,  int fps,  int fullFps,  int? side,  String path)?  agentQuality,TResult? Function()?  agentReconnecting,TResult? Function( double x,  double y,  bool shown)?  agentPointer,TResult? Function( int? screen)?  agentVirtualDisplay,TResult? Function( bool up)?  agentSignInScreen,TResult? Function( bool fromCard)?  agentPicturesOnCard,TResult? Function( String state,  String? why)?  agentInputBlock,TResult? Function( String state,  String? why,  String? words)?  agentPrivacy,TResult? Function( PlatformInt64 device)?  agentHandoff,TResult? Function( String id,  String from,  String text,  PlatformInt64 at)?  agentChat,TResult? Function( String id)?  agentChatAck,TResult? Function( String id)?  agentChatSeen,TResult? Function( bool typing)?  agentChatTyping,TResult? Function( String json)?  agentDraw,TResult? Function( String json)?  agentPeople,TResult? Function( int id,  double x,  double y,  bool shown)?  agentPersonPointer,TResult? Function( String json)?  agentGoings,TResult? Function( bool open)?  microphone,TResult? Function()?  microphoneFailed,TResult? Function( Uint8List png)?  agentClipboardImage,TResult? Function( List<AgentCopiedFile> files)?  agentFilesCopied,TResult? Function( String description)?  agentControllerSeen,TResult? Function( String? osId,  String? osName,  String? osVersion,  String? kernel,  String? arch,  String? host,  String? desktop,  String? session,  String? gpu,  String? encoder,  bool files,  bool gamepads,  bool virtualDisplay,  bool chat,  bool chatLive,  bool gameMode,  bool blockInput,  bool? lockOnDisconnect,  List<String> limits,  bool points,  bool draws,  bool drawsInPicture,  bool privacy,  String? privacyWhy,  String? privacyName,  int viewers)?  agentAbout,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -428,13 +443,16 @@ return agentChat(_that.id,_that.from,_that.text,_that.at);case BridgeEvent_Agent
 return agentChatAck(_that.id);case BridgeEvent_AgentChatSeen() when agentChatSeen != null:
 return agentChatSeen(_that.id);case BridgeEvent_AgentChatTyping() when agentChatTyping != null:
 return agentChatTyping(_that.typing);case BridgeEvent_AgentDraw() when agentDraw != null:
-return agentDraw(_that.json);case BridgeEvent_Microphone() when microphone != null:
+return agentDraw(_that.json);case BridgeEvent_AgentPeople() when agentPeople != null:
+return agentPeople(_that.json);case BridgeEvent_AgentPersonPointer() when agentPersonPointer != null:
+return agentPersonPointer(_that.id,_that.x,_that.y,_that.shown);case BridgeEvent_AgentGoings() when agentGoings != null:
+return agentGoings(_that.json);case BridgeEvent_Microphone() when microphone != null:
 return microphone(_that.open);case BridgeEvent_MicrophoneFailed() when microphoneFailed != null:
 return microphoneFailed();case BridgeEvent_AgentClipboardImage() when agentClipboardImage != null:
 return agentClipboardImage(_that.png);case BridgeEvent_AgentFilesCopied() when agentFilesCopied != null:
 return agentFilesCopied(_that.files);case BridgeEvent_AgentControllerSeen() when agentControllerSeen != null:
 return agentControllerSeen(_that.description);case BridgeEvent_AgentAbout() when agentAbout != null:
-return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName);case _:
+return agentAbout(_that.osId,_that.osName,_that.osVersion,_that.kernel,_that.arch,_that.host,_that.desktop,_that.session,_that.gpu,_that.encoder,_that.files,_that.gamepads,_that.virtualDisplay,_that.chat,_that.chatLive,_that.gameMode,_that.blockInput,_that.lockOnDisconnect,_that.limits,_that.points,_that.draws,_that.drawsInPicture,_that.privacy,_that.privacyWhy,_that.privacyName,_that.viewers);case _:
   return null;
 
 }
@@ -3086,6 +3104,216 @@ as String,
 /// @nodoc
 
 
+class BridgeEvent_AgentPeople extends BridgeEvent {
+  const BridgeEvent_AgentPeople({required this.json}): super._();
+  
+
+ final  String json;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_AgentPeopleCopyWith<BridgeEvent_AgentPeople> get copyWith => _$BridgeEvent_AgentPeopleCopyWithImpl<BridgeEvent_AgentPeople>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_AgentPeople&&(identical(other.json, json) || other.json == json));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,json);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.agentPeople(json: $json)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_AgentPeopleCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_AgentPeopleCopyWith(BridgeEvent_AgentPeople value, $Res Function(BridgeEvent_AgentPeople) _then) = _$BridgeEvent_AgentPeopleCopyWithImpl;
+@useResult
+$Res call({
+ String json
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_AgentPeopleCopyWithImpl<$Res>
+    implements $BridgeEvent_AgentPeopleCopyWith<$Res> {
+  _$BridgeEvent_AgentPeopleCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_AgentPeople _self;
+  final $Res Function(BridgeEvent_AgentPeople) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? json = null,}) {
+  return _then(BridgeEvent_AgentPeople(
+json: null == json ? _self.json : json // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_AgentPersonPointer extends BridgeEvent {
+  const BridgeEvent_AgentPersonPointer({required this.id, required this.x, required this.y, required this.shown}): super._();
+  
+
+ final  int id;
+ final  double x;
+ final  double y;
+ final  bool shown;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_AgentPersonPointerCopyWith<BridgeEvent_AgentPersonPointer> get copyWith => _$BridgeEvent_AgentPersonPointerCopyWithImpl<BridgeEvent_AgentPersonPointer>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_AgentPersonPointer&&(identical(other.id, id) || other.id == id)&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.shown, shown) || other.shown == shown));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,x,y,shown);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.agentPersonPointer(id: $id, x: $x, y: $y, shown: $shown)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_AgentPersonPointerCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_AgentPersonPointerCopyWith(BridgeEvent_AgentPersonPointer value, $Res Function(BridgeEvent_AgentPersonPointer) _then) = _$BridgeEvent_AgentPersonPointerCopyWithImpl;
+@useResult
+$Res call({
+ int id, double x, double y, bool shown
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_AgentPersonPointerCopyWithImpl<$Res>
+    implements $BridgeEvent_AgentPersonPointerCopyWith<$Res> {
+  _$BridgeEvent_AgentPersonPointerCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_AgentPersonPointer _self;
+  final $Res Function(BridgeEvent_AgentPersonPointer) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? x = null,Object? y = null,Object? shown = null,}) {
+  return _then(BridgeEvent_AgentPersonPointer(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as int,x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as double,shown: null == shown ? _self.shown : shown // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_AgentGoings extends BridgeEvent {
+  const BridgeEvent_AgentGoings({required this.json}): super._();
+  
+
+ final  String json;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_AgentGoingsCopyWith<BridgeEvent_AgentGoings> get copyWith => _$BridgeEvent_AgentGoingsCopyWithImpl<BridgeEvent_AgentGoings>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_AgentGoings&&(identical(other.json, json) || other.json == json));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,json);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.agentGoings(json: $json)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_AgentGoingsCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_AgentGoingsCopyWith(BridgeEvent_AgentGoings value, $Res Function(BridgeEvent_AgentGoings) _then) = _$BridgeEvent_AgentGoingsCopyWithImpl;
+@useResult
+$Res call({
+ String json
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_AgentGoingsCopyWithImpl<$Res>
+    implements $BridgeEvent_AgentGoingsCopyWith<$Res> {
+  _$BridgeEvent_AgentGoingsCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_AgentGoings _self;
+  final $Res Function(BridgeEvent_AgentGoings) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? json = null,}) {
+  return _then(BridgeEvent_AgentGoings(
+json: null == json ? _self.json : json // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class BridgeEvent_Microphone extends BridgeEvent {
   const BridgeEvent_Microphone({required this.open}): super._();
   
@@ -3397,7 +3625,7 @@ as String,
 
 
 class BridgeEvent_AgentAbout extends BridgeEvent {
-  const BridgeEvent_AgentAbout({this.osId, this.osName, this.osVersion, this.kernel, this.arch, this.host, this.desktop, this.session, this.gpu, this.encoder, required this.files, required this.gamepads, required this.virtualDisplay, required this.chat, required this.chatLive, required this.gameMode, required this.blockInput, this.lockOnDisconnect, required  List<String> limits, required this.points, required this.draws, required this.drawsInPicture, required this.privacy, this.privacyWhy, this.privacyName}): _limits = limits,super._();
+  const BridgeEvent_AgentAbout({this.osId, this.osName, this.osVersion, this.kernel, this.arch, this.host, this.desktop, this.session, this.gpu, this.encoder, required this.files, required this.gamepads, required this.virtualDisplay, required this.chat, required this.chatLive, required this.gameMode, required this.blockInput, this.lockOnDisconnect, required  List<String> limits, required this.points, required this.draws, required this.drawsInPicture, required this.privacy, this.privacyWhy, this.privacyName, required this.viewers}): _limits = limits,super._();
   
 
  final  String? osId;
@@ -3457,6 +3685,9 @@ class BridgeEvent_AgentAbout extends BridgeEvent {
 /// The name the computer's Privacy Mode page shows for this viewer
 /// (for the confirm); None from an older agent.
  final  String? privacyName;
+/// How many people may be on it at once (Together); 0 from an agent
+/// from before it, which has one at a time.
+ final  int viewers;
 
 /// Create a copy of BridgeEvent
 /// with the given fields replaced by the non-null parameter values.
@@ -3468,18 +3699,18 @@ $BridgeEvent_AgentAboutCopyWith<BridgeEvent_AgentAbout> get copyWith => _$Bridge
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_AgentAbout&&(identical(other.osId, osId) || other.osId == osId)&&(identical(other.osName, osName) || other.osName == osName)&&(identical(other.osVersion, osVersion) || other.osVersion == osVersion)&&(identical(other.kernel, kernel) || other.kernel == kernel)&&(identical(other.arch, arch) || other.arch == arch)&&(identical(other.host, host) || other.host == host)&&(identical(other.desktop, desktop) || other.desktop == desktop)&&(identical(other.session, session) || other.session == session)&&(identical(other.gpu, gpu) || other.gpu == gpu)&&(identical(other.encoder, encoder) || other.encoder == encoder)&&(identical(other.files, files) || other.files == files)&&(identical(other.gamepads, gamepads) || other.gamepads == gamepads)&&(identical(other.virtualDisplay, virtualDisplay) || other.virtualDisplay == virtualDisplay)&&(identical(other.chat, chat) || other.chat == chat)&&(identical(other.chatLive, chatLive) || other.chatLive == chatLive)&&(identical(other.gameMode, gameMode) || other.gameMode == gameMode)&&(identical(other.blockInput, blockInput) || other.blockInput == blockInput)&&(identical(other.lockOnDisconnect, lockOnDisconnect) || other.lockOnDisconnect == lockOnDisconnect)&&const DeepCollectionEquality().equals(other.limits, _limits)&&(identical(other.points, points) || other.points == points)&&(identical(other.draws, draws) || other.draws == draws)&&(identical(other.drawsInPicture, drawsInPicture) || other.drawsInPicture == drawsInPicture)&&(identical(other.privacy, privacy) || other.privacy == privacy)&&(identical(other.privacyWhy, privacyWhy) || other.privacyWhy == privacyWhy)&&(identical(other.privacyName, privacyName) || other.privacyName == privacyName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_AgentAbout&&(identical(other.osId, osId) || other.osId == osId)&&(identical(other.osName, osName) || other.osName == osName)&&(identical(other.osVersion, osVersion) || other.osVersion == osVersion)&&(identical(other.kernel, kernel) || other.kernel == kernel)&&(identical(other.arch, arch) || other.arch == arch)&&(identical(other.host, host) || other.host == host)&&(identical(other.desktop, desktop) || other.desktop == desktop)&&(identical(other.session, session) || other.session == session)&&(identical(other.gpu, gpu) || other.gpu == gpu)&&(identical(other.encoder, encoder) || other.encoder == encoder)&&(identical(other.files, files) || other.files == files)&&(identical(other.gamepads, gamepads) || other.gamepads == gamepads)&&(identical(other.virtualDisplay, virtualDisplay) || other.virtualDisplay == virtualDisplay)&&(identical(other.chat, chat) || other.chat == chat)&&(identical(other.chatLive, chatLive) || other.chatLive == chatLive)&&(identical(other.gameMode, gameMode) || other.gameMode == gameMode)&&(identical(other.blockInput, blockInput) || other.blockInput == blockInput)&&(identical(other.lockOnDisconnect, lockOnDisconnect) || other.lockOnDisconnect == lockOnDisconnect)&&const DeepCollectionEquality().equals(other.limits, _limits)&&(identical(other.points, points) || other.points == points)&&(identical(other.draws, draws) || other.draws == draws)&&(identical(other.drawsInPicture, drawsInPicture) || other.drawsInPicture == drawsInPicture)&&(identical(other.privacy, privacy) || other.privacy == privacy)&&(identical(other.privacyWhy, privacyWhy) || other.privacyWhy == privacyWhy)&&(identical(other.privacyName, privacyName) || other.privacyName == privacyName)&&(identical(other.viewers, viewers) || other.viewers == viewers));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,osId,osName,osVersion,kernel,arch,host,desktop,session,gpu,encoder,files,gamepads,virtualDisplay,chat,chatLive,gameMode,blockInput,lockOnDisconnect,const DeepCollectionEquality().hash(_limits),points,draws,drawsInPicture,privacy,privacyWhy,privacyName]);
+    return Object.hashAll([runtimeType,osId,osName,osVersion,kernel,arch,host,desktop,session,gpu,encoder,files,gamepads,virtualDisplay,chat,chatLive,gameMode,blockInput,lockOnDisconnect,const DeepCollectionEquality().hash(_limits),points,draws,drawsInPicture,privacy,privacyWhy,privacyName,viewers]);
 }
 
 @override
 String toString() {
-    return 'BridgeEvent.agentAbout(osId: $osId, osName: $osName, osVersion: $osVersion, kernel: $kernel, arch: $arch, host: $host, desktop: $desktop, session: $session, gpu: $gpu, encoder: $encoder, files: $files, gamepads: $gamepads, virtualDisplay: $virtualDisplay, chat: $chat, chatLive: $chatLive, gameMode: $gameMode, blockInput: $blockInput, lockOnDisconnect: $lockOnDisconnect, limits: $limits, points: $points, draws: $draws, drawsInPicture: $drawsInPicture, privacy: $privacy, privacyWhy: $privacyWhy, privacyName: $privacyName)';
+    return 'BridgeEvent.agentAbout(osId: $osId, osName: $osName, osVersion: $osVersion, kernel: $kernel, arch: $arch, host: $host, desktop: $desktop, session: $session, gpu: $gpu, encoder: $encoder, files: $files, gamepads: $gamepads, virtualDisplay: $virtualDisplay, chat: $chat, chatLive: $chatLive, gameMode: $gameMode, blockInput: $blockInput, lockOnDisconnect: $lockOnDisconnect, limits: $limits, points: $points, draws: $draws, drawsInPicture: $drawsInPicture, privacy: $privacy, privacyWhy: $privacyWhy, privacyName: $privacyName, viewers: $viewers)';
 }
 
 
@@ -3490,7 +3721,7 @@ abstract mixin class $BridgeEvent_AgentAboutCopyWith<$Res> implements $BridgeEve
   factory $BridgeEvent_AgentAboutCopyWith(BridgeEvent_AgentAbout value, $Res Function(BridgeEvent_AgentAbout) _then) = _$BridgeEvent_AgentAboutCopyWithImpl;
 @useResult
 $Res call({
- String? osId, String? osName, String? osVersion, String? kernel, String? arch, String? host, String? desktop, String? session, String? gpu, String? encoder, bool files, bool gamepads, bool virtualDisplay, bool chat, bool chatLive, bool gameMode, bool blockInput, bool? lockOnDisconnect, List<String> limits, bool points, bool draws, bool drawsInPicture, bool privacy, String? privacyWhy, String? privacyName
+ String? osId, String? osName, String? osVersion, String? kernel, String? arch, String? host, String? desktop, String? session, String? gpu, String? encoder, bool files, bool gamepads, bool virtualDisplay, bool chat, bool chatLive, bool gameMode, bool blockInput, bool? lockOnDisconnect, List<String> limits, bool points, bool draws, bool drawsInPicture, bool privacy, String? privacyWhy, String? privacyName, int viewers
 });
 
 
@@ -3507,7 +3738,7 @@ class _$BridgeEvent_AgentAboutCopyWithImpl<$Res>
 
 /// Create a copy of BridgeEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? osId = freezed,Object? osName = freezed,Object? osVersion = freezed,Object? kernel = freezed,Object? arch = freezed,Object? host = freezed,Object? desktop = freezed,Object? session = freezed,Object? gpu = freezed,Object? encoder = freezed,Object? files = null,Object? gamepads = null,Object? virtualDisplay = null,Object? chat = null,Object? chatLive = null,Object? gameMode = null,Object? blockInput = null,Object? lockOnDisconnect = freezed,Object? limits = null,Object? points = null,Object? draws = null,Object? drawsInPicture = null,Object? privacy = null,Object? privacyWhy = freezed,Object? privacyName = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? osId = freezed,Object? osName = freezed,Object? osVersion = freezed,Object? kernel = freezed,Object? arch = freezed,Object? host = freezed,Object? desktop = freezed,Object? session = freezed,Object? gpu = freezed,Object? encoder = freezed,Object? files = null,Object? gamepads = null,Object? virtualDisplay = null,Object? chat = null,Object? chatLive = null,Object? gameMode = null,Object? blockInput = null,Object? lockOnDisconnect = freezed,Object? limits = null,Object? points = null,Object? draws = null,Object? drawsInPicture = null,Object? privacy = null,Object? privacyWhy = freezed,Object? privacyName = freezed,Object? viewers = null,}) {
   return _then(BridgeEvent_AgentAbout(
 osId: freezed == osId ? _self.osId : osId // ignore: cast_nullable_to_non_nullable
 as String?,osName: freezed == osName ? _self.osName : osName // ignore: cast_nullable_to_non_nullable
@@ -3534,7 +3765,8 @@ as bool,drawsInPicture: null == drawsInPicture ? _self.drawsInPicture : drawsInP
 as bool,privacy: null == privacy ? _self.privacy : privacy // ignore: cast_nullable_to_non_nullable
 as bool,privacyWhy: freezed == privacyWhy ? _self.privacyWhy : privacyWhy // ignore: cast_nullable_to_non_nullable
 as String?,privacyName: freezed == privacyName ? _self.privacyName : privacyName // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,viewers: null == viewers ? _self.viewers : viewers // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

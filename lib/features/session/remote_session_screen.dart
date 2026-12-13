@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/widgets/adaptive.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -109,8 +110,13 @@ import '../draw/draw_logic.dart';
 import '../draw/draw_session.dart';
 import 'widgets/draw_bar.dart';
 import 'widgets/draw_layer.dart';
+import '../server/manage/manage_common.dart' show confirmAction;
+import 'together_logic.dart';
+import 'together_words.dart';
+import 'widgets/together_view.dart';
 
 part 'session_draw.dart';
+part 'session_together.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -165,6 +171,17 @@ bool sessionEndFinal(String? reason) =>
         reason == _RemoteSessionScreenState._agentReplaced ||
         reason.startsWith(_RemoteSessionScreenState._agentNoScreen) ||
         _RemoteSessionScreenState._endedOnPurpose(reason));
+
+/// The ended page's words when someone on the computer removed this viewer
+/// (Together), or this helper handed a help session over to another; null
+/// for any other end. Neither connects again by itself.
+@visibleForTesting
+String? sessionTogetherEnded(AppLocalizations l, String? reason, String host) =>
+    switch (reason) {
+      _RemoteSessionScreenState._agentRemoved => l.sessionRemoved(host),
+      _RemoteSessionScreenState._agentHanded => l.sessionHandedOver(host),
+      _ => null,
+    };
 
 /// An error that trying again wouldn't change: a certificate not trusted, a
 /// sign-in turned down, a coded RDP failure. Ends a restart's wait too.
@@ -241,7 +258,7 @@ class _RemoteSession extends StatefulWidget {
 }
 
 class _RemoteSessionScreenState extends State<_RemoteSession>
-    with _SessionDraw
+    with _SessionDraw, _SessionTogether
     implements TouchActions {
   final FocusNode _focus = FocusNode(debugLabel: 'session');
 
@@ -450,6 +467,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
 
   /// Periscope's agent asking how this device means to get in; the dialog
   /// that asks the person follows it (see [AgentAuthDialog]).
+  /// The stack the session's bar and sheets are laid out in.
+  final GlobalKey _desktopStackKey = GlobalKey(debugLabel: 'session stack');
+
   final ValueNotifier<AgentAuthState?> _agentAuth =
       ValueNotifier<AgentAuthState?>(null);
   BuildContext? _agentAuthDialog;
@@ -491,7 +511,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   PrivacyMenu get _privacyMenu => privacyMenu(
     agent: _isAgent,
     phone: _isPhone,
-    viewOnly: _viewOnly,
+    // Watching, why not (the agent's "control"), rather than nothing.
+    viewOnly: _viewOnly && !_watching,
     on: _privacyOn,
     privacy: _agentPrivacy,
     privacyWhy: _privacyWhy,
@@ -538,11 +559,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           host: _host.label,
           onTap: () => unawaited(_privacy(false)),
         ),
+      // Together: Watching, and the faces of everyone on.
+      ..._togetherBadges(),
     ];
     if (chips.length < 2) return chips.firstOrNull;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: <Widget>[chips[0], const SizedBox(width: Tk.s1), chips[1]],
+      children: <Widget>[
+        for (final (i, chip) in chips.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(width: Tk.s1),
+          chip,
+        ],
+      ],
     );
   }
 
@@ -1896,6 +1924,15 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   static const String _agentReplaced =
       'another device connected to the computer';
 
+  /// Why an agent session ends when someone on the computer removed this
+  /// viewer (Together: the agent's "e removed", as periscope_stream says
+  /// an ended session).
+  static const String _agentRemoved = 'the computer ended the session: removed';
+
+  /// Why an agent session ends when this helper handed a help session over
+  /// to another (the agent's "e handed").
+  static const String _agentHanded = 'the computer ended the session: handed';
+
   /// Why a session connecting again by itself ends when someone else is
   /// on now (who follows), or this device's other session
   /// (periscope_stream::BUSY, BUSY_SAME); and when it waited beside another
@@ -1932,6 +1969,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// Another device (or session) took over: the ended page offers Connect
   /// Here, which takes it back only when the person says so.
   bool _replaced = false;
+
+  /// Removed by someone on the computer (Together): Reconnect comes back
+  /// watching, as its person says (the agent never gives it control).
+  bool _removed = false;
 
   /// This device's identity for Periscope's agent, made once and kept with
   /// the app's secrets: pairing lasts as long as it does.
@@ -2440,6 +2481,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             onCode: (code) =>
                 act(() => agent.agentOneTimeCode(textureId: id, code: code)),
             onTake: () => act(() => agent.agentTake(textureId: id)),
+            onJoin: () => act(() => agent.agentJoin(textureId: id)),
             onBusyCancel: () {
               final said = _agentAuth.value?.methods ?? const <String>[];
               final who = said.isEmpty ? '' : said.first;
@@ -2692,6 +2734,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _aboutHeard = true;
         });
         _drawAbout(event);
+        _togetherAbout(event);
         _lockOnLeaveSaid(lockOnDisconnect);
         // Controllers touched before it said whether it takes them.
         if (_padsToSay.isNotEmpty) {
@@ -2847,6 +2890,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
         _drawReset();
+        _togetherReset();
         // Nothing to send the mouse to: it's let go, reconnecting or not.
         unawaited(_captureMouse(false));
         // What was recorded is saved, whether or not it connects again.
@@ -2889,6 +2933,31 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             _hasFrame = false;
             _ended = true;
             _status = context.l10n.sessionUnanswered;
+            _technical = null;
+          });
+          return;
+        }
+        // Removed by someone on the computer (Together): said, and not
+        // connected again by itself; Reconnect is theirs to choose.
+        if (reason == _agentRemoved) {
+          setState(() {
+            _removed = true;
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = sessionTogetherEnded(context.l10n, reason, _host.label)!;
+            _technical = null;
+          });
+          return;
+        }
+        // Handed over to another helper (a help session): said, and not
+        // connected again by itself; Reconnect connects as usual.
+        if (reason == _agentHanded) {
+          setState(() {
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = sessionTogetherEnded(context.l10n, reason, _host.label)!;
             _technical = null;
           });
           return;
@@ -3072,8 +3141,21 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _chat.typing(typing);
       case rust.BridgeEvent_AgentDraw(:final json):
         _drawRemote(json);
+      // Together: who's on, where they point, and what happens among them.
+      case rust.BridgeEvent_AgentPeople(:final json):
+        _togetherPeople(json);
+      case rust.BridgeEvent_AgentPersonPointer(
+        :final id,
+        :final x,
+        :final y,
+        :final shown,
+      ):
+        _togetherPointer(id, x, y, shown);
+      case rust.BridgeEvent_AgentGoings(:final json):
+        _togetherGoings(json);
       case rust.BridgeEvent_AgentReconnecting():
         _drawReset();
+        _togetherReset();
         // Said again by the agent if it's still up once back.
         setState(() {
           _resuming = true;
@@ -3641,6 +3723,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _hasFrame &&
         !_ended &&
         !_keysGivenBack &&
+        // Watching (Together): the keys go nowhere there, so they stay here.
+        !_watching &&
         // Small in a corner, it's there to watch, not to take the keys.
         !PictureInPicture.instance.value &&
         _focus.hasFocus &&
@@ -4336,7 +4420,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
 
   /// Switches view-only mode, letting go of anything held first so the
   /// remote isn't left with a key or button down.
-  void _setViewOnly(bool on) {
+  void _setViewOnly(bool on, {bool quiet = false}) {
     if (on) {
       unawaited(_captureMouse(false));
       _releaseHeldKeys();
@@ -4352,6 +4436,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     } else {
       _mouseAt.value = null;
     }
+    if (quiet) return;
     _notices
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -4447,6 +4532,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _browseFiles();
       case _SessionAction.info:
         await _showSessionInfo();
+      case _SessionAction.invite:
+        await _togetherInvite();
       case _SessionAction.stats:
         final settings = AppScope.of(context).settings;
         await settings.setShowStats(!settings.showStats);
@@ -5395,7 +5482,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           )
         : null;
     // Always in sight while only watching, and one tap from control.
-    final viewOnlyBtn = _viewOnly && !_controlLimited
+    // Watching (Together), the bar says so instead, and control is asked
+    // for from the people sheet.
+    final viewOnlyBtn = _viewOnly && !_controlLimited && !_watching
         ? IconButton(
             tooltip: l.sessionViewOnlyBadge,
             isSelected: true,
@@ -5490,6 +5579,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         ) => _MoreRow(a, icon, label);
         final settings = AppScope.of(context).settings;
         final privacy = _privacyMenu;
+        // Watching (Together): what needs control is shown off, with why.
+        final watchingWhy = togetherWatchingText(l, _together);
+        final needsControl = watchingWhy != null;
+        _MoreRow control(_SessionAction a, IconData icon, String label) =>
+            _MoreRow(a, icon, label, enabled: !needsControl, note: watchingWhy);
         // In groups: keys, files, what you see, the machine, and leaving.
         final groups = <List<_MoreRow>>[
           // On a phone, what the bar leaves out (it has room for the
@@ -5572,7 +5666,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               item(_SessionAction.phoneQuickSettings, PsIcons.fadersHorizontal, l.sessionPhoneQuickSettings),
             ],
           <_MoreRow>[
-            if (!_controlLimited)
+            if (!_controlLimited && !needsControl)
             item(
               _SessionAction.viewOnly,
               _viewOnly ? PsIcons.handGrabbing : PsIcons.eyeglasses,
@@ -5585,15 +5679,15 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 _mouseCaptured ? l.sessionReleaseMouse : l.sessionCaptureMouse,
               ),
             // Keys that would go nowhere while only watching.
-            if (!_viewOnly) ...<_MoreRow>[
+            if (!_viewOnly || needsControl) ...<_MoreRow>[
               // Nothing to a phone.
               if (!_isPhone)
-                item(
+                control(
                   _SessionAction.ctrlAltDel,
                   PsIcons.control,
                   l.sessionCtrlAltDel,
                 ),
-              item(
+              control(
                 _SessionAction.typeClipboard,
                 PsIcons.clipboardText,
                 l.sessionTypeClipboard,
@@ -5645,7 +5739,21 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 _SessionAction.sendFiles,
                 PsIcons.uploadSimple,
                 l.fileClipSendFiles,
+              )
+            // The agent offers files to whoever's in control only.
+            else if (_isAgent && needsControl)
+              control(
+                _SessionAction.sendFiles,
+                PsIcons.uploadSimple,
+                l.fileClipSendFiles,
               ),
+            if (_isAgent && needsControl)
+              control(
+                _SessionAction.browseFiles,
+                PsIcons.folderOpen,
+                l.hostCardBrowseFiles,
+              )
+            else
             item(
               _SessionAction.browseFiles,
               PsIcons.folderOpen,
@@ -5664,13 +5772,15 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               ),
           ],
           <_MoreRow>[
-            if (_isAgent && _agentGameMode && !_viewOnly)
+            if (_isAgent && _agentGameMode && (!_viewOnly || needsControl))
               // An icon like every other item, and a check while it's on.
               _MoreRow(
                 _SessionAction.gameMode,
                 PsIcons.joystick,
                 l.sessionGameMode,
                 checked: _gameMode,
+                enabled: !needsControl,
+                note: watchingWhy,
               ),
             if (_soundSwitchable)
               item(
@@ -5696,6 +5806,20 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               settings.showStats ? l.statsHide : l.statsShow,
             ),
             item(_SessionAction.info, PsIcons.article, l.sessionInfoTitle),
+            // Together: another person on, from here even alone (the people
+            // sheet's footer has it too), as the browser viewer's More.
+            if (_together != null && _inviteState != TogetherInvite.hidden)
+              _MoreRow(
+                _SessionAction.invite,
+                PsIcons.userPlus,
+                _together!.help ? l.togetherInviteHelper : l.togetherInvite,
+                enabled: _inviteState == TogetherInvite.make,
+                note: _inviteState == TogetherInvite.make
+                    ? null
+                    : (_together!.help
+                          ? l.togetherInviteHelperNone
+                          : l.togetherInviteNone(_host.label)),
+              ),
           ],
           // A Periscope computer's picture: how it's paced and coded, as
           // the browser viewer's. H.265 is decoded on Android and on the
@@ -5968,6 +6092,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         ? Duration.zero
         : Tk.move;
     if (_inPip) return _pictureInPictureView(context, id, touchMode);
+    // A phone's bar: the More and people sheets come up from the bottom.
+    final narrowBar = MediaQuery.sizeOf(context).width < 520;
 
     return Scaffold(
       backgroundColor: PsColors.of(context).surround,
@@ -5991,6 +6117,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onDragExited: (_) => setState(() => _dragging = false),
               onDragDone: _dropFiles,
               child: Stack(
+                key: _desktopStackKey,
                 children: <Widget>[
                   if (id != null)
                     Positioned.fill(child: _desktop(context, id, touchMode)),
@@ -6076,8 +6203,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                                   ? context.l10n.sessionConnectHere
                                   : null,
                               onReconnect: () {
-                                if (_replaced && _ended) _takeNext = true;
+                                if ((_replaced || _removed) && _ended) _takeNext = true;
                                 _replaced = false;
+                                _removed = false;
                                 _reconnect(retrying: _retrying && !_ended);
                               },
                               onClose: () => closeSession(context),
@@ -6258,12 +6386,27 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     chrome: showChrome,
                     live: stage == SessionStage.live,
                   ),
-                  // What the session says, below the toolbar.
+                  // What the session says, below the toolbar; someone's ask
+                  // for control above it (full width on a phone).
                   Positioned(
                     top: top + 60,
                     left: Tk.s4,
                     right: Tk.s4,
-                    child: SessionNoticeView(notices: _notices),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (stage == SessionStage.live)
+                          if (_togetherAskCard(narrow: narrowBar)
+                              case final ask?) ...<Widget>[
+                            Center(child: ask),
+                            const SizedBox(height: Tk.s2),
+                          ],
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: SessionNoticeView(notices: _notices),
+                        ),
+                      ],
+                    ),
                   ),
                   if (_moreSheet case final groups?)
                     Positioned.fill(
@@ -6282,6 +6425,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                         ),
                       ),
                     ),
+                  ?_peopleOverlay(
+                    narrow: narrowBar,
+                    bottomInset: _keysVisible
+                        ? 0
+                        : MediaQuery.paddingOf(context).bottom,
+                  ),
                   if (_dragging)
                     Positioned.fill(
                       child: IgnorePointer(
@@ -6387,6 +6536,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   _edgeAt = null;
                 }
                 if (!_mouseCaptured && !_viewOnly) _mouseAt.value = null;
+                _togetherPointGone();
               },
               child: child,
             ),
@@ -6415,6 +6565,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerMove: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
+                _togetherPoint(e.localPosition);
                 if (_drawPointerEvent(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
@@ -6445,6 +6596,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 }
               },
               onPointerHover: (e) {
+                _togetherPoint(e.localPosition);
                 if (_drawPointerEvent(e)) return;
                 if (!_mouseCaptured) {
                   _mouseMove(
@@ -6480,6 +6632,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                       ),
                     ),
                     ?_drawLayer(rect),
+                    ?_togetherPointersLayer(rect),
                     if (showCursor)
                       Positioned.fill(
                         child: RemoteCursorView.at(
@@ -6889,6 +7042,7 @@ enum _SessionAction {
   browseFiles,
   sharedFiles,
   info,
+  invite,
   stats,
   power,
   disconnect,

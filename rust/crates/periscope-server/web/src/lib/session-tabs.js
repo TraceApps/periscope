@@ -39,5 +39,11 @@ export function sayTakeOver(id, store = globalThis.localStorage) {
   try { store?.setItem(`periscope-take-${id}`, String(Date.now())); } catch {}
 }
 
+/** The same for Join (Together): the viewer comes in watching beside them,
+ *  without being asked again. */
+export function sayJoin(id, store = globalThis.localStorage) {
+  try { store?.setItem(`periscope-join-${id}`, String(Date.now())); } catch {}
+}
+
 /** The window name a computer's session opens in: one tab per computer. */
 export const sessionWindow = (id) => `periscope-session-${id}`;
