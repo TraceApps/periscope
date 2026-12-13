@@ -35,6 +35,7 @@ mixin _SessionTogether on State<_RemoteSession> {
   final GlobalKey _facesKey = GlobalKey(debugLabel: 'together faces');
 
   final TogetherPointSender _pointSender = TogetherPointSender();
+  Timer? _pointLater;
 
   /// Someone else is in control (or nobody): this viewer watches.
   bool get _watching => togetherBar(_together).state == 'watching';
@@ -123,6 +124,8 @@ mixin _SessionTogether on State<_RemoteSession> {
   /// The connection dropped: who's on is said again once back.
   void _togetherReset() {
     _togetherPointers.value = const <int, TogetherPointer>{};
+    _pointLater?.cancel();
+    _pointLater = null;
     _pointSender.gone();
     if (_together == null && !_peopleOpen) return;
     setState(() {
@@ -173,8 +176,23 @@ mixin _SessionTogether on State<_RemoteSession> {
         _togetherSend(action);
         setState(() => _peopleOpen = false);
       case 'ask':
-        // Stays open: the row says Asked once the agent has it.
+        // Stays open, and the row says Asked at once (as the browser
+        // viewer's); the agent's next "W" says it too.
         _togetherSend('ask');
+        final p = _together;
+        if (p != null && !p.asks.contains(p.you)) {
+          setState(
+            () => _together = TogetherPeople(
+              you: p.you,
+              control: p.control,
+              manage: p.manage,
+              people: p.people,
+              asks: <int>[...p.asks, p.you],
+              shown: p.shown,
+              help: p.help,
+            ),
+          );
+        }
     }
   }
 
@@ -218,9 +236,12 @@ mixin _SessionTogether on State<_RemoteSession> {
     } on ServerException catch (e) {
       say = e.message;
     } catch (_) {
-      say = l.commonSomethingWrong;
+      say = l.togetherInviteFailed;
     }
     if (!mounted) return;
+    // Done with the people sheet, as the browser viewer: the notice says
+    // what happened.
+    if (_peopleOpen) _closePeople();
     _t._notices
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(say)));
@@ -258,8 +279,26 @@ mixin _SessionTogether on State<_RemoteSession> {
       _togetherPointGone();
       return;
     }
-    if (!_pointSender.move(_nowMs())) return;
+    _pointLater?.cancel();
+    final wait = _pointSender.move(_nowMs());
+    if (wait > 0) {
+      // Too soon: the newest place goes once it may, so where the pointer
+      // stops always reaches the others.
+      _pointLater = Timer(
+        Duration(milliseconds: wait),
+        () => _togetherPointSend(local),
+      );
+      return;
+    }
+    _togetherPointSend(local);
+  }
+
+  void _togetherPointSend(Offset local) {
+    _pointLater = null;
+    final id = _t._textureId;
+    if (id == null || !mounted || !_watching) return;
     final at = _t._drawAt(local);
+    _pointSender.sent(_nowMs());
     try {
       agent.agentPoint(textureId: id, x: at.dx, y: at.dy);
     } catch (_) {
@@ -268,6 +307,8 @@ mixin _SessionTogether on State<_RemoteSession> {
   }
 
   void _togetherPointGone() {
+    _pointLater?.cancel();
+    _pointLater = null;
     final id = _t._textureId;
     if (id == null || !_pointSender.gone()) return;
     try {
@@ -360,6 +401,7 @@ mixin _SessionTogether on State<_RemoteSession> {
 
   @override
   void dispose() {
+    _pointLater?.cancel();
     _togetherPointers.dispose();
     super.dispose();
   }

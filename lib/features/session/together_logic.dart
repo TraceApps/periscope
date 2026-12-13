@@ -402,6 +402,24 @@ List<({String key, Map<String, String> args})> togetherGroup(
   ];
 }
 
+/// How long a notice is kept to be grouped with the next: notices
+/// [togetherGroupMs] apart chain ("Jodie, Guest and 1 more joined"), for
+/// this long at most.
+const int togetherKeepMs = togetherGroupMs * 4;
+
+/// What's said now, as notices come ([pending], the newest last, [now] in
+/// ms): the newest grouped with those just before it. Drops from [pending]
+/// what's older than [togetherKeepMs]; null when nothing's left.
+({String key, Map<String, String> args})? togetherSay(
+  List<TogetherPending> pending,
+  int now, {
+  String Function(List<String> names)? names,
+}) {
+  pending.removeWhere((n) => now - n.at > togetherKeepMs);
+  if (pending.isEmpty) return null;
+  return togetherGroup(pending, names: names).last;
+}
+
 /// Several names as one: "Sam and Jodie", "Sam, Jodie and 2 more" (in
 /// [two] and [many], the ARB's togetherNamesTwo and togetherNamesMany).
 String togetherNames(
@@ -457,4 +475,37 @@ double togetherPointerAlpha(int at, int now) {
         ? const <String>['cancel', 'take', 'join']
         : const <String>['cancel', 'join'],
   );
+}
+
+/// Invite in the people sheet: a link made and copied ([make]: this person
+/// manages the server's computer), shown off with why ([none]: a server's
+/// computer they don't manage), or not there at all ([hidden]: not through
+/// a server, or signed out of it). In a help session ([help]) it's Invite
+/// a Helper, made by a helper there ([helper]: the agent's "manage" for
+/// this viewer).
+enum TogetherInvite { hidden, none, make }
+
+TogetherInvite togetherInvite({
+  required bool fromServer,
+  required bool signedIn,
+  required bool manage,
+  required bool temporary,
+  bool help = false,
+  bool helper = false,
+}) {
+  if (!fromServer || !signedIn) return TogetherInvite.hidden;
+  if (help) return helper ? TogetherInvite.make : TogetherInvite.none;
+  return manage && !temporary ? TogetherInvite.make : TogetherInvite.none;
+}
+
+/// This viewer's pointer while watching goes 30 a second at most.
+const int togetherPointMs = 33;
+
+/// A pointer move at [now] (ms), the last sent at [last] (null: none yet):
+/// 0 to send it now, else how long to wait before sending the newest place,
+/// so where it stops always goes.
+int togetherPointWait(int? last, int now, {int everyMs = togetherPointMs}) {
+  if (last == null) return 0;
+  final wait = everyMs - (now - last);
+  return wait > 0 ? wait : 0;
 }

@@ -256,7 +256,7 @@
      rest are in More. */
   @media (max-width: 519.98px) {
     #bar #touchBtn, #bar #monitorsBtn, #bar #fitBtn, #bar #keyboardBtn, #bar #full, #bar #pipBtn { display: none; }
-    #bar #chatBtn:not([data-unread]):not([data-open]), #bar.watching #chatBtn { display: none; }
+    #bar #chatBtn:not([data-unread]):not([data-open]), #bar.viewslot #chatBtn { display: none; }
   }
   /* A share link's guest only watches: no input controls, and the pill says
      whose computer it is and for how long, with Leave. */
@@ -3556,7 +3556,9 @@ function refreshBar() {
   // Watching (Together): the Watching chip says so instead.
   viewOnlyBtn.hidden = !viewOnly || limits.has('control') || together.watching;
   for (const b of phoneBtns) b.hidden = !phoneKeys() || innerWidth < 520;
-  bar.classList.toggle('watching', viewOnly);
+  // On a phone, View Only shown takes the one button for the moment;
+  // otherwise unread Chat may (watching Together too), as the app's.
+  bar.classList.toggle('viewslot', !viewOnlyBtn.hidden);
   pipBtn.hidden = !pipOnBar();
   // View Only on or off changes whether a virtual display is offered.
   if (!monitorsBtn.classList.contains('pending')) showMonitorsBtn();
@@ -3596,9 +3598,9 @@ function phoneRows() {
     ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture-in-picture', act: togglePip }] : []),
     // Draw (wireDraw), while it's off: on, Stop Drawing is on the bar.
     ...(shown(document.getElementById('drawBtn')) && !document.body.classList.contains('drawing') ? [{ label: 'Draw', icon: 'scribble', act: () => document.getElementById('drawBtn').click() }] : []),
-    // Chat when the bar's one button for the moment isn't it: only
-    // watching, drawing (Stop Drawing has it), or nothing new.
-    ...(shown(chat) && (viewOnly || document.body.classList.contains('drawing') || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
+    // Chat when the bar's one button for the moment isn't it: View Only
+    // there, drawing (Stop Drawing has it), or nothing new.
+    ...(shown(chat) && (!viewOnlyBtn.hidden || document.body.classList.contains('drawing') || !(chat.dataset.unread || chat.hasAttribute('data-open'))) ? [{ label: 'Chat', icon: 'chat-circle', act: () => chat.click() }] : []),
   ];
   // A phone's own buttons, being helped (the rest are in More below).
   const phone = phoneKeys() ? PHONE_KEYS.map(([word, label, icon]) => ({ label, icon, act: () => document.getElementById(`phone-${word}`).click() })) : [];
@@ -4118,6 +4120,20 @@ function togetherGroup(pending) {
   }
   return out.map((n) => ({ key: n.key, args: n.names.length > 1 ? { ...n.args, who: togetherNames(n.names) } : n.args }));
 }
+// How long a notice is kept to be grouped with the next: notices
+// GROUP_MS apart chain ("Jodie, Guest and 1 more joined"), for this long
+// at most.
+const TOGETHER_KEEP_MS = TOGETHER_GROUP_MS * 4;
+// What's said now, as notices come ([pending]: [{ key, args, at }], the
+// newest last, [now] in ms): the newest grouped with those just before it.
+// Drops from [pending] what's older than KEEP_MS; null when nothing's left.
+function togetherSay(pending, now) {
+  const kept = pending.filter((x) => now - x.at <= TOGETHER_KEEP_MS);
+  pending.splice(0, pending.length, ...kept);
+  if (!kept.length) return null;
+  const grouped = togetherGroup(kept.map((x) => ({ ...x })));
+  return grouped[grouped.length - 1];
+}
 // Several names as one: "Sam and Jodie", "Sam, Jodie and 2 more" (the
 // app's words, togetherNamesTwo and togetherNamesMany).
 function togetherNames(names, words = { two: '{a} and {b}', many: '{a}, {b} and {n} more' }) {
@@ -4147,6 +4163,24 @@ function togetherInUse(flags) {
   if (locked) return { body: joinable ? 'full' : 'wait', buttons: ['cancel'] };
   if (!joinable) return { body: same ? 'tab' : 'takeover', buttons: ['cancel', 'anyway'] };
   return { body: 'join', buttons: manage ? ['cancel', 'take', 'join'] : ['cancel', 'join'] };
+}
+// Invite in the people panel: 'make' (a link made and copied: this person
+// manages the server's computer), 'none' (shown off, with why) or 'hidden'
+// (not through a server, or signed out of it). In a help session ([help])
+// it's Invite a Helper, made by a helper there ([helper]: the agent's
+// "manage" for this viewer). As the app's togetherInvite.
+function togetherInvite({ fromServer, signedIn, manage, temporary, help = false, helper = false }) {
+  if (!fromServer || !signedIn) return 'hidden';
+  if (help) return helper ? 'make' : 'none';
+  return manage && !temporary ? 'make' : 'none';
+}
+// This viewer's pointer while watching goes 30 a second at most: a move at
+// [now] (ms), the last sent at [last] (null: none yet), goes now (0) or
+// after this long, the newest place then, so where it stops always goes.
+const TOGETHER_POINT_MS = 33;
+function togetherPointWait(last, now) {
+  if (last == null) return 0;
+  return Math.max(0, TOGETHER_POINT_MS - (now - last));
 }
 // </together-logic>
 // The app's words for Together (lib/l10n/app_en.arb; the web test holds
@@ -4201,6 +4235,8 @@ const TOGETHER_WORDS = {
   togetherInviteHelper: 'Invite a Helper',
   togetherInviteHelperCopied: "Link copied. It works once, for 15 minutes, and the person you're helping is asked to allow it.",
   togetherInviteHelperNone: 'Only a helper in this session can invite another.',
+  togetherInviteFailed: "Couldn't make a link.",
+  apiUnreachable: "Couldn't reach the server. Check your connection and try again.",
   sessionJoin: 'Join',
   sessionTakeOver: 'Take Over',
   sessionInUseJoin: "{who} is connected to {host}. Join to watch with them; you can ask for control once you're in.",
@@ -5449,6 +5485,8 @@ function wireTogether() {
   const layer = document.getElementById('pointers');
   let people = null;
   let watching = false;
+  // View Only was put on by watching, and comes off with control.
+  let watchingHeld = false;
   let raw = (() => {});
   // Others' pointers: id -> { at: [x, y], moved, el }.
   const pointers = new Map();
@@ -5604,7 +5642,8 @@ function wireTogether() {
     // Invite: a share link to watch, through the server, by whoever may
     // share the computer; in a help session, Invite a Helper (a one-time
     // link for a colleague, whom the person being helped allows first).
-    if (mayInvite()) {
+    const may = inviteState();
+    if (may !== 'hidden') {
       const help = people.help === true;
       const none = togetherWords(help ? 'togetherInviteHelperNone' : 'togetherInviteNone');
       const foot = el('footer');
@@ -5613,7 +5652,7 @@ function wireTogether() {
       b.innerHTML = svg('user-plus');
       b.append(togetherWords(help ? 'togetherInviteHelper' : 'togetherInvite'));
       foot.append(b);
-      if (!people.manage) {
+      if (may !== 'make') {
         b.disabled = true;
         b.title = none;
         foot.append(el('p', '', none));
@@ -5623,12 +5662,15 @@ function wireTogether() {
   }
   // Invite (or Invite a Helper): from the panel's footer and from More, so
   // it's there alone too, before anyone else is on.
-  const mayInvite = () => !!people && signedIn && !!CONFIG.device && !GUEST;
+  // Signed out, or not through the server: no Invite at all, as the app.
+  const inviteState = () => (!people ? 'hidden' : togetherInvite({ fromServer: !!CONFIG.device && !GUEST, signedIn,
+    manage: people.manage === true, temporary: false, help: people.help === true, helper: people.manage === true }));
   function inviteRow() {
-    if (!mayInvite()) return [];
+    const may = inviteState();
+    if (may === 'hidden') return [];
     const help = people.help === true;
     const label = togetherWords(help ? 'togetherInviteHelper' : 'togetherInvite');
-    return [people.manage
+    return [may === 'make'
       ? { label, icon: 'user-plus', act: () => invite(help) }
       : { label, icon: 'user-plus', disabled: true, hint: togetherWords(help ? 'togetherInviteHelperNone' : 'togetherInviteNone'), act: () => {} }];
   }
@@ -5639,10 +5681,10 @@ function wireTogether() {
         : await fetch(`/api/devices/${CONFIG.device}/share-links`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ minutes: 60, uses: 1, ask: false }) });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok || !body.url) { notice(body.error || body.message || "Couldn't make a link."); return; }
       closeMenus();
+      if (!r.ok || !body.url) { notice(body.error || body.message || togetherWords('togetherInviteFailed')); return; }
       await navigator.clipboard.writeText(body.url).then(() => notice(togetherWords(help ? 'togetherInviteHelperCopied' : 'togetherInviteCopied')), () => notice(body.url));
-    } catch { notice("Couldn't reach the server."); }
+    } catch { closeMenus(); notice(togetherWords('apiUnreachable')); }
   }
   function askHand(name) {
     const box = document.getElementById('leaveAsk'), card = document.getElementById('leaveAskCard');
@@ -5742,7 +5784,7 @@ function wireTogether() {
 
   // This viewer's pointer, while watching: where it points, for the others
   // (30 a second at most), and gone when it leaves the picture.
-  let pointAt = 0, pointLater = 0, pointOut = false;
+  let pointAt = null, pointLater = 0, pointOut = false;
   const pointing = () => watching && (about.viewers ?? 0) > 0;
   function pointMove(e) {
     if (!pointing()) return;
@@ -5751,27 +5793,26 @@ function wireTogether() {
     if (!r || e.clientX < r.left || e.clientY < r.top || e.clientX > r.left + r.w || e.clientY > r.top + r.h) { pointGone(); return; }
     clearTimeout(pointLater);
     const go = () => { const p = spot(e); if (p) { raw(`u ${p}`); pointAt = Date.now(); pointOut = true; } };
-    const wait = 33 - (Date.now() - pointAt);
+    const wait = togetherPointWait(pointAt, Date.now());
     if (wait <= 0) go(); else pointLater = setTimeout(go, wait);
   }
   function pointGone() {
     clearTimeout(pointLater);
-    if (pointOut) { pointOut = false; raw('u -'); }
+    if (pointOut) { pointOut = false; pointAt = null; raw('u -'); }
   }
   video.addEventListener('pointermove', pointMove);
   video.addEventListener('pointerleave', pointGone);
 
   // What's said: grouped when close together, the newest line shown at
-  // once (a second within 2 s says both: "Sam and Jodie joined").
+  // once (a second within 2 s of the last says both: "Sam and Jodie
+  // joined"; togetherSay).
   function said(g) {
     const n = togetherNotice(g, people?.you ?? 0, people?.control ?? null);
     if (!n) return;
     const now = Date.now();
-    pending = pending.filter(x => now - x.at <= TOGETHER_GROUP_MS);
     pending.push({ key: n.key, args: n.args, at: now });
-    const grouped = togetherGroup(pending.map(x => ({ ...x })));
-    const last = grouped[grouped.length - 1];
-    notice(togetherWords(last.key, last.args));
+    const last = togetherSay(pending, now);
+    if (last) notice(togetherWords(last.key, last.args));
   }
 
   return {
@@ -5791,8 +5832,11 @@ function wireTogether() {
         const w = state() === 'watching';
         if (w !== watching) {
           watching = w;
-          if (w) { if (!viewOnly) { viewOnly = true; letMouseGo(); } }
-          else { viewOnly = limits.has('control'); pointGone(); }
+          // Watching puts View Only on (quietly) if it was off; control
+          // back takes off only what watching put on, never a View Only
+          // the person chose (the app's _watchingHeld).
+          if (w) { if (!viewOnly) { viewOnly = true; watchingHeld = true; letMouseGo(); } }
+          else { if (watchingHeld) { watchingHeld = false; viewOnly = limits.has('control'); } pointGone(); }
         }
         if (!bar.hidden) refreshBar();
         showAsk();
@@ -5812,7 +5856,7 @@ function wireTogether() {
       people = null;
       for (const p of pointers.values()) p.el?.remove();
       pointers.clear();
-      if (watching) { watching = false; viewOnly = limits.has('control'); }
+      if (watching) { watching = false; if (watchingHeld) { watchingHeld = false; viewOnly = limits.has('control'); } }
       facesBtn.hidden = watchChip.hidden = askCard.hidden = true;
       if (!panel.hidden) closeMenus();
       layer.hidden = true;

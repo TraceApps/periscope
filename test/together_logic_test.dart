@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart';
 import 'package:periscope/features/session/together_logic.dart';
+import 'package:periscope/features/session/together_words.dart';
+import 'package:periscope/l10n/l10n.dart';
 
 void main() {
   final cases =
@@ -154,6 +157,71 @@ void main() {
     for (final c in rows('inUse')) {
       final got = togetherInUse(c[0]! as int);
       expect(<String, Object?>{'body': got.body, 'buttons': got.buttons}, c[1], reason: '${c[0]}');
+    }
+  });
+
+  // The words themselves, not only the keys: a key the app can't word says
+  // nothing at all (the handed-over notices did).
+  test('every notice and Watching key in words', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final words = rows('words');
+    for (final c in words) {
+      expect(
+        togetherText(l, c[0]! as String, (c[1]! as Map).cast<String, String>()),
+        c[2],
+        reason: '${c[0]}',
+      );
+    }
+    final worded = <Object?>{for (final c in words) c[0]};
+    for (final c in rows('notice')) {
+      final want = c[3] as Map?;
+      if (want != null) expect(worded, contains(want['key']));
+    }
+    for (final c in rows('why')) {
+      final want = c[1] as Map?;
+      if (want != null) expect(worded, contains(want['key']));
+    }
+  });
+
+  test("what's said now: grouped, chained, kept 8 s at most", () {
+    for (final c in rows('say')) {
+      final pending = <TogetherPending>[
+        for (final p in c[0]! as List)
+          TogetherPending(
+            (p as Map)['key']! as String,
+            (p['args']! as Map).cast<String, String>(),
+            p['at']! as int,
+          ),
+      ];
+      final got = togetherSay(pending, c[1]! as int);
+      final want = (c[2]! as Map).cast<String, Object?>();
+      expect(
+        got == null ? null : <String, Object?>{'key': got.key, 'args': got.args},
+        want['say'],
+        reason: '${c[0]}',
+      );
+      expect(pending.length, want['kept'], reason: '${c[0]}');
+    }
+  });
+
+  test('Invite: made, shown off, or not there signed out', () {
+    for (final c in rows('invite')) {
+      final w = (c[0]! as Map).cast<String, Object?>();
+      final got = togetherInvite(
+        fromServer: w['fromServer']! as bool,
+        signedIn: w['signedIn']! as bool,
+        manage: w['manage']! as bool,
+        temporary: w['temporary']! as bool,
+        help: w['help']! as bool,
+        helper: w['helper']! as bool,
+      );
+      expect(got.name, c[1], reason: '$w');
+    }
+  });
+
+  test("the pointer's trailing send", () {
+    for (final c in rows('pointWait')) {
+      expect(togetherPointWait(c[0] as int?, c[1]! as int), c[2], reason: '$c');
     }
   });
 }

@@ -196,19 +196,22 @@ void main() {
     );
     expect(help(), TogetherInvite.make);
     expect(help(helper: false), TogetherInvite.none);
-    expect(help(signedIn: false), TogetherInvite.none);
+    expect(help(signedIn: false), TogetherInvite.hidden);
     expect(help(fromServer: false), TogetherInvite.hidden);
   });
 
-  test('the pointer goes 30 a second at most, and its leaving once', () {
+  test('the pointer goes 30 a second at most, the last too, and its leaving once', () {
     final s = TogetherPointSender();
     expect(s.gone(), isFalse);
-    expect(s.move(0), isTrue);
-    expect(s.move(20), isFalse);
-    expect(s.move(34), isTrue);
+    expect(s.move(0), 0);
+    s.sent(0);
+    // Too soon: the newest goes once it may.
+    expect(s.move(20), 13);
+    expect(s.move(34), 0);
+    s.sent(34);
     expect(s.gone(), isTrue);
     expect(s.gone(), isFalse);
-    expect(s.move(40), isTrue);
+    expect(s.move(40), 0);
   });
 
   test('named pointers: not mine, the one in control as a tag, none in the picture', () {
@@ -377,6 +380,11 @@ void main() {
       t.getTopLeft(find.text('Hand Over')).dx,
       greaterThan(t.getTopLeft(find.text('Cancel')).dx),
     );
+    // Not destructive: Hand Over has the focus, as the browser viewer's.
+    expect(
+      Focus.of(t.element(find.text('Hand Over'))).hasFocus,
+      isTrue,
+    );
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
     expect(await answer, isFalse);
@@ -409,6 +417,41 @@ void main() {
     await t.tap(find.text('Not Now'));
     await t.tap(find.text('Give Control'));
     expect(did, <String>['no', 'give']);
+  });
+
+  testWidgets('the ask card arrives as a dialog does, at once when calm', (t) async {
+    Widget card({bool calm = false}) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: buildTheme(Brightness.dark),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: calm),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: Center(
+          child: TogetherAskCard(
+            name: 'Jodie',
+            color: togetherColor('#5fb4ff'),
+            onNotNow: () {},
+            onGive: () {},
+          ),
+        ),
+      ),
+    );
+    Iterable<Opacity> fading() => t.widgetList<Opacity>(
+      find.byKey(const ValueKey<String>('together-ask-motion')),
+    );
+    await t.pumpWidget(card());
+    await t.pump(const Duration(milliseconds: 60));
+    expect(fading().single.opacity, inExclusiveRange(0, 1));
+    await t.pumpAndSettle();
+    expect(fading().single.opacity, 1);
+    // As wide as the browser viewer's, 520 at most.
+    expect(t.getSize(find.byKey(const ValueKey<String>('together-ask'))).width, lessThanOrEqualTo(520));
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpWidget(card(calm: true));
+    expect(fading(), isEmpty);
   });
 
   testWidgets('faces: in control first, +N past three, a tap opens', (t) async {

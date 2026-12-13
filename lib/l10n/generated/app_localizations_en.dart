@@ -12392,6 +12392,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only a helper in this session can invite another.';
 
   @override
+  String get togetherInviteFailed => 'Couldn\'t make a link.';
+
+  @override
+  String get helperInviteBadTitle => 'This Invite Doesn\'t Work';
+
+  @override
+  String get helperInviteGone =>
+      'That invite has been used or has run out. Ask for a new one.';
+
+  @override
   String sessionHandedOver(String host) {
     return 'You handed $host over. Your session ended.';
   }

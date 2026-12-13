@@ -38,6 +38,8 @@ String togetherText(AppLocalizations l, String key, Map<String, String> args) {
     'togetherDeclined' => l.togetherDeclined(a('by')),
     'togetherUnanswered' => l.togetherUnanswered,
     'togetherRemoved' => l.togetherRemoved(a('by'), a('who')),
+    'togetherHandedYou' => l.togetherHandedYou(a('by')),
+    'togetherHanded' => l.togetherHanded(a('by'), a('who')),
     'togetherLocalMouse' => l.togetherLocalMouse(a('who')),
     'togetherLocalKeyboard' => l.togetherLocalKeyboard(a('who')),
     'togetherWatchingWhy' => l.togetherWatchingWhy(a('name')),
@@ -65,13 +67,12 @@ String? togetherNoticeNow(
   List<TogetherPending> pending,
   int now,
 ) {
-  pending.removeWhere((n) => now - n.at > togetherGroupMs * 4);
-  if (pending.isEmpty) return null;
-  final said = togetherGroup(
+  final said = togetherSay(
     pending,
+    now,
     names: (names) => togetherNamesText(l, names),
   );
-  return togetherText(l, said.last.key, said.last.args);
+  return said == null ? null : togetherText(l, said.key, said.args);
 }
 
 /// A person's color ("#rrggbb"; the default blue for anything else).
@@ -96,47 +97,24 @@ Color togetherInk(Color fill) {
 String togetherName(AppLocalizations l, String name) =>
     name.trim().isEmpty ? l.togetherGuest : name.trim();
 
-/// Invite in the people sheet: a link made and copied ([make]: this person
-/// manages the server's computer), shown off with why ([none]: a server's
-/// computer they don't manage), or not there at all ([hidden]: not through
-/// a server). In a help session ([help]) it's Invite a Helper, made by a
-/// helper there ([helper]: the agent's "manage" for this viewer), as the
-/// browser viewer offers it.
-enum TogetherInvite { hidden, none, make }
-
-TogetherInvite togetherInvite({
-  required bool fromServer,
-  required bool signedIn,
-  required bool manage,
-  required bool temporary,
-  bool help = false,
-  bool helper = false,
-}) {
-  if (!fromServer) return TogetherInvite.hidden;
-  if (help) {
-    return signedIn && helper ? TogetherInvite.make : TogetherInvite.none;
-  }
-  return signedIn && manage && !temporary
-      ? TogetherInvite.make
-      : TogetherInvite.none;
-}
-
 /// This viewer's pointer over the picture while watching, sent to the
-/// others at 30 a second at most: whether a move at [now] (ms) goes now.
+/// others at 30 a second at most, the last of a burst too (see
+/// [togetherPointWait]).
 class TogetherPointSender {
-  TogetherPointSender({this.everyMs = 33});
+  TogetherPointSender({this.everyMs = togetherPointMs});
 
   final int everyMs;
   int? _last;
   bool shown = false;
 
-  /// A move at [now]: whether to send it.
-  bool move(int now) {
-    final last = _last;
-    if (last != null && now - last < everyMs) return false;
+  /// A move at [now] (ms): 0 to send it now, else how long to wait before
+  /// sending the newest place (the trailing send).
+  int move(int now) => togetherPointWait(_last, now, everyMs: everyMs);
+
+  /// Sent at [now].
+  void sent(int now) {
     _last = now;
     shown = true;
-    return true;
   }
 
   /// Left the picture: whether to say so (once).

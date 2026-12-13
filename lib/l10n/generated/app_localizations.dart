@@ -19407,6 +19407,24 @@ abstract class AppLocalizations {
   /// **'Only a helper in this session can invite another.'**
   String get togetherInviteHelperNone;
 
+  /// No description provided for @togetherInviteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make a link.'**
+  String get togetherInviteFailed;
+
+  /// No description provided for @helperInviteBadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Invite Doesn\'t Work'**
+  String get helperInviteBadTitle;
+
+  /// No description provided for @helperInviteGone.
+  ///
+  /// In en, this message translates to:
+  /// **'That invite has been used or has run out. Ask for a new one.'**
+  String get helperInviteGone;
+
   /// No description provided for @sessionHandedOver.
   ///
   /// In en, this message translates to:

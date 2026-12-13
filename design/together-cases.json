@@ -1,5 +1,5 @@
 {
- "_doc": "Together (several people on one computer), one set of cases for every side: the app (lib/features/session/together_logic.dart, test/together_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <together-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/together.test.mjs). rooms: the people list as the agent sends it (\"W\", wire::People: you, control, manage, people [id, name, device, color, control (may control), guest, manage (owner or admin), active (the green dot)], asks, help (a help session)). faces: [room, want] the faces in the bar (in control first, three at most, and how many more). bar: [room, want] this viewer in control, watching or alone, and who's in control. why: [room, want] why input doesn't reach the computer while watching. rows: [room, want] the people sheet: in control first, then you, then the rest; each row's label (you, control, watching) and what this viewer may do there (ask, asked, take, release, give, hand (a help session: hand over and leave), remove), the agent's own rules (together.rs Room::may). asking: [room, want] the ask the one in control answers now. parse: [line, want] the agent's W, U and G lines. notice: [G, you, in control before, want] what's said, as an ARB key and its words. group: [pending notices with ms, want] notices close together said once. names: [names, want]. alpha: [ms still, want] a named pointer fading after 5 s still. inUse: [Busy flags, want] the In Use question's words and buttons.",
+ "_doc": "Together (several people on one computer), one set of cases for every side: the app (lib/features/session/together_logic.dart, test/together_logic_test.dart) and the browser viewer, which the web console's agent sessions are (its <together-logic> block in rust/crates/periscope-agent/src/viewer.html, web/tests/together.test.mjs). rooms: the people list as the agent sends it (\"W\", wire::People: you, control, manage, people [id, name, device, color, control (may control), guest, manage (owner or admin), active (the green dot)], asks, help (a help session)). faces: [room, want] the faces in the bar (in control first, three at most, and how many more). bar: [room, want] this viewer in control, watching or alone, and who's in control. why: [room, want] why input doesn't reach the computer while watching. rows: [room, want] the people sheet: in control first, then you, then the rest; each row's label (you, control, watching) and what this viewer may do there (ask, asked, take, release, give, hand (a help session: hand over and leave), remove), the agent's own rules (together.rs Room::may). asking: [room, want] the ask the one in control answers now. parse: [line, want] the agent's W, U and G lines. notice: [G, you, in control before, want] what's said, as an ARB key and its words. group: [pending notices with ms, want] notices close together said once. names: [names, want]. alpha: [ms still, want] a named pointer fading after 5 s still. inUse: [Busy flags, want] the In Use question's words and buttons. words: [key, args, want] each notice's and Watching's key said in the ARB's English (every key the cases above produce is here). say: [pending notices with ms, now, want] what's said now: the newest grouped with those just before it (2 s apart, chained), notices kept 8 s at most, and how many are kept. invite: [what's known, want] Invite in the people sheet and More: 'make', 'none' (shown off, with why) or 'hidden' (not through a server, or signed out). pointWait: [last sent ms or null, now, want] a pointer move goes now (0) or after this long (the trailing send, so where it stops goes).",
  "rooms": {
   "alone": {
    "you": 1,
@@ -2119,6 +2119,448 @@
      "cancel"
     ]
    }
+  ]
+ ],
+ "words": [
+  [
+   "togetherJoined",
+   {
+    "who": "Jodie"
+   },
+   "Jodie joined"
+  ],
+  [
+   "togetherLeft",
+   {
+    "who": "Jodie"
+   },
+   "Jodie left"
+  ],
+  [
+   "togetherLeftNobody",
+   {
+    "who": "Sam"
+   },
+   "Sam left. Nobody is in control now."
+  ],
+  [
+   "togetherGivenYou",
+   {
+    "by": "Sam"
+   },
+   "Sam gave you control"
+  ],
+  [
+   "togetherGivenAway",
+   {
+    "who": "Jodie"
+   },
+   "Jodie has control now. You're watching."
+  ],
+  [
+   "togetherGiven",
+   {
+    "by": "Sam",
+    "who": "Jodie"
+   },
+   "Sam gave control to Jodie"
+  ],
+  [
+   "togetherTakenYou",
+   {},
+   "You have control"
+  ],
+  [
+   "togetherTakenFromYou",
+   {
+    "who": "Ann"
+   },
+   "Ann took control. You're watching."
+  ],
+  [
+   "togetherTaken",
+   {
+    "who": "Ann"
+   },
+   "Ann took control"
+  ],
+  [
+   "togetherReleasedYou",
+   {},
+   "You stopped controlling. You're watching."
+  ],
+  [
+   "togetherReleased",
+   {
+    "who": "Sam"
+   },
+   "Sam stopped controlling. Nobody is in control now."
+  ],
+  [
+   "togetherDeclined",
+   {
+    "by": "Sam"
+   },
+   "Sam said not now"
+  ],
+  [
+   "togetherUnanswered",
+   {},
+   "Nobody answered your ask for control"
+  ],
+  [
+   "togetherRemoved",
+   {
+    "by": "Sam",
+    "who": "Guest"
+   },
+   "Sam removed Guest"
+  ],
+  [
+   "togetherLocalMouse",
+   {
+    "who": "Pat"
+   },
+   "Pat at the computer moved the mouse"
+  ],
+  [
+   "togetherLocalKeyboard",
+   {
+    "who": "Pat"
+   },
+   "Pat at the computer is typing"
+  ],
+  [
+   "togetherHandedYou",
+   {
+    "by": "Sam"
+   },
+   "Sam handed over to you. You have control."
+  ],
+  [
+   "togetherHanded",
+   {
+    "by": "Sam",
+    "who": "Jodie"
+   },
+   "Sam handed over to Jodie"
+  ],
+  [
+   "togetherWatchingWhy",
+   {
+    "name": "Sam Rivera"
+   },
+   "You're watching. Sam Rivera is in control."
+  ],
+  [
+   "togetherWatchingNobody",
+   {},
+   "You're watching. Nobody is in control."
+  ],
+  [
+   "togetherJoined",
+   {
+    "who": "Jodie, Guest and 1 more"
+   },
+   "Jodie, Guest and 1 more joined"
+  ]
+ ],
+ "say": [
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    }
+   ],
+   0,
+   {
+    "say": {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     }
+    },
+    "kept": 1
+   }
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 1800
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Kim"
+     },
+     "at": 3600
+    }
+   ],
+   3600,
+   {
+    "say": {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie, Guest and 1 more"
+     }
+    },
+    "kept": 3
+   }
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 5000
+    }
+   ],
+   5000,
+   {
+    "say": {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     }
+    },
+    "kept": 2
+   }
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 1500
+    },
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Kim"
+     },
+     "at": 9000
+    }
+   ],
+   9000,
+   {
+    "say": {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Kim"
+     }
+    },
+    "kept": 2
+   }
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    },
+    {
+     "key": "togetherLeft",
+     "args": {
+      "who": "Guest"
+     },
+     "at": 1500
+    }
+   ],
+   1500,
+   {
+    "say": {
+     "key": "togetherLeft",
+     "args": {
+      "who": "Guest"
+     }
+    },
+    "kept": 2
+   }
+  ],
+  [
+   [
+    {
+     "key": "togetherJoined",
+     "args": {
+      "who": "Jodie"
+     },
+     "at": 0
+    }
+   ],
+   8001,
+   {
+    "say": null,
+    "kept": 0
+   }
+  ]
+ ],
+ "invite": [
+  [
+   {
+    "fromServer": false,
+    "signedIn": true,
+    "manage": true,
+    "temporary": false,
+    "help": false,
+    "helper": false
+   },
+   "hidden"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": true,
+    "manage": true,
+    "temporary": false,
+    "help": false,
+    "helper": false
+   },
+   "make"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": true,
+    "manage": false,
+    "temporary": false,
+    "help": false,
+    "helper": false
+   },
+   "none"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": true,
+    "manage": true,
+    "temporary": true,
+    "help": false,
+    "helper": false
+   },
+   "none"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": false,
+    "manage": true,
+    "temporary": false,
+    "help": false,
+    "helper": false
+   },
+   "hidden"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": true,
+    "manage": false,
+    "temporary": true,
+    "help": true,
+    "helper": true
+   },
+   "make"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": true,
+    "manage": false,
+    "temporary": true,
+    "help": true,
+    "helper": false
+   },
+   "none"
+  ],
+  [
+   {
+    "fromServer": true,
+    "signedIn": false,
+    "manage": false,
+    "temporary": true,
+    "help": true,
+    "helper": true
+   },
+   "hidden"
+  ],
+  [
+   {
+    "fromServer": false,
+    "signedIn": true,
+    "manage": false,
+    "temporary": true,
+    "help": true,
+    "helper": true
+   },
+   "hidden"
+  ]
+ ],
+ "pointWait": [
+  [
+   null,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   33
+  ],
+  [
+   0,
+   20,
+   13
+  ],
+  [
+   0,
+   33,
+   0
+  ],
+  [
+   0,
+   34,
+   0
+  ],
+  [
+   100,
+   110,
+   23
   ]
  ]
 }

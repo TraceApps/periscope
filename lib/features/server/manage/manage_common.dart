@@ -282,6 +282,7 @@ Future<bool> confirmAction(
   required String body,
   required String action,
   bool danger = true,
+  bool focusAction = false,
 }) async {
   final go = await showPsDialog<bool>(
     context: context,
@@ -294,6 +295,9 @@ Future<bool> confirmAction(
           child: Text(ctx.l10n.commonCancel),
         ),
         FilledButton(
+          // Focused at once where going ahead is the expected answer and
+          // undoes nothing ([focusAction], never with [danger]).
+          autofocus: focusAction && !danger,
           style: danger ? dangerButtonStyle(ctx) : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(action),

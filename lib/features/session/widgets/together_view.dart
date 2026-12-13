@@ -41,62 +41,82 @@ class TogetherAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final ringWidth = ring == null ? 0.0 : 2.0;
-    final dot = math.max(8.0, size * 0.3);
-    // In control, the ring takes room from the face: all the same size.
-    final inner = control ? size - 7 : size;
-    Widget face = Container(
-      width: inner,
-      height: inner,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: inner * 0.5,
-          height: 1,
-          fontWeight: FontWeight.w700,
-          color: togetherInk(color),
-        ),
+    final big = size >= 32;
+    // As the browser viewer's .face: one size whoever's in control, the
+    // letter 11 (15 on a big face) at 600.
+    final dot = big ? 10.0 : 8.0;
+    Widget face = SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+          ),
+          // In control: an accent ring inside the face, a dark gap inside
+          // that, so it shows whatever their color.
+          if (control) ...<Widget>[
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.canvas, width: big ? 2 : 1.5),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.accent, width: 2),
+                ),
+              ),
+            ),
+          ],
+          Text(
+            initial,
+            style: TextStyle(
+              fontSize: big ? 15 : 11,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              color: togetherInk(color),
+            ),
+          ),
+        ],
       ),
     );
-    // In control: an accent ring, apart from the face by a dark gap, so it
-    // shows whatever their color.
-    if (control) {
-      face = Container(
-        padding: const EdgeInsets.all(1.5),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: ring ?? c.surfaceRaised,
-          border: Border.all(color: c.accent, width: 2),
-        ),
-        child: face,
-      );
-    }
     if (ring != null) {
       face = Container(
-        padding: EdgeInsets.all(ringWidth),
+        padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
         child: face,
       );
     }
     if (!active) return face;
+    // The green dot, out past the face's corner by its own ring.
     final dotView = Container(
-      width: dot,
-      height: dot,
+      width: dot + 4,
+      height: dot + 4,
       decoration: BoxDecoration(
         color: c.reachable,
         shape: BoxShape.circle,
-        border: Border.all(color: ring ?? c.surfaceRaised, width: 1.5),
+        border: Border.all(color: ring ?? c.surfaceRaised, width: 2),
       ),
     );
+    final out = ring == null ? -4.0 : -2.0;
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
         face,
         Positioned(
-          right: -1,
-          bottom: -1,
+          right: out,
+          bottom: out,
           child: activeTip == null
               ? dotView
               : Tooltip(message: activeTip, child: dotView),
@@ -121,7 +141,9 @@ class TogetherFaces extends StatelessWidget {
   final Key? buttonKey;
 
   static const double size = 24;
-  static const double overlap = 8;
+  // Each face 18 past the last, as the browser viewer's (-6 px apart, with
+  // the 2 px cut-out ring each side).
+  static const double overlap = 10;
 
   @override
   Widget build(BuildContext context) {
@@ -158,10 +180,10 @@ class TogetherFaces extends StatelessWidget {
             child: Text(
               '+${f.more}',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 10,
                 height: 1,
-                fontWeight: FontWeight.w700,
-                color: c.textPrimary,
+                fontWeight: FontWeight.w600,
+                color: c.textSecondary,
               ),
             ),
           ),
@@ -273,6 +295,8 @@ Future<bool> confirmHandOver(
     body: l.togetherHandOverBody(name, host),
     action: l.togetherHandOver,
     danger: false,
+    // Not destructive: Hand Over is focused, as the browser viewer's.
+    focusAction: true,
   );
 }
 
@@ -747,6 +771,9 @@ class TogetherAskCard extends StatelessWidget {
   final VoidCallback onGive;
   final bool wide;
 
+  /// The widest it gets, as the browser viewer's.
+  static const double maxWidth = 520;
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
@@ -776,7 +803,7 @@ class TogetherAskCard extends StatelessWidget {
     final face = TogetherAvatar(
       initial: togetherInitial(name),
       color: color,
-      size: 32,
+      size: 36,
     );
     final notNow = TextButton(
       key: const ValueKey<String>('together-not-now'),
@@ -788,7 +815,7 @@ class TogetherAskCard extends StatelessWidget {
       onPressed: onGive,
       child: Text(l.togetherGiveControl),
     );
-    return DecoratedBox(
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Tk.radius),
         boxShadow: Tk.shadowFor(Brightness.dark, Elevation.md),
@@ -805,7 +832,10 @@ class TogetherAskCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s3, Tk.s3, Tk.s3),
           child: wide
               ? ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
+                  // 520 in all, as the browser viewer's #askCard.
+                  constraints: const BoxConstraints(
+                    maxWidth: maxWidth - 2 * Tk.s3 - 2,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -843,6 +873,23 @@ class TogetherAskCard extends StatelessWidget {
                 ),
         ),
       ),
+    );
+    // It arrives as a dialog does (psDialogTransition: up 12 and from 98%
+    // as it fades in, over Tk.move), at once with motion turned down.
+    if (MediaQuery.disableAnimationsOf(context)) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Tk.move,
+      curve: Tk.ease,
+      builder: (context, t, child) => Opacity(
+        key: const ValueKey<String>('together-ask-motion'),
+        opacity: t.clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - t)),
+          child: Transform.scale(scale: 0.98 + 0.02 * t, child: child),
+        ),
+      ),
+      child: card,
     );
   }
 }

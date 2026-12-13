@@ -102,7 +102,12 @@ const appSession = readFileSync(new URL('../../../../../lib/features/session/rem
 
 test('a phone: Stop Drawing takes the bar\'s one free button while drawing, Chat goes to More', () => {
   assert.match(viewerSource, /@media \(max-width: 519\.98px\) \{\n\s+#bar #drawBtn:not\(\.on\), body\.drawing #bar #viewOnlyBtn, body\.drawing #bar #chatBtn \{ display: none; \}/);
-  assert.match(viewerSource, /shown\(chat\) && \(viewOnly \|\| document\.body\.classList\.contains\('drawing'\) \|\| !\(chat\.dataset\.unread/);
+  assert.match(viewerSource, /shown\(chat\) && \(!viewOnlyBtn\.hidden \|\| document\.body\.classList\.contains\('drawing'\) \|\| !\(chat\.dataset\.unread/);
+  // View Only on the bar takes the slot; watching (Together) or a view-only
+  // right leaves it to unread Chat, as the app's (viewOnlyBtn null there).
+  assert.match(viewerSource, /#bar #chatBtn:not\(\[data-unread\]\):not\(\[data-open\]\), #bar\.viewslot #chatBtn \{ display: none; \}/);
+  assert.match(viewerSource, /bar\.classList\.toggle\('viewslot', !viewOnlyBtn\.hidden\);/);
+  assert.ok(appSession.includes('final viewOnlyBtn = _viewOnly && !_controlLimited && !_watching'));
   // The app's: Stop Drawing first in the one slot, Chat in More when it isn't there.
   assert.ok(appSession.includes('? (_draw.on ? drawBtn : null) ??\n              viewOnlyBtn ??'));
   assert.ok(appSession.includes('if (chatBtn != null && contextual != chatBtn)'));
