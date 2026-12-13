@@ -1,7 +1,7 @@
 // node --test: the browser being helped speaks as a help device does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HelpDevice, aboutFor, browserOf, chatLine, controlFrom, drawLine, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
+import { HelpDevice, aboutFor, browserOf, busyLine, chatLine, labelSays, newcomer, controlFrom, drawLine, fingerprintOf, level, linesOf, osOf, pairingCode, preferH264, qualityLine, relayAddrs, ufragOf } from '../src/lib/help-device.js';
 
 const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -169,4 +169,86 @@ test('draw: the helper draws on this page, not in the picture; their lines reach
   d.gone(v, true);
   assert.deepEqual(gone, ['Jo']);
   d.ticker = { postMessage() {}, terminate() {} };
+});
+
+test('one helper at a time: a newcomer is asked, as a phone being helped asks (host.rs)', async () => {
+  assert.deepEqual(labelSays('input?i=tab-2&take=1?o=0'), { instance: 'tab-2', take: true });
+  assert.deepEqual(labelSays('input?i=tab-2&join=1'), { instance: 'tab-2', take: false });
+  assert.deepEqual(labelSays('input'), { instance: '', take: false });
+  assert.deepEqual(labelSays('input?i=no way'), { instance: '', take: false });
+  const alex = { fp: 'AA', by: 'Alex', instance: 'tab1' };
+  assert.deepEqual(newcomer(alex, { ...alex }, false, false), { kind: 'back', same: true });
+  assert.deepEqual(newcomer(alex, { fp: 'BB', by: 'Sam', instance: 'tab2' }, false, false), { kind: 'ask', same: false });
+  assert.deepEqual(newcomer(alex, { fp: 'AA', by: 'Alex', instance: 'tab2' }, false, false), { kind: 'ask', same: true });
+  assert.deepEqual(newcomer(alex, { fp: 'BB', by: 'Sam', instance: 'tab2' }, true, false), { kind: 'door', same: false });
+  assert.deepEqual(newcomer(alex, { fp: 'BB', by: 'Sam', instance: '' }, false, false), { kind: 'door', same: false });
+  assert.deepEqual(newcomer(alex, { fp: 'BB', by: 'Sam', instance: 'tab2' }, false, true), { kind: 'replaced', same: false });
+  // The flags the app and the viewer read as "one" (together-cases inUse 16, 17).
+  assert.equal(busyLine(false, 'Alex (Chrome on Linux)'), 'h busy 16 Alex (Chrome on Linux)');
+  assert.equal(busyLine(true, 'Alex'), 'h busy 17 Alex');
+
+  globalThis.Worker ??= class { postMessage() {} };
+  const track = { addEventListener() {}, getSettings: () => ({ width: 1280, height: 720 }) };
+  const states = [], asks = [];
+  const d = new HelpDevice('t', { getVideoTracks: () => [track] }, { state: (x) => states.push(x), ask: (a) => asks.push(a), drawGone() {} });
+  d.ticker = { postMessage() {}, terminate() {} };
+  const peer = (by, fp, instance) => {
+    const said = [];
+    return { by, fp, instance, take: false, offer: '', in: false, said, relays: new Set(), pc: { close() {}, localDescription: { sdp: '' } },
+      channel: { readyState: 'open', send: (l) => said.push(l) } };
+  };
+  const a = peer('Alex', 'AA', 'tab1');
+  a.in = true;
+  d.viewer = a;
+  // Helper B arrives while A watches: asked "one helper at a time", and A
+  // goes on, untouched.
+  const b = peer('Sam', 'BB', 'tab2');
+  d.next = b;
+  d.decide(b);
+  assert.deepEqual(b.said, ['h busy 16 Alex']);
+  assert.equal(d.viewer, a);
+  assert.deepEqual(a.said, []);
+  d.decide(b);
+  assert.deepEqual(b.said, ['h busy 16 Alex'], 'asked once');
+  // B chooses Cancel (leaves): A goes on.
+  d.line(b, 'L 1');
+  assert.equal(d.next, null);
+  assert.equal(d.viewer, a);
+  assert.deepEqual(a.said, []);
+  // C arrives and chooses Connect Anyway: the person here is asked, A
+  // still watching until they allow it.
+  const c = peer('Kim', 'CC', 'tab3');
+  d.next = c;
+  d.decide(c);
+  d.line(c, 'T 1');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(c.said.includes('h wait'));
+  assert.equal(asks.length, 1);
+  assert.equal(asks[0].by, 'Kim');
+  assert.equal(d.viewer, a);
+  d.answer(true);
+  await new Promise((r) => setTimeout(r, 20));
+  // Allowed: C is in, and A is told it was replaced.
+  assert.equal(d.viewer, c);
+  assert.equal(c.in, true);
+  assert.ok(c.said.includes('h ok'));
+  assert.deepEqual(a.said, ['e replaced']);
+  // A trying again by itself (no Connect Anyway): told it was replaced,
+  // not asked, and C goes on.
+  const a2 = peer('Alex', 'AA', 'tab1');
+  d.next = a2;
+  d.decide(a2);
+  assert.deepEqual(a2.said, ['e replaced']);
+  assert.equal(d.viewer, c);
+  // C back on a new connection, same tab: straight in, nobody asked.
+  await new Promise((r) => setTimeout(r, 250));
+  const c2 = peer('Kim', 'CC', 'tab3');
+  d.next = c2;
+  d.decide(c2);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(d.viewer, c2);
+  assert.equal(c2.in, true);
+  assert.equal(asks.length, 1);
+  assert.ok(!c2.said.includes('h wait'));
+  d.stopped = true;
 });

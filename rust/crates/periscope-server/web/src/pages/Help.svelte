@@ -166,6 +166,9 @@
       state: (st) => {
         phase = st;
         if (st !== 'asking') asking = null;
+        // Watching: whoever's in now (a second helper asked about and
+        // turned away leaves the first one's name).
+        if (st === 'watching' && d?.viewer?.by) by = d.viewer.by;
       },
       ask: (a) => {
         asking = a;

@@ -11,6 +11,9 @@
 export const BACK_WITHIN = 30_000;
 /// How long the person has to answer before it counts as a no.
 export const JOINING_WITHIN = 180_000;
+/// How long a helper taken over from is kept from taking it back by
+/// itself (host.rs REPLACED_FOR).
+export const REPLACED_FOR = 600_000;
 /// How often the connection's quality goes to the viewer: its silence for
 /// 3.5 s ends the session.
 export const QUALITY_EVERY = 2_000;
@@ -126,6 +129,44 @@ export function preferH264(codecs) {
   return codecs.map((c, i) => [rank(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
 
+/// What a viewer's input channel's label says (host.rs label_says): its
+/// tab ("i", empty from a viewer before tab names) and whether it takes
+/// over at once ("take=1", Connect Anyway on a new connection).
+export function labelSays(label) {
+  let instance = '';
+  let take = false;
+  const at = String(label ?? '').indexOf('?');
+  if (at >= 0) {
+    for (const pair of label.slice(at + 1).split(/[&?]/)) {
+      const [k, v] = pair.split('=');
+      if (k === 'i' && v !== undefined && v.length <= 64 && /^[A-Za-z0-9-]*$/.test(v)) instance = v;
+      else if (k === 'take' && v === '1') take = true;
+    }
+  }
+  return { instance, take };
+}
+
+/// A newcomer while a helper watches, once its channel says who it is
+/// (host.rs newcomer): 'back' (the same helper, same tab, on a new
+/// connection: in at once, nobody told), 'door' (asked about as anyone is:
+/// Connect Anyway, or a viewer from before tab names), 'replaced' (taken
+/// over from lately, and trying again by itself: told so) or 'ask' (one
+/// helper at a time: Cancel or Connect Anyway, see busyLine); [same]: the
+/// same device as the one watching. [old] and [n]: { fp, by, instance }.
+export function newcomer(old, n, take, wasReplaced) {
+  const same = old.fp === n.fp;
+  if (same && old.by === n.by && old.instance === n.instance) return { kind: 'back', same };
+  if (!n.instance || take) return { kind: 'door', same };
+  if (wasReplaced) return { kind: 'replaced', same };
+  return { kind: 'ask', same };
+}
+
+/// The In Use question for a newcomer while [who] helps (wire.rs
+/// Hello::Busy): one helper at a time (16), on the same device (1).
+export function busyLine(same, who) {
+  return `h busy ${(same ? 1 : 0) | 16} ${who}`;
+}
+
 /// The lines in a message on the input channel (several may come joined).
 export function linesOf(text) {
   return String(text).split('\n').filter(Boolean);
@@ -218,6 +259,11 @@ export class HelpDevice {
     this.on = on;
     this.about = aboutFor(navigator.userAgent);
     this.viewer = null;
+    // A newcomer while someone watches: it waits beside them, asked "one
+    // helper at a time" until it chooses Connect Anyway (host.rs next).
+    this.next = null;
+    // Helpers taken over from lately: { fp, by, instance, at }.
+    this.replaced = [];
     this.asking = null;
     this.last = null;
     this.stopped = false;
@@ -273,7 +319,10 @@ export class HelpDevice {
       if (m.type === 'connect') this.arrive(m).catch((err) => this.refuse(m.id, err));
       // End Session on the server: whoever is watching is dropped; the
       // person here still decides who comes back.
-      else if (m.type === 'disconnect' && this.viewer) this.gone(this.viewer);
+      else if (m.type === 'disconnect') {
+        if (this.next) this.gone(this.next, true);
+        if (this.viewer) this.gone(this.viewer);
+      }
     };
     ws.onclose = () => {
       if (this.ws !== ws || this.stopped) return;
@@ -301,8 +350,15 @@ export class HelpDevice {
     } catch { /* the socket's gone; the server times it out */ }
   }
 
+  /// Still the one connected, or the newcomer beside them.
+  live(v) {
+    return !v.closed && (this.viewer === v || this.next === v);
+  }
+
   /// A viewer's offer: answered with this screen, one viewer at a time.
   /// Nothing of the screen is sent until the person allows it (letIn).
+  /// While someone watches, the newcomer waits beside them and is asked
+  /// (one helper at a time) once its channel says who it is (decide).
   async arrive(m) {
     if (this.stopped) throw new Error('Stopped.');
     const pc = new RTCPeerConnection({
@@ -310,12 +366,24 @@ export class HelpDevice {
       bundlePolicy: 'max-bundle',
       iceServers: (m.stun ?? []).length ? [{ urls: m.stun.map((s) => `stun:${s}`) }] : [],
     });
-    const v = { pc, by: m.by, offer: m.offer, relays: relayAddrs(m.offer), in: false, channel: null, sender: null, sent: null };
-    // The newest takes the place at once, before anything is awaited: two
-    // arriving together can't both think they're the one.
+    const v = { pc, by: m.by, offer: m.offer, fp: fingerprintOf(m.offer), instance: '', take: false, relays: relayAddrs(m.offer), in: false, channel: null, sender: null, sent: null };
+    // Decided before anything is awaited: two arriving together can't
+    // both think they're the one.
     const old = this.viewer;
-    this.viewer = v;
-    if (old) this.replace(old);
+    if (old?.in && !old.closed) {
+      // Someone watching: the newcomer waits beside them; a newer one
+      // takes its place there.
+      const before = this.next;
+      this.next = v;
+      if (before) {
+        this.send(before, 'e replaced');
+        this.gone(before, true);
+      }
+    } else {
+      // Nobody in yet: the newest takes the place at once.
+      this.viewer = v;
+      if (old) this.replace(old);
+    }
     try {
       await pc.setRemoteDescription({ type: 'offer', sdp: m.offer });
       // The screen takes the viewer's video, and nothing else is sent: its
@@ -350,7 +418,7 @@ export class HelpDevice {
         if (p.encodings?.[0]) p.encodings[0].maxBitrate = 6_000_000;
         await sender.setParameters(p);
       } catch { /* the browser's own */ }
-      if (this.viewer !== v || this.stopped) throw new Error('Another connection took its place.');
+      if (!this.live(v) || this.stopped) throw new Error('Another connection took its place.');
       this.ws.send(JSON.stringify({ type: 'answer', id: m.id, sdp: pc.localDescription.sdp }));
     } catch (err) {
       this.gone(v, true);
@@ -370,34 +438,101 @@ export class HelpDevice {
     // Files and pointer moves aren't offered (About says so).
     if (ch.label === 'files' || ch.label === 'moves') return ch.close();
     v.channel = ch;
+    Object.assign(v, labelSays(ch.label));
     ch.binaryType = 'arraybuffer';
     ch.onmessage = (e) => typeof e.data === 'string' && linesOf(e.data).forEach((l) => this.line(v, l));
     ch.onclose = () => this.gone(v);
-    if (ch.readyState === 'open') this.ask(v);
-    else ch.onopen = () => this.ask(v);
+    const go = () => (this.next === v ? this.decide(v) : this.ask(v));
+    if (ch.readyState === 'open') go();
+    else ch.onopen = go;
+  }
+
+  /// The newcomer beside the one watching, once its channel says who it
+  /// is (host.rs decide_next): straight in if it's them again, told it was
+  /// replaced if it was and tries again by itself, asked "one helper at a
+  /// time" (Cancel or Connect Anyway), or, having chosen Connect Anyway,
+  /// asked about here as anyone is; the one watching goes on until then.
+  decide(n) {
+    if (this.next !== n || n.closed || n.asked || this.stopped) return;
+    const old = this.viewer;
+    if (!old?.in || old.closed) {
+      // The one watching went meanwhile: the newcomer's the one.
+      this.next = null;
+      this.viewer = n;
+      return this.ask(n);
+    }
+    const now = Date.now();
+    this.replaced = this.replaced.filter((r) => now - r.at < REPLACED_FOR);
+    const key = (r) => r.fp === n.fp && r.by === n.by && r.instance === n.instance;
+    const d = newcomer(old, n, n.take, this.replaced.some(key));
+    if (d.kind === 'back') {
+      // The same helper, same tab, on a new connection: in its place,
+      // nobody told.
+      this.next = null;
+      this.viewer = n;
+      this.gone(old, true);
+      return this.ask(n);
+    }
+    if (d.kind === 'replaced') {
+      this.send(n, d.same ? 'e replaced tab' : 'e replaced');
+      setTimeout(() => this.gone(n, true), 200);
+      return;
+    }
+    if (d.kind === 'ask') {
+      if (n.busyTold) return;
+      n.busyTold = true;
+      this.send(n, busyLine(d.same, old.by));
+      // No answer in time: told so, not dropped without a word.
+      clearTimeout(n.waitTimer);
+      n.waitTimer = setTimeout(() => {
+        if (this.next !== n || n.closed || n.asked) return;
+        this.send(n, 'e unanswered');
+        setTimeout(() => this.gone(n, true), 200);
+      }, JOINING_WITHIN);
+      return;
+    }
+    this.replaced = this.replaced.filter((r) => !key(r));
+    n.asked = true;
+    this.ask(n);
+  }
+
+  /// The newcomer was allowed in: the one watching gives way, told so,
+  /// and kept from taking it back by itself for a while.
+  takeOver(n) {
+    const old = this.viewer;
+    this.next = null;
+    this.viewer = n;
+    if (!old || old.closed) return;
+    const same = old.fp === n.fp;
+    this.replaced.push({ fp: old.fp, by: old.by, instance: old.instance, at: Date.now() });
+    this.send(old, same ? 'e replaced tab' : 'e replaced');
+    old.answer?.(false);
+    setTimeout(() => this.gone(old, true), 300);
   }
 
   /// Asked first, with the code both screens show; the same viewer back
   /// within BACK_WITHIN comes straight in.
   async ask(v) {
-    if (this.viewer !== v || v.closed) return;
+    if (!this.live(v)) return;
     const viewerFp = fingerprintOf(v.offer);
     const back = this.last && this.last.fp === viewerFp && this.last.by === v.by && Date.now() - this.last.at < BACK_WITHIN;
-    if (back) return this.letIn(v);
+    if (back) return this.letInNow(v);
     this.send(v, 'h wait');
     const answer = v.pc.localDescription.sdp;
     const code = await pairingCode(fingerprintOf(answer), viewerFp, `${ufragOf(v.offer)}|${ufragOf(answer)}`);
-    if (this.viewer !== v || v.closed) return;
+    if (!this.live(v)) return;
+    let late = 0;
     const yes = await new Promise((resolve) => {
       v.answer = resolve;
-      setTimeout(() => resolve(false), JOINING_WITHIN);
+      late = setTimeout(() => resolve(false), JOINING_WITHIN);
       this.asking = v;
       this.on.state('asking');
       this.on.ask({ by: v.by, code });
     });
+    clearTimeout(late);
     v.answer = null;
     if (this.asking === v) this.asking = null;
-    if (this.viewer !== v || v.closed) {
+    if (!this.live(v)) {
       // Gone or replaced while asked: the question goes with it.
       if (!this.asking && !this.stopped) this.on.state(this.viewer?.in ? 'watching' : 'waiting');
       return;
@@ -405,9 +540,16 @@ export class HelpDevice {
     if (!yes) {
       this.send(v, 'h denied');
       setTimeout(() => this.gone(v, true), 500);
-      this.on.state('waiting');
+      // A newcomer turned away: the one watching goes on.
+      this.on.state(this.viewer?.in && this.viewer !== v ? 'watching' : 'waiting');
       return;
     }
+    this.letInNow(v);
+  }
+
+  /// In: a newcomer beside the one watching takes their place first.
+  letInNow(v) {
+    if (this.next === v) this.takeOver(v);
     this.letIn(v);
   }
 
@@ -452,6 +594,14 @@ export class HelpDevice {
   }
 
   line(v, l) {
+    // Waiting beside the one watching: only Connect Anyway, or leaving.
+    if (this.next === v && !v.in) {
+      if (l === 'T 1') {
+        v.take = true;
+        this.decide(v);
+      } else if (l === 'L 1' || l === 'L 2') this.gone(v);
+      return;
+    }
     if (l.startsWith('c ')) {
       const c = chatLine(l);
       if (!c) return;
@@ -579,7 +729,9 @@ export class HelpDevice {
     v.sender?.replaceTrack(null).catch(() => { /* closing */ });
     if (v.in) this.last = { fp: fingerprintOf(v.offer), by: v.by, at: Date.now() };
     if (v.in) this.on.drawGone?.(v.by);
+    clearTimeout(v.waitTimer);
     try { v.pc.close(); } catch { /* closed */ }
+    if (this.next === v) this.next = null;
     if (this.viewer === v) {
       this.viewer = null;
       if (!quietly || v.in) this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ type: 'status', viewer: null }));
@@ -593,6 +745,7 @@ export class HelpDevice {
     if (this.stopped) return;
     const v = this.viewer;
     if (v) this.send(v, 'e ended');
+    if (this.next) this.send(this.next, 'e ended');
     this.end('ended-here');
     try {
       await fetch('/api/agent', { method: 'DELETE', headers: { Authorization: `Bearer ${this.credentials}` } });
@@ -611,6 +764,8 @@ export class HelpDevice {
     this.asking = null;
     const v = this.viewer;
     if (v) setTimeout(() => this.gone(v, true), 200);
+    const n = this.next;
+    if (n) setTimeout(() => this.gone(n, true), 200);
     this.ws?.close();
     this.ticker.terminate();
     for (const t of this.stream.getTracks()) t.stop();
