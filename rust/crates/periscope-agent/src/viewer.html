@@ -927,6 +927,12 @@
   const light = matchMedia('(prefers-color-scheme: light)');
   const chosen = a.theme === 'light' || a.theme === 'dark';
   root.dataset.theme = 'dark';
+  // A link that no longer works (a share link, an invite) is a page with no
+  // desktop under it: their own theme, light or dark.
+  if (window.PERISCOPE?.guest?.gone) {
+    if (chosen) root.dataset.theme = a.theme;
+    else delete root.dataset.theme;
+  }
   const apply = () => {
     // Their own theme (System, the console's default: as the browser has it).
     const ownDark = chosen ? a.theme === 'dark' : !light.matches;
