@@ -86,6 +86,9 @@ pub struct Room {
     pub for_server: Vec<Goings>,
     /// A help session (Get Help on a computer): Hand Over is offered.
     pub help: bool,
+    /// Sent away just now (removed, or handed over), and said so: their
+    /// leaving isn't said again as "left".
+    told: Option<u32>,
 }
 
 fn find(seats: &[Seat], id: u32) -> Option<&Seat> {
@@ -159,8 +162,10 @@ impl Room {
                 self.kept = Some((key.to_owned(), now + KEPT_FOR));
             }
         }
-        // Nobody left to tell: Activity's own session end says it.
-        if !seats.is_empty() {
+        // Nobody left to tell: Activity's own session end says it. Sent
+        // away (removed, handed over): that was said already.
+        let told = self.told.take() == Some(id);
+        if !seats.is_empty() && !told {
             self.say(&mut out, To::All, goings(if had { "nobody" } else { "left" }, Some(id), name, None));
         }
         out
@@ -206,10 +211,12 @@ impl Room {
             }
             Together::Remove(who) => {
                 self.say(&mut out, To::AllBut(who), goings("removed", Some(who), &name(who), Some(&me)));
+                self.told = Some(who);
                 return (out, Some((who, "removed")));
             }
             Together::HandOver(to) => {
                 taking(self, &mut out, to, "handed", Some(&me));
+                self.told = Some(actor);
                 return (out, Some((actor, "handed")));
             }
         }
@@ -362,6 +369,9 @@ mod tests {
         let (out, gone) = r.asked(&seats, 2, Together::Remove(3), now);
         assert_eq!(gone, Some((3, "removed")));
         assert_eq!(said(&out), [(To::AllBut(3), "removed".into(), "Guest".into())]);
+        // Their going isn't said again as "left"; the next one's is.
+        assert!(r.left(&seats[..2], 3, "Guest", "k3", false, now).is_empty());
+        assert_eq!(said(&r.left(&seats[..1], 2, "Jodie", "k2", false, now)).len(), 1);
         // Nobody removes themselves, and whoever's in control never the owner.
         assert!(!r.may(&seats, 2, Together::Remove(2)));
         r.control = Some(1);
@@ -386,6 +396,8 @@ mod tests {
         assert_eq!(out[0].g.by.as_deref(), Some("Sam"));
         assert_eq!(gone, Some((1, "handed")));
         assert_eq!(r.control, Some(2));
+        // Sam going isn't said again as "left".
+        assert!(r.left(&seats[1..], 1, "Sam", "k1", false, now).is_empty());
         r.help = false;
         // Not a help session: there's no handing over (Give Control is).
         assert!(!r.may(&seats, 2, Together::HandOver(1)));
