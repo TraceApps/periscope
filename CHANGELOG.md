@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **On an Android tablet or phone with a keyboard, the whole app no longer turns gray after the first key press.** Android drew its own focus wash over the window; the app's own focus ring is what shows now.
+
 ## [1.0.0-dev19] - 2026-12-12
 
 ### Added
