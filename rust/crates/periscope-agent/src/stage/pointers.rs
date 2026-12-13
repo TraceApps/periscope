@@ -48,7 +48,6 @@ struct Drawn {
 pub struct Pointers {
     list: Mutex<Vec<Named>>,
     drawn: Mutex<HashMap<u32, Drawn>>,
-    ctx: Mutex<Option<egui::Context>>,
 }
 
 /// How far a still pointer has faded at [now]: 1 while it's fresh, 0 once
@@ -82,12 +81,11 @@ impl Pointers {
         if let Some(d) = drawn.get(&n.id).filter(|d| d.key == key) {
             return (d.canvas.width, d.canvas.height, d.canvas.pixels.clone(), d.tip);
         }
-        let mut guard = self.ctx.lock().unwrap();
-        let ctx = guard.get_or_insert_with(|| {
-            let c = egui::Context::default();
-            crate::card::ui::setup(&c);
-            c
-        });
+        // A context of its own for each picture: one kept between them
+        // sends its font atlas only to the first canvas, so every later one
+        // (the next person, the next session) came out blank.
+        let ctx = egui::Context::default();
+        crate::card::ui::setup(&ctx);
         let [r, g, b] = rgb(&n.hex);
         let color = Color32::from_rgb(r, g, b);
         // Dark words on the lighter colors, as the viewers' tags.
@@ -196,5 +194,23 @@ mod tests {
         let tag = at(tip.0 + 16, tip.1 + 30);
         assert_eq!(tag[3], 255);
         assert!(tag[0] > 200 && tag[1] < 140, "{tag:?}");
+    }
+
+    #[test]
+    fn every_pointer_is_drawn_not_only_the_first() {
+        // The next person, and the same one in the next session (the list
+        // emptied between): each picture has its tag, not a blank.
+        let p = Pointers::default();
+        let solid = |n: &Named| {
+            let (w, _, pixels, tip) = p.draw(n, 1.0);
+            pixels[((tip.1 + 30) as usize) * w + (tip.0 + 16) as usize][3]
+        };
+        let jo = Named { id: 1, name: "Jodie".into(), hex: "#f06a7e".into(), x: 100.0, y: 100.0, arrow: true, at: 0 };
+        let ann = Named { id: 2, name: "Ann".into(), hex: "#5fb4ff".into(), ..jo.clone() };
+        assert_eq!(solid(&jo), 255);
+        assert_eq!(solid(&ann), 255);
+        p.set(Vec::new());
+        p.drawn.lock().unwrap().clear();
+        assert_eq!(solid(&jo), 255);
     }
 }
