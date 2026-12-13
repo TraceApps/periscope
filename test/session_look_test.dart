@@ -43,6 +43,9 @@ void main() {
       expect(appearance, contains("const theme = sessionOn ? 'dark' : own;"));
       expect(viewer, contains("root.dataset.theme = 'dark';"));
       expect(viewer, isNot(contains('if (chosen) root.dataset.theme = a.theme;')));
+      // Only a link that no longer works, with no session (no desktop)
+      // under it, follows the person's own theme.
+      expect(viewer, contains("if (window.PERISCOPE?.guest?.gone) {\n    if (chosen) root.dataset.theme = a.theme === 'light' ? 'light' : 'dark';"));
     });
   });
 

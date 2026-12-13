@@ -930,7 +930,7 @@
   // A link that no longer works (a share link, an invite) is a page with no
   // desktop under it: their own theme, light or dark.
   if (window.PERISCOPE?.guest?.gone) {
-    if (chosen) root.dataset.theme = a.theme;
+    if (chosen) root.dataset.theme = a.theme === 'light' ? 'light' : 'dark';
     else delete root.dataset.theme;
   }
   const apply = () => {
@@ -5841,7 +5841,7 @@ function wireTogether() {
           // Watching puts View Only on (quietly) if it was off; control
           // back takes off only what watching put on, never a View Only
           // the person chose (the app's _watchingHeld).
-          if (w) { if (!viewOnly) { viewOnly = true; watchingHeld = true; letMouseGo(); } }
+          if (w) { if (!viewOnly) { watchingHeld = true; viewOnly = true; letMouseGo(); } }
           else { if (watchingHeld) { watchingHeld = false; viewOnly = limits.has('control'); } pointGone(); }
         }
         if (!bar.hidden) refreshBar();

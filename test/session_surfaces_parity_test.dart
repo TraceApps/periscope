@@ -84,7 +84,10 @@ void main() {
 
   test('a phone\'s bar keeps Chat while its panel is open', () {
     expect(app, contains('_chat.unread > 0 || _chatShown ? chatBtn : null'));
-    expect(viewer, contains('#bar #chatBtn:not([data-unread]):not([data-open]), #bar.watching #chatBtn { display: none; }'));
+    // View Only on the bar has the slot; watching (Together) leaves it to
+    // unread Chat, as the app's (its viewOnlyBtn is null then).
+    expect(viewer, contains('#bar #chatBtn:not([data-unread]):not([data-open]), #bar.viewslot #chatBtn { display: none; }'));
+    expect(viewer, contains("bar.classList.toggle('viewslot', !viewOnlyBtn.hidden);"));
     expect(viewer, contains("button.toggleAttribute('data-open', on);"));
   });
 
