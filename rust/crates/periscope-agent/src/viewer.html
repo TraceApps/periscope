@@ -3717,6 +3717,8 @@ function wireMore(send, pcNow, files) {
     { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: stats.hidden ? 'chart-line-up' : 'chart-line-up-fill',
       act: () => showStats(stats.hidden) },
     { label: 'Session Info', icon: 'article', act: () => sessionInfo(pcNow()) },
+    // Together: another person on, from here even alone.
+    ...together.inviteRow(),
     '-',
     // The browser's own: how the picture is paced and coded.
     { label: `Frame Pacing: ${PACING[pacing].label}`, icon: 'gauge', act: () => {
@@ -5599,7 +5601,7 @@ function wireTogether() {
     // Invite: a share link to watch, through the server, by whoever may
     // share the computer; in a help session, Invite a Helper (a one-time
     // link for a colleague, whom the person being helped allows first).
-    if (signedIn && CONFIG.device && !GUEST) {
+    if (mayInvite()) {
       const help = people.help === true;
       const none = togetherWords(help ? 'togetherInviteHelperNone' : 'togetherInviteNone');
       const foot = el('footer');
@@ -5615,6 +5617,17 @@ function wireTogether() {
       } else b.addEventListener('click', () => invite(help));
       panel.append(foot);
     }
+  }
+  // Invite (or Invite a Helper): from the panel's footer and from More, so
+  // it's there alone too, before anyone else is on.
+  const mayInvite = () => !!people && signedIn && !!CONFIG.device && !GUEST;
+  function inviteRow() {
+    if (!mayInvite()) return [];
+    const help = people.help === true;
+    const label = togetherWords(help ? 'togetherInviteHelper' : 'togetherInvite');
+    return [people.manage
+      ? { label, icon: 'user-plus', act: () => invite(help) }
+      : { label, icon: 'user-plus', disabled: true, hint: togetherWords(help ? 'togetherInviteHelperNone' : 'togetherInviteNone'), act: () => {} }];
   }
   async function invite(help) {
     try {
@@ -5762,6 +5775,7 @@ function wireTogether() {
     set send(f) { raw = f; },
     get watching() { return watching; },
     whyNot,
+    inviteRow,
     // A line from the agent: "W", "U" or "G"; false when it's none of them.
     heard(line) {
       const t = togetherParse(line);

@@ -4532,6 +4532,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _browseFiles();
       case _SessionAction.info:
         await _showSessionInfo();
+      case _SessionAction.invite:
+        await _togetherInvite();
       case _SessionAction.stats:
         final settings = AppScope.of(context).settings;
         await settings.setShowStats(!settings.showStats);
@@ -5804,6 +5806,20 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               settings.showStats ? l.statsHide : l.statsShow,
             ),
             item(_SessionAction.info, PsIcons.article, l.sessionInfoTitle),
+            // Together: another person on, from here even alone (the people
+            // sheet's footer has it too), as the browser viewer's More.
+            if (_together != null && _inviteState != TogetherInvite.hidden)
+              _MoreRow(
+                _SessionAction.invite,
+                PsIcons.userPlus,
+                _together!.help ? l.togetherInviteHelper : l.togetherInvite,
+                enabled: _inviteState == TogetherInvite.make,
+                note: _inviteState == TogetherInvite.make
+                    ? null
+                    : (_together!.help
+                          ? l.togetherInviteHelperNone
+                          : l.togetherInviteNone(_host.label)),
+              ),
           ],
           // A Periscope computer's picture: how it's paced and coded, as
           // the browser viewer's. H.265 is decoded on Android and on the
@@ -7026,6 +7042,7 @@ enum _SessionAction {
   browseFiles,
   sharedFiles,
   info,
+  invite,
   stats,
   power,
   disconnect,
