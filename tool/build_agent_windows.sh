@@ -5,14 +5,15 @@
 #   tool/build_agent_windows.sh [check]   -> build/periscope-agent-windows-x64.exe
 # PERISCOPE_WIN_TARGET names the Docker volume its build files are kept in
 # (periscope-win-target unless set): one per worktree keeps two from
-# sharing stale build files.
+# sharing stale build files. PERISCOPE_DOCKER_MEM caps the container's
+# memory (6g unless set), so a build that grows too big stops, not the desktop.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:-build}"
 
 if [ -z "${IN_CONTAINER:-}" ]; then
   docker build -q -t periscope-windows-builder -f tool/windows-builder.Dockerfile tool >/dev/null
-  exec docker run --rm -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MODE="$MODE" -e PROFILE \
+  exec docker run --rm --memory="${PERISCOPE_DOCKER_MEM:-6g}" --memory-swap="${PERISCOPE_DOCKER_MEM:-6g}" -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MODE="$MODE" -e PROFILE -e CARGO_BUILD_JOBS \
     -v "$PWD":/src -w /src \
     -v periscope-win-cargo:/root/.cargo \
     -v periscope-win-rustup:/root/.rustup \
