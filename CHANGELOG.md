@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The Periscope app opens Invite a Helper links.** Paste the link into **Help Someone > I Have a Helper Invite** (new in the web console too, under Help Someone's intro): the invite is checked first ("Checking the invite…"), then the help session opens and the person being helped is asked to allow you, as in a browser. Signed out, paste it into **Sign In > I Have an Invite or Reset Link**: the app signs you in to that server first ("Sign in to remote.example.com to open the helper invite.") and then opens it, as a browser does. A link pasted inside a message, or the sign-in page a link led to, works too. An invite that's been used or has run out says "This Invite Doesn't Work", the app says when an invite is for another server than the one it's signed in to, and a server too old to be asked says to update it. Checking an invite doesn't use it up; only connecting does, so it still works once, for whoever connects first. The server gives the app the invited computer's certificate fingerprint for this (`GET /api/devices/{id}/invited`), so the app checks it's that computer answering, without its addresses or other details.
+
 ## [1.0.0-dev20] - 2026-12-14
 
 ### Added
