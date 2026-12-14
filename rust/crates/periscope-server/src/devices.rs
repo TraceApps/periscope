@@ -594,12 +594,40 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
 
 /// The computers [user] may see, or just computer [only].
 fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
+    listed_as(app, user, only, false)
+}
+
+/// Computer [id] as the devices list gives it, for someone a helper invited
+/// to its help session (helper_invite.rs has checked the invite, and claims
+/// it only with the offer). It isn't on their list, as it isn't theirs, but
+/// the app needs its entry: its certificate's fingerprint above all, which
+/// it checks the computer answering by. What's only for those it's theirs
+/// (its networks, MACs, picture, wake and update states) is left out.
+pub(crate) fn invited_entry(app: &App, user: &User, id: i64, invited: bool) -> ApiResult<Option<Value>> {
+    let Some(mut d) = listed_as(app, user, Some(id), invited)?.pop() else { return Ok(None) };
+    if !invited {
+        return serde_json::to_value(&d).map(Some).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()));
+    }
+    d.lan = Vec::new();
+    d.macs = Vec::new();
+    d.can_wake = false;
+    d.picture = None;
+    d.wake_via = None;
+    d.update = None;
+    d.upgrade = None;
+    d.shared_with = 0;
+    serde_json::to_value(&d).map(Some).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
+/// [listed], and with [invited], computer [only] even when [user] can't
+/// reach it by their own access ([invited_entry]).
+fn listed_as(app: &App, user: &User, only: Option<i64>, invited: bool) -> ApiResult<Vec<Listed>> {
     // The server's builds, to tell whose agent is behind.
     let builds: Builds = crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(app, a))).collect();
     let db = app.db.lock().unwrap();
     let agents = app.agents.lock().unwrap();
     let upgrades = app.upgrades.lock().unwrap();
-    let mut listed = listed_in(&db, &agents, &upgrades, &builds, user, only)?;
+    let mut listed = listed_in(&db, &agents, &upgrades, &builds, user, only, invited)?;
     // Restarts: where each has got to, and forgotten once no use.
     let mut restarts = app.restarts.lock().unwrap();
     restarts.retain(|_, r| !r.gone(now()));
@@ -620,6 +648,7 @@ fn listed_in(
     builds: &Builds,
     user: &User,
     only: Option<i64>,
+    invited: bool,
 ) -> ApiResult<Vec<Listed>> {
     // Each computer's latest connection by this person, in one pass. Only
     // since both were made: an id is used again after a person or computer
@@ -639,11 +668,11 @@ fn listed_in(
             (SELECT p.at FROM device_pictures p WHERE p.device_id = d.id),
             (SELECT w.via FROM device_wake_via w WHERE w.device_id = d.id AND w.user_id = ?2),
             (SELECT l.from_device FROM join_links l WHERE l.device_id = d.id)
-         FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
+         FROM devices d JOIN users u ON u.id = d.owner_id WHERE ({REACHABLE} OR (?4 AND d.id = ?3)) AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
     let devices = stmt
-        .query_map(params![user.admin(), user.id, only], |r| {
+        .query_map(params![user.admin(), user.id, only, invited], |r| {
             let id: i64 = r.get(0)?;
             let live = agents.get(&id);
             let about: Value = serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null);
@@ -3222,7 +3251,7 @@ mod tests {
             db.execute("INSERT INTO events (at, actor_id, kind, device_id, detail) VALUES (?1, ?2, ?3, ?4, '{}')", params![at, actor, kind, device]).unwrap();
         }
         let alice = User { id: 1, name: "alice".into(), username: "alice".into(), role: "admin".into(), two_step: false };
-        let listed = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &alice, None).ok().unwrap();
+        let listed = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &alice, None, false).ok().unwrap();
         let used = |name: &str| listed.iter().find(|d| d.name == name).unwrap().last_used;
         // Her latest connection; a failed one, or someone else's, doesn't count.
         assert_eq!(used("Desk"), Some(300));
@@ -3231,7 +3260,7 @@ mod tests {
         assert_eq!(used("Shed"), None);
         // Carol doesn't inherit whoever had her id before.
         let carol = User { id: 3, name: "carol".into(), username: "carol".into(), role: "admin".into(), two_step: false };
-        let hers = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &carol, None).ok().unwrap();
+        let hers = listed_in(&db, &Default::default(), &Default::default(), &Default::default(), &carol, None, false).ok().unwrap();
         assert!(hers.iter().all(|d| d.last_used.is_none()));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -3484,7 +3513,7 @@ mod tests {
         let (dir, db, alice, carol) = wake_via_db("wake-via-people");
         assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
         assert!(put_wake_via(&db, &carol, 1, Some("c1")).is_ok());
-        let json = |u: &User| serde_json::to_value(listed_in(&db, &Default::default(), &Default::default(), &Default::default(), u, Some(1)).ok().unwrap()).unwrap()[0]["wake_via"].clone();
+        let json = |u: &User| serde_json::to_value(listed_in(&db, &Default::default(), &Default::default(), &Default::default(), u, Some(1), false).ok().unwrap()).unwrap()[0]["wake_via"].clone();
         assert_eq!(json(&alice), json!("r1"));
         assert_eq!(json(&carol), json!("c1"));
         // Clearing one's leaves the other's.

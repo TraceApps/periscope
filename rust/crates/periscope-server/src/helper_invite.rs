@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
@@ -25,6 +25,10 @@ pub const LASTS: i64 = 15 * 60;
 
 /// Why an invite doesn't work (the ARB's helperInviteGone).
 pub const GONE: &str = "That invite has been used or has run out. Ask for a new one.";
+
+/// Something pasted as an invite that has no code (the ARB's
+/// helperInviteLinkBad).
+pub const NOT_A_LINK: &str = "That isn't a helper invite link. Paste the whole link.";
 
 /// Its page's title (the ARB's helperInviteBadTitle).
 pub const BAD_TITLE: &str = "This Invite Doesn't Work";
@@ -127,6 +131,23 @@ pub fn reach(app: &App, user: &User, id: i64, invited: &Invited) -> ApiResult<(S
     }
 }
 
+/// The computer an invite is for, as the devices list gives one (its
+/// fingerprint above all), for the app: someone it invites isn't on the
+/// computer's list, and the app checks the computer answering by it. Opened
+/// with the same verdict as the offer's ([reach]: 410 with [GONE] once it's
+/// used by another or has run out, or isn't this help session's), and
+/// claiming nothing: that's done by the offer, atomically ([claim]). Someone
+/// who can reach it by their own access gets its entry as their list has it.
+pub async fn invited(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, Query(invited): Query<Invited>) -> ApiResult<Json<Value>> {
+    if invited.invite.as_deref().map(str::trim).is_none_or(str::is_empty) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, NOT_A_LINK));
+    }
+    let (_, _, _, _, through) = reach(&app, &user, id, &invited)?;
+    crate::devices::invited_entry(&app, &user, id, through.is_some())?
+        .map(Json)
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,5 +211,75 @@ mod tests {
         // Not for another computer, nor one that isn't being helped.
         assert_eq!(claim(&db, 8, "a", 3), None);
         assert_eq!(claim(&db, 8, "desk", 3), None);
+    }
+
+    /// The app's look at an invite: the invited computer's entry, as the
+    /// devices list gives one (its fingerprint above all), without claiming
+    /// the invite; gone once another has used it, once it's run out, for
+    /// another computer, and once the help session is over; and a computer
+    /// someone can reach anyway is theirs as their list has it.
+    #[tokio::test]
+    async fn the_app_looks_at_an_invite_without_using_it() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-invited-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute_batch(
+                "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'member', 0), (2, 'Kim', 'kim', 'x', 'member', 0), (3, 'Pat', 'pat', 'x', 'member', 0), (4, 'Ada', 'ada', 'x', 'admin', 0);
+                 INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, temporary, about, machine) VALUES
+                   (7, 'Help', 1, 'g', 'ask', 'ab:cd:ef', 's', 0, 0, 1, '{\"name\":\"Ubuntu\"}', '{\"addresses\":[{\"kind\":\"wired\",\"address\":\"192.0.2.9\",\"mac\":\"02:00:00:00:00:01\"}]}'),
+                   (8, 'Desk', 1, 'g', 'ask', 'f8', 's', 0, 0, 0, '{}', '{}');",
+            )
+            .unwrap();
+            let t = now();
+            for (code, device, expires) in [("code", 7, t + LASTS), ("old", 7, t - 1), ("desk", 8, t + LASTS)] {
+                db.execute("INSERT INTO helper_invites (token, device_id, created_by, created, expires) VALUES (?1, ?2, 1, ?3, ?4)", params![code, device, t, expires]).unwrap();
+            }
+        }
+        let who = |id: i64, name: &str, role: &str| User { id, name: name.into(), username: name.to_lowercase(), role: role.into(), two_step: false };
+        let look = |user: User, id: i64, code: Option<&str>| {
+            let app = app.clone();
+            let code = code.map(str::to_owned);
+            async move { invited(State(app), user, Path(id), Query(Invited { invite: code })).await }
+        };
+        let status = |r: &ApiResult<Json<Value>>| match r {
+            Ok(_) => StatusCode::OK,
+            Err(ApiError(s, _)) => *s,
+        };
+        // Kim, invited: its entry, fingerprint and all, and nothing private.
+        let kim = look(who(2, "Kim", "member"), 7, Some("code")).await.ok().unwrap().0;
+        assert_eq!(kim["id"], 7);
+        assert_eq!(kim["name"], "Help");
+        assert_eq!(kim["fingerprint"], "ab:cd:ef");
+        assert_eq!(kim["temporary"], true);
+        assert_eq!(kim["about"]["name"], "Ubuntu");
+        assert_eq!(kim["mine"], false);
+        assert_eq!(kim["manage"], false);
+        assert_eq!(kim["lan"], json!([]));
+        assert_eq!(kim["macs"], json!([]));
+        // Looking claimed nothing: it still works for anyone, Pat too.
+        let used: i64 = app.db.lock().unwrap().query_row("SELECT used FROM helper_invites WHERE token = 'code'", [], |r| r.get(0)).unwrap();
+        assert_eq!(used, 0);
+        assert_eq!(status(&look(who(3, "Pat", "member"), 7, Some("code")).await), StatusCode::OK);
+        // No code: not a link. Run out, or another computer's: gone.
+        let none = look(who(2, "Kim", "member"), 7, Some("  ")).await;
+        assert!(matches!(none, Err(ApiError(StatusCode::BAD_REQUEST, ref why)) if why == NOT_A_LINK));
+        let old = look(who(2, "Kim", "member"), 7, Some("old")).await;
+        assert!(matches!(old, Err(ApiError(StatusCode::GONE, ref why)) if why == GONE));
+        assert_eq!(status(&look(who(2, "Kim", "member"), 8, Some("code")).await), StatusCode::GONE);
+        assert_eq!(status(&look(who(2, "Kim", "member"), 8, Some("desk")).await), StatusCode::GONE);
+        assert_eq!(status(&look(who(2, "Kim", "member"), 99, Some("code")).await), StatusCode::GONE);
+        // Kim's offer claims it: Kim may look again (connecting again), Pat
+        // is told it's gone.
+        assert_eq!(claim(&app.db.lock().unwrap(), 7, "code", 2), Some(true));
+        assert_eq!(status(&look(who(2, "Kim", "member"), 7, Some("code")).await), StatusCode::OK);
+        assert_eq!(status(&look(who(3, "Pat", "member"), 7, Some("code")).await), StatusCode::GONE);
+        // An admin reaches it anyway: its entry as their list has it.
+        let ada = look(who(4, "Ada", "admin"), 7, Some("old")).await.ok().unwrap().0;
+        assert_eq!(ada["manage"], true);
+        assert_eq!(ada["lan"], json!(["192.0.2.9"]));
+        // The help session over (its computer gone): gone, for Kim too.
+        app.db.lock().unwrap().execute("DELETE FROM devices WHERE id = 7", []).unwrap();
+        assert_eq!(status(&look(who(2, "Kim", "member"), 7, Some("code")).await), StatusCode::GONE);
+        let _ = std::fs::remove_dir_all(&app.data_dir);
     }
 }
