@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **The server's database library is rusqlite 0.43, with SQLite 3.54.1 built in,** which fixes RUSTSEC-2026-0459 (CVE-2026-119375): SQLite before 3.54.0 could hand back leftover memory when a database was opened beside a write-ahead log with a different page size. Databases from earlier servers open as before; proven on copies made by 1.0.0-dev20 and an older layout, which was brought up to date on start.
+
 ## [1.0.0-dev20] - 2026-12-14
 
 ### Added
