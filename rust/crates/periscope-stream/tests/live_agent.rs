@@ -44,7 +44,8 @@ fn connects_to_a_running_agent() {
         },
         auth_mode: AuthMode::Auto,
         desktop_size: (1920, 1080),
-        certificate_pin: None,
+        // PIN=fingerprint: the computer must answer with that certificate.
+        certificate_pin: std::env::var("PIN").ok(),
         // SOUND=1 asks for the agent's sound (and plays it here).
         play_audio: std::env::var_os("SOUND").is_some(),
         scale_factor: None,
@@ -180,7 +181,13 @@ fn connects_to_a_running_agent() {
             StreamUpdate::ChatTyping(on) => println!("typing there: {on}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
-                let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);
+                // OFFER_FILE=path: the offer handed to another program (the
+                // app's own code, in a rig test) as path.offer, and its
+                // answer read back from path.answer ("ERR why" for none).
+                let answer = match std::env::var("OFFER_FILE") {
+                    Ok(path) => hand_over(&path, &sdp),
+                    Err(_) => post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp),
+                };
                 println!("server answered: {}", answer.as_ref().map_or_else(|e| e.clone(), |a| format!("{} bytes", a.len())));
                 let _ = answer_tx.send(periscope_stream::Control::Answer(answer));
             }
@@ -243,6 +250,25 @@ fn connects_to_a_running_agent() {
         }
         std::fs::write(path, ppm).unwrap();
     }
+}
+
+/// [sdp] written to [path].offer for another program to take to the
+/// server, and the answer it writes to [path].answer (a minute at most).
+fn hand_over(path: &str, sdp: &str) -> Result<String, String> {
+    let answer = format!("{path}.answer");
+    let _ = std::fs::remove_file(&answer);
+    std::fs::write(format!("{path}.offer.part"), sdp).map_err(|e| e.to_string())?;
+    std::fs::rename(format!("{path}.offer.part"), format!("{path}.offer")).map_err(|e| e.to_string())?;
+    for _ in 0..600 {
+        if let Ok(text) = std::fs::read_to_string(&answer) {
+            return match text.strip_prefix("ERR ") {
+                Some(why) => Err(why.to_owned()),
+                None => Ok(text),
+            };
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err("no answer came".into())
 }
 
 /// The offer to a Periscope Server, signed in with [token] (plain HTTP).
