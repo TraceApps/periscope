@@ -9,7 +9,8 @@
 
 ### Fixed
 
-- **On an Android tablet or phone with a keyboard, the whole app no longer turns gray after the first key press.** Android drew its own focus wash over the window; the app's own focus ring is what shows now.
+- **On an Android tablet or phone with a keyboard, the whole app no longer turns gray after the first key press.** Android drew its own focus wash over the window.
+- **Every control shows where the keyboard is, as in the web console:** a ring in your accent color around the button, row or card in focus, once you use the keyboard, gone again at a touch or a click. Before, a focused control only darkened a little, easy to lose on a tablet with a keyboard. Text fields keep their own lit edge, and a session's picture or a terminal gets no ring.
 
 ## [1.0.0-dev19] - 2026-12-12
 

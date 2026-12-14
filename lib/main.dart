@@ -17,6 +17,7 @@ import 'core/platform/full_screen.dart';
 import 'core/platform/mouse_capture.dart';
 import 'core/platform/desktop_integration.dart';
 import 'core/platform/keep_alive.dart';
+import 'core/widgets/focus_ring.dart';
 import 'core/widgets/window_frame.dart';
 import 'core/platform/low_latency_network.dart';
 import 'core/settings/settings_store.dart';
@@ -272,13 +273,16 @@ class PeriscopeApp extends StatelessWidget {
               child: MouseCaptureShield(
                 child: WindowFrame(
                   child: HingeAwareDialogs(
-                    child: lock == null
-                        ? child!
-                        : LockGate(
-                            lock: lock,
-                            onErase: onErase ?? () async {},
-                            child: child!,
-                          ),
+                    // Where the keyboard is, over everything.
+                    child: FocusRing(
+                      child: lock == null
+                          ? child!
+                          : LockGate(
+                              lock: lock,
+                              onErase: onErase ?? () async {},
+                              child: child!,
+                            ),
+                    ),
                   ),
                 ),
               ),
