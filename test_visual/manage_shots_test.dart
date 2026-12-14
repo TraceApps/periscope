@@ -261,6 +261,12 @@ class _Fake {
           'qr': _qr(),
           'expires': 1,
         });
+      case ('GET', '/api/devices/7/invited'):
+        return http.Response(
+          jsonEncode({'error': 'That invite has been used or has run out. Ask for a new one.'}),
+          410,
+          headers: {'content-type': 'application/json'},
+        );
       case ('GET', '/api/join-links/h'):
         return ok({
           'joined': null,
@@ -699,6 +705,54 @@ void main() {
         },
       ),
     );
+    // Help Someone's I Have a Helper Invite: the link pasted in, and one
+    // that's been used.
+    for (final step in <String>['intro', 'paste', 'gone']) {
+      final gone = step == 'gone';
+      testWidgets(
+        'helper invite $step ${b.name}',
+        (t) => shoot(
+          t,
+          switch (step) {
+            'intro' => 'helpintro',
+            'gone' => 'helperinvitegone',
+            _ => 'helperinvite',
+          },
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () =>
+                      showHelpSomeone(context, AppScope.of(context).server!),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+          brightness: b,
+          then: (t) async {
+            await t.tap(find.text('Open'));
+            await t.pumpAndSettle();
+            if (step == 'intro') return;
+            await t.tap(find.text(tr.helperInviteHave));
+            await t.pumpAndSettle();
+            await t.enterText(
+              find.byKey(const ValueKey<String>('helper-invite-link')),
+              'http://srv/connect/7?invite=0a1b2c3d4e5f60718293a4b5',
+            );
+            await t.pump();
+            if (gone) {
+              await t.tap(find.text(tr.helperInviteOpen).last);
+              await t.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 200)),
+              );
+              await t.pumpAndSettle();
+              expect(find.text(tr.helperInviteBadTitle), findsOneWidget);
+            }
+          },
+        ),
+      );
+    }
     testWidgets(
       'sign-in ${b.name}',
       (t) => shoot(

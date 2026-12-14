@@ -38,6 +38,7 @@
   import AddDevice from './AddDevice.svelte';
   import FirstComputer from '../lib/FirstComputer.svelte';
   import HelpSomeone from './HelpSomeone.svelte';
+  import HelperInvite from './HelperInvite.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { agentBadge, updateRunning as agentUpdating } from '../lib/updates.js';
   import { deviceUp, isUp } from '../lib/wake.js';
@@ -785,6 +786,8 @@
   let choosing = $state(false);
   let addingComputer = $state(false);
   let helping = $state(false);
+  // I Have a Helper Invite (from Help Someone): its link pasted in.
+  let inviting = $state(false);
   // A new server with no computers yet, for an admin: the first page is
   // adding this one, until it's in (or set aside).
   let firstRun = $state(false);
@@ -1113,7 +1116,11 @@
 {/if}
 
 {#if helping}
-  <HelpSomeone onClose={() => { helping = false; loadDevices(); }} />
+  <HelpSomeone onClose={() => { helping = false; loadDevices(); }} onInvite={() => (inviting = true)} />
+{/if}
+
+{#if inviting}
+  <HelperInvite onClose={() => (inviting = false)} />
 {/if}
 
 {#if inUse}

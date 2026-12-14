@@ -10,7 +10,8 @@
   import { sessionTarget } from '../lib/pwa.js';
   import { until } from '../lib/time.js';
 
-  let { onClose } = $props();
+  // onInvite: I Have a Helper Invite, after this closes.
+  let { onClose, onInvite = null } = $props();
 
   let link = $state(null);
   let ready = $state(null);
@@ -74,7 +75,7 @@
 </script>
 
 <Modal title={ready ? t('helpReadyTitle', { name: ready.name }) : t('helpTitle')} {onClose}>
-  {#snippet children()}
+  {#snippet children(close)}
     {#if ready}
       <div class="done">
         <span class="tick"><Icon name="check-circle" size={28} /></span>
@@ -112,6 +113,12 @@
     {:else}
       <p class="muted">{t('helpIntro')}</p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
+      <!-- The other way round: a helper in someone's help session sent
+           this person a link to join it. -->
+      {#if onInvite}
+        <p class="other"><span class="hint">{t('helperInviteHaveBody')}</span>
+          <button class="button text" type="button" disabled={busy} onclick={() => { close(); onInvite(); }}>{t('helperInviteHave')}</button></p>
+      {/if}
     {/if}
   {/snippet}
   {#snippet footer(close)}
@@ -133,6 +140,7 @@
 
 <style>
   .hint { font-size: var(--fs-meta); color: var(--text-3); }
+  .other { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s1); margin: 0; }
   .scan { display: flex; align-items: center; gap: var(--s3); }
   .qr { flex: none; width: 112px; height: 112px; padding: var(--s1); background: #fff; }
   .qr :global(svg) { display: block; width: 100%; height: 100%; }

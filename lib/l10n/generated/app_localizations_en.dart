@@ -7963,7 +7963,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverLinkBody =>
-      'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…';
+      'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…, or https://your-server/connect/… for a helper invite.';
 
   @override
   String get serverLinkField => 'Link';
@@ -12400,6 +12400,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helperInviteGone =>
       'That invite has been used or has run out. Ask for a new one.';
+
+  @override
+  String get helperInviteHave => 'I Have a Helper Invite';
+
+  @override
+  String get helperInviteHaveBody =>
+      'Asked to join someone else\'s help session?';
+
+  @override
+  String get helperInviteTitle => 'Open a Helper Invite';
+
+  @override
+  String get helperInviteBody =>
+      'Paste the link the helper sent you. It works once, for 15 minutes, and the person being helped is asked to allow you.';
+
+  @override
+  String get helperInviteOpen => 'Open';
+
+  @override
+  String get helperInviteChecking => 'Checking the invite…';
+
+  @override
+  String get helperInviteLinkBad =>
+      'That isn\'t a helper invite link. Paste the whole link.';
+
+  @override
+  String helperInviteOtherServer(String address, String server) {
+    return 'This invite is for $address, and you\'re signed in to $server. Sign out, then sign in to $address to use it.';
+  }
+
+  @override
+  String helperInviteSignInFirst(String server) {
+    return 'Sign in to $server to open the helper invite.';
+  }
 
   @override
   String sessionHandedOver(String host) {

@@ -13,6 +13,7 @@ import '../power/restart_wait.dart' show restartWaiting;
 import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
 import '../vault/vault.dart';
+import 'helper_invite_link.dart';
 
 /// A computer on the Periscope Server, as it lists it.
 @immutable
@@ -433,6 +434,35 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// The name an admin gave the server, if any.
   String? _name;
   List<ServerDevice> _devices = const <ServerDevice>[];
+
+  /// Help sessions this account was invited to (Invite a Helper), by
+  /// computer id: not on its list, as they aren't its, but kept beside it
+  /// (so [deviceFor] finds them) with the invite's code, which [connect]
+  /// sends with the offer.
+  final Map<int, ({ServerDevice device, String code})> _invited =
+      <int, ({ServerDevice device, String code})>{};
+
+  /// A helper invite opened while signed out: opened once signed in
+  /// ([takePendingInvite]), as the web console keeps it through sign-in.
+  HelperInviteLink? pendingInvite;
+
+  /// [pendingInvite], once: null when there's none, or it's for another
+  /// server than the one signed in to.
+  HelperInviteLink? takePendingInvite() {
+    final link = pendingInvite;
+    pendingInvite = null;
+    if (link == null || !link.isFor(addresses)) return null;
+    return link;
+  }
+
+  /// Every address this server is known by here: the one in use, and its
+  /// home and remote ones.
+  List<String?> get addresses => <String?>[
+    url,
+    settings.serverHomeUrl,
+    settings.serverRemoteUrl,
+  ];
+
   String? _error;
   bool _loaded = false;
   Timer? _every;
@@ -730,6 +760,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       _readMe(m);
     }
     _devices = const <ServerDevice>[];
+    _invited.clear();
     _loaded = false;
     notifyListeners();
     await refresh();
@@ -1037,6 +1068,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _accountId = null;
     _accountPicture = null;
     _devices = const <ServerDevice>[];
+    _invited.clear();
     _error = null;
     _loaded = false;
     _schedule();
@@ -1080,6 +1112,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         ];
         _error = null;
         _signedOut = false;
+        if (_invited.isNotEmpty) unawaited(_refreshInvited(base));
         _settleUpdating();
         _schedule();
       }
@@ -1089,6 +1122,39 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       _error = tr.serverNotPeriscope;
     }
     _loaded = true;
+    notifyListeners();
+  }
+
+  /// The help sessions this account was invited to, fetched again with the
+  /// list (online, who's on it); forgotten once over (the invite's gone
+  /// with its help session).
+  Future<void> _refreshInvited(String base) async {
+    for (final MapEntry(key: id, value: kept) in _invited.entries.toList()) {
+      try {
+        final r = await _client
+            .get(
+              Uri.parse('$base/api/devices/$id/invited').replace(
+                queryParameters: <String, String>{'invite': kept.code},
+              ),
+              headers: _auth,
+            )
+            .timeout(const Duration(seconds: 10));
+        if (_invited[id] != kept) continue;
+        if (r.statusCode == 410 || r.statusCode == 404) {
+          _invited.remove(id);
+        } else if (r.statusCode == 200) {
+          final body = jsonDecode(r.body);
+          if (body is Map) {
+            _invited[id] = (
+              device: ServerDevice.fromJson(body.cast<String, Object?>()),
+              code: kept.code,
+            );
+          }
+        }
+      } on Object {
+        // Kept as it was.
+      }
+    }
     notifyListeners();
   }
 
@@ -1138,9 +1204,16 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   Future<String> connect(int device, String offer, String viewer) async {
     final base = url;
     if (base == null) throw ServerException(tr.serverSignedOut);
+    // A help session this account was invited to: the invite goes with
+    // the offer, which claims it (the person there is asked first).
+    final invite = _invited[device]?.code;
     final r = await _send(
       () => _client.post(
-        Uri.parse('$base/api/devices/$device/connect'),
+        Uri.parse('$base/api/devices/$device/connect').replace(
+          queryParameters: invite == null
+              ? null
+              : <String, String>{'invite': invite},
+        ),
         headers: <String, String>{
           ..._auth,
           'Content-Type': 'application/sdp',
@@ -1492,7 +1565,47 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     for (final d in _devices) {
       if (d.id == id) return d;
     }
-    return null;
+    return _invited[id]?.device;
+  }
+
+  /// Opens a helper invite [link] (Invite a Helper) on this server: the
+  /// invited computer's entry, asked for without using the invite (that's
+  /// the offer's, as the person there is asked), kept beside the list with
+  /// its code, and its host to connect to. Throws [ServerException] with
+  /// the [ServerException.status] the server answered (410: the invite
+  /// doesn't work) and [ServerException.missing] for a server from before
+  /// it could be asked.
+  Future<Host> openInvite(HelperInviteLink link) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.get(
+        Uri.parse('$base/api/devices/${link.id}/invited').replace(
+          queryParameters: <String, String>{'invite': link.code},
+        ),
+        headers: _auth,
+      ),
+    );
+    if (r.statusCode != 200) {
+      throw ServerException(
+        _why(r),
+        status: r.statusCode,
+        missing: r.statusCode == 404 && r.body.trim() == 'Not found',
+      );
+    }
+    final Object? body;
+    try {
+      body = jsonDecode(r.body);
+    } on FormatException {
+      throw ServerException(tr.serverNotPeriscope);
+    }
+    if (body is! Map) throw ServerException(tr.serverNotPeriscope);
+    final device = ServerDevice.fromJson(body.cast<String, Object?>());
+    _invited[device.id] = (device: device, code: link.code);
+    notifyListeners();
+    final host = hostOf(device);
+    if (host == null) throw ServerException(tr.serverSignedOut);
+    return host;
   }
 
   /// The computers as hosts, for the list and for sessions: reached through
@@ -1503,9 +1616,21 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     final port = server.hasPort
         ? server.port
         : (server.scheme == 'http' ? 80 : 443);
-    return <Host>[
-      for (final d in _devices)
-        Host(
+    return <Host>[for (final d in _devices) _host(d, server, port)];
+  }
+
+  /// [device] as a host, as [hosts] has it (an invited one too); null when
+  /// signed out.
+  Host? hostOf(ServerDevice device) {
+    final server = Uri.tryParse(url ?? '');
+    if (server == null) return null;
+    final port = server.hasPort
+        ? server.port
+        : (server.scheme == 'http' ? 80 : 443);
+    return _host(device, server, port);
+  }
+
+  Host _host(ServerDevice d, Uri server, int port) => Host(
           id: '$hostPrefix${d.id}',
           label: d.name,
           address: server.host,
@@ -1532,9 +1657,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
             (false, final v?) => tr.serverInUseBy(v),
             (false, null) => null,
           },
-        ),
-    ];
-  }
+        );
 
   /// Whether a server computer is on, as the server knows it: off, it's
   /// asleep when the server can wake it.

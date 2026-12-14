@@ -1,0 +1,48 @@
+{
+ "_doc": "Invite a Helper links as the app and the web console read one pasted in (or opened): one set of cases for both sides, lib/features/server/helper_invite_link.dart (test/helper_invite_link_test.dart) and web/src/lib/helper-invite.js (web/tests/helper-invite.test.mjs). parse: [given, want], want {base, id, code} or null. same: [link base, the server's addresses, want]. outcome: the server's answer to GET /api/devices/{id}/invited ({status, missing: the route isn't there, an older server}), and what's shown.",
+ "parse": [
+  ["https://remote.example.com/connect/12?invite=0a1b2c3d4e5f60718293a4b5", {"base": "https://remote.example.com", "id": 12, "code": "0a1b2c3d4e5f60718293a4b5"}],
+  ["  https://remote.example.com/connect/12?invite=ab12\n", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["Join me: https://remote.example.com/connect/12?invite=ab12 thanks", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["Here it is (https://remote.example.com/connect/12?invite=ab12).", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["http://192.0.2.5:8090/connect/3?invite=ab12", {"base": "http://192.0.2.5:8090", "id": 3, "code": "ab12"}],
+  ["https://example.com/periscope/connect/3?invite=ab12", {"base": "https://example.com/periscope", "id": 3, "code": "ab12"}],
+  ["https://remote.example.com/connect/12/?invite=ab12", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["https://remote.example.com/connect/12?x=1&invite=ab12&y=2", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["https://remote.example.com/connect/12?invite=ab12#top", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["HTTPS://Remote.Example.com/connect/12?invite=ab12", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["https://remote.example.com/?next=%2Fconnect%2F12%3Finvite%3Dab12", {"base": "https://remote.example.com", "id": 12, "code": "ab12"}],
+  ["https://remote.example.com/periscope/?next=%2Fconnect%2F12%3Finvite%3Dab12", {"base": "https://remote.example.com/periscope", "id": 12, "code": "ab12"}],
+  ["https://remote.example.com/connect/12", null],
+  ["https://remote.example.com/connect/12?invite=", null],
+  ["https://remote.example.com/connect/12?invite=ab%2012", null],
+  ["https://remote.example.com/connect/x?invite=ab12", null],
+  ["https://remote.example.com/invite/ab12", null],
+  ["https://remote.example.com/?next=%2F%2Fevil.example%2Fconnect%2F12%3Finvite%3Dab12", null],
+  ["remote.example.com/connect/12?invite=ab12", null],
+  ["ftp://remote.example.com/connect/12?invite=ab12", null],
+  ["", null]
+ ],
+ "same": [
+  ["https://remote.example.com", ["https://remote.example.com"], true],
+  ["https://remote.example.com", ["https://remote.example.com/"], true],
+  ["https://remote.example.com", ["https://REMOTE.example.com:443"], true],
+  ["http://192.0.2.5", ["http://192.0.2.5:80"], true],
+  ["http://192.0.2.5:8090", ["http://192.0.2.5:8091", "http://192.0.2.5:8090"], true],
+  ["https://example.com/periscope", ["https://example.com/periscope/"], true],
+  ["https://remote.example.com", ["http://remote.example.com"], false],
+  ["https://remote.example.com", ["https://home.example.com"], false],
+  ["https://example.com/periscope", ["https://example.com"], false],
+  ["https://remote.example.com", [], false]
+ ],
+ "outcome": [
+  [{"status": 200, "missing": false}, "open"],
+  [{"status": 410, "missing": false}, "gone"],
+  [{"status": 404, "missing": true}, "old"],
+  [{"status": 404, "missing": false}, "error"],
+  [{"status": 400, "missing": false}, "error"],
+  [{"status": 403, "missing": false}, "error"],
+  [{"status": 500, "missing": false}, "error"],
+  [{"status": null, "missing": false}, "error"]
+ ]
+}
