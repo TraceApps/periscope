@@ -1126,6 +1126,7 @@ export const STRINGS = {
   "helperInviteHaveBody": "Asked to join someone else's help session?",
   "helperInviteLinkBad": "That isn't a helper invite link. Paste the whole link.",
   "helperInviteOpen": "Open",
+  "helperInviteSignInFirst": "Sign in to {server} to open the helper invite.",
   "helperInviteTitle": "Open a Helper Invite",
   "hostBelongsTo": "Belongs to {owner}",
   "hostCardBrowseFiles": "Browse Files",

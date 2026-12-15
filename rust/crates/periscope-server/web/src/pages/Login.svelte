@@ -6,10 +6,13 @@
   import AuthCard from './AuthCard.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import PlainHttpNote from '../lib/PlainHttpNote.svelte';
+  import { helperInvite } from '../lib/helper-invite.js';
 
   // [next]: the page to go back to once signed in (single sign-on is
   // sent back there by the server; a password sign-in by App).
   let { onDone, next = null } = $props();
+  // Opened from an Invite a Helper link while signed out: say why, as the app does.
+  const inviting = $derived(next ? helperInvite(location.origin + next) !== null : false);
   let username = $state('');
   let password = $state('');
   let error = $state('');
@@ -142,6 +145,9 @@
     </form>
   {:else}
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
+    {#if inviting && !asking}
+      <p class="invite-note">{t('helperInviteSignInFirst', { server: location.host })}</p>
+    {/if}
     {#if asking}
       <p class="muted">
         {recovery
@@ -198,6 +204,7 @@
 </AuthCard>
 
 <style>
+  .invite-note { margin: 0; font-weight: 600; }
   .links { display: flex; justify-content: space-between; gap: var(--s3); }
   .link { padding: var(--s1) 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-body); cursor: pointer; }
   .link:hover { text-decoration: underline; }

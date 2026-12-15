@@ -256,6 +256,8 @@ mod tests {
         assert_eq!(kim["manage"], false);
         assert_eq!(kim["lan"], json!([]));
         assert_eq!(kim["macs"], json!([]));
+        assert_eq!(kim["group"], "");
+        assert_eq!(kim["watch"], false);
         // Looking claimed nothing: it still works for anyone, Pat too.
         let used: i64 = app.db.lock().unwrap().query_row("SELECT used FROM helper_invites WHERE token = 'code'", [], |r| r.get(0)).unwrap();
         assert_eq!(used, 0);
@@ -277,6 +279,7 @@ mod tests {
         let ada = look(who(4, "Ada", "admin"), 7, Some("old")).await.ok().unwrap().0;
         assert_eq!(ada["manage"], true);
         assert_eq!(ada["lan"], json!(["192.0.2.9"]));
+        assert_eq!(ada["group"], "g");
         // The help session over (its computer gone): gone, for Kim too.
         app.db.lock().unwrap().execute("DELETE FROM devices WHERE id = 7", []).unwrap();
         assert_eq!(status(&look(who(2, "Kim", "member"), 7, Some("code")).await), StatusCode::GONE);

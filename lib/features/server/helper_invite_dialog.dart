@@ -48,10 +48,20 @@ class _HelperInviteDialogState extends State<HelperInviteDialog> {
   /// Under the field (a link that isn't one), or the error step's words.
   String? _error;
 
+  /// The field's text as last seen, so a move of the cursor isn't typing.
+  String _typed = '';
+
   @override
   void initState() {
     super.initState();
-    _text.addListener(() => setState(() {}));
+    _text.addListener(() {
+      // Typing puts away the last complaint, as on the web.
+      final now = _text.text;
+      setState(() {
+        if (now != _typed) _error = null;
+        _typed = now;
+      });
+    });
     if (widget.link case final link?) {
       _link = link;
       _step = _Step.checking;
@@ -145,7 +155,9 @@ class _HelperInviteDialogState extends State<HelperInviteDialog> {
                           errorText: _error,
                           errorMaxLines: 3,
                         ),
-                        onSubmitted: (_) => _open(),
+                        onSubmitted: (v) {
+                          if (v.trim().isNotEmpty) _open();
+                        },
                       ),
                     ),
                   ],

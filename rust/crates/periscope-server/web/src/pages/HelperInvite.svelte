@@ -10,7 +10,12 @@
   import { helperInvite, inviteOutcome, sameServer } from '../lib/helper-invite.js';
   import { openSession } from '../lib/pwa.js';
 
+  import { onDestroy } from 'svelte';
+
   let { onClose } = $props();
+  // Closed while checking (Cancel, the X, Escape): nothing opens after.
+  let closed = false;
+  onDestroy(() => (closed = true));
 
   // asking, checking, gone or error.
   let step = $state('asking');
@@ -39,9 +44,11 @@
     error = '';
     try {
       await api('GET', `/devices/${id}/invited?invite=${encodeURIComponent(code)}`);
+      if (closed) return;
       openSession(`/connect/${id}?invite=${encodeURIComponent(code)}`, id);
       close();
     } catch (e) {
+      if (closed) return;
       step = inviteOutcome({ status: e.status ?? null, missing: false }) === 'gone' ? 'gone' : 'error';
       error = e.message;
     }

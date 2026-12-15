@@ -602,7 +602,8 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
 /// it only with the offer). It isn't on their list, as it isn't theirs, but
 /// the app needs its entry: its certificate's fingerprint above all, which
 /// it checks the computer answering by. What's only for those it's theirs
-/// (its networks, MACs, picture, wake and update states) is left out.
+/// (its networks, MACs, picture, wake and update states, its group and
+/// tags, the owner's offline alert, driver installs) is left out.
 pub(crate) fn invited_entry(app: &App, user: &User, id: i64, invited: bool) -> ApiResult<Option<Value>> {
     let Some(mut d) = listed_as(app, user, Some(id), invited)?.pop() else { return Ok(None) };
     if !invited {
@@ -616,6 +617,12 @@ pub(crate) fn invited_entry(app: &App, user: &User, id: i64, invited: bool) -> A
     d.update = None;
     d.upgrade = None;
     d.shared_with = 0;
+    // The owner's own: how they file it, their offline alert, installs.
+    d.group = String::new();
+    d.tags = Vec::new();
+    d.watch = false;
+    d.controller_support = None;
+    d.display_support = None;
     serde_json::to_value(&d).map(Some).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 

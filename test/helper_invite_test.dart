@@ -218,6 +218,21 @@ void main() {
     expect(asked.where((u) => u.path.endsWith('/invited')), isEmpty);
   });
 
+  testWidgets('a bad link is said under the field, typing puts it away, Enter on nothing does nothing', (t) async {
+    await open(t);
+    final field = find.byKey(const ValueKey<String>('helper-invite-link'));
+    await t.tap(field);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.text(tr.helperInviteLinkBad), findsNothing);
+    await paste(t, 'not a link');
+    expect(find.text(tr.helperInviteLinkBad), findsOneWidget);
+    await t.enterText(field, 'not a link!');
+    await t.pump();
+    expect(find.text(tr.helperInviteLinkBad), findsNothing);
+    expect(asked.where((u) => u.path.endsWith('/invited')), isEmpty);
+  });
+
   testWidgets('opened after signing in: straight to checking, then the session', (t) async {
     final link = HelperInviteLink.parse('http://192.0.2.5:8090/?next=%2Fconnect%2F7%3Finvite%3Dgood')!;
     final (_, sessions) = await open(t, link: link);
