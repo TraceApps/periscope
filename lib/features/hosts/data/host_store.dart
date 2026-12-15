@@ -252,10 +252,11 @@ class HostStore extends ChangeNotifier {
   Future<void> remove(String id) async {
     // Marked first (its file written alongside the hosts'), so a host gone
     // from the file is never one the next sync doesn't know was deleted.
-    unawaited(markRemoved(<String>[id]));
+    // Both writes are awaited, so nothing is still writing once this returns.
+    final marked = markRemoved(<String>[id]);
     _hosts = _hosts.where((h) => h.id != id).toList(growable: false);
     notifyListeners();
-    await _persist();
+    await Future.wait(<Future<void>>[marked, _persist()]);
   }
 
   Future<void> markConnected(String id) async {

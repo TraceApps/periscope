@@ -171,13 +171,13 @@ void main() {
     // A host here reaches the web console; a web one reaches here.
     final home = await hosts.add(
       label: 'Home',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.ssh,
       username: 'jay',
     );
     await hosts.add(
       label: 'Files',
-      address: '10.0.0.6',
+      address: '198.51.100.6',
       protocol: Protocol.sftp,
     );
     web.hosts['w1'] = {
@@ -263,7 +263,7 @@ void main() {
     await app.start();
     final h0 = await app.hosts.add(
       label: 'L' * 70,
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.ssh,
     );
     await app.hosts.update(h0.copyWith(group: 'G' * 70));
@@ -283,7 +283,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Home',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.ssh,
     );
     await app.hosts.update(h.copyWith(group: 'Lab'));
@@ -303,12 +303,12 @@ void main() {
       await app.start();
       final shown = await app.hosts.add(
         label: 'Shown',
-        address: '10.0.0.5',
+        address: '198.51.100.5',
         protocol: Protocol.ssh,
       );
       final hidden = await app.hosts.add(
         label: 'Hidden',
-        address: '10.0.0.6',
+        address: '198.51.100.6',
         protocol: Protocol.ssh,
       );
       await app.hosts.update(hidden.copyWith(webPrivate: true));
@@ -332,7 +332,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
     );
     await app.hosts.update(h.copyWith(authMode: AuthMode.tlsOnly));
@@ -353,7 +353,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
     );
     await app.hosts.update(h.copyWith(authMode: AuthMode.tlsOnly));
@@ -371,7 +371,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
     );
     await app.hosts.update(
@@ -409,7 +409,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
       macAddress: 'AA-BB-CC-DD-EE-FF',
     );
@@ -479,7 +479,7 @@ void main() {
       'client_id': 'made-on-web',
       'label': 'Nas',
       'protocol': 'ssh',
-      'address': '10.0.0.9',
+      'address': '198.51.100.9',
       'port': 22,
       'username': 'root',
       'group': '',
@@ -511,7 +511,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Box',
-      address: '10.0.0.7',
+      address: '198.51.100.7',
       protocol: Protocol.ssh,
     );
     await app.run();
@@ -542,7 +542,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
     );
     await app.run();
@@ -575,7 +575,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Desk',
-      address: '10.0.0.5',
+      address: '198.51.100.5',
       protocol: Protocol.rdp,
     );
     await app.run();
@@ -620,7 +620,7 @@ void main() {
       await app.start();
       final h = await app.hosts.add(
         label: 'Desk',
-        address: '10.0.0.5',
+        address: '198.51.100.5',
         protocol: Protocol.rdp,
       );
       await app.run();
@@ -662,17 +662,17 @@ void main() {
       await app.start();
       final ssh = await app.hosts.add(
         label: 'Box',
-        address: '10.0.0.7',
+        address: '198.51.100.7',
         protocol: Protocol.ssh,
       );
       final rdp = await app.hosts.add(
         label: 'Desk',
-        address: '10.0.0.5',
+        address: '198.51.100.5',
         protocol: Protocol.rdp,
       );
       // Trusted here: goes to the web console, SSH keys and certificates apart.
-      await app.known.trust('10.0.0.7:22', 'SHA256:keyFromHere');
-      await app.certs.trust('10.0.0.5:3389', 'cafe01');
+      await app.known.trust('198.51.100.7:22', 'SHA256:keyFromHere');
+      await app.certs.trust('198.51.100.5:3389', 'cafe01');
       await app.run();
       expect(web.hosts[ssh.id]!['trust'], 'SHA256:keyFromHere');
       expect(web.hosts[rdp.id]!['trust'], 'cafe01');
@@ -683,7 +683,7 @@ void main() {
         'client_id': 'w1',
         'label': 'Nas',
         'protocol': 'ssh',
-        'address': '10.0.0.9',
+        'address': '198.51.100.9',
         'port': 22,
         'username': '',
         'group': '',
@@ -694,7 +694,7 @@ void main() {
       };
       await app.run();
       await app.known.load();
-      expect(app.known.fingerprintFor('10.0.0.9:22'), 'SHA256:keyFromWeb');
+      expect(app.known.fingerprintFor('198.51.100.9:22'), 'SHA256:keyFromWeb');
       expect(app.log.read().any((n) => n.kind == 'trusted_in'), isTrue);
 
       // Different keys: neither is replaced, and it's said once.
@@ -702,7 +702,7 @@ void main() {
       await app.run();
       await app.run();
       await app.known.load();
-      expect(app.known.fingerprintFor('10.0.0.7:22'), 'SHA256:keyFromHere');
+      expect(app.known.fingerprintFor('198.51.100.7:22'), 'SHA256:keyFromHere');
       expect(web.hosts[ssh.id]!['trust'], 'SHA256:otherKey');
       expect(app.log.read().where((n) => n.kind == 'trust_differs').length, 1);
     },
@@ -779,12 +779,12 @@ void main() {
     await app.start();
     final a = await app.hosts.add(
       label: 'A',
-      address: '10.0.0.1',
+      address: '198.51.100.1',
       protocol: Protocol.ssh,
     );
     final b = await app.hosts.add(
       label: 'B',
-      address: '10.0.0.2',
+      address: '198.51.100.2',
       protocol: Protocol.ssh,
     );
     await app.run();
@@ -809,7 +809,7 @@ void main() {
       for (final n in ['A', 'B', 'C']) {
         await app.hosts.add(
           label: n,
-          address: '10.0.0.${n.codeUnitAt(0)}',
+          address: '198.51.100.${n.codeUnitAt(0)}',
           protocol: Protocol.ssh,
         );
       }
@@ -835,7 +835,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Box',
-      address: '10.0.0.7',
+      address: '198.51.100.7',
       protocol: Protocol.ssh,
     );
     final long = 'n' * 1500;
@@ -877,7 +877,7 @@ void main() {
       'client_id': 'w1',
       'label': 'Odd',
       'protocol': 'rdp',
-      'address': '10.0.0.9',
+      'address': '198.51.100.9',
       'port': '3389',
       'username': '',
       'group': '',
@@ -894,7 +894,7 @@ void main() {
       'client_id': 'w2',
       'label': 'Fine',
       'protocol': 'ssh',
-      'address': '10.0.0.10',
+      'address': '198.51.100.10',
       'port': 22,
       'username': '',
       'group': '',
@@ -916,7 +916,7 @@ void main() {
     await app.start();
     final h = await app.hosts.add(
       label: 'Box',
-      address: '10.0.0.7',
+      address: '198.51.100.7',
       protocol: Protocol.ssh,
     );
     final stamped = app.hosts.hosts.single.modified;
