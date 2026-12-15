@@ -15,6 +15,8 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
 import 'manage/manage_common.dart' show untilText;
+import 'helper_invite_dialog.dart';
+import 'helper_invite_link.dart';
 import 'periscope_server.dart';
 import 'strength_meter.dart';
 import 'server_addresses.dart';
@@ -172,6 +174,15 @@ Future<bool> showServerSignIn(
         builder: (_) => _SignInDialog(server),
       ) ??
       false;
+  // A helper invite opened signed out: on to it now, as the web console
+  // goes back to the link after signing in (the hosts' restore is offered
+  // the next time instead).
+  final invite = signedIn ? server.takePendingInvite() : null;
+  server.pendingInvite = null;
+  if (invite != null && context.mounted) {
+    await showHelperInvite(context, server, link: invite);
+    return signedIn;
+  }
   // A new device on a server that keeps this person's connections. (Showing
   // its hosts in the web console is offered on Account, as a card.)
   if (signedIn && context.mounted) await offerServerRestore(context);
@@ -316,7 +327,7 @@ class _SignInDialogState extends State<_SignInDialog> {
   String? _serverName;
 
   Future<void> _join({bool setup = false}) async {
-    final signedIn = await showPsDialog<bool>(
+    final signedIn = await showPsDialog<Object>(
       context: context,
       builder: (_) => _JoinDialog(
         widget.server,
@@ -324,6 +335,13 @@ class _SignInDialogState extends State<_SignInDialog> {
         code: setup ? _split(_address.text).code : null,
       ),
     );
+    // A helper invite pasted in: signing in to its server comes first
+    // (said above the form), then it opens.
+    if (signedIn is HelperInviteLink && mounted) {
+      setState(() => _address.text = signedIn.base);
+      _askOptions(at: Duration.zero);
+      return;
+    }
     if (signedIn == true && mounted) Navigator.of(context).pop(true);
     // Restored from a backup instead: no longer a new server, so the
     // address is asked again (signing in is next).
@@ -570,6 +588,15 @@ class _SignInDialogState extends State<_SignInDialog> {
                   ..._codeStep(l)
                 else ...<Widget>[
                   Text(l.serverSignInBody),
+                  if (widget.server.pendingInvite case final invite?) ...<Widget>[
+                    const SizedBox(height: Tk.s3),
+                    Text(
+                      l.helperInviteSignInFirst(
+                        invite.base.replaceFirst(RegExp(r'^https?://'), ''),
+                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
                   const SizedBox(height: Tk.s4),
                   LabeledField(
                     label: l.serverAddress,
@@ -790,6 +817,13 @@ class _JoinDialogState extends State<_JoinDialog> {
 
   Future<void> _look() async {
     if (_busy || _link.text.trim().isEmpty) return;
+    // A helper invite (Invite a Helper) rather than an account's: signing
+    // in to its server comes first, then it opens.
+    if (HelperInviteLink.parse(_link.text) case final helper?) {
+      widget.server.pendingInvite = helper;
+      Navigator.of(context).pop(helper);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;

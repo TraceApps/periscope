@@ -15,6 +15,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
 import 'manage/manage_common.dart' show untilText;
+import 'helper_invite_dialog.dart';
 import 'periscope_server.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
@@ -136,6 +137,13 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     if (mounted) {
       ScaffoldMessenger.maybeOf(context)?.toast(context.l10n.helpCopied);
     }
+  }
+
+  /// I Have a Helper Invite: this closes, and the invite's dialog opens.
+  void _haveInvite() {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    unawaited(showHelperInvite(navigator.context, widget.server));
   }
 
   void _connect() {
@@ -361,6 +369,22 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                   const SizedBox(height: Tk.s3),
                   Text(_error!, style: TextStyle(color: c.danger)),
                 ],
+                // The other way round: a helper in someone's help session
+                // sent this person a link to join it.
+                const SizedBox(height: Tk.s3),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      l.helperInviteHaveBody,
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _haveInvite,
+                      child: Text(l.helperInviteHave),
+                    ),
+                  ],
+                ),
               ],
             ],
           ),

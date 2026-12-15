@@ -105,7 +105,11 @@
   Activity.
 - **Invite a Helper** (a help session on a Windows or Linux computer) asks
   the person being helped before the new helper sees anything, the same as
-  for the first helper: an invite never lets anyone in silently. The link
+  for the first helper: an invite never lets anyone in silently. The
+  Periscope app looks an invite up before using it (its computer's
+  certificate fingerprint, to check the computer answering by, without its
+  addresses or other details); looking doesn't use it up, only connecting
+  does. The link
   works once, for 15 minutes, only for someone signed in to your server
   (claimed by the first to connect with it, so two opening it at once
   can't both get in), and afterwards only for the one who used it (to reconnect, while the help

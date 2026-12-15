@@ -400,6 +400,7 @@ async fn main() -> Result<()> {
         .route("/setup/restore", axum::routing::put(backup::setup_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/devices/{id}/helper-invites", post(helper_invite::make))
+        .route("/devices/{id}/invited", get(helper_invite::invited))
         // The picture over HTTPS, where a browser's WebRTC can't get through.
         .route("/devices/{id}/bridge", get(bridge::device))
         .route("/join-links", post(devices::new_link))

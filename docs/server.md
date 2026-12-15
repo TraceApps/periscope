@@ -976,6 +976,16 @@ helped through the agent (Periscope Help or the Linux command) takes up to
   session lasts. A link that's used or has run out says "This Invite
   Doesn't Work" with "That invite has been used or has run out. Ask for a
   new one."
+- **Opening an invite you were sent:** click it, or paste it into
+  **Help Someone > I Have a Helper Invite** (under Help Someone's intro, in
+  the web console and the Periscope app). The invite is checked first
+  ("Checking the invite…"), then the help session opens and the person
+  being helped is asked to allow you. The Periscope app opens it the same
+  way, signed in to that server; signed out, paste it into **Sign In >
+  I Have an Invite or Reset Link**, which signs you in to its server
+  ("Sign in to remote.example.com to open the helper invite.") and then
+  opens it. In the app, an invite for another server than the one you're
+  signed in to says so; the web console opens it at that server instead.
 - **Hand Over:** the helper in control can hand over to another helper on
   the session (their row in the people sheet, asked first: "Hand Over to
   Sam?"). Sam gets control, and the one who handed over leaves: "You handed

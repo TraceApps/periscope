@@ -12793,7 +12793,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverLinkBody.
   ///
   /// In en, this message translates to:
-  /// **'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…'**
+  /// **'Paste the link you were sent. It looks like https://your-server/invite/… or https://your-server/reset/…, or https://your-server/connect/… for a helper invite.'**
   String get serverLinkBody;
 
   /// No description provided for @serverLinkField.
@@ -19424,6 +19424,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That invite has been used or has run out. Ask for a new one.'**
   String get helperInviteGone;
+
+  /// No description provided for @helperInviteHave.
+  ///
+  /// In en, this message translates to:
+  /// **'I Have a Helper Invite'**
+  String get helperInviteHave;
+
+  /// No description provided for @helperInviteHaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked to join someone else\'s help session?'**
+  String get helperInviteHaveBody;
+
+  /// No description provided for @helperInviteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a Helper Invite'**
+  String get helperInviteTitle;
+
+  /// No description provided for @helperInviteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link the helper sent you. It works once, for 15 minutes, and the person being helped is asked to allow you.'**
+  String get helperInviteBody;
+
+  /// No description provided for @helperInviteOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get helperInviteOpen;
+
+  /// No description provided for @helperInviteChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the invite…'**
+  String get helperInviteChecking;
+
+  /// No description provided for @helperInviteLinkBad.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t a helper invite link. Paste the whole link.'**
+  String get helperInviteLinkBad;
+
+  /// No description provided for @helperInviteOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This invite is for {address}, and you\'re signed in to {server}. Sign out, then sign in to {address} to use it.'**
+  String helperInviteOtherServer(String address, String server);
+
+  /// No description provided for @helperInviteSignInFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {server} to open the helper invite.'**
+  String helperInviteSignInFirst(String server);
 
   /// No description provided for @sessionHandedOver.
   ///

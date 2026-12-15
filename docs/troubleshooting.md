@@ -635,7 +635,19 @@ session from a share link, or a computer connected to directly).
 out."** A helper invite works once, for 15 minutes; ask for a new one. The
 helper who used it can still use it to reconnect while the help session
 lasts. If two people open it at once, the first to connect gets in. In
-the Periscope app, open the invite in a browser for now.
+the Periscope app, paste it into **Help Someone > I Have a Helper Invite**
+(or, signed out, **Sign In > I Have an Invite or Reset Link**); it can't be
+opened by tapping it, since Android only opens a server's web links in the
+app for servers the app knows ahead of time.
+
+**"This invite is for remote.example.com, and you're signed in to …"**
+The app is signed in to another server than the one that made the invite.
+Sign out, then paste it into **Sign In > I Have an Invite or Reset Link**,
+or open it in a browser.
+
+**"The server doesn't have this yet" when opening a helper invite in the
+app.** The server is older than the app: update Periscope Server, or open
+the link in a browser until then.
 
 **Invite a Helper isn't there, or a second helper is told the phone has
 one helper.** A phone being helped (the Android app) and a browser sharing

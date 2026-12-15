@@ -664,7 +664,8 @@ over to another helper (**Hand Over**, see
 [Help Someone](server.md#help-someone)), the help window says so
 ("Sam is helping you now.") and the session carries on without a break.
 When a helper invites another (**Invite a Helper**), you're asked to allow
-them first, the same way you allowed the first helper.
+them first, the same way you allowed the first helper, whether they open
+the invite in a browser or the Periscope app.
 
 When someone starts sending files to the computer or downloading them from
 it, a notification says so ("Jay is sending report.pdf to this computer."):
