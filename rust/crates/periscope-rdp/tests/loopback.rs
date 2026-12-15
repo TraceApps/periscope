@@ -143,12 +143,15 @@ const CURSOR_HOT: (u16, u16) = (5, 7);
 #[async_trait::async_trait]
 impl RdpServerDisplayUpdates for OneFrame {
     async fn next_update(&mut self) -> ServerResult<Option<DisplayUpdate>> {
-        self.step += 1;
-        match self.step {
+        // Cancel safe, as ironrdp-server needs (it polls this in a select!
+        // beside its timers and channels): the step moves on only once its
+        // update is made, so a wait cut short starts again at the same step.
+        match self.step + 1 {
             1 => {
                 if let Some(input) = &self.wait_for_input {
                     input.notified().await;
                 }
+                self.step = 1;
                 let (w, h) = self.size;
                 // BgrA32 lays bytes out as B, G, R, A: red is [0, 0, 255, 255].
                 let color = if self.size == (WIDTH, HEIGHT) {
@@ -159,6 +162,7 @@ impl RdpServerDisplayUpdates for OneFrame {
                 Ok(Some(solid(w, h, color)))
             }
             2 => {
+                self.step = 2;
                 let blue = [255u8, 0, 0, 255];
                 Ok(Some(DisplayUpdate::RGBAPointer(RGBAPointer {
                     cache_index: 0,
