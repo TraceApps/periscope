@@ -18651,6 +18651,186 @@ abstract class AppLocalizations {
   /// **'See All Activity'**
   String get personSeeAllActivity;
 
+  /// No description provided for @activityExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get activityExport;
+
+  /// No description provided for @activityExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Activity'**
+  String get activityExportTitle;
+
+  /// No description provided for @activityExportFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Activity for {name}'**
+  String activityExportFor(String name);
+
+  /// No description provided for @activityExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry Activity shows with this search and filter, newest first.'**
+  String get activityExportBody;
+
+  /// No description provided for @activityExportBodyComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Every entry for {name}, newest first.'**
+  String activityExportBodyComputer(String name);
+
+  /// No description provided for @activityExportBodyPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything {name} did, newest first.'**
+  String activityExportBodyPerson(String name);
+
+  /// No description provided for @activityExportRange.
+  ///
+  /// In en, this message translates to:
+  /// **'How Far Back'**
+  String get activityExportRange;
+
+  /// No description provided for @activityExportWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'7 Days'**
+  String get activityExportWeek;
+
+  /// No description provided for @activityExportMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'30 Days'**
+  String get activityExportMonth;
+
+  /// No description provided for @activityExportAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything'**
+  String get activityExportAll;
+
+  /// No description provided for @activityExportFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get activityExportFormat;
+
+  /// No description provided for @activityExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV'**
+  String get activityExportCsv;
+
+  /// No description provided for @activityExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON'**
+  String get activityExportJson;
+
+  /// No description provided for @activityExportCsvHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in a spreadsheet: time, person, computer, what happened, and where from.'**
+  String get activityExportCsvHint;
+
+  /// No description provided for @activityExportJsonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The same, with every detail the server keeps, for scripts and other tools.'**
+  String get activityExportJsonHint;
+
+  /// No description provided for @activityExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Exporting...} =1{Exporting 1 entry...} other{Exporting {shown} entries...}}'**
+  String activityExporting(int count, String shown);
+
+  /// No description provided for @activityExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t export Activity: {error}'**
+  String activityExportFailed(String error);
+
+  /// No description provided for @activityExportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to export: no entries match in that time.'**
+  String get activityExportNone;
+
+  /// No description provided for @activityExportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {name}.'**
+  String activityExportSaved(String name);
+
+  /// No description provided for @activityExportSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file.'**
+  String get activityExportSaveFailed;
+
+  /// No description provided for @activityExportOlderServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the server to export a computer\'s Activity.'**
+  String get activityExportOlderServer;
+
+  /// No description provided for @activityExportCsvType.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV Spreadsheet'**
+  String get activityExportCsvType;
+
+  /// No description provided for @activityExportJsonType.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON File'**
+  String get activityExportJsonType;
+
+  /// No description provided for @activityColTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get activityColTime;
+
+  /// No description provided for @activityColPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get activityColPerson;
+
+  /// No description provided for @activityColComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get activityColComputer;
+
+  /// No description provided for @activityColWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What'**
+  String get activityColWhat;
+
+  /// No description provided for @activityColKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get activityColKind;
+
+  /// No description provided for @activityColDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get activityColDetails;
+
+  /// No description provided for @activityColAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get activityColAddress;
+
   /// No description provided for @filesConflictTitle.
   ///
   /// In en, this message translates to:

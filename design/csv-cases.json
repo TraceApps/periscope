@@ -1,0 +1,30 @@
+{
+ "_doc": "CSV as the app and the web console write it: one set of cases for both sides, lib/core/csv.dart (test/csv_test.dart) and web/src/lib/csv.js (web/tests/csv.test.mjs). fields: [given, written]. A field with a comma, quote or line break is quoted with its quotes doubled (RFC 4180); one starting with =, +, -, @, a tab or a carriage return gets an apostrophe first (OWASP's CSV injection rule), then is quoted if it has to be. null is empty. documents: [rows, the whole file]: a UTF-8 byte order mark first, every line ending CRLF (the last too).",
+ "fields": [
+  ["plain", "plain"],
+  ["", ""],
+  [null, ""],
+  ["José Müller", "José Müller"],
+  ["Smith, Jo", "\"Smith, Jo\""],
+  ["Jo \"The Fixer\" Smith", "\"Jo \"\"The Fixer\"\" Smith\""],
+  ["two\nlines", "\"two\nlines\""],
+  ["two\r\nlines", "\"two\r\nlines\""],
+  ["=HYPERLINK(\"http://198.51.100.7\",\"x\")", "\"'=HYPERLINK(\"\"http://198.51.100.7\"\",\"\"x\"\")\""],
+  ["=1+1", "'=1+1"],
+  ["+1 555 0100", "'+1 555 0100"],
+  ["-2", "'-2"],
+  ["@SUM(A1)", "'@SUM(A1)"],
+  ["\tcmd", "'\tcmd"],
+  ["\rcmd", "\"'\rcmd\""],
+  ["a=b", "a=b"],
+  ["2026-12-15T09:30:00-05:00", "2026-12-15T09:30:00-05:00"],
+  ["'already", "'already"],
+  [" =spaced", " =spaced"],
+  ["日本語", "日本語"]
+ ],
+ "documents": [
+  [[["Time", "Person"], ["2026-12-15T09:30:00-05:00", "José"]], "\ufeffTime,Person\r\n2026-12-15T09:30:00-05:00,José\r\n"],
+  [[["a", "b, c", ""], ["=x", null, "q\"q"]], "\ufeffa,\"b, c\",\r\n'=x,,\"q\"\"q\"\r\n"],
+  [[], "\ufeff"]
+ ]
+}

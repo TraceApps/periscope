@@ -18,6 +18,7 @@
   import LoadError from '../lib/LoadError.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
   import { toast } from '../lib/toast.svelte.js';
+  import ExportActivity from '../lib/ExportActivity.svelte';
 
   let { id, onBack, onOpen } = $props();
 
@@ -42,6 +43,8 @@
   let removal = $state(null);
   let resetLink = $state(null);
   let moreActivity = $state(false);
+  // Export Activity, kept to this person (their page's Export Activity).
+  let exporting = $state(false);
 
   async function load() {
     try {
@@ -159,9 +162,12 @@
               <li><span class="grow">{text}{#if count > 1}<span class="muted">, {t('activityTimes', { count })}</span>{/if}</span><span class="muted small">{ago(e.at, false)}</span></li>
             {/each}
           </ul>
-          {#if moreActivity}
-            <a class="all" href="/activity?person={id}&name={encodeURIComponent(p?.name ?? '')}" onclick={seeAll}>{t('personSeeAllActivity')}</a>
-          {/if}
+          <div class="links">
+            {#if moreActivity}
+              <a class="all" href="/activity?person={id}&name={encodeURIComponent(p?.name ?? '')}" onclick={seeAll}>{t('personSeeAllActivity')}</a>
+            {/if}
+            <button class="all" type="button" onclick={() => (exporting = true)}><Icon name="tray-arrow-up" size={16} />{t('activityExportTitle')}</button>
+          </div>
         {:else}
           <Empty compact icon="clock-counter-clockwise" title={t('personNoActivity')} />
         {/if}
@@ -246,6 +252,8 @@
   </Modal>
 {/if}
 
+{#if exporting && p}<ExportActivity filter={{ kinds: [], q: '', person: Number(id) }} person={p.name} onClose={() => (exporting = false)} />{/if}
+
 <style>
   .pill { padding: 3px 10px; border-radius: 999px; background: var(--high); color: var(--text-2); font-size: var(--fs-meta); font-weight: 600; white-space: nowrap; }
   .pill.admin { background: var(--accent-muted); color: var(--accent); }
@@ -268,7 +276,10 @@
   .list li button :global(svg:last-child) { color: var(--text-3); }
   .dot { display: inline-flex; justify-content: center; width: 30px; flex: none; }
   .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
-  .all { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--s1); color: var(--accent); font-weight: 600; font-size: var(--fs-body); }
+  .all { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: var(--s1); color: var(--accent); font-weight: 600; font-size: var(--fs-body); }
+  .links { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+  button.all { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+  button.all:hover { text-decoration: underline; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s5); }
   .only { margin: calc(-1 * var(--s3)) 0 var(--s5); }
   .small { font-size: var(--fs-meta); }

@@ -10,6 +10,8 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import 'activity_export.dart';
+import 'activity_export_dialog.dart';
 import 'activity_screen.dart';
 import 'computer_screen.dart' show ComputerScreen;
 import '../../hosts/model/host.dart' show Reachability;
@@ -390,6 +392,19 @@ class _PersonScreenState extends State<PersonScreen>
                   person: widget.id,
                   personName: '${d.person['name'] ?? ''}',
                 ),
+              ),
+            ),
+          ),
+        // All of it as a file, kept to this person.
+        if (d.activity.isNotEmpty)
+          SettingsLink(
+            icon: PsIcons.trayArrowUp,
+            title: l.activityExportTitle,
+            onTap: () => unawaited(
+              showExportActivity(
+                context,
+                filter: ExportFilter(person: widget.id),
+                person: '${d.person['name'] ?? ''}',
               ),
             ),
           ),

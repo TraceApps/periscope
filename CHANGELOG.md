@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Export Activity, as CSV or JSON.** **Export** at the top of Activity, in the app and the web console, saves what Activity shows (the kind picked, the search, the one person) as a file, all of it and not only what's loaded, newest first: choose how far back (**7 Days**, **30 Days**, the default, or **Everything**), and **CSV** (opens in a spreadsheet) or **JSON** (every field the server keeps, for scripts). The columns are Time (yours, with its offset from UTC), Person, Computer, What (the very sentence Activity shows), Kind, Details and Address. A person's page has **Export Activity** under Recent Activity, and a computer's page under History; a computer's owner who isn't an admin can export its History and nothing more (no addresses). It counts up as it goes ("Exporting 2,400 entries...") with Cancel, and says why it couldn't with **Try Again**. The web console downloads `periscope-activity-2026-12-15.csv` (named for the computer or person when it's theirs); the app asks where to save it (Android's file picker on a phone) and says "Saved periscope-activity-2026-12-15.csv.". The CSV is UTF-8 with a byte order mark so Excel reads "José Müller" right, quoted as RFC 4180 says, and a field starting like a formula (`=`, `+`, `-`, `@`) gets an apostrophe so a name can't run as one. Proven on a test server with 3,000 entries of 24 kinds and names with commas, quotes, a line break and a leading "=": every export, from every place, read back by Python's csv and json with the same count as the server's, the first 196 rows Activity showed word for word the same as the file, and LibreOffice opening it with nothing run as a formula.
+
 ## [1.0.0-dev21] - 2026-12-15
 
 ### Security

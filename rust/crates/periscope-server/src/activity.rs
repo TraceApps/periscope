@@ -273,7 +273,31 @@ pub fn start_pruning(app: Arc<App>) {
     });
 }
 
-#[derive(Deserialize)]
+/// What a computer's page shows as its History, to whoever manages it (its
+/// owner too, not only admins): connections, updates, sharing and changes.
+/// A member's export of their computer's Activity is these and no more.
+pub const HISTORY_KINDS: &[&str] = &[
+    "connect",
+    "connect_failed",
+    "session_start",
+    "session_end",
+    "agent_update",
+    "agent_updated",
+    "agent_update_failed",
+    "device_shared",
+    "device_added",
+    "device_rejoined",
+    "device_changed",
+    "diagnostics_on",
+    "diagnostics_off",
+    "logs_fetched",
+];
+
+/// The most a page can hold when asked for more than [PAGE] (an export
+/// going through everything).
+const MAX_PAGE: i64 = 1000;
+
+#[derive(Deserialize, Default)]
 pub struct Filter {
     /// Entries before this one, for the next page.
     before: Option<i64>,
@@ -284,14 +308,20 @@ pub struct Filter {
     /// Only what this person did (their page's Recent Activity), since they
     /// joined: an id freed by someone removed can be given to someone new.
     person: Option<i64>,
+    /// Only what happened with this computer (its page's History). A member
+    /// may ask for one they own, and gets what its History shows them.
+    device: Option<i64>,
+    /// Only entries from this time on (unix seconds): an export's range.
+    since: Option<i64>,
+    /// How many to a page, up to [MAX_PAGE] (an export); [PAGE] when unset.
+    limit: Option<i64>,
 }
 
-/// The newest entries first, a page at a time (admins).
+/// The newest entries first, a page at a time: admins, everything; whoever
+/// owns a computer, its History (with `device`) and nothing more.
 pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filter>) -> ApiResult<Json<Value>> {
-    if !user.admin() {
-        return Err(ApiError::new(axum::http::StatusCode::FORBIDDEN, "Only an admin can do that."));
-    }
-    let kinds: Vec<String> = f
+    let forbidden = || ApiError::new(axum::http::StatusCode::FORBIDDEN, "Only an admin can do that.");
+    let mut kinds: Vec<String> = f
         .kinds
         .as_deref()
         .unwrap_or("")
@@ -300,8 +330,27 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
         .filter(|k| !k.is_empty())
         .map(str::to_owned)
         .collect();
-    let q = f.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(|q| format!("%{q}%"));
     let db = app.db.lock().unwrap();
+    // Not an admin: only a computer of their own, only its History's kinds,
+    // and not where each came from (its page doesn't show that either).
+    let member = !user.admin();
+    if member {
+        let Some(device) = f.device else { return Err(forbidden()) };
+        let owner: Option<i64> = db.query_row("SELECT owner_id FROM devices WHERE id = ?1", params![device], |r| r.get(0)).optional()?;
+        if owner != Some(user.id) || f.person.is_some() {
+            return Err(forbidden());
+        }
+        kinds = if kinds.is_empty() {
+            HISTORY_KINDS.iter().map(|k| (*k).to_owned()).collect()
+        } else {
+            kinds.into_iter().filter(|k| HISTORY_KINDS.contains(&k.as_str())).collect()
+        };
+        if kinds.is_empty() {
+            return Ok(Json(json!({ "events": [], "more": false, "person": null, "device": device })));
+        }
+    }
+    let q = f.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(|q| format!("%{q}%"));
+    let page = f.limit.unwrap_or(PAGE).clamp(1, MAX_PAGE);
     // The kinds as a JSON list, matched with json_each: any number, no
     // text pasted into the query.
     let kinds_json = serde_json::to_string(&kinds).unwrap_or_else(|_| "[]".into());
@@ -311,10 +360,12 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
            AND (?2 = '[]' OR kind IN (SELECT value FROM json_each(?2)))
            AND (?3 IS NULL OR actor_name LIKE ?3 OR device_name LIKE ?3 OR ip LIKE ?3 OR detail LIKE ?3)
            AND (?5 IS NULL OR (actor_id = ?5 AND at >= (SELECT created FROM users WHERE id = ?5)))
+           AND (?6 IS NULL OR device_id = ?6)
+           AND (?7 IS NULL OR at >= ?7)
          ORDER BY id DESC LIMIT ?4",
     )?;
     let events = stmt
-        .query_map(params![f.before, kinds_json, q, PAGE + 1, f.person], |r| {
+        .query_map(params![f.before, kinds_json, q, page + 1, f.person, f.device, f.since], |r| {
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "at": r.get::<_, i64>(1)?,
@@ -323,12 +374,19 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
                 "device_id": r.get::<_, Option<i64>>(4)?,
                 "device": r.get::<_, Option<String>>(5)?,
                 "detail": serde_json::from_str::<Value>(&r.get::<_, String>(6)?).unwrap_or(Value::Null),
-                "ip": r.get::<_, Option<String>>(7)?,
+                "ip": if member { None } else { r.get::<_, Option<String>>(7)? },
             }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     // Which of these an admin can still undo: they kept what they changed
-    // from, and haven't been undone.
+    // from, and haven't been undone. What's been undone, read once (not
+    // once an entry: an export's thousand-entry pages read it a thousand
+    // times otherwise).
+    let undone_ids: std::collections::HashSet<i64> = db
+        .prepare("SELECT json_extract(detail, '$.of') FROM events WHERE kind = 'change_undone'")?
+        .query_map([], |r| r.get::<_, Option<i64>>(0))?
+        .filter_map(|r| r.ok().flatten())
+        .collect();
     let mut events = events;
     for e in &mut events {
         let id = e["id"].as_i64().unwrap_or(0);
@@ -336,21 +394,16 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
         let reversible = matches!(kind, "device_changed" | "role_changed" | "server_renamed" | "password_policy")
             && e["detail"]["from"].is_object()
             || (matches!(kind, "role_changed" | "server_renamed" | "password_policy") && !e["detail"]["from"].is_null());
-        let undone: bool = db
-            .query_row(
-                "SELECT COUNT(*) > 0 FROM events WHERE kind = 'change_undone' AND json_extract(detail, '$.of') = ?1",
-                params![id],
-                |r| r.get(0),
-            )
-            .unwrap_or(false);
-        e["undoable"] = json!(reversible && !undone);
+        let undone = undone_ids.contains(&id);
+        e["undoable"] = json!(reversible && !undone && !member);
         e["undone"] = json!(undone);
     }
-    let more = events.len() as i64 > PAGE;
-    let events: Vec<Value> = events.into_iter().take(PAGE as usize).collect();
-    // Says whose it is, when asked for one person's: a page can tell this
-    // from an older server, which would answer with everyone's.
-    Ok(Json(json!({ "events": events, "more": more, "person": f.person })))
+    let more = events.len() as i64 > page;
+    let events: Vec<Value> = events.into_iter().take(page as usize).collect();
+    // Says whose it is, when asked for one person's or one computer's: a
+    // page can tell this from an older server, which would answer with
+    // everyone's.
+    Ok(Json(json!({ "events": events, "more": more, "person": f.person, "device": f.device })))
 }
 
 /// Puts a change back as it was: a computer's name, group, access, tags or
@@ -500,5 +553,89 @@ mod client_address_tests {
         assert_eq!(client_address(ip("10.0.0.5"), Some("203.0.113.7"), Some(2)).as_deref(), Some("10.0.0.5"));
         // None trusted: no proxy in front, so the header means nothing.
         assert_eq!(client_address(ip("192.168.1.20"), Some("8.8.8.8"), Some(0)).as_deref(), Some("192.168.1.20"));
+    }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+
+    fn who(id: i64, role: &str) -> User {
+        User { id, name: format!("p{id}"), username: String::new(), role: role.into(), two_step: false }
+    }
+
+    async fn page(app: &Arc<App>, user: User, f: Filter) -> Result<Value, (axum::http::StatusCode, String)> {
+        list(State(app.clone()), user, Query(f)).await.map(|j| j.0).map_err(|e| (e.0, e.1))
+    }
+
+    /// An export goes through everything a page at a time: a bigger page,
+    /// a range and one computer's; a member gets their own computer's
+    /// History and nothing more, as its page shows them.
+    #[tokio::test]
+    async fn an_export_sees_what_activity_shows_and_a_member_no_more() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-activity-export-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute_batch(
+                "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Alex', 'alex', 'x', 'admin', 0), (2, 'Sam', 'sam', 'x', 'member', 0);
+                 INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES
+                   (7, 'SAMS-PC', 2, '', 'unattended', 'f', 's', 0, 0), (8, 'ALEX-PC', 1, '', 'unattended', 'f2', 's2', 0, 0);",
+            )
+            .unwrap();
+            // 1,200 entries: Sam's computer gets connects (kept in its History)
+            // and wakes (not), Alex's the rest.
+            for i in 0..1200i64 {
+                let (kind, device, name) = match i % 3 {
+                    0 => ("connect", 7, "SAMS-PC"),
+                    1 => ("wake_sent", 7, "SAMS-PC"),
+                    _ => ("connect", 8, "ALEX-PC"),
+                };
+                db.execute(
+                    "INSERT INTO events (at, actor_id, actor_name, kind, device_id, device_name, detail, ip) VALUES (?1, 1, 'Alex', ?2, ?3, ?4, '{}', '203.0.113.9')",
+                    params![1_000_000 + i, kind, device, name],
+                )
+                .unwrap();
+            }
+        }
+        let admin = || who(1, "admin");
+        let sam = || who(2, "member");
+
+        // The default page is still 50; an export's can be up to 1,000.
+        let p = page(&app, admin(), Filter::default()).await.unwrap();
+        assert_eq!((p["events"].as_array().unwrap().len(), p["more"].as_bool()), (50, Some(true)));
+        let p = page(&app, admin(), Filter { limit: Some(5000), ..Default::default() }).await.unwrap();
+        assert_eq!((p["events"].as_array().unwrap().len(), p["more"].as_bool()), (1000, Some(true)));
+        let last = p["events"][999]["id"].as_i64().unwrap();
+        let p = page(&app, admin(), Filter { limit: Some(1000), before: Some(last), ..Default::default() }).await.unwrap();
+        assert_eq!((p["events"].as_array().unwrap().len(), p["more"].as_bool()), (200, Some(false)));
+
+        // A range: from this time on, newest first.
+        let p = page(&app, admin(), Filter { since: Some(1_000_000 + 1190), limit: Some(1000), ..Default::default() }).await.unwrap();
+        assert_eq!(p["events"].as_array().unwrap().len(), 10);
+        assert_eq!(p["events"][0]["at"].as_i64(), Some(1_000_000 + 1199));
+
+        // One computer's, said back so a page can tell this from an older server.
+        let p = page(&app, admin(), Filter { device: Some(7), limit: Some(1000), ..Default::default() }).await.unwrap();
+        assert_eq!((p["events"].as_array().unwrap().len(), p["device"].as_i64()), (800, Some(7)));
+        assert!(p["events"].as_array().unwrap().iter().all(|e| e["device_id"] == 7 && e["ip"] == "203.0.113.9"));
+
+        // A member: everything, someone else's computer, or with a person's
+        // filter, is refused.
+        assert_eq!(page(&app, sam(), Filter::default()).await.unwrap_err().0, axum::http::StatusCode::FORBIDDEN);
+        assert_eq!(page(&app, sam(), Filter { device: Some(8), ..Default::default() }).await.unwrap_err().0, axum::http::StatusCode::FORBIDDEN);
+        assert_eq!(page(&app, sam(), Filter { device: Some(99), ..Default::default() }).await.unwrap_err().0, axum::http::StatusCode::FORBIDDEN);
+        assert_eq!(page(&app, sam(), Filter { device: Some(7), person: Some(1), ..Default::default() }).await.unwrap_err().0, axum::http::StatusCode::FORBIDDEN);
+        // Their own: only what its History shows (the connects, not the
+        // wakes), without addresses, and nothing to undo.
+        let p = page(&app, sam(), Filter { device: Some(7), limit: Some(1000), ..Default::default() }).await.unwrap();
+        let got = p["events"].as_array().unwrap();
+        assert_eq!(got.len(), 400);
+        assert!(got.iter().all(|e| e["kind"] == "connect" && e["device_id"] == 7 && e["ip"].is_null() && e["undoable"] == false));
+        // Asking for kinds its History doesn't show gets none of them.
+        let p = page(&app, sam(), Filter { device: Some(7), kinds: Some("wake_sent".into()), ..Default::default() }).await.unwrap();
+        assert!(p["events"].as_array().unwrap().is_empty());
+        let p = page(&app, sam(), Filter { device: Some(7), kinds: Some("wake_sent,connect".into()), limit: Some(1000), ..Default::default() }).await.unwrap();
+        assert_eq!(p["events"].as_array().unwrap().len(), 400);
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("periscope-activity-export-{}", std::process::id())));
     }
 }

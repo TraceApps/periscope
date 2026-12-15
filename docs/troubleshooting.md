@@ -396,6 +396,14 @@ The automatic backups are in the `backups` folder of the data folder, or
 wherever `PERISCOPE_BACKUP_PATH` points; one ending in `.age` was locked
 with a passphrase: `age -d` it first.
 
+**An Activity export: limits worth knowing.** It holds what Activity keeps,
+90 days, and Activity shows only to admins (a computer's owner exports only
+that computer's History, without addresses). An export that went through
+fine but opened oddly in a spreadsheet: a name or command starting with `=`,
+`+`, `-` or `@` shows an apostrophe in front on purpose, so it can't run as a
+formula; the JSON file has it as it was. A member on a server older than
+1.0.0-dev22 is told to update the server, which let only admins read Activity.
+
 **Email or alert settings from the environment seem ignored.** The
 environment takes over each card only when its main variable is set:
 `PERISCOPE_SMTP_HOST` for email, `PERISCOPE_ALERT_WEBHOOK` for alerts. Without

@@ -1515,6 +1515,42 @@ the date), and the same thing several times in a row is one line with a count
 same in the app and the web console. People, invites and deploy keys say when
 in words too ("Last active 51 min ago", "works until Friday at 7:34 PM").
 
+### Export Activity
+
+**Export** at the top of Activity saves everything it shows as a file: the
+kind you picked and your search (and the one person, when it came from their
+page), all of it, not only what's loaded, newest first. Choose **How Far Back**
+(**7 Days**, **30 Days**, the default, or **Everything** Activity
+keeps) and the format:
+
+- **CSV** opens in a spreadsheet. Its columns are Time (in your time zone,
+  with its offset from UTC, as `2026-12-15T09:30:00-05:00`), Person, Computer,
+  What (the sentence Activity shows, word for word), Kind (the entry's code,
+  as `sign_in_failed`), Details (what a change was, and Undone) and Address
+  (where it came from). It's UTF-8 with a byte order mark, so Excel reads
+  names like "José Müller" right, and any field that starts like a formula
+  (`=`, `+`, `-`, `@`) gets an apostrophe in front, so a name someone chose
+  can't run as one in a spreadsheet.
+- **JSON** has the same fields, then everything the server keeps for each
+  entry (its id, the time in seconds, the raw details), for scripts.
+
+A person's page has **Export Activity** under Recent Activity (only what they
+did), and a computer's page under History (everything about that computer).
+The file is named for what's in it: `periscope-activity-2026-12-15.csv`, or
+`periscope-activity-2026-12-15-Desk.csv` for one computer or person. A big
+export counts up as it goes ("Exporting 2,400 entries...") and can be
+canceled; if the server can't be reached it says why, with **Try Again**. The
+web console downloads the file; the app asks where to save it (on Android,
+the system's file picker, which can save to Downloads or a cloud drive).
+
+The owner of a computer who isn't an admin can export its History from its
+page too, and gets what its History shows them: connections, updates,
+sharing and changes, without addresses. Nothing else of Activity is theirs to
+export. The export asks the server for 1,000 entries at a time
+(`GET /api/activity?limit=1000&since=...&device=...`); a server older than
+1.0.0-dev22 still exports right for an admin, more slowly, and a member is
+told to update it.
+
 ## Server Log
 
 **Server > Diagnostics > Server Log** in the web console and the app (admins): the latest lines the server

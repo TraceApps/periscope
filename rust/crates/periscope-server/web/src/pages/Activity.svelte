@@ -14,6 +14,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import { describe, diffLines } from '../lib/events.js';
   import { activityExtras } from '../lib/admin-words.js';
+  import ExportActivity from '../lib/ExportActivity.svelte';
 
   const FILTERS = [
     { key: 'all', label: t('activityAll'), kinds: [] },
@@ -58,6 +59,12 @@
   }
   let error = $state('');
   let loadError = $state('');
+  // Export: what the page shows now (its filter, search and person), all
+  // of it, not only what's loaded.
+  let exporting = $state(null);
+  function openExport() {
+    exporting = { kinds: FILTERS.find((f) => f.key === filter).kinds, q: query, person: person == null ? null : Number(person) };
+  }
 
   // Only one person's, from their page's See All Activity: a chip clears it.
   const asked = new URLSearchParams(location.search);
@@ -131,7 +138,13 @@
   });
 </script>
 
-<PageHead title={t('manageActivity')} intro={t('activityIntro')} />
+<PageHead title={t('manageActivity')} intro={t('activityIntro')}>
+  {#snippet actions()}
+    <button class="button label-wide" type="button" aria-label={t('activityExport')} title={t('activityExportTitle')} onclick={openExport}><Icon name="tray-arrow-up" size={18} /><span class="label">{t('activityExport')}</span></button>
+  {/snippet}
+</PageHead>
+
+{#if exporting}<ExportActivity filter={exporting} person={exporting.person != null ? personName : null} onClose={() => (exporting = null)} />{/if}
 
 <div class="tools">
   <label class="search">
