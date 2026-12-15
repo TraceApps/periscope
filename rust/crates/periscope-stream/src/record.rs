@@ -78,6 +78,29 @@ pub fn nal_units(data: &[u8]) -> Vec<&[u8]> {
     out
 }
 
+/// An Annex B access unit without its filler data NAL units (H.264 type 12,
+/// H.265 type 38). Encoders held to a constant bitrate (VA-API's CBR, and
+/// others) pad small pictures up to it with filler, which shows nothing: str0m
+/// before 0.25 dropped it on the way out, and since 0.25 sends it, which
+/// tripled what a still or simple screen cost on the network. Unchanged (and
+/// not copied) when there is none.
+pub fn without_filler(data: Vec<u8>, h265: bool) -> Vec<u8> {
+    let filler = |nal: &[u8]| {
+        let Some(&first) = nal.first() else { return false };
+        if h265 { (first >> 1) & 0x3f == 38 } else { first & 0x1f == 12 }
+    };
+    let units = nal_units(&data);
+    if !units.iter().any(|n| filler(n)) {
+        return data;
+    }
+    let mut out = Vec::with_capacity(data.len());
+    for nal in units.into_iter().filter(|n| !filler(n)) {
+        out.extend_from_slice(&[0, 0, 0, 1]);
+        out.extend_from_slice(nal);
+    }
+    out
+}
+
 /// What a NAL unit is, as far as a recording cares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Nal {
@@ -755,6 +778,35 @@ impl std::fmt::Debug for RecordTap {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn filler_is_dropped_and_the_picture_kept() {
+        // H.264: SPS, PPS, an IDR slice, then filler (type 12, 0xff... 0x80).
+        let sps = [0x67, 0x64, 0x00, 0x1f];
+        let pps = [0x68, 0xee, 0x3c, 0x80];
+        let idr = [0x65, 0x88, 0x84, 0x00, 0x33];
+        let fill = [0x0c, 0xff, 0xff, 0xff, 0x80];
+        let mut au = Vec::new();
+        for (code, nal) in [(&[0, 0, 0, 1][..], &sps[..]), (&[0, 0, 1], &pps), (&[0, 0, 0, 1], &idr), (&[0, 0, 0, 1], &fill)] {
+            au.extend_from_slice(code);
+            au.extend_from_slice(nal);
+        }
+        let out = without_filler(au, false);
+        assert_eq!(nal_units(&out), vec![&sps[..], &pps[..], &idr[..]]);
+        // Nothing to drop: the same bytes, as they were.
+        let plain = [&[0, 0, 0, 1][..], &idr].concat();
+        assert_eq!(without_filler(plain.clone(), false), plain);
+        // H.265: FD_NUT is type 38 (0x4c 0x01), a TRAIL_R slice (type 1) stays.
+        let slice = [0x02, 0x01, 0xd0, 0x10];
+        let fd = [0x4c, 0x01, 0xff, 0xff, 0x80];
+        let au = [&[0, 0, 0, 1][..], &slice, &[0, 0, 0, 1], &fd].concat();
+        assert_eq!(nal_units(&without_filler(au, true)), vec![&slice[..]]);
+        // An H.265 picture's own units stay: 0x26 0x01 is an IDR (type 19),
+        // which as H.264 would read as type 6, not filler, either way.
+        let idr = [0x26, 0x01, 0xaf, 0x00];
+        let au = [&[0, 0, 0, 1][..], &idr].concat();
+        assert_eq!(without_filler(au.clone(), true), au);
+    }
+
     use super::*;
 
     const SPS: [u8; 8] = [0x67, 0x64, 0x00, 0x1f, 0xac, 0xd9, 0x40, 0x50];

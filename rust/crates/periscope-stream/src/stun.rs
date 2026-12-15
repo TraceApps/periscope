@@ -12,6 +12,16 @@ use std::time::{Duration, Instant};
 /// answering from near everywhere.
 pub const DEFAULT_SERVERS: &[&str] = &["stun.cloudflare.com:3478", "stun.l.google.com:19302"];
 
+/// The services a viewer asks: [DEFAULT_SERVERS], or none when
+/// PERISCOPE_STUN=off (the server's own switch, for a test rig that must
+/// not reach the internet).
+pub fn default_servers() -> Vec<String> {
+    if std::env::var("PERISCOPE_STUN").is_ok_and(|v| v.eq_ignore_ascii_case("off")) {
+        return Vec::new();
+    }
+    DEFAULT_SERVERS.iter().map(|s| (*s).to_owned()).collect()
+}
+
 const COOKIE: u32 = 0x2112_a442;
 
 /// How long to wait for an answer: a connection that can't learn its

@@ -539,8 +539,8 @@ fn session(
     me.bell.set(peer.waker().ok());
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
-    if me.via_server {
-        let servers: Vec<String> = stun::DEFAULT_SERVERS.iter().map(|s| (*s).to_owned()).collect();
+    let servers = stun::default_servers();
+    if me.via_server && !servers.is_empty() {
         match peer.learn_public_address(&servers) {
             Some(public) => tracing::info!("agent session: public address {public}"),
             None => tracing::info!("agent session: no public address learned"),

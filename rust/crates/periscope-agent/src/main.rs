@@ -561,7 +561,7 @@ fn bench_stream(
             };
             keyframe = false;
             let encoded = Instant::now();
-            let data: Vec<u8> = out.packets.concat();
+            let data: Vec<u8> = periscope_stream::record::without_filler(out.packets.concat(), false);
             if data.is_empty() {
                 continue;
             }
