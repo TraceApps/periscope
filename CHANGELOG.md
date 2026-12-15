@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev21] - 2026-12-15
+
 ### Security
 
 - **RDP is IronRDP's main line of 2026-12-14, with sspi 0.24,** whose final rsa 0.10 and pkcs1 0.8 let the web console's SSH (russh) move to 0.65.4, which fixes GHSA-ppq4-8rhp-9xrq, GHSA-66vf-xq4p-pg7q and GHSA-7qgr-cjxw-6vjf for SSH terminals, their Files and Wake Routers. A shared folder over RDP now uses IronRDP's latest code for it: a link inside the folder that points out of it isn't followed, a named pipe in it doesn't hang the session, and how many files a session may hold open is capped. A folder shared with an xrdp server now lists and opens its files, which it didn't before. Proven live against xrdp and FreeRDP 3 (TLS and NLA, a wrong NLA password refused), in the app's engine and the web console.
