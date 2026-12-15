@@ -4,6 +4,7 @@
 
 ### Security
 
+- **WebRTC in the app, agent and server is str0m 0.26,** which drops the old elliptic curve code that carried RUSTSEC-2026-0387 (crypto-bigint 0.5: operations meant to take the same time whatever the secret didn't), used for the encrypted connection to a computer. A frame missing a packet is now waited on for as long as its resends need, a few round trips, rather than a fixed 150 ms. Proven live at the same frame rates as before: the app's connection, the browser viewer (straight, through the server's relay, and through the server over HTTPS), and Get Help.
 - **The server's database library is rusqlite 0.43, with SQLite 3.54.1 built in,** which fixes RUSTSEC-2026-0459 (CVE-2026-119375): SQLite before 3.54.0 could hand back leftover memory when a database was opened beside a write-ahead log with a different page size. Databases from earlier servers open as before; proven on copies made by 1.0.0-dev20 and an older layout, which was brought up to date on start.
 
 ## [1.0.0-dev20] - 2026-12-14

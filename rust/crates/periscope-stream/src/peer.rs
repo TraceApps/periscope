@@ -186,9 +186,10 @@ impl Peer {
             // every keyframe counted as a loss, was asked for again, and
             // counted as a loss again.
             .set_reordering_size_video(2000)
-            // And for no longer than this: time enough for a resend or two
-            // on a home network, where str0m's 2 s froze the picture.
-            .set_reordering_timeout_video(Some(Duration::from_millis(150)))
+            // How long a frame with a gap is waited on is str0m's own since
+            // 0.25: until its resends have had their chance (a few round
+            // trips) and a whole frame is behind it, so a home network's
+            // gap holds the picture for tens of milliseconds, not its old 2 s.
             // Room for a whole keyframe and its resends.
             .set_send_buffer_video(3000)
             .set_stats_interval(every);
