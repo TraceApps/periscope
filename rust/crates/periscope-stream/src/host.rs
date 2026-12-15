@@ -961,8 +961,10 @@ impl Session {
         };
         let now = Instant::now();
         let rtp = now.duration_since(self.start).as_micros() as u64 * 9 / 100;
-        let bytes = f.data.len() as u64;
-        if let Err(e) = writer.write(pt, now, MediaTime::from_90khz(rtp), f.data) {
+        // Without the filler a constant bitrate pads with: it shows nothing.
+        let data = crate::record::without_filler(f.data, false);
+        let bytes = data.len() as u64;
+        if let Err(e) = writer.write(pt, now, MediaTime::from_90khz(rtp), data) {
             tracing::debug!("help: send failed: {e}");
         }
         v.window.1 += 1;

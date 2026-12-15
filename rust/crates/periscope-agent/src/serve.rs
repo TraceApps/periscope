@@ -1871,7 +1871,9 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                 pts += 1;
                 let out_frame = match result {
                     Ok(o) => Encoded {
-                        data: o.packets.concat(),
+                        // Without the filler a constant bitrate pads with
+                        // (see without_filler): it shows nothing.
+                        data: periscope_stream::record::without_filler(o.packets.concat(), enc.codec() == VideoCodec::H265),
                         captured: f.captured,
                         submitted: job.submitted,
                         finished: Instant::now(),
