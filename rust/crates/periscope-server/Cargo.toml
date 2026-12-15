@@ -11,12 +11,12 @@ publish = false
 # Viewing a computer for a browser whose WebRTC can't get through, and
 # passing the picture on over HTTPS (bridge.rs); no sound played here.
 periscope-stream = { path = "../periscope-stream", default-features = false }
-str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
 anyhow.workspace = true
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "process"] }
 libc = "0.2"
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Tags keep letters with their combining marks (devices.rs clean_tags_all):

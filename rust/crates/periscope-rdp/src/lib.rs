@@ -326,11 +326,17 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         autologon: true,
         // Asks the server to send its sound here rather than play it at the
         // remote end. Only set when there is a playback channel to receive it.
+        audio_playback_mode: Some(if config.play_audio { connector::AudioPlaybackMode::Client } else { connector::AudioPlaybackMode::Disabled }),
+        // Still a field to fill, though audio_playback_mode above decides.
+        #[allow(deprecated)]
         enable_audio_playback: config.play_audio,
         // Tells the server this client can send a microphone; the channel
         // for it (AUDIO_INPUT) is registered only when this is on.
         enable_audio_capture: config.microphone,
         timezone_info: ironrdp_pdu::rdp::client_info::TimezoneInfo::default(),
+        // No time zone redirection (the session shows the server's time),
+        // as before.
+        dynamic_time_zone: None,
         compression_type: None,
         license_cache: None,
         multitransport_flags: None,
@@ -448,7 +454,7 @@ fn drive_backend(path: &str) -> Option<Box<dyn ironrdp_rdpdr::RdpdrBackend>> {
         return None;
     }
     #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
-    return Some(Box::new(drive_nix::NixRdpdrBackend::new(base)));
+    return Some(Box::new(drive_nix::backend::NixRdpdrBackend::new(base)));
     #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos")))]
     None
 }
