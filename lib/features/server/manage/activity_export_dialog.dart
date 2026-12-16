@@ -148,8 +148,8 @@ class _ExportActivityDialogState extends State<ExportActivityDialog> {
       final json = _format == 'json';
       final name = exportFileName(
         day: localDay(now),
-        computer: widget.computer,
-        person: widget.person,
+        computer: _computer,
+        person: _person,
         format: _format,
       );
       final text = json ? exportJson(l, events) : exportCsv(l, events);
@@ -200,15 +200,23 @@ class _ExportActivityDialogState extends State<ExportActivityDialog> {
     }
   }
 
+  /// Whose it is: a blank name is no name, as on the web.
+  static String? _named(String? v) =>
+      v == null || v.trim().isEmpty ? null : v;
+  String? get _computer => _named(widget.computer);
+  String? get _person => _named(widget.person);
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final name = widget.computer ?? widget.person;
-    final body = widget.computer != null
-        ? l.activityExportBodyComputer(widget.computer!)
-        : widget.person != null
-        ? l.activityExportBodyPerson(widget.person!)
+    final computer = _computer;
+    final person = _person;
+    final name = computer ?? person;
+    final body = computer != null
+        ? l.activityExportBodyComputer(computer)
+        : person != null
+        ? l.activityExportBodyPerson(person)
         : l.activityExportBody;
     final label = TypeRoles.meta.style(c.textSecondary).copyWith(
       fontWeight: FontWeight.w600,

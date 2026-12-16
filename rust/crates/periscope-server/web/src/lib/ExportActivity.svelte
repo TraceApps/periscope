@@ -23,9 +23,12 @@
   let none = $state(false);
   let stop = null;
 
-  const name = computer ?? person;
-  const title = name ? t('activityExportFor', { name }) : t('activityExportTitle');
-  const body = computer ? t('activityExportBodyComputer', { name: computer }) : person ? t('activityExportBodyPerson', { name: person }) : t('activityExportBody');
+  // Whose it is: a blank name is no name, as in the app.
+  const named = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  const whose = $derived({ computer: named(computer), person: named(person) });
+  const name = $derived(whose.computer ?? whose.person);
+  const title = $derived(name ? t('activityExportFor', { name }) : t('activityExportTitle'));
+  const body = $derived(whose.computer ? t('activityExportBodyComputer', { name: whose.computer }) : whose.person ? t('activityExportBodyPerson', { name: whose.person }) : t('activityExportBody'));
 
   async function run(close) {
     working = true;
@@ -43,7 +46,7 @@
         working = false;
         return;
       }
-      const file = exportFileName({ day: localDay(), computer, person, format });
+      const file = exportFileName({ day: localDay(), computer: whose.computer, person: whose.person, format });
       const blob = format === 'json'
         ? new Blob([exportJson(events)], { type: 'application/json' })
         : new Blob([exportCsv(events)], { type: 'text/csv;charset=utf-8' });

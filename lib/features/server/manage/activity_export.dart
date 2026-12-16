@@ -221,16 +221,22 @@ Future<List<Map<String, Object?>>> fetchAll(
     final kept = filter.device != null && r['device'] == null
         ? page.where((e) => e['device_id'] == filter.device)
         : page;
-    var past = false;
+    // Past the range: any entry on the page, kept here or not (an older
+    // server's other computers count too), ends it.
+    bool early(Map<String, Object?> e) {
+      final at = e['at'];
+      return since != null && (at is num ? at.toInt() : 0) < since;
+    }
+
     for (final e in kept) {
-      if (since != null && ((e['at'] as num?)?.toInt() ?? 0) < since) {
-        past = true;
-        break;
-      }
+      if (early(e)) break;
       out.add(e);
     }
     onProgress?.call(out.length);
-    if (r['more'] != true || past || page.isEmpty) return out;
-    before = (page.last['id'] as num?)?.toInt();
+    final past = page.any(early);
+    final last = page.isEmpty ? null : page.last['id'];
+    // (No id on the last entry: nowhere to go on from.)
+    if (r['more'] != true || past || last is! num) return out;
+    before = last.toInt();
   }
 }

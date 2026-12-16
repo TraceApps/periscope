@@ -74,6 +74,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'password_changed',
     'password_set',
     'password_reset',
+    'email_changed',
     'two_step_on',
     'two_step_off',
     'two_step_reset',
@@ -82,7 +83,6 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'sso_provider_changed',
     'sso_provider_removed',
     'sso_linked',
-    'email_changed',
     'sso_unlinked',
     'password_login_on',
     'password_login_off',
@@ -102,11 +102,11 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'computer_power_failed',
     'command_run',
     'diagnostics_on',
+    'diagnostics_off',
     'connection_notices',
     'lock_on_disconnect',
     'note_left',
     'note_read',
-    'diagnostics_off',
     'logs_fetched',
     'install_link_made',
     'deploy_key_made',
@@ -377,6 +377,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 PageAction(
                   icon: PsIcons.trayArrowUp,
                   label: l.activityExport,
+                  tooltip: l.activityExportTitle,
                   onPressed: () => unawaited(
                     showExportActivity(
                       context,

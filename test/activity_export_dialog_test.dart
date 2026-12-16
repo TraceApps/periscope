@@ -227,4 +227,15 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text("Update the server to export a computer's Activity."), findsOneWidget);
   });
+
+  testWidgets('a blank name is no name: the plain title, as the web', (t) async {
+    await open(
+      t,
+      computer: '  ',
+      get: (q) async => <String, Object?>{'events': <Object?>[], 'more': false},
+      save: (bytes, name, {required mime, required typeLabel, required extension}) async => name,
+    );
+    expect(find.text('Export Activity'), findsOneWidget);
+    expect(find.textContaining('Export Activity for'), findsNothing);
+  });
 }

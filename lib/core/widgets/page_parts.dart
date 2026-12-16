@@ -28,10 +28,15 @@ class PageAction {
     required this.onPressed,
     this.primary = false,
     this.busy = false,
+    this.tooltip,
   });
 
   final IconData icon;
   final String label;
+
+  /// Said on hover where it's more than [label] ("Export Activity" for
+  /// Export, as the web's title); [label] otherwise.
+  final String? tooltip;
 
   /// Null while it can't be used.
   final VoidCallback? onPressed;
@@ -255,7 +260,7 @@ class PageHeader extends StatelessWidget {
     if (compact) {
       return a.primary
           ? IconButton.filled(
-              tooltip: a.label,
+              tooltip: a.tooltip ?? a.label,
               onPressed: a.onPressed,
               style: IconButton.styleFrom(
                 backgroundColor: c.accentFill,
@@ -263,9 +268,13 @@ class PageHeader extends StatelessWidget {
               ),
               icon: icon,
             )
-          : IconButton(tooltip: a.label, onPressed: a.onPressed, icon: icon);
+          : IconButton(
+              tooltip: a.tooltip ?? a.label,
+              onPressed: a.onPressed,
+              icon: icon,
+            );
     }
-    return a.primary
+    final button = a.primary
         ? FilledButton.icon(
             onPressed: a.onPressed,
             icon: icon,
@@ -276,6 +285,9 @@ class PageHeader extends StatelessWidget {
             icon: icon,
             label: Text(a.label),
           );
+    return a.tooltip == null
+        ? button
+        : Tooltip(message: a.tooltip, child: button);
   }
 }
 

@@ -138,16 +138,18 @@ export async function fetchAll(get, filter, since, { onProgress, signal } = {}) 
     if (signal?.aborted) throw new DOMException('Canceled', 'AbortError');
     const page = r.events ?? [];
     const kept = filter.device != null && r.device == null ? page.filter((e) => e.device_id === filter.device) : page;
-    let past = false;
+    // Past the range: any entry on the page, kept here or not (an older
+    // server's other computers count too), ends it.
+    const early = (e) => since != null && (typeof e.at === 'number' ? e.at : 0) < since;
     for (const e of kept) {
-      if (since != null && e.at < since) {
-        past = true;
-        break;
-      }
+      if (early(e)) break;
       out.push(e);
     }
     onProgress?.(out.length);
-    if (!r.more || past || !page.length) return out;
-    before = page.at(-1).id;
+    const past = page.some(early);
+    const last = page.at(-1)?.id;
+    // (No id on the last entry: nowhere to go on from.)
+    if (!r.more || past || typeof last !== 'number') return out;
+    before = last;
   }
 }

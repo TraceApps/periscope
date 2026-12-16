@@ -357,6 +357,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
             return Ok(Json(json!({ "events": [], "more": false, "person": null, "device": device })));
         }
     }
+    // (A member's search doesn't look at addresses: they never see them.)
     let q = f.q.as_deref().map(str::trim).filter(|q| !q.is_empty()).map(|q| format!("%{q}%"));
     let page = f.limit.unwrap_or(PAGE).clamp(1, MAX_PAGE);
     // The kinds as a JSON list, matched with json_each: any number, no
@@ -366,14 +367,14 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
         "SELECT id, at, actor_name, kind, device_id, device_name, detail, ip FROM events
          WHERE (?1 IS NULL OR id < ?1)
            AND (?2 = '[]' OR kind IN (SELECT value FROM json_each(?2)))
-           AND (?3 IS NULL OR actor_name LIKE ?3 OR device_name LIKE ?3 OR ip LIKE ?3 OR detail LIKE ?3)
+           AND (?3 IS NULL OR actor_name LIKE ?3 OR device_name LIKE ?3 OR (?8 = 0 AND ip LIKE ?3) OR detail LIKE ?3)
            AND (?5 IS NULL OR (actor_id = ?5 AND at >= (SELECT created FROM users WHERE id = ?5)))
            AND (?6 IS NULL OR device_id = ?6)
            AND (?7 IS NULL OR at >= ?7)
          ORDER BY id DESC LIMIT ?4",
     )?;
     let events = stmt
-        .query_map(params![f.before, kinds_json, q, page + 1, f.person, f.device, f.since], |r| {
+        .query_map(params![f.before, kinds_json, q, page + 1, f.person, f.device, f.since, member], |r| {
             Ok(json!({
                 "id": r.get::<_, i64>(0)?,
                 "at": r.get::<_, i64>(1)?,
@@ -644,6 +645,12 @@ mod export_tests {
         assert!(p["events"].as_array().unwrap().is_empty());
         let p = page(&app, sam(), Filter { device: Some(7), kinds: Some("wake_sent,connect".into()), limit: Some(1000), ..Default::default() }).await.unwrap();
         assert_eq!(p["events"].as_array().unwrap().len(), 400);
+        // A search by address finds nothing for a member (they never see
+        // addresses); an admin's finds them.
+        let p = page(&app, sam(), Filter { device: Some(7), q: Some("203.0.113".into()), ..Default::default() }).await.unwrap();
+        assert!(p["events"].as_array().unwrap().is_empty());
+        let p = page(&app, admin(), Filter { device: Some(7), q: Some("203.0.113".into()), ..Default::default() }).await.unwrap();
+        assert_eq!(p["events"].as_array().unwrap().len(), 50);
         let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("periscope-activity-export-{}", std::process::id())));
     }
 }

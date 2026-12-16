@@ -341,6 +341,148 @@
     "details": "",
     "address": ""
    }
+  ],
+  [
+   {
+    "id": 12,
+    "at": 1797327000,
+    "actor": "Sam Rivera",
+    "kind": "command_run",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "command": "Get-Service spooler…",
+     "text": "Get-Service spooler\nRestart-Service spooler",
+     "run": 4,
+     "as": "agent",
+     "outcome": "failed",
+     "exit": 1
+    },
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Sam Rivera",
+    "computer": "WIN-DESKTOP",
+    "what": "Sam Rivera ran a command on WIN-DESKTOP: Get-Service spooler… (failed, exit 1)",
+    "kind": "command_run",
+    "details": "Get-Service spooler\nRestart-Service spooler",
+    "address": "203.0.113.9"
+   }
+  ],
+  [
+   {
+    "id": 13,
+    "at": 1797327000,
+    "actor": "Sam Rivera",
+    "kind": "command_run",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "command": "uname -a",
+     "text": "uname -a",
+     "run": 5,
+     "as": "user",
+     "outcome": "stopped"
+    },
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Sam Rivera",
+    "computer": "WIN-DESKTOP",
+    "what": "Sam Rivera ran a command on WIN-DESKTOP: uname -a (stopped)",
+    "kind": "command_run",
+    "details": "",
+    "address": "203.0.113.9"
+   }
+  ],
+  [
+   {
+    "id": 16,
+    "at": 1797327000,
+    "actor": "Sam Rivera",
+    "kind": "command_run",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "command": "ls",
+     "text": "ls",
+     "run": 6,
+     "as": "agent",
+     "outcome": "failed",
+     "exit": "n/a"
+    },
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Sam Rivera",
+    "computer": "WIN-DESKTOP",
+    "what": "Sam Rivera ran a command on WIN-DESKTOP: ls (failed)",
+    "kind": "command_run",
+    "details": "",
+    "address": "203.0.113.9"
+   }
+  ],
+  [
+   {
+    "id": 14,
+    "at": 1797327000,
+    "actor": "Alex",
+    "kind": "note_left",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {},
+    "ip": "198.51.100.4",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Alex",
+    "computer": "WIN-DESKTOP",
+    "what": "Alex left a note for WIN-DESKTOP",
+    "kind": "note_left",
+    "details": "",
+    "address": "198.51.100.4"
+   }
+  ],
+  [
+   {
+    "id": 15,
+    "at": 1797327000,
+    "actor": null,
+    "kind": "note_read",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "from": "Alex"
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "",
+    "computer": "WIN-DESKTOP",
+    "what": "WIN-DESKTOP: note read",
+    "kind": "note_read",
+    "details": "",
+    "address": ""
+   }
   ]
  ],
  "csv": [
@@ -755,6 +897,83 @@
     }
    ],
    "ids": []
+  },
+  {
+   "_": "an older server with one computer's filter and a range: a page whose last entry (another computer's) is past the range ends it",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": 7
+   },
+   "since": 1750,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 8,
+       "at": 1700,
+       "kind": "connect",
+       "device_id": 8
+      }
+     ],
+     "more": true
+    }
+   ],
+   "queries": [
+    {
+     "device": "7",
+     "since": "1750",
+     "limit": "1000"
+    }
+   ],
+   "ids": [
+    9
+   ]
+  },
+  {
+   "_": "a page whose last entry has no id ends it: nowhere to go on from",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": null
+   },
+   "since": null,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": null,
+       "at": 1800,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": true
+    }
+   ],
+   "queries": [
+    {
+     "limit": "1000"
+    }
+   ],
+   "ids": [
+    9,
+    null
+   ]
   }
  ]
 }
