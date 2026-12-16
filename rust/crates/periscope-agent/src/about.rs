@@ -28,6 +28,10 @@ pub fn about() -> About {
     // About says (server.rs fresh).
     about.lock_on_disconnect = crate::lock_leave::possible().then(|| crate::access::Access::load().lock_on_disconnect);
     about.virtual_display = crate::virtual_display::available();
+    // A viewer's pen as a pen here, or why not (see crate::pen).
+    let pen = crate::pen::possible();
+    about.pen = Some(pen.is_ok());
+    about.pen_why = pen.err().map(str::to_owned);
     // Said where there's someone to chat with (see serve.rs).
     about.chat = false;
     about.game_mode = false;

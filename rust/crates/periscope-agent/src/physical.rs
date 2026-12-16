@@ -100,6 +100,8 @@ impl Watch {
 pub fn passes(ev: &periscope_stream::wire::InputEvent) -> bool {
     use periscope_stream::wire::InputEvent;
     matches!(ev, InputEvent::Button { down: false, .. } | InputEvent::Key { down: false, .. } | InputEvent::Keysym { down: false, .. })
+        // A pen lifted (hovering, or gone): what it pressed is let go.
+        || matches!(ev, InputEvent::Pen { flags, .. } if flags & periscope_stream::wire::pen::CONTACT == 0)
 }
 
 #[cfg(windows)]
@@ -188,7 +190,7 @@ mod x11 {
     /// Whether a device is one a person holds: a slave keyboard or pointer
     /// that isn't XTEST's (how this agent, and xdotool, type and click).
     pub fn physical(type_: DeviceType, name: &str) -> bool {
-        matches!(type_, DeviceType::SLAVE_KEYBOARD | DeviceType::SLAVE_POINTER) && !name.contains("XTEST")
+        matches!(type_, DeviceType::SLAVE_KEYBOARD | DeviceType::SLAVE_POINTER) && !name.contains("XTEST") && !name.contains("Periscope")
     }
 
     pub fn start(display: String, auth: Option<std::path::PathBuf>) {
@@ -242,6 +244,8 @@ mod x11 {
             assert!(!physical(DeviceType::SLAVE_POINTER, "Virtual core XTEST pointer"));
             assert!(!physical(DeviceType::SLAVE_KEYBOARD, "Virtual core XTEST keyboard"));
             assert!(physical(DeviceType::SLAVE_POINTER, "Logitech USB Optical Mouse"));
+            // The viewer's pen (crate::pen) is this agent's too.
+            assert!(!physical(DeviceType::SLAVE_POINTER, "Periscope Pen Pen (0)"));
             assert!(physical(DeviceType::SLAVE_KEYBOARD, "AT Translated Set 2 keyboard"));
             assert!(!physical(DeviceType::MASTER_POINTER, "Virtual core pointer"));
         }

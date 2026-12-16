@@ -153,6 +153,31 @@ fn connects_to_a_running_agent() {
             std::thread::sleep(std::time::Duration::from_secs(secs));
             return;
         }
+        // PEN=file: a pen's frames, as the app sends them (agent_pen): the
+        // file's lines, a blank line between frames, one frame every 16 ms
+        // (a line "monitor N" shows that monitor first, "wait MS" waits),
+        // after a couple of seconds.
+        if let Ok(path) = std::env::var("PEN") {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let text = std::fs::read_to_string(path).unwrap();
+            for frame in text.split("\n\n").map(str::trim).filter(|f| !f.is_empty()) {
+                if let Some(n) = frame.strip_prefix("monitor ") {
+                    println!("-> monitor {n}");
+                    let _ = control_tx.send(periscope_stream::Control::ShowMonitor(n.trim().parse::<i32>().ok().and_then(|n| u16::try_from(n).ok())));
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    continue;
+                }
+                if let Some(ms) = frame.strip_prefix("wait ") {
+                    std::thread::sleep(std::time::Duration::from_millis(ms.trim().parse().unwrap_or(0)));
+                    continue;
+                }
+                println!("-> pen at {:?}: {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis(), frame.replace('\n', " | "));
+                let _ = control_tx.send(periscope_stream::Control::Pen(frame.to_owned()));
+                std::thread::sleep(std::time::Duration::from_millis(16));
+            }
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            return;
+        }
         // NUDGE=1: the captured mouse's moves, 100 pixels right in five.
         if std::env::var_os("NUDGE").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(2));

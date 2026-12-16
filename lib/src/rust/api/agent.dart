@@ -327,6 +327,15 @@ void agentFilesCancel({required PlatformInt64 textureId, required int id}) =>
       id: id,
     );
 
+/// A frame's pen samples, as the agent's "i" lines, one per line (see
+/// pen_logic.dart): sent in order on the input channel, as a pen there
+/// (an agent with About.pen). Lines that aren't a pen's are left out.
+void agentPen({required PlatformInt64 textureId, required String lines}) =>
+    RustLib.instance.api.crateApiAgentAgentPen(
+      textureId: textureId,
+      lines: lines,
+    );
+
 /// Shows one of the machine's monitors (from 0), or all of them for a
 /// negative [index]. The agent then sends just that picture.
 void showAgentMonitor({required PlatformInt64 textureId, required int index}) =>

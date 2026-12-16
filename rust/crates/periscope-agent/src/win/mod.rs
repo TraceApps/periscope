@@ -18,6 +18,7 @@ pub mod input;
 pub mod lock;
 pub mod machine;
 pub mod paths;
+pub mod pen;
 pub mod privacy_sound;
 pub mod safe_mode;
 pub mod service;

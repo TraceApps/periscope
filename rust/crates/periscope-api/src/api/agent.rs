@@ -362,6 +362,18 @@ pub fn agent_files_cancel(texture_id: i64, id: u32) -> Result<(), String> {
     Ok(())
 }
 
+/// A frame's pen samples, as the agent's "i" lines, one per line (see
+/// pen_logic.dart): sent in order on the input channel, as a pen there
+/// (an agent with About.pen). Lines that aren't a pen's are left out.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_pen(texture_id: i64, lines: String) -> Result<(), String> {
+    let lines: Vec<&str> = lines.lines().filter(|l| matches!(periscope_stream::wire::parse(l), Some(periscope_stream::wire::InputEvent::Pen { .. }))).collect();
+    if lines.is_empty() {
+        return Ok(());
+    }
+    control(texture_id, Control::Pen(lines.join("\n")))
+}
+
 /// Shows one of the machine's monitors (from 0), or all of them for a
 /// negative [index]. The agent then sends just that picture.
 #[flutter_rust_bridge::frb(sync)]
@@ -624,6 +636,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             follows_cursor: a.follows_cursor,
             follows_focus: a.follows_focus,
             forwards: a.forwards,
+            pen: a.pen,
+            pen_why: a.pen_why,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

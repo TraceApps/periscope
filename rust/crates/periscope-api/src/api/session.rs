@@ -489,6 +489,12 @@ pub enum BridgeEvent {
         /// itself), "lan" (to others near it too), or why not ("off",
         /// "rights", "help"); None from an agent from before it.
         forwards: Option<String>,
+        /// A pen here goes as a pen there ("i", see agent_pen): Some(true);
+        /// Some(false) where it can't (pen_why says why); None from an
+        /// agent from before it.
+        pen: Option<bool>,
+        /// Why not: "uinput", "windows" or "other".
+        pen_why: Option<String>,
     },
 }
 

@@ -509,6 +509,14 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// itself), "lan" (to others near it too), or why not ("off",
     /// "rights", "help"); None from an agent from before it.
     String? forwards,
+
+    /// A pen here goes as a pen there ("i", see agent_pen): Some(true);
+    /// Some(false) where it can't (pen_why says why); None from an
+    /// agent from before it.
+    bool? pen,
+
+    /// Why not: "uinput", "windows" or "other".
+    String? penWhy,
   }) = BridgeEvent_AgentAbout;
 }
 

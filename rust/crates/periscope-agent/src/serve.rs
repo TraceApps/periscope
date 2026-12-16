@@ -180,6 +180,11 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     } else {
         logln!("game controllers: off, {}", gamepad::NEEDS);
     }
+    match about.pen_why.as_deref() {
+        None => logln!("pen: ready (a viewer's pen goes as a pen)"),
+        Some("uinput") => logln!("pen: the viewer's pen is the mouse here, {}", crate::pen::NEEDS),
+        Some(why) => logln!("pen: the viewer's pen is the mouse here ({why})"),
+    }
     let page = (port != 0).then(|| settings.chat_url());
     let terminal = port == 0;
     stream(
@@ -518,6 +523,7 @@ impl Viewer {
             show: None,
             virtual_asked: None,
             pads: gamepad::Pads::default(),
+            pen: crate::pen::Pen::default(),
             sent_size: None,
             other_format: false,
             codec_pref: "auto".to_owned(),
@@ -645,6 +651,8 @@ pub(crate) struct Viewer {
     pub(crate) virtual_asked: Option<Option<(u32, u32, f64)>>,
     /// Its game controllers, plugged in here while it's watching.
     pub(crate) pads: gamepad::Pads,
+    /// Its pen, as a pen here (see crate::pen).
+    pub(crate) pen: crate::pen::Pen,
     /// The size of the picture last sent, and whether it went on the second
     /// of the viewer's H.264 formats.
     pub(crate) sent_size: Option<(u32, u32)>,
@@ -3059,6 +3067,16 @@ fn stream(
                                 // for a moment (what's let go still goes).
                             } else if let Some(tx) = &input {
                                 v.active_at = Some(Instant::now());
+                                // A pen: as a pen where it can be, else the mouse.
+                                if let InputEvent::Pen { x, y, flags, .. } = ev {
+                                    if flags != 0 {
+                                        v.pointer = Some((x, y));
+                                        v.pointer_moved = true;
+                                    }
+                                    tally.input += 1;
+                                    v.pen.take(ev, &cap.monitors, view, tx);
+                                    continue;
+                                }
                                 if let InputEvent::Move { x, y } = ev {
                                     v.pointer = Some((x, y));
                                     v.pointer_moved = true;
@@ -3121,7 +3139,9 @@ fn stream(
                 i += 1;
                 continue;
             };
-            let v = viewers.remove(i);
+            let mut v = viewers.remove(i);
+            // Its pen lifted, whatever it was doing.
+            v.pen.lift(input.as_ref());
             let key = v.key();
             let (person, short) = (v.person, v.short());
             let dropped = how == "dropped" && !v.left;
@@ -3279,6 +3299,10 @@ fn stream(
         let follow_now = follow_screens(cap, follows);
         for (vi, v) in viewers.iter_mut().enumerate() {
             let in_control = Some(v.person) == room.control;
+            // Its pen, let go once it's no longer in control.
+            if !in_control && v.pen.flags != 0 {
+                v.pen.lift(input.as_ref());
+            }
             if v.mid.filter(|_| v.connected).is_none() {
                 continue;
             }

@@ -4854,6 +4854,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionGameModeOff => 'Game Mode off.';
 
   @override
+  String get sessionPenPressure => 'Pen Pressure';
+
+  @override
+  String get sessionPenPressureOn =>
+      'Pen Pressure on: your pen draws with pressure and tilt.';
+
+  @override
+  String get sessionPenPressureOff =>
+      'Pen Pressure off: your pen works as a mouse.';
+
+  @override
+  String penWhyUpdate(String host) {
+    return 'Update the agent on $host for Pen Pressure.';
+  }
+
+  @override
+  String penWhyUinput(String host) {
+    return 'Pen Pressure on $host needs the agent installed for everyone, or access to /dev/uinput.';
+  }
+
+  @override
+  String get penWhyWindows =>
+      'Pen Pressure needs Windows 10 (version 1809) or later.';
+
+  @override
+  String penWhyOther(String host) {
+    return 'Pen Pressure isn\'t available on $host.';
+  }
+
+  @override
   String get sessionChat => 'Chat';
 
   @override

@@ -7930,6 +7930,48 @@ abstract class AppLocalizations {
   /// **'Game Mode off.'**
   String get sessionGameModeOff;
 
+  /// No description provided for @sessionPenPressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure'**
+  String get sessionPenPressure;
+
+  /// No description provided for @sessionPenPressureOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure on: your pen draws with pressure and tilt.'**
+  String get sessionPenPressureOn;
+
+  /// No description provided for @sessionPenPressureOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure off: your pen works as a mouse.'**
+  String get sessionPenPressureOff;
+
+  /// No description provided for @penWhyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} for Pen Pressure.'**
+  String penWhyUpdate(String host);
+
+  /// No description provided for @penWhyUinput.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure on {host} needs the agent installed for everyone, or access to /dev/uinput.'**
+  String penWhyUinput(String host);
+
+  /// No description provided for @penWhyWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure needs Windows 10 (version 1809) or later.'**
+  String get penWhyWindows;
+
+  /// No description provided for @penWhyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen Pressure isn\'t available on {host}.'**
+  String penWhyOther(String host);
+
   /// No description provided for @sessionChat.
   ///
   /// In en, this message translates to:

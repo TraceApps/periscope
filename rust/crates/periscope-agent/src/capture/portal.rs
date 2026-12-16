@@ -500,6 +500,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::Draw(_)
                 | InputEvent::Gamepad { .. }
                 | InputEvent::GamepadGone(_)
+                | InputEvent::Pen { .. }
                 | InputEvent::Pair(_)
                 | InputEvent::Once(_)
                 | InputEvent::Password { .. }
