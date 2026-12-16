@@ -262,7 +262,7 @@ The other tabs, in order, and what each holds:
 | **General** | **Server Name** |
 | **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
 | **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
-| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions) and [**Privacy Mode**](#sessions) |
+| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions), [**Privacy Mode**](#sessions) and [**Run Command**](#run-command) |
 | **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
 | **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
 | **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
@@ -687,6 +687,54 @@ restarts, the page shows the steps and the time, then **Desk is back.** with
 computers list says when it's back). A computer in Windows' Safe Mode has a
 **Safe Mode** chip by its status; see
 [Restart in Safe Mode](wake.md#restart-in-safe-mode).
+
+### Run Command
+
+**Run Command** runs a command on one computer or several at once and shows
+what each printed, without opening a session. It's on a computer's page
+(under **Periscope Agent**, after **Power**) and in the bar that comes up
+when you select computers on the Computers page, in the app and the web
+console alike. Only a computer's owner and admins have it: never someone it's
+shared with, a share link, or a computer that's only here for a help session.
+
+Type the command (one line or several; **Ctrl+Enter** runs it in the web
+console), then pick:
+
+- **Run As:** **The Agent's Account** (SYSTEM on Windows and root on Linux
+  when the agent is installed as the service; otherwise the account the
+  agent runs as) or **The Signed-In User** (whoever is signed in at the
+  computer; where nobody is, that computer says **Nobody Signed In** and
+  nothing is run). It starts in that account's home folder.
+- **Time Limit:** 30 s, 1 min (the default), 5 min or 10 min.
+
+Windows runs it in PowerShell, Linux and macOS in `sh -c`; nothing can be
+typed into it while it runs (its input is closed), so a command that waits
+for an answer waits until its time limit. On more than one computer you're
+asked first ("Run This on 5 Computers?").
+
+The results show one row per computer as it goes, with a summary ("3 done,
+1 failed, 1 offline"): **Running**, **Done**, **Failed (Exit 3)**,
+**Timed Out**, **Stopped**, **Offline** (it isn't run, and isn't kept for
+later), **Not Allowed** (turned off at that computer), **Nobody Signed In**,
+**Update the Agent** (an agent from before 1.0.0-dev22), **Connection Lost**
+and **Couldn't Start**. A row opens to what it printed (what it prints and
+its errors together, in order), with **Copy**; each computer's output is
+kept to its first 256 KB ("Output cut at 256 KB."). **Stop** ends it
+everywhere it's still running, with everything it started; the time limit
+does the same. **Run Again** opens the same command for the same computers.
+
+Each computer's page lists its **Recent Commands** (the last five); one
+opens its results again, still live if it's running. The server keeps the
+last 50 runs, for up to 7 days. Activity records every run before it's sent
+("Sam ran a command on Desk: uname -a"), with its first line and how it
+ended ("(failed, exit 3)"); the whole command is in its details.
+
+Nothing shows at the computer while a command runs; the agent's log says
+who ran what. An admin can turn it off for the whole server in **Server >
+Features > Run Command** (it's on unless turned off); each computer can
+turn it off for itself in its agent's settings (**Allow Run Command**, see
+[the tray icon and settings](agent.md#the-tray-icon-and-settings)). See
+[Security](#security) for the rest.
 
 ### Agent builds
 
@@ -1766,3 +1814,12 @@ notes say the data changes.
   refuses to be framed; changes from another site's page are refused.
 - **Agents** sign in with a secret of their own; removing a computer ends
   its access at once.
+- **Run Command** is only for a computer's owner and admins, checked by
+  the server for every computer before anything is sent (someone it's shared
+  with, a share link or a help session's computer is refused); a command is
+  at most 16 KB, and Activity records it before it's sent. The agent takes a
+  command only from its own server, over the connection it signed in with,
+  and never during a help session. It runs as the agent's account or the
+  signed-in person, as chosen, which on a service is SYSTEM or root: turn it
+  off for the server in **Server > Features**, or at a computer in its
+  agent's settings (**Allow Run Command**).

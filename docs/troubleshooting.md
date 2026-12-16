@@ -583,6 +583,45 @@ picture comes from Windows' basic display at a fixed size, and Windows turns
 Media Foundation off there: the agent encodes in software (OpenH264), which
 is slower but shows the sign-in screen and the desktop.
 
+## Run Command
+
+**Run Command isn't there.** It's only for a computer's owner and admins,
+and not on a computer that's only here for a help session. If an admin
+turned it off in **Server > Features**, it's gone for everyone. A computer
+whose agent is from before 1.0.0-dev22 shows it greyed out with "Update the
+agent on Desk to run commands."; one where **Allow Run Command** is off in
+the agent's settings says so.
+
+**It says Timed Out, but the command should have finished.** Nothing can be
+typed into a command (its input is closed), so one that asks a question
+(`sudo` asking for a password, an installer asking to confirm) waits until
+the time limit and is stopped there. Give it what it needs on the command
+line (`-y`, `--quiet`, `-Confirm:$false`), or run it as **The Agent's
+Account**, which on a service is already SYSTEM or root.
+
+**It says Nobody Signed In.** **The Signed-In User** runs it as whoever is
+signed in at the computer's screen (on Windows, the console session; on
+Linux, the person on the active seat). A computer at the sign-in screen, or
+used only over remote sessions of its own, has nobody there; use **The
+Agent's Account** instead.
+
+**The output stops partway, with "Output cut at 256 KB."** Each computer's
+output is kept to its first 256 KB. Write a long output to a file there
+and fetch it with **Files**, or narrow it (`| tail -n 200`,
+`| Select-Object -Last 200`).
+
+**A PowerShell command prints oddly or not at all.** It runs as
+`powershell.exe -NoProfile -NonInteractive`, so a profile's aliases and
+modules aren't loaded, and anything that opens a window or waits for input
+won't work. It's Windows PowerShell 5.1 (`pwsh` can be called from it).
+Output is UTF-8, and errors come out as their message alone among what it
+prints, in order. The exit code is `exit N`'s, or the last program's.
+
+**Connection Lost.** The computer stopped answering while it ran (it went
+offline, restarted, or the server restarted) and didn't report how it ended
+within 30 seconds of its time limit. What it printed before then is kept.
+What it started may still have finished at the computer.
+
 ## Together: several people on one computer
 
 **Someone else's mouse still moves while I use mine at the computer (Linux

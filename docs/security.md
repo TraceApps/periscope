@@ -84,6 +84,20 @@
   before the page goes. What it changed is written down while it's on, so
   the service, or the agent's next start, puts it back and locks. Activity
   records each start and how it ended.
+- **Run Command** (from a computer's page or a selection of computers) is
+  only for a computer's owner and admins. The server checks that for every
+  computer before anything is sent; someone a computer is shared with, a
+  share link, and a computer that's only there for a help session are
+  refused, as is any command over 16 KB. Activity records each run before
+  it's sent, with how it ended. The agent takes commands only from its own
+  server over the connection it signed in with (nothing listens for them),
+  never during a help session, and runs them as the account chosen: the
+  agent's (SYSTEM on Windows or root on Linux when it's the service) or
+  whoever is signed in. Nothing shows at the computer; the agent's log names
+  who ran what. An admin turns it off for everyone in **Server > Features >
+  Run Command**, and **Allow Run Command** in a computer's agent settings
+  turns it off there whatever the server says. See
+  [Run Command](server.md#run-command).
 - **Lock on Disconnect** locks the computer when the last person
   controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).
 - **Several people on one computer** (see [Together](browser.md#together)):

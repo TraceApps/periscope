@@ -322,7 +322,10 @@ The settings page has, in order:
 - **Right Now:** who's connected.
 - **Paired Devices**, each with **Remove** to unpair it.
 - **Ways In:** **Ask Every Time**, **Connection Notices**, **Chat Sound**,
-  the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
+  **Allow Run Command** (on unless turned off: whether the computer's owner
+  and admins may run commands on it from the server, see
+  [Run Command](server.md#run-command); off, a command sent to it isn't run
+  and its result says **Not Allowed**), the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
   (**Make a Code**, then **Cancel Code** while it's good).
 - **Diagnostics:** **Detailed Logging** (Off, For an Hour, Keep On) and the
   **Logs** (see [Logs](#logs)).
