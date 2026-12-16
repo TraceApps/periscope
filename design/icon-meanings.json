@@ -1217,6 +1217,14 @@
    "glyph": "flask"
   },
   {
+   "meaning": "Run Command (a command on computers, from the server)",
+   "glyph": "code-block"
+  },
+  {
+   "meaning": "Stop a running command",
+   "glyph": "stop-circle"
+  },
+  {
    "meaning": "Start / stop test",
    "glyph": "play",
    "states": [

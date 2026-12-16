@@ -27,12 +27,12 @@
     {
       key: 'computers',
       label: t('activityComputers'),
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'lock_on_disconnect', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'command_run', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'lock_on_disconnect', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
     },
     {
       key: 'people',
       label: t('activityPeople'),
-      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'privacy_mode_on', 'privacy_mode_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'privacy_mode_on', 'privacy_mode_off', 'run_command_on', 'run_command_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 

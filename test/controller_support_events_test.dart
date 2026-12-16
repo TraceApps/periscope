@@ -112,4 +112,22 @@ void main() {
     expect(line('handed_over', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam handed WIN-DESKTOP over to Jodie');
     expect(line('helper_invite_used', {'viewer': 'Jodie'}), 'Jodie joined WIN-DESKTOP from a helper invite');
   });
+
+  // Run Command (events.test.mjs expects the same lines).
+  test('a command run says what it was and, once known, how it went', () {
+    expect(line('command_run', {'command': 'uname -a'}), 'Jay ran a command on WIN-DESKTOP: uname -a');
+    expect(line('command_run', {'command': 'uname -a', 'outcome': 'done', 'exit': 0}), 'Jay ran a command on WIN-DESKTOP: uname -a (done)');
+    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': 3}), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
+    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'timed_out'}), 'Jay ran a command on WIN-DESKTOP: sleep 100 (timed out)');
+    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'stopped'}), 'Jay ran a command on WIN-DESKTOP: sleep 100 (stopped)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'offline'}), 'Jay ran a command on WIN-DESKTOP: ls (offline, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'not_allowed'}), 'Jay ran a command on WIN-DESKTOP: ls (not allowed there, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'no_user'}), 'Jay ran a command on WIN-DESKTOP: ls (nobody signed in, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'update'}), 'Jay ran a command on WIN-DESKTOP: ls (agent too old, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'lost'}), 'Jay ran a command on WIN-DESKTOP: ls (connection lost)');
+    expect(line('run_command_on', {}), 'Jay turned on Run Command');
+    expect(line('run_command_off', {}), 'Jay turned off Run Command');
+    expect(diffLines(l, <String, Object?>{'kind': 'command_run', 'detail': <String, Object?>{'command': 'echo one…', 'text': 'echo one\necho two'}}), <String>['echo one\necho two']);
+    expect(diffLines(l, <String, Object?>{'kind': 'command_run', 'detail': <String, Object?>{'command': 'ls', 'text': 'ls'}}), isEmpty);
+  });
 }

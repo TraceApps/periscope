@@ -945,6 +945,8 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
                     "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
                     params![about, agent, machine, now(), id],
                 );
+                // Run Command sent in the moment before it said what it is.
+                crate::commands::hello(&db, id, &message["about"]);
                 if upgraded {
                     activity::record(&db, Actor::Nobody, "upgrade_done", Some((id, &name)), serde_json::json!({}), &ClientIp::default());
                 }
@@ -976,6 +978,8 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             let _ = db.execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id]);
         }
         Some("files_out") => crate::browse::route(app, &message),
+        // Run Command: what a command it was sent printed, and how it ended (commands.rs).
+        Some("command_started" | "command_output" | "command_done") => crate::commands::heard(app, id, &message),
         Some("logs") => {
             let Some(waiting) = take_waiting(app, message["id"].as_u64(), id) else { return };
             // The whole answer: a list of logs, one log, or why not.

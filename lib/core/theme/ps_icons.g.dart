@@ -92,6 +92,7 @@ abstract final class PsIcons {
   static const IconData cloudArrowUp = IconData(0xe1ae, fontFamily: 'PhosphorRegular');
   static const IconData cloudSlash = IconData(0xe1b6, fontFamily: 'PhosphorRegular');
   static const IconData code = IconData(0xe1bc, fontFamily: 'PhosphorRegular');
+  static const IconData codeBlock = IconData(0xeafe, fontFamily: 'PhosphorRegular');
   static const IconData coffee = IconData(0xe1c2, fontFamily: 'PhosphorRegular');
   static const IconData command = IconData(0xe1c4, fontFamily: 'PhosphorRegular');
   static const IconData control = IconData(0xeca6, fontFamily: 'PhosphorRegular');
@@ -289,6 +290,7 @@ abstract final class PsIcons {
   static const IconData star = IconData(0xe46a, fontFamily: 'PhosphorRegular');
   static const IconData starFill = IconData(0xe46a, fontFamily: 'PhosphorFill');
   static const IconData stethoscope = IconData(0xe7ea, fontFamily: 'PhosphorRegular');
+  static const IconData stopCircle = IconData(0xe46e, fontFamily: 'PhosphorRegular');
   static const IconData stopFill = IconData(0xe46c, fontFamily: 'PhosphorFill');
   static const IconData sun = IconData(0xe472, fontFamily: 'PhosphorRegular');
   static const IconData tag = IconData(0xe478, fontFamily: 'PhosphorRegular');

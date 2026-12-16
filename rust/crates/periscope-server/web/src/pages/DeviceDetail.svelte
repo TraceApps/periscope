@@ -39,6 +39,8 @@
   import ProbeDialog from '../lib/ProbeDialog.svelte';
   import ResponseChart from '../lib/ResponseChart.svelte';
   import { systemName } from '../lib/os.js';
+  import RunCommand from '../lib/RunCommand.svelte';
+  import { runMay, runStateLabel, runTone } from '../lib/run-command.js';
 
   let { id, user, onBack, onOpenFiles } = $props();
   // A phone: settings that need typing are rows that open them, as the
@@ -355,6 +357,16 @@
   const sections = $derived(d ? aboutSections(d) : []);
   let pinging = $state(false);
   let probing = $state(null);
+  // Run Command (the app's computer page has the same): a new one, or a
+  // recent one shown again; the page is current again once it's closed.
+  let running = $state(null);
+  const may = $derived(runMay(d?.commands));
+  const runLabel = (r) => {
+    const [key, code] = runStateLabel(r.state, r.exit);
+    return { runStateRunning: t('runStateRunning'), runStateDone: t('runStateDone'), runStateFailed: t('runStateFailed', { code }), runStateFailedPlain: t('runStateFailedPlain'),
+      runStateTimedOut: t('runStateTimedOut'), runStateStopped: t('runStateStopped'), runStateLost: t('runStateLost'), runStateError: t('runStateError'), runStateOffline: t('runStateOffline'),
+      runStateNotAllowed: t('runStateNotAllowed'), runStateNoUser: t('runStateNoUser'), runStateUpdate: t('runStateUpdate') }[key];
+  };
   const agentLabel = {
     current: t('agentCurrent'),
     behind: t('agentBehind'),
@@ -535,6 +547,14 @@
           <dd class="upd">
             <span class="muted small">{t('devicePowerBody')}</span>
             <button class="button small" type="button" onclick={power}><Icon name="plug-charging" size={16} />{t('powerMenu')}</button>
+          </dd></div>
+      {/if}
+      {#if may !== 'hidden'}
+        <!-- Run Command, after Power, as the app's row. -->
+        <div class="span"><dt>{t('runCommand')}</dt>
+          <dd class="upd">
+            <span class="muted small" class:behind={may !== 'run'}>{may === 'run' ? t('runCommandBody', { host: d.name }) : may === 'off' ? t('runCommandOffThere', { host: d.name }) : t('runCommandUpdate', { host: d.name })}</span>
+            <button class="button small" type="button" disabled={may !== 'run'} onclick={() => (running = { devices: [{ id: d.id, name: d.name }] })}><Icon name="code-block" size={16} />{t('runCommand')}</button>
           </dd></div>
       {/if}
       {#if d.about?.id === 'windows'}
@@ -731,6 +751,25 @@
     </section>
   {/if}
 
+  {#if d.manage && d.recent_commands?.length}
+    <!-- The latest runs here, each to look at again (the app's the same). -->
+    <section>
+      <h2>{t('runRecent')}</h2>
+      <ul class="runs">
+        {#each d.recent_commands as r (r.id)}
+          <li>
+            <button class="run-row {runTone(r.state)}" type="button" onclick={() => (running = { run: r.id })}>
+              <Icon name="code-block" size={16} />
+              <span class="run-what"><code>{r.command}</code><span class="muted small">{t('runCommandByWhen', { who: r.by, when: ago(r.created) })}</span></span>
+              <span class="run-state">{runLabel(r)}</span>
+              <Icon name="caret-right" size={16} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if d.manage}
     <section>
       <h2>{t('deviceHistory')}</h2>
@@ -791,6 +830,10 @@
 {/if}
 {#if wakeFlow && d}
   <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} mode="connect" onDone={wakeDone} />
+{/if}
+
+{#if running}
+  <RunCommand devices={running.devices ?? []} run={running.run ?? null} onClose={() => { running = null; load(); }} />
 {/if}
 
 {#if sharing && d}
@@ -922,6 +965,18 @@
   .history li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 9px 0;
     border-bottom: 1px solid var(--border); font-size: var(--fs-body); color: var(--text-2); }
   .history li.warn { color: var(--danger); }
+  /* Recent Commands: each run a row that opens its results. */
+  .runs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+  .run-row { display: grid; grid-template-columns: 20px 1fr auto 16px; gap: 10px; align-items: center; width: 100%; padding: 9px var(--s1); background: none; border: 0;
+    border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r-sm); }
+  .run-row:hover { background: var(--raised); }
+  .run-row :global(svg) { color: var(--text-3); }
+  .run-what { display: grid; gap: 2px; min-width: 0; }
+  .run-what code { font: var(--t-code); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .run-state { font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; }
+  .run-row.ok .run-state { color: var(--online); }
+  .run-row.bad .run-state { color: var(--danger); }
+  .run-row.busy .run-state { color: var(--accent); }
   .history time { font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
   .what { color: var(--text); }
   .danger-zone { margin-top: 40px; }

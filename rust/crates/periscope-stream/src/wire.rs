@@ -929,6 +929,10 @@ pub struct About {
     /// control, where the computer can lock. None: an agent from before
     /// this, or not for this viewer.
     pub lock_on_disconnect: Option<bool>,
+    /// Run Command (the computer's page on the server, from its agent):
+    /// whether Allow Run Command is on at the computer. None: an agent from
+    /// before it, or a help session's, which never runs one.
+    pub run_command: Option<bool>,
     /// What this viewer isn't allowed (it's been shared this computer with
     /// less than everything): "control" (pointer, keyboard, controllers),
     /// "files" or "clipboard". Empty: no limits. An agent from before says

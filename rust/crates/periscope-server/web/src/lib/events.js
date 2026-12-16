@@ -217,6 +217,26 @@ export function describe(e) {
     }
     case 'computer_power_failed':
       return { icon: 'plug-charging', text: has('why') ? t('evPowerFailed', { pc, why: s('why') }) : t('evPowerFailedPlain', { pc }), warn: true };
+    case 'command_run': {
+      // What it was (its first line) and, once known, how it went.
+      const outcome = d.outcome === 'done' ? t('evCommandOutcomeDone')
+        : d.outcome === 'failed' ? (d.exit == null ? t('evCommandOutcomeFailedPlain') : t('evCommandOutcomeFailed', { code: d.exit }))
+        : d.outcome === 'timed_out' ? t('evCommandOutcomeTimedOut')
+        : d.outcome === 'stopped' ? t('evCommandOutcomeStopped')
+        : d.outcome === 'lost' ? t('evCommandOutcomeLost')
+        : d.outcome === 'offline' ? t('evCommandOutcomeOffline')
+        : d.outcome === 'not_allowed' ? t('evCommandOutcomeNotAllowed')
+        : d.outcome === 'no_user' ? t('evCommandOutcomeNoUser')
+        : d.outcome === 'update' ? t('evCommandOutcomeUpdate')
+        : d.outcome === 'error' ? t('evCommandOutcomeError')
+        : '';
+      const bad = ['failed', 'timed_out', 'stopped', 'lost', 'error'].includes(d.outcome);
+      return { icon: 'code-block', text: t('evCommandRun', { who, pc, command: s('command') }) + outcome, warn: bad };
+    }
+    case 'run_command_on':
+      return { icon: 'code-block', text: t('evRunCommandOn', { who }) };
+    case 'run_command_off':
+      return { icon: 'code-block', text: t('evRunCommandOff', { who }) };
     case 'lock_on_disconnect':
       return { icon: 'lock-key', text: d.on === true ? t('evLockOnDisconnectOn', { who, pc }) : t('evLockOnDisconnectOff', { who, pc }) };
     case 'computer_locked': {
@@ -379,6 +399,8 @@ export function diffLines(e) {
   const none = t('activityDiffNone');
   const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : none) : v === '' || v == null ? none : String(v));
   const line = (label, was, now) => t('activityDiffLine', { label, was, now });
+  // A command longer than its first line: the whole of it, under it.
+  if (e.kind === 'command_run' && typeof d.text === 'string' && d.text.trim() !== `${d.command ?? ''}`) return [d.text.trim()];
   if (e.kind === 'device_changed' && f && typeof f === 'object') {
     const label = { name: t('deviceName'), group: t('deviceGroup'), access: t('deviceConnecting'), tags: t('deviceTags'), watch: t('deviceWatch') };
     const word = (k, v) => (k === 'access' ? (v === 'ask' ? t('deviceAccessAsk') : t('deviceAccessNow')) : k === 'watch' ? (v === true ? t('peopleOn') : t('peopleOff')) : show(v));

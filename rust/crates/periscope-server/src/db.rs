@@ -336,6 +336,32 @@ const STEPS: &[&str] = &[
         used INTEGER NOT NULL DEFAULT 0,
         used_by INTEGER REFERENCES users(id) ON DELETE CASCADE
     );",
+    // Run Command (commands.rs): each run, and how it went on each computer
+    // (kept by the computer's name, so a removed computer's stays readable).
+    "CREATE TABLE command_runs (
+        id INTEGER PRIMARY KEY,
+        by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        by_name TEXT NOT NULL,
+        command TEXT NOT NULL,
+        run_as TEXT NOT NULL,
+        timeout INTEGER NOT NULL,
+        created INTEGER NOT NULL
+     );
+     CREATE TABLE command_results (
+        run_id INTEGER NOT NULL REFERENCES command_runs(id) ON DELETE CASCADE,
+        device_id INTEGER NOT NULL,
+        device_name TEXT NOT NULL,
+        state TEXT NOT NULL,
+        exit_code INTEGER,
+        output TEXT NOT NULL DEFAULT '',
+        cut INTEGER NOT NULL DEFAULT 0,
+        account TEXT,
+        started INTEGER NOT NULL,
+        ended INTEGER,
+        event_id INTEGER,
+        PRIMARY KEY (run_id, device_id)
+     );
+     CREATE INDEX command_results_device ON command_results (device_id);",
 ];
 
 /// How many steps there are: the newest layout this server knows.

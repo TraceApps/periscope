@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../server/manage/run_command_sheet.dart';
 import '../../server/server_settings.dart' show showServerSignIn;
 import '../../server/help_someone.dart';
 import '../../server/manage/computer_bulk.dart';
@@ -1675,6 +1676,12 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
           d.id,
     ];
     final count = ids.length + own.length;
+    final runnable = <(int, String)>[
+      for (final id in ids)
+        if (server?.devices.where((d) => d.id == id).firstOrNull
+            case final d? when d.commands != null)
+          (d.id, d.name),
+    ];
     return Material(
       color: c.surfaceRaised,
       elevation: 6,
@@ -1750,6 +1757,16 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
                       after(runBulk(context, server, ids, 'update')),
                   icon: const Icon(PsIcons.arrowCircleUp, size: 18),
                   label: Text(l.bulkUpdate),
+                ),
+              // Run Command for the picked computers it's offered for (the
+              // server's word), as the web console's bar.
+              if (server != null && runnable.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => unawaited(
+                    showRunCommand(context, server, devices: runnable),
+                  ),
+                  icon: const Icon(PsIcons.codeBlock, size: 18),
+                  label: Text(l.runCommand),
                 ),
               // Removing a computer and deleting a host are different
               // things, each asked about on its own.

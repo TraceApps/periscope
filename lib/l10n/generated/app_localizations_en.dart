@@ -12459,4 +12459,303 @@ class AppLocalizationsEn extends AppLocalizations {
   String evHandedOver(String by, String pc, String viewer) {
     return '$by handed $pc over to $viewer';
   }
+
+  @override
+  String get runCommand => 'Run Command';
+
+  @override
+  String runCommandBody(String host) {
+    return 'Runs a command on $host and shows what it prints.';
+  }
+
+  @override
+  String runCommandUpdate(String host) {
+    return 'Update the agent on $host to run commands.';
+  }
+
+  @override
+  String runCommandOffThere(String host) {
+    return 'Allow Run Command is off at $host. It\'s turned on in its agent\'s settings.';
+  }
+
+  @override
+  String runCommandTitleOne(String host) {
+    return 'Run Command on $host';
+  }
+
+  @override
+  String runCommandTitleMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Run Command on $count Computers',
+      one: 'Run Command on 1 Computer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runCommandField => 'Command';
+
+  @override
+  String get runCommandFieldHint =>
+      'One line or several. Nothing can be typed into it while it runs.';
+
+  @override
+  String get runCommandAs => 'Run As';
+
+  @override
+  String get runCommandAsAgent => 'The Agent\'s Account';
+
+  @override
+  String get runCommandAsAgentHint =>
+      'SYSTEM on Windows, root on Linux when the agent is the service; otherwise the account the agent runs as.';
+
+  @override
+  String get runCommandAsUser => 'The Signed-In User';
+
+  @override
+  String get runCommandAsUserHint =>
+      'Whoever is signed in at the computer. Where nobody is, it isn\'t run.';
+
+  @override
+  String get runCommandShellHint =>
+      'Windows runs it in PowerShell; Linux and macOS in sh.';
+
+  @override
+  String get runCommandTimeout => 'Time Limit';
+
+  @override
+  String runCommandSeconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String runCommandMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get runCommandRun => 'Run';
+
+  @override
+  String runCommandConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Run This on $count Computers?',
+      one: 'Run This on 1 Computer?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runCommandConfirmBody =>
+      'It starts on each of them at once. Computers that are offline are skipped, never run on later.';
+
+  @override
+  String get runCommandResultsTitle => 'Command Results';
+
+  @override
+  String runCommandByWhen(String who, String when) {
+    return '$who, $when';
+  }
+
+  @override
+  String runCommandAsAccount(String account) {
+    return 'As $account';
+  }
+
+  @override
+  String get runStateRunning => 'Running';
+
+  @override
+  String get runStateDone => 'Done';
+
+  @override
+  String runStateFailed(int code) {
+    return 'Failed (Exit $code)';
+  }
+
+  @override
+  String get runStateFailedPlain => 'Failed';
+
+  @override
+  String get runStateTimedOut => 'Timed Out';
+
+  @override
+  String get runStateStopped => 'Stopped';
+
+  @override
+  String get runStateOffline => 'Offline';
+
+  @override
+  String get runStateNotAllowed => 'Not Allowed';
+
+  @override
+  String get runStateNoUser => 'Nobody Signed In';
+
+  @override
+  String get runStateUpdate => 'Update the Agent';
+
+  @override
+  String get runStateLost => 'Connection Lost';
+
+  @override
+  String get runStateError => 'Couldn\'t Start';
+
+  @override
+  String get runWhyOffline =>
+      'It was offline, so it wasn\'t run. Commands are never queued for later.';
+
+  @override
+  String get runWhyNotAllowed =>
+      'Allow Run Command is off in its agent\'s settings.';
+
+  @override
+  String get runWhyNoUser => 'Nobody was signed in there, so it wasn\'t run.';
+
+  @override
+  String get runWhyUpdate =>
+      'Its agent is too old to run commands. Update it, then run this again.';
+
+  @override
+  String get runWhyLost => 'It stopped answering while the command ran.';
+
+  @override
+  String get runWhyTimedOut =>
+      'It was stopped at the time limit, with everything it started.';
+
+  @override
+  String get runWhyStopped => 'It was stopped, with everything it started.';
+
+  @override
+  String runSummaryRunning(int count) {
+    return '$count running';
+  }
+
+  @override
+  String runSummaryDone(int count) {
+    return '$count done';
+  }
+
+  @override
+  String runSummaryFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String runSummaryTimedOut(int count) {
+    return '$count timed out';
+  }
+
+  @override
+  String runSummaryStopped(int count) {
+    return '$count stopped';
+  }
+
+  @override
+  String runSummaryLost(int count) {
+    return '$count lost';
+  }
+
+  @override
+  String runSummaryError(int count) {
+    return '$count couldn\'t start';
+  }
+
+  @override
+  String runSummaryOffline(int count) {
+    return '$count offline';
+  }
+
+  @override
+  String runSummaryNotAllowed(int count) {
+    return '$count not allowed';
+  }
+
+  @override
+  String runSummaryNoUser(int count) {
+    return '$count with nobody signed in';
+  }
+
+  @override
+  String runSummaryUpdate(int count) {
+    return '$count to update';
+  }
+
+  @override
+  String get runOutputCut => 'Output cut at 256 KB.';
+
+  @override
+  String get runOutputNone => 'Nothing printed.';
+
+  @override
+  String get runOutputWaiting => 'Nothing printed yet.';
+
+  @override
+  String get runStop => 'Stop';
+
+  @override
+  String get runAgain => 'Run Again';
+
+  @override
+  String get runRecent => 'Recent Commands';
+
+  @override
+  String get adminRunCommand => 'Run Command';
+
+  @override
+  String get adminRunCommandBody =>
+      'Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.';
+
+  @override
+  String evCommandRun(String who, String pc, String command) {
+    return '$who ran a command on $pc: $command';
+  }
+
+  @override
+  String get evCommandOutcomeDone => ' (done)';
+
+  @override
+  String evCommandOutcomeFailed(int code) {
+    return ' (failed, exit $code)';
+  }
+
+  @override
+  String get evCommandOutcomeFailedPlain => ' (failed)';
+
+  @override
+  String get evCommandOutcomeTimedOut => ' (timed out)';
+
+  @override
+  String get evCommandOutcomeStopped => ' (stopped)';
+
+  @override
+  String get evCommandOutcomeOffline => ' (offline, not run)';
+
+  @override
+  String get evCommandOutcomeNotAllowed => ' (not allowed there, not run)';
+
+  @override
+  String get evCommandOutcomeNoUser => ' (nobody signed in, not run)';
+
+  @override
+  String get evCommandOutcomeUpdate => ' (agent too old, not run)';
+
+  @override
+  String get evCommandOutcomeError => ' (couldn\'t start)';
+
+  @override
+  String get evCommandOutcomeLost => ' (connection lost)';
+
+  @override
+  String evRunCommandOn(String who) {
+    return '$who turned on Run Command';
+  }
+
+  @override
+  String evRunCommandOff(String who) {
+    return '$who turned off Run Command';
+  }
 }

@@ -49,6 +49,9 @@ pub struct Access {
     /// No soft sound at the computer when a chat message arrives (there is
     /// one, by default).
     pub chat_sound_off: bool,
+    /// Allow Run Command off: the server's Run Command is refused here (it's
+    /// on by default; see crate::command).
+    pub run_command_off: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.

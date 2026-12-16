@@ -21,6 +21,7 @@ import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
+import 'package:periscope/features/server/manage/run_command_sheet.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
 import 'package:periscope/features/backup/backup_settings.dart';
 import 'package:periscope/features/server/server_settings.dart';
@@ -73,6 +74,7 @@ class _Fake {
     'viewer': null,
     'last_seen': 1790000000,
     'can_wake': false,
+    'commands': 'ok',
   };
 
   static final Map<String, Object?> laptop = <String, Object?>{
@@ -160,6 +162,10 @@ class _Fake {
           'notes': 'Under the desk',
           'diagnostics_until': null,
           'shared_names': ['Vic'],
+          'recent_commands': [
+            {'id': 5, 'by': 'Jay', 'command': 'uname -a', 'run_as': 'agent', 'created': 1790000200, 'state': 'done', 'exit': 0},
+            {'id': 4, 'by': 'Jay', 'command': 'systemctl restart nginx', 'run_as': 'agent', 'created': 1790000100, 'state': 'failed', 'exit': 3},
+          ],
           'history': [
             {
               'at': 1790000000,
@@ -186,6 +192,21 @@ class _Fake {
               'since': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 125,
               'os': 'arch',
             },
+          ],
+        });
+      case ('POST', '/api/commands'):
+        return ok({'id': 5});
+      case ('GET', '/api/commands/5'):
+        return ok({
+          'id': 5,
+          'by': 'Jay',
+          'command': 'uname -a\ndf -h /',
+          'run_as': 'agent',
+          'timeout': 60,
+          'created': 1790000200,
+          'results': [
+            {'device': 1, 'name': 'Desk', 'state': 'done', 'exit': 0, 'output': 'Linux desk 7.2.7-arch1-1 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux\nFilesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p2  931G  559G  372G  61% /\n', 'cut': false, 'account': 'root', 'started': 1790000200, 'ended': 1790000201},
+            {'device': 2, 'name': 'Laptop', 'state': 'offline', 'exit': null, 'output': '', 'cut': false, 'account': null, 'started': 1790000200, 'ended': 1790000200},
           ],
         });
       case ('POST', '/api/devices/1/disconnect'):
@@ -749,6 +770,54 @@ void main() {
               await t.pumpAndSettle();
               expect(find.text(tr.helperInviteBadTitle), findsOneWidget);
             }
+          },
+        ),
+      );
+    }
+    // Run Command on two computers: the command typed in, then the
+    // results (one done and opened, one offline).
+    for (final step in <String>['compose', 'results']) {
+      testWidgets(
+        'run command $step ${b.name}',
+        (t) => shoot(
+          t,
+          step == 'compose' ? 'runcommand' : 'runresults',
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showRunCommand(
+                    context,
+                    AppScope.of(context).server!,
+                    devices: const <(int, String)>[(1, 'Desk'), (2, 'Laptop')],
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+          brightness: b,
+          then: (t) async {
+            await t.tap(find.text('Open'));
+            await t.pumpAndSettle();
+            await t.enterText(
+              find.byKey(const ValueKey<String>('run-command-field')),
+              'uname -a\ndf -h /',
+            );
+            await t.pump();
+            if (step == 'compose') return;
+            await t.tap(find.text(tr.runCommandRun).last);
+            await t.pumpAndSettle();
+            expect(find.text(tr.runCommandConfirmTitle(2)), findsOneWidget);
+            await t.tap(find.text(tr.runCommandRun).last);
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 200)),
+            );
+            await t.pumpAndSettle();
+            await t.tap(find.text('Desk'));
+            await t.pumpAndSettle();
+            expect(find.textContaining('Linux desk'), findsOneWidget);
+            expect(find.text(tr.runStateOffline), findsOneWidget);
           },
         ),
       );

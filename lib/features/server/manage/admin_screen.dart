@@ -734,6 +734,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               value: s['privacy_mode'] != false,
               onChanged: (v) => unawaited(_put({'privacy_mode': v})),
             ),
+            SettingsSwitch(
+              icon: PsIcons.codeBlock,
+              title: l.adminRunCommand,
+              subtitle: l.adminRunCommandBody,
+              value: s['run_command'] != false,
+              onChanged: (v) => unawaited(_put({'run_command': v})),
+            ),
           ],
         ),
       ],

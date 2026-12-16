@@ -462,6 +462,40 @@ EventLine describeEvent(
         has('why') ? l.evPowerFailed(pc, s('why')) : l.evPowerFailedPlain(pc),
         warn: true,
       );
+    case 'command_run':
+      // What it was (its first line) and, once known, how it went.
+      final exit = (d['exit'] as num?)?.toInt();
+      final outcome = switch (d['outcome']) {
+        'done' => l.evCommandOutcomeDone,
+        'failed' =>
+          exit == null
+              ? l.evCommandOutcomeFailedPlain
+              : l.evCommandOutcomeFailed(exit),
+        'timed_out' => l.evCommandOutcomeTimedOut,
+        'stopped' => l.evCommandOutcomeStopped,
+        'lost' => l.evCommandOutcomeLost,
+        'offline' => l.evCommandOutcomeOffline,
+        'not_allowed' => l.evCommandOutcomeNotAllowed,
+        'no_user' => l.evCommandOutcomeNoUser,
+        'update' => l.evCommandOutcomeUpdate,
+        'error' => l.evCommandOutcomeError,
+        _ => '',
+      };
+      return EventLine(
+        PsIcons.codeBlock,
+        l.evCommandRun(who, pc, s('command')) + outcome,
+        warn: const <String>{
+          'failed',
+          'timed_out',
+          'stopped',
+          'lost',
+          'error',
+        }.contains(d['outcome']),
+      );
+    case 'run_command_on':
+      return EventLine(PsIcons.codeBlock, l.evRunCommandOn(who));
+    case 'run_command_off':
+      return EventLine(PsIcons.codeBlock, l.evRunCommandOff(who));
     case 'lock_on_disconnect':
       return EventLine(
         PsIcons.lockKey,
@@ -646,6 +680,12 @@ List<String> diffLines(AppLocalizations l, Map<String, Object?> e) {
       ? (v.isEmpty ? l.activityDiffNone : v.join(', '))
       : (v == null || v == '' ? l.activityDiffNone : '$v');
   final kind = e['kind'];
+  // A command longer than its first line: the whole of it, under it.
+  if (kind == 'command_run' &&
+      d['text'] is String &&
+      (d['text']! as String).trim() != '${d['command'] ?? ''}') {
+    return <String>[(d['text']! as String).trim()];
+  }
   if (kind == 'device_changed' && from is Map) {
     final labels = <String, String>{
       'name': l.deviceName,

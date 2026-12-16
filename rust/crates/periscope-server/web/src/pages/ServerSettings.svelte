@@ -41,6 +41,7 @@
   let pictures = $state(true);
   let blockInput = $state(true);
   let privacyMode = $state(true);
+  let runCommand = $state(true);
   let terminal = $state(false);
 
   // The page is a few short tabs rather than one long stack; the choice is
@@ -121,6 +122,7 @@
         pictures = s.computer_pictures !== false;
         blockInput = s.block_input !== false;
         privacyMode = s.privacy_mode !== false;
+        runCommand = s.run_command !== false;
         terminal = s.web_terminal === true;
       })
       .catch((e) => (loadError = e.message));
@@ -177,6 +179,18 @@
     } catch (err) {
       error = err.message;
       privacyMode = info.privacy_mode !== false;
+    }
+  }
+
+  async function saveRunCommand() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { run_command: runCommand });
+      info.run_command = runCommand;
+      toast(t('manageSaved'));
+    } catch (err) {
+      error = err.message;
+      runCommand = info.run_command !== false;
     }
   }
 
@@ -315,7 +329,7 @@
     {:else if tab === 'features'}
     <section class="card panel" aria-labelledby="features">
       <h2 id="features">{t('serverSectionFeatures')}</h2>
-      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse, Privacy Mode. -->
+      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse, Privacy Mode, Run Command. -->
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
@@ -331,6 +345,10 @@
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={privacyMode} onchange={savePrivacyMode}>
         <span><b>{t('adminPrivacyMode')}</b><span class="muted">{t('adminPrivacyModeBody')}</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={runCommand} onchange={saveRunCommand}>
+        <span><b>{t('adminRunCommand')}</b><span class="muted">{t('adminRunCommandBody')}</span></span>
       </label>
     </section>
     {:else if tab === 'backups'}

@@ -87,6 +87,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
         "web_terminal_locked": crate::gateway::env_choice().is_some(),
         "block_input": block_input(&app.db.lock().unwrap()),
         "privacy_mode": privacy_mode(&app.db.lock().unwrap()),
+        "run_command": crate::commands::enabled(&app.db.lock().unwrap()),
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -162,6 +163,8 @@ pub struct Change {
     web_terminal: Option<bool>,
     block_input: Option<bool>,
     privacy_mode: Option<bool>,
+    /// Run Command (commands.rs) for the whole server.
+    run_command: Option<bool>,
 }
 
 pub async fn set(
@@ -230,6 +233,9 @@ pub async fn set(
             params![if on { "on" } else { "off" }],
         )?;
         activity::record(&db, Actor::User(&user), if on { "privacy_mode_on" } else { "privacy_mode_off" }, None, json!({}), &ip);
+    }
+    if let Some(on) = c.run_command {
+        crate::commands::switch(&db, &user, &ip, on)?;
     }
     if let Some(on) = c.computer_pictures {
         let before = crate::pictures::enabled(&db);

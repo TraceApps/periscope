@@ -2,7 +2,7 @@
 // (test/controller_support_events_test.dart expects the same).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describe } from '../src/lib/events.js';
+import { describe, diffLines } from '../src/lib/events.js';
 
 const line = (kind, detail) => describe({ kind, actor: 'Jay', device: 'WIN-DESKTOP', detail }).text;
 
@@ -95,4 +95,25 @@ test('Together: joining, control and removing read as the app words them', () =>
   assert.equal(line('viewer_removed', { viewer: 'Guest', by: 'Sam' }), 'Sam removed Guest from WIN-DESKTOP');
   assert.equal(line('handed_over', { viewer: 'Jodie', by: 'Sam' }), 'Sam handed WIN-DESKTOP over to Jodie');
   assert.equal(line('helper_invite_used', { viewer: 'Jodie' }), 'Jodie joined WIN-DESKTOP from a helper invite');
+});
+
+// Run Command (the app's controller_support_events_test.dart expects the same).
+test('a command run says what it was and, once known, how it went', () => {
+  assert.equal(line('command_run', { command: 'uname -a' }), 'Jay ran a command on WIN-DESKTOP: uname -a');
+  assert.equal(line('command_run', { command: 'uname -a', outcome: 'done', exit: 0 }), 'Jay ran a command on WIN-DESKTOP: uname -a (done)');
+  assert.equal(line('command_run', { command: 'exit 3', outcome: 'failed', exit: 3 }), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
+  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'timed_out' }), 'Jay ran a command on WIN-DESKTOP: sleep 100 (timed out)');
+  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'stopped' }), 'Jay ran a command on WIN-DESKTOP: sleep 100 (stopped)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'offline' }), 'Jay ran a command on WIN-DESKTOP: ls (offline, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'not_allowed' }), 'Jay ran a command on WIN-DESKTOP: ls (not allowed there, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'no_user' }), 'Jay ran a command on WIN-DESKTOP: ls (nobody signed in, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'update' }), 'Jay ran a command on WIN-DESKTOP: ls (agent too old, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'lost' }), 'Jay ran a command on WIN-DESKTOP: ls (connection lost)');
+  assert.equal(describe({ kind: 'command_run', actor: 'Jay', device: 'PC', detail: { command: 'ls', outcome: 'failed', exit: 1 } }).warn, true);
+  assert.equal(describe({ kind: 'command_run', actor: 'Jay', device: 'PC', detail: { command: 'ls', outcome: 'done', exit: 0 } }).warn, false);
+  assert.equal(line('run_command_on', {}), 'Jay turned on Run Command');
+  assert.equal(line('run_command_off', {}), 'Jay turned off Run Command');
+  // The whole of a longer one, under it.
+  assert.deepEqual(diffLines({ kind: 'command_run', detail: { command: 'echo one…', text: 'echo one\necho two' } }), ['echo one\necho two']);
+  assert.deepEqual(diffLines({ kind: 'command_run', detail: { command: 'ls', text: 'ls' } }), []);
 });

@@ -353,6 +353,13 @@ impl Settings {
                 ABOUT_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
                 true
             }
+            // Allow Run Command: the server is told at once (what it can do).
+            (tiny_http::Method::Post, "/api/run-command") => {
+                access.run_command_off = body.trim() != "on";
+                ABOUT_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+                logln!("Allow Run Command turned {} at this computer", if access.run_command_off { "off" } else { "on" });
+                true
+            }
             (tiny_http::Method::Post, "/api/chat-sound") => {
                 access.chat_sound_off = body.trim() != "on";
                 true
@@ -540,6 +547,7 @@ impl Settings {
             "diagnosticsMinutes": crate::diagnostics::minutes_left(),
             "diagnosticsKept": crate::diagnostics::kept(),
             "chatSound": !access.chat_sound_off,
+            "runCommand": !access.run_command_off,
             "runsAs": crate::server::runs_as(false),
             "upgradeState": crate::upgrade::progress().state,
             "upgradeDetail": crate::upgrade::progress().detail,

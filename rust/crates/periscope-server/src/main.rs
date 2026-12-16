@@ -32,6 +32,7 @@
 mod activity;
 mod alerts;
 mod browse;
+mod commands;
 mod agents;
 mod auth;
 mod backup;
@@ -355,6 +356,10 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/display-support", post(devices::display_support))
         .route("/devices/{id}/connection-notices", post(devices::connection_notices))
         .route("/devices/{id}/lock-on-disconnect", post(lock_leave::set))
+        .route("/commands", post(commands::run))
+        .route("/commands/{id}", get(commands::get))
+        .route("/commands/{id}/stop", post(commands::stop))
+        .route("/devices/{id}/commands", get(commands::for_device))
         .route("/devices/{id}/upgrade", post(devices::upgrade))
         .route("/devices/{id}/ping", post(devices::ping))
         .route("/devices/{id}/probe", post(devices::probe))

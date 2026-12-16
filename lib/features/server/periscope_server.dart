@@ -41,6 +41,7 @@ class ServerDevice {
     this.agentVersion,
     this.runsAs,
     this.power = false,
+    this.commands,
     this.boot,
     this.safeMode = false,
     this.safeBoot = false,
@@ -76,6 +77,7 @@ class ServerDevice {
     agentVersion: j['agent_version'] as String?,
     runsAs: j['runs_as'] as String?,
     power: j['power'] == true,
+    commands: j['commands'] as String?,
     boot: j['boot'] as String?,
     safeMode: j['safe_mode'] == true,
     safeBoot: j['safe_boot'] == true,
@@ -86,6 +88,11 @@ class ServerDevice {
       _ => null,
     },
   );
+
+  /// Run Command, for whoever may run one here (the server's word): "ok",
+  /// "off" (Allow Run Command is off at the computer) or "update" (its agent
+  /// is from before it); null where it isn't offered.
+  final String? commands;
 
   final int id;
   final String name;

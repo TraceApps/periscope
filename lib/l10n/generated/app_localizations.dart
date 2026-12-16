@@ -19508,6 +19508,456 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{by} handed {pc} over to {viewer}'**
   String evHandedOver(String by, String pc, String viewer);
+
+  /// No description provided for @runCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Command'**
+  String get runCommand;
+
+  /// No description provided for @runCommandBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a command on {host} and shows what it prints.'**
+  String runCommandBody(String host);
+
+  /// No description provided for @runCommandUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} to run commands.'**
+  String runCommandUpdate(String host);
+
+  /// No description provided for @runCommandOffThere.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Run Command is off at {host}. It\'s turned on in its agent\'s settings.'**
+  String runCommandOffThere(String host);
+
+  /// No description provided for @runCommandTitleOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Command on {host}'**
+  String runCommandTitleOne(String host);
+
+  /// No description provided for @runCommandTitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Run Command on 1 Computer} other{Run Command on {count} Computers}}'**
+  String runCommandTitleMany(int count);
+
+  /// No description provided for @runCommandField.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get runCommandField;
+
+  /// No description provided for @runCommandFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One line or several. Nothing can be typed into it while it runs.'**
+  String get runCommandFieldHint;
+
+  /// No description provided for @runCommandAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Run As'**
+  String get runCommandAs;
+
+  /// No description provided for @runCommandAsAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'The Agent\'s Account'**
+  String get runCommandAsAgent;
+
+  /// No description provided for @runCommandAsAgentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'SYSTEM on Windows, root on Linux when the agent is the service; otherwise the account the agent runs as.'**
+  String get runCommandAsAgentHint;
+
+  /// No description provided for @runCommandAsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'The Signed-In User'**
+  String get runCommandAsUser;
+
+  /// No description provided for @runCommandAsUserHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever is signed in at the computer. Where nobody is, it isn\'t run.'**
+  String get runCommandAsUserHint;
+
+  /// No description provided for @runCommandShellHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows runs it in PowerShell; Linux and macOS in sh.'**
+  String get runCommandShellHint;
+
+  /// No description provided for @runCommandTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Limit'**
+  String get runCommandTimeout;
+
+  /// No description provided for @runCommandSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String runCommandSeconds(int count);
+
+  /// No description provided for @runCommandMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String runCommandMinutes(int count);
+
+  /// No description provided for @runCommandRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get runCommandRun;
+
+  /// No description provided for @runCommandConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Run This on 1 Computer?} other{Run This on {count} Computers?}}'**
+  String runCommandConfirmTitle(int count);
+
+  /// No description provided for @runCommandConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It starts on each of them at once. Computers that are offline are skipped, never run on later.'**
+  String get runCommandConfirmBody;
+
+  /// No description provided for @runCommandResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Command Results'**
+  String get runCommandResultsTitle;
+
+  /// No description provided for @runCommandByWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'{who}, {when}'**
+  String runCommandByWhen(String who, String when);
+
+  /// No description provided for @runCommandAsAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'As {account}'**
+  String runCommandAsAccount(String account);
+
+  /// No description provided for @runStateRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get runStateRunning;
+
+  /// No description provided for @runStateDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get runStateDone;
+
+  /// No description provided for @runStateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed (Exit {code})'**
+  String runStateFailed(int code);
+
+  /// No description provided for @runStateFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get runStateFailedPlain;
+
+  /// No description provided for @runStateTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed Out'**
+  String get runStateTimedOut;
+
+  /// No description provided for @runStateStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get runStateStopped;
+
+  /// No description provided for @runStateOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get runStateOffline;
+
+  /// No description provided for @runStateNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Allowed'**
+  String get runStateNotAllowed;
+
+  /// No description provided for @runStateNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody Signed In'**
+  String get runStateNoUser;
+
+  /// No description provided for @runStateUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Agent'**
+  String get runStateUpdate;
+
+  /// No description provided for @runStateLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection Lost'**
+  String get runStateLost;
+
+  /// No description provided for @runStateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t Start'**
+  String get runStateError;
+
+  /// No description provided for @runWhyOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'It was offline, so it wasn\'t run. Commands are never queued for later.'**
+  String get runWhyOffline;
+
+  /// No description provided for @runWhyNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Run Command is off in its agent\'s settings.'**
+  String get runWhyNotAllowed;
+
+  /// No description provided for @runWhyNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody was signed in there, so it wasn\'t run.'**
+  String get runWhyNoUser;
+
+  /// No description provided for @runWhyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Its agent is too old to run commands. Update it, then run this again.'**
+  String get runWhyUpdate;
+
+  /// No description provided for @runWhyLost.
+  ///
+  /// In en, this message translates to:
+  /// **'It stopped answering while the command ran.'**
+  String get runWhyLost;
+
+  /// No description provided for @runWhyTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'It was stopped at the time limit, with everything it started.'**
+  String get runWhyTimedOut;
+
+  /// No description provided for @runWhyStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'It was stopped, with everything it started.'**
+  String get runWhyStopped;
+
+  /// No description provided for @runSummaryRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} running'**
+  String runSummaryRunning(int count);
+
+  /// No description provided for @runSummaryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} done'**
+  String runSummaryDone(int count);
+
+  /// No description provided for @runSummaryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String runSummaryFailed(int count);
+
+  /// No description provided for @runSummaryTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} timed out'**
+  String runSummaryTimedOut(int count);
+
+  /// No description provided for @runSummaryStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} stopped'**
+  String runSummaryStopped(int count);
+
+  /// No description provided for @runSummaryLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} lost'**
+  String runSummaryLost(int count);
+
+  /// No description provided for @runSummaryError.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} couldn\'t start'**
+  String runSummaryError(int count);
+
+  /// No description provided for @runSummaryOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} offline'**
+  String runSummaryOffline(int count);
+
+  /// No description provided for @runSummaryNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} not allowed'**
+  String runSummaryNotAllowed(int count);
+
+  /// No description provided for @runSummaryNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} with nobody signed in'**
+  String runSummaryNoUser(int count);
+
+  /// No description provided for @runSummaryUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to update'**
+  String runSummaryUpdate(int count);
+
+  /// No description provided for @runOutputCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Output cut at 256 KB.'**
+  String get runOutputCut;
+
+  /// No description provided for @runOutputNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing printed.'**
+  String get runOutputNone;
+
+  /// No description provided for @runOutputWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing printed yet.'**
+  String get runOutputWaiting;
+
+  /// No description provided for @runStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get runStop;
+
+  /// No description provided for @runAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Again'**
+  String get runAgain;
+
+  /// No description provided for @runRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Commands'**
+  String get runRecent;
+
+  /// No description provided for @adminRunCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Command'**
+  String get adminRunCommand;
+
+  /// No description provided for @adminRunCommandBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.'**
+  String get adminRunCommandBody;
+
+  /// No description provided for @evCommandRun.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} ran a command on {pc}: {command}'**
+  String evCommandRun(String who, String pc, String command);
+
+  /// No description provided for @evCommandOutcomeDone.
+  ///
+  /// In en, this message translates to:
+  /// **' (done)'**
+  String get evCommandOutcomeDone;
+
+  /// No description provided for @evCommandOutcomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **' (failed, exit {code})'**
+  String evCommandOutcomeFailed(int code);
+
+  /// No description provided for @evCommandOutcomeFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **' (failed)'**
+  String get evCommandOutcomeFailedPlain;
+
+  /// No description provided for @evCommandOutcomeTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **' (timed out)'**
+  String get evCommandOutcomeTimedOut;
+
+  /// No description provided for @evCommandOutcomeStopped.
+  ///
+  /// In en, this message translates to:
+  /// **' (stopped)'**
+  String get evCommandOutcomeStopped;
+
+  /// No description provided for @evCommandOutcomeOffline.
+  ///
+  /// In en, this message translates to:
+  /// **' (offline, not run)'**
+  String get evCommandOutcomeOffline;
+
+  /// No description provided for @evCommandOutcomeNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **' (not allowed there, not run)'**
+  String get evCommandOutcomeNotAllowed;
+
+  /// No description provided for @evCommandOutcomeNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **' (nobody signed in, not run)'**
+  String get evCommandOutcomeNoUser;
+
+  /// No description provided for @evCommandOutcomeUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **' (agent too old, not run)'**
+  String get evCommandOutcomeUpdate;
+
+  /// No description provided for @evCommandOutcomeError.
+  ///
+  /// In en, this message translates to:
+  /// **' (couldn\'t start)'**
+  String get evCommandOutcomeError;
+
+  /// No description provided for @evCommandOutcomeLost.
+  ///
+  /// In en, this message translates to:
+  /// **' (connection lost)'**
+  String get evCommandOutcomeLost;
+
+  /// No description provided for @evRunCommandOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on Run Command'**
+  String evRunCommandOn(String who);
+
+  /// No description provided for @evRunCommandOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off Run Command'**
+  String evRunCommandOff(String who);
 }
 
 class _AppLocalizationsDelegate

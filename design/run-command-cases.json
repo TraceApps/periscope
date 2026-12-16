@@ -1,0 +1,44 @@
+{
+  "_doc": "Run Command, one set of cases for the app (lib/features/server/manage/run_command.dart, test/run_command_test.dart) and the web console (web/src/lib/run-command.js, web/tests/run-command.test.mjs). The server decides each computer's state (commands.rs: running, done, failed, timed_out, stopped, lost, error, offline, not_allowed, no_user, update); the sides only word it. states: [state, exit, [label key, its count or null], tone, why key or null]: tone is busy (a spinner), ok, bad or off (not run). summary: [states, [[key, count]...]] in this order: running, done, failed, timed out, stopped, lost, couldn't start, offline, not allowed, nobody signed in, to update; none for states not there. first_line: [command, line]: trimmed, the first line only, at most 120 characters, with an ellipsis when there's more. timeouts: [seconds, [key, count]]: what each time limit says. may: [device.commands as the list gives it, what Run Command does there]: hidden (not offered: not theirs to manage, a help session's, or turned off on the server), run, off (Allow Run Command is off there), update (its agent is from before it). confirm: [how many computers, asked first].",
+  "states": [
+    ["running", null, ["runStateRunning", null], "busy", null],
+    ["done", 0, ["runStateDone", null], "ok", null],
+    ["failed", 3, ["runStateFailed", 3], "bad", null],
+    ["failed", null, ["runStateFailedPlain", null], "bad", null],
+    ["timed_out", null, ["runStateTimedOut", null], "bad", "runWhyTimedOut"],
+    ["stopped", null, ["runStateStopped", null], "off", "runWhyStopped"],
+    ["lost", null, ["runStateLost", null], "bad", "runWhyLost"],
+    ["error", null, ["runStateError", null], "bad", null],
+    ["offline", null, ["runStateOffline", null], "off", "runWhyOffline"],
+    ["not_allowed", null, ["runStateNotAllowed", null], "off", "runWhyNotAllowed"],
+    ["no_user", null, ["runStateNoUser", null], "off", "runWhyNoUser"],
+    ["update", null, ["runStateUpdate", null], "off", "runWhyUpdate"]
+  ],
+  "ran": [["running", true], ["done", true], ["failed", true], ["timed_out", true], ["stopped", true], ["lost", true], ["error", true], ["offline", false], ["not_allowed", false], ["no_user", false], ["update", false]],
+  "summary": [
+    [["done", "done", "done", "failed", "offline"], [["runSummaryDone", 3], ["runSummaryFailed", 1], ["runSummaryOffline", 1]]],
+    [["offline", "running", "done"], [["runSummaryRunning", 1], ["runSummaryDone", 1], ["runSummaryOffline", 1]]],
+    [["update", "no_user", "not_allowed", "error", "lost", "stopped", "timed_out"], [["runSummaryTimedOut", 1], ["runSummaryStopped", 1], ["runSummaryLost", 1], ["runSummaryError", 1], ["runSummaryNotAllowed", 1], ["runSummaryNoUser", 1], ["runSummaryUpdate", 1]]],
+    [[], []]
+  ],
+  "first_line": [
+    ["uname -a", "uname -a"],
+    ["  echo hi  \n", "echo hi"],
+    ["echo one\necho two", "echo one…"],
+    ["\n\n  ls\n", "ls"],
+    ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"]
+  ],
+  "timeouts": [
+    [30, ["runCommandSeconds", 30]],
+    [60, ["runCommandMinutes", 1]],
+    [300, ["runCommandMinutes", 5]],
+    [600, ["runCommandMinutes", 10]]
+  ],
+  "may": [
+    [null, "hidden"],
+    ["ok", "run"],
+    ["off", "off"],
+    ["update", "update"]
+  ],
+  "confirm": [[1, false], [2, true], [5, true]]
+}

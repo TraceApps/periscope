@@ -673,7 +673,7 @@ pub fn passwd_of(uid: u32) -> Option<(String, u32, PathBuf)> {
 }
 
 /// The supplementary group ids of [user] (with [gid]), as getgrouplist says.
-fn groups_of(user: &str, gid: u32) -> Vec<u32> {
+pub fn groups_of(user: &str, gid: u32) -> Vec<u32> {
     let Ok(name) = std::ffi::CString::new(user) else { return vec![gid] };
     let mut groups = vec![0 as libc::gid_t; 64];
     let mut n = groups.len() as libc::c_int;

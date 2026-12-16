@@ -177,16 +177,18 @@ class _SegmentState<T> extends State<_Segment<T>> {
                 const SizedBox(width: 6),
               ],
               Flexible(
-                child: Text(
-                  widget.option.label,
-                  maxLines: 1,
-                  overflow: widget.fill
-                      ? TextOverflow.ellipsis
-                      : TextOverflow.visible,
-                  softWrap: false,
-                  style: TypeRoles.body.style(
-                    fg,
-                    weight: on ? FontWeight.w600 : FontWeight.w500,
+                // Filling a narrow row, a label a little too long is made
+                // a little smaller rather than cut ("The Agent's Acco…").
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.option.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TypeRoles.body.style(
+                      fg,
+                      weight: on ? FontWeight.w600 : FontWeight.w500,
+                    ),
                   ),
                 ),
               ),

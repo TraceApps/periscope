@@ -559,6 +559,11 @@ struct Listed {
     /// Restarted through Power, until it's back (restart.rs): where it has
     /// got to, for every viewer that was on it and its card and page.
     restart: Option<Value>,
+    /// Run Command, for whoever may run one here (whoever manages it, never
+    /// a help session's, while the server has it on): "ok", "off" (Allow
+    /// Run Command is off at the computer) or "update" (its agent is from
+    /// before it); none for everyone else (commands.rs).
+    commands: Option<&'static str>,
     online: bool,
     viewer: Option<String>,
     /// Everyone on it (Together), whoever's in control marked: In Use's
@@ -669,6 +674,7 @@ fn listed_in(
         )?
         .query_map(params![user.id], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
+    let commands_on = crate::commands::enabled(db);
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
             (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch,
@@ -686,6 +692,7 @@ fn listed_in(
             let agent: Value = serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or(Value::Null);
             let temporary: bool = r.get(10)?;
             let build = builds.get(crate::deploy::platform(&about).as_str()).and_then(Option::as_ref);
+            let commands = (commands_on && !temporary && (user.admin() || r.get::<_, i64>(8)? == user.id)).then(|| crate::commands::verdict(&about));
             let running = agent["build"].as_str().filter(|b| !b.is_empty());
             Ok(Listed {
                 id,
@@ -710,6 +717,7 @@ fn listed_in(
                 safe_mode: live.is_some() && agent["safe_mode"] == true,
                 safe_boot: !temporary && agent["safe_boot"] == true,
                 restart: None,
+                commands,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 people: live.map(|a| a.people.iter().map(|p| json!({ "name": p.name, "control": p.control })).collect()).unwrap_or_default(),
@@ -757,7 +765,7 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
             "SELECT at, actor_name, kind, detail FROM events WHERE device_id = ?1
              AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update', 'agent_updated', 'agent_update_failed',
                           'device_shared', 'device_added', 'device_rejoined', 'device_changed',
-                          'diagnostics_on', 'diagnostics_off', 'logs_fetched')
+                          'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'command_run')
              ORDER BY at DESC LIMIT 40",
         )?
         .query_map(params![id], |r| {
@@ -792,6 +800,10 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     out["diagnostics_keep"] = json!(diagnostics == Some(DIAGNOSTICS_KEEP));
     out["shared_names"] = json!(if device.manage { shared_with } else { Vec::new() });
     out["history"] = json!(history);
+    // Its latest runs (Run Command), for whoever may see them.
+    if device.manage {
+        out["recent_commands"] = json!(crate::commands::recent_for(&db, id, 5)?);
+    }
     drop(db);
     // How quickly it's been answering the server, the last hour.
     if let Some(live) = app.agents.lock().unwrap().get(&id) {

@@ -36,6 +36,8 @@ import 'about_facts.dart';
 import 'ping_view.dart';
 import 'manage_common.dart';
 import 'computer_bulk.dart';
+import 'run_command.dart';
+import 'run_command_sheet.dart';
 import 'share_folder.dart';
 import '../../../core/widgets/ps_select.dart';
 import '../../../core/widgets/pill_choice.dart';
@@ -363,6 +365,18 @@ class _ComputerScreenState extends State<ComputerScreen>
 
   /// Power: Sleep, Restart or Shut Down through the computer's own agent
   /// (or over SSH while that can't be asked), in the panel its card opens.
+  /// Run Command here, or a recent run shown again ([run]); the page is
+  /// current again once it's closed.
+  Future<void> _runCommand({int? run}) async {
+    await showRunCommand(
+      context,
+      _server,
+      devices: <(int, String)>[(widget.id, '${data!['name']}')],
+      run: run,
+    );
+    if (mounted) await reload();
+  }
+
   Future<void> _power() async {
     final device = _server.devices
         .where((x) => x.id == widget.id)
@@ -652,6 +666,10 @@ class _ComputerScreenState extends State<ComputerScreen>
 
     final addresses = (machine?['addresses'] as List? ?? const <Object?>[]);
     final history = (d['history'] as List? ?? const <Object?>[]);
+    final recent = <Map<String, Object?>>[
+      for (final r in (d['recent_commands'] as List?) ?? const <Object?>[])
+        (r as Map).cast<String, Object?>(),
+    ];
     // Woken by a MAC it reported, so whoever may wake it picks how.
     final wakeable = addresses.any(
       (a) =>
@@ -1159,6 +1177,25 @@ class _ComputerScreenState extends State<ComputerScreen>
                 child: Text(l.powerMenu),
               ),
             ),
+          // Run Command, after Power, as the web's row: the server's word on
+          // whether it's offered here, and whether its agent can.
+          if (runMay(d['commands']) case final may when may != RunMay.hidden)
+            SettingsRow(
+              icon: PsIcons.codeBlock,
+              iconColor: may == RunMay.run ? null : colors.accent,
+              title: l.runCommand,
+              subtitle: switch (may) {
+                RunMay.run => l.runCommandBody('${d['name']}'),
+                RunMay.off => l.runCommandOffThere('${d['name']}'),
+                _ => l.runCommandUpdate('${d['name']}'),
+              },
+              trailing: FilledButton.tonal(
+                onPressed: may == RunMay.run
+                    ? () => unawaited(_runCommand())
+                    : null,
+                child: Text(l.runCommand),
+              ),
+            ),
           if (about['id'] == 'windows') ...<Widget>[
             _controllerSupportRow(l, d, about, admin && online),
             if (d['controller_support'] is Map)
@@ -1215,6 +1252,39 @@ class _ComputerScreenState extends State<ComputerScreen>
               subtitle: shared.isEmpty ? l.deviceNobody : shared.join(', '),
               onTap: manage ? () => unawaited(_share()) : null,
             ),
+          ],
+        ),
+      // The latest runs here, each to look at again (the web's the same).
+      if (manage && recent.isNotEmpty)
+        SettingsGroup(
+          title: l.runRecent,
+          children: <Widget>[
+            for (final r in recent)
+              SettingsLink(
+                icon: PsIcons.codeBlock,
+                title: '${r['command']}',
+                titleFamily: monoFont,
+                subtitle: l.runCommandByWhen(
+                  '${r['by']}',
+                  whenText(context, (r['created'] as num?)?.toInt()),
+                ),
+                badge: Padding(
+                  padding: const EdgeInsets.only(right: Tk.s2),
+                  child: Text(
+                    runStateWord(l, '${r['state']}', r['exit']),
+                    style: TypeRoles.meta.style(
+                      switch (runTone('${r['state']}')) {
+                        RunTone.ok => colors.reachable,
+                        RunTone.bad => colors.danger,
+                        RunTone.busy => colors.accent,
+                        RunTone.off => colors.textSecondary,
+                      },
+                    ),
+                  ),
+                ),
+                onTap: () =>
+                    unawaited(_runCommand(run: (r['id']! as num).toInt())),
+              ),
           ],
         ),
       if (manage)

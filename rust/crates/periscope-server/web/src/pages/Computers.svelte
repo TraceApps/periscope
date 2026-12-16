@@ -34,6 +34,7 @@
   import ShareSheet from '../lib/ShareSheet.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import BulkDialog from '../lib/BulkDialog.svelte';
+  import RunCommand from '../lib/RunCommand.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import AddDevice from './AddDevice.svelte';
   import FirstComputer from '../lib/FirstComputer.svelte';
@@ -618,6 +619,10 @@
   // seen would surprise.
   const chosen = $derived(shownDevices.filter((d) => picked[d.id] && d.manage));
   const chosenHosts = $derived(shownHosts.filter((h) => pickedHosts[h.id] && h.mine));
+  // Run Command for the picked computers it's offered for (the server's
+  // word: theirs to manage, and on for the server), as the app's bar.
+  const runnable = $derived(chosen.filter((d) => d.commands != null));
+  let runningOn = $state(null);
   const pickedCount = $derived(chosen.length + chosenHosts.length);
   const selecting = $derived(pickedCount > 0);
   function pickAll() {
@@ -1053,6 +1058,7 @@
     <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="plus" size={16} />{t('bulkTag')}</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>{t('bulkUntag')}</button>
     {#if admin && chosen.length}<button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="arrow-circle-up" size={16} />{t('bulkUpdate')}</button>{/if}
+    {#if runnable.length}<button class="button small" type="button" onclick={() => (runningOn = runnable.map((d) => ({ id: d.id, name: d.name })))}><Icon name="code-block" size={16} />{t('runCommand')}</button>{/if}
     {#if chosen.length && chosenHosts.length}
       <!-- Removing a computer and deleting a host are different things,
            each asked about on its own. -->
@@ -1090,6 +1096,10 @@
   <Modal title={t('hostsAddChoose')} onClose={() => (choosing = false)}>
     {#snippet children()}{@render choices()}{/snippet}
   </Modal>
+{/if}
+
+{#if runningOn}
+  <RunCommand devices={runningOn} onClose={() => (runningOn = null)} />
 {/if}
 
 {#if bulk}

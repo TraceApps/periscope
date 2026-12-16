@@ -65,7 +65,10 @@ fn save(e: &Enrollment) -> Result<()> {
 /// Joins the server an install link belongs to ("https://host/join/TOKEN"),
 /// for good: kept, so the agent connects to it from now on.
 pub fn join(link: &str, identity: &Identity, about: &About) -> Result<Enrollment> {
-    let enrollment = enroll(link, identity, about)?;
+    // What it can do from the start, not only once its first hello comes
+    // (Run Command would say Update the Agent until then).
+    let about = fresh(about, false);
+    let enrollment = enroll(link, identity, &about)?;
     save(&enrollment)?;
     Ok(enrollment)
 }
@@ -390,7 +393,8 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         // queue), and while one is asked for or under way the loop turns
         // quickly.
         let browsing = files_active() || (FILES.lock().unwrap().is_some() && !crate::files::on_its_way().is_empty());
-        read_timeout(&mut ws, if browsing { Duration::from_millis(15) } else { Duration::from_secs(1) });
+        // A command running: what it prints goes up soon.
+        read_timeout(&mut ws, if browsing { Duration::from_millis(15) } else if crate::command::running() { Duration::from_millis(200) } else { Duration::from_secs(1) });
         {
             while let Some(out) = next_files_out() {
                 use base64::Engine as _;
@@ -408,6 +412,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         // What became of a Power request (power.rs).
         for answer in crate::power::drain() {
             ws.send(Message::text(answer))?;
+        }
+        // Run Command: what each run printed, and how it ended (command.rs).
+        for said in crate::command::drain() {
+            ws.send(Message::text(said))?;
         }
         let read = ws.read();
         if read.is_ok() {
@@ -622,6 +630,18 @@ fn handle(
             crate::power::start(m["id"].clone(), m["action"].as_str().unwrap_or(""), m["by"].as_str().unwrap_or("The server"), runs_as(help) == "service");
             None
         }
+        // Run Command: a command to run here, asked for by someone who
+        // manages this computer, over this connection only (the server's
+        // checked who may); answered as it goes (command.rs). Never in a
+        // help session.
+        "command" if !help => {
+            crate::command::start(m["id"].as_i64()?, m["command"].as_str()?, m["run_as"].as_str().unwrap_or("agent"), m["timeout"].as_u64().unwrap_or(60), m["by"].as_str().unwrap_or("The server"));
+            None
+        }
+        "command_stop" if !help => {
+            crate::command::stop(m["id"].as_i64()?, m["by"].as_str().unwrap_or("The server"));
+            None
+        }
         // Install or update controller support (the driver game controllers
         // need on Windows), asked for on the computer's page on the server.
         // Upgrade to Full Access (the service for the whole computer),
@@ -723,6 +743,8 @@ fn fresh(about: &About, help: bool) -> About {
     about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
     about.connection_notices = (!help).then(|| !crate::access::Access::load().quiet_connections);
     about.lock_on_disconnect = (!help && crate::lock_leave::possible()).then(crate::lock_leave::default_on);
+    // Run Command, as Allow Run Command is here (never a help session's).
+    about.run_command = (!help).then(crate::command::allowed);
     about.virtual_display = crate::virtual_display::available();
     about.video_encoder = crate::encode::used();
     about

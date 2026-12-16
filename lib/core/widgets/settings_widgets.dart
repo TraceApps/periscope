@@ -216,10 +216,14 @@ class SettingsRow extends StatelessWidget {
     this.iconColor,
     this.leading,
     this.badge,
+    this.titleFamily,
     super.key,
   });
 
   final IconData icon;
+
+  /// The title's typeface, where it isn't the UI's (a command, in mono).
+  final String? titleFamily;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -252,6 +256,7 @@ class SettingsRow extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: c.textPrimary,
       height: 1.3,
+      fontFamily: titleFamily,
     ),
   );
 
@@ -481,6 +486,7 @@ class SettingsLink extends StatelessWidget {
     this.value,
     this.badge,
     this.leading,
+    this.titleFamily,
     super.key,
   });
 
@@ -488,6 +494,7 @@ class SettingsLink extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? leading;
+  final String? titleFamily;
 
   /// A small marker (a pill) shown before the value and the chevron.
   final Widget? badge;
@@ -503,6 +510,7 @@ class SettingsLink extends StatelessWidget {
       icon: icon,
       leading: leading,
       title: title,
+      titleFamily: titleFamily,
       subtitle: subtitle,
       onTap: onTap,
       trailing: Row(

@@ -113,6 +113,7 @@ pub const KINDS: &[&str] = &[
     "backup_token_made",
     "backup_token_off",
     "change_undone",
+    "command_run",
     "connect",
     "connect_failed",
     "connection_notices",
@@ -216,6 +217,8 @@ pub const KINDS: &[&str] = &[
     "input_unblocked",
     "privacy_mode_off",
     "privacy_mode_on",
+    "run_command_off",
+    "run_command_on",
     "privacy_started",
     "privacy_ended",
 ];
