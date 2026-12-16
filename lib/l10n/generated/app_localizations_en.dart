@@ -11919,6 +11919,120 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personSeeAllActivity => 'See All Activity';
 
   @override
+  String get activityExport => 'Export';
+
+  @override
+  String get activityExportTitle => 'Export Activity';
+
+  @override
+  String activityExportFor(String name) {
+    return 'Export Activity for $name';
+  }
+
+  @override
+  String get activityExportBody =>
+      'Every entry Activity shows with this search and filter, newest first.';
+
+  @override
+  String activityExportBodyComputer(String name) {
+    return 'Every entry for $name, newest first.';
+  }
+
+  @override
+  String activityExportBodyPerson(String name) {
+    return 'Everything $name did, newest first.';
+  }
+
+  @override
+  String get activityExportRange => 'How Far Back';
+
+  @override
+  String get activityExportWeek => '7 Days';
+
+  @override
+  String get activityExportMonth => '30 Days';
+
+  @override
+  String get activityExportAll => 'Everything';
+
+  @override
+  String get activityExportFormat => 'Format';
+
+  @override
+  String get activityExportCsv => 'CSV';
+
+  @override
+  String get activityExportJson => 'JSON';
+
+  @override
+  String get activityExportCsvHint =>
+      'Opens in a spreadsheet: time, person, computer, what happened, and where from.';
+
+  @override
+  String get activityExportJsonHint =>
+      'The same, with every detail the server keeps, for scripts and other tools.';
+
+  @override
+  String activityExporting(int count, String shown) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Exporting $shown entries...',
+      one: 'Exporting 1 entry...',
+      zero: 'Exporting...',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String activityExportFailed(String error) {
+    return 'Couldn\'t export Activity: $error';
+  }
+
+  @override
+  String get activityExportNone =>
+      'Nothing to export: no entries match in that time.';
+
+  @override
+  String activityExportSaved(String name) {
+    return 'Saved $name.';
+  }
+
+  @override
+  String get activityExportSaveFailed => 'Couldn\'t save the file.';
+
+  @override
+  String get activityExportOlderServer =>
+      'Update the server to export a computer\'s Activity.';
+
+  @override
+  String get activityExportCsvType => 'CSV Spreadsheet';
+
+  @override
+  String get activityExportJsonType => 'JSON File';
+
+  @override
+  String get activityColTime => 'Time';
+
+  @override
+  String get activityColPerson => 'Person';
+
+  @override
+  String get activityColComputer => 'Computer';
+
+  @override
+  String get activityColWhat => 'What';
+
+  @override
+  String get activityColKind => 'Kind';
+
+  @override
+  String get activityColDetails => 'Details';
+
+  @override
+  String get activityColAddress => 'Address';
+
+  @override
   String get filesConflictTitle => 'Replace or Keep Both?';
 
   @override

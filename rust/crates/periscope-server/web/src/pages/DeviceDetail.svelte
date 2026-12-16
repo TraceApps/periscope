@@ -12,6 +12,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
+  import ExportActivity from '../lib/ExportActivity.svelte';
   import RowTile from '../lib/RowTile.svelte';
   import { updateStatus, controllerSupportStatus, displaySupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
@@ -73,6 +74,8 @@
   // Not for a phone being helped or a browser sharing its screen, where a
   // note would never arrive (as the app's).
   const mayNote = $derived(d && d.about?.notes !== false && d.about?.id !== 'android');
+  // Export Activity, kept to this computer (for a member, its History).
+  let exporting = $state(false);
 
   async function load() {
     try {
@@ -799,12 +802,15 @@
             </li>
           {/each}
         </ol>
-        {#if d.history.length > 8 && !allHistory}
-          <button class="button small more" type="button" onclick={() => (allHistory = true)}>{t('deviceShowAll', { count: d.history.length })}</button>
-        {/if}
       {:else}
         <p class="muted small">{t('deviceHistoryEmpty')}</p>
       {/if}
+      <div class="more">
+        {#if d.history?.length > 8 && !allHistory}
+          <button class="button small" type="button" onclick={() => (allHistory = true)}>{t('deviceShowAll', { count: d.history.length })}</button>
+        {/if}
+        <button class="button small" type="button" onclick={() => (exporting = true)}><Icon name="tray-arrow-up" size={16} />{t('activityExportTitle')}</button>
+      </div>
     </section>
 
     <!-- Apart, at the end, alone: nothing everyday sits beside it. -->
@@ -878,6 +884,8 @@
 {#if probing && d}
   <ProbeDialog device={d} address={probing} onClose={() => (probing = null)} />
 {/if}
+
+{#if exporting && d}<ExportActivity filter={{ kinds: [], q: '', device: d.id }} computer={d.name} onClose={() => (exporting = false)} />{/if}
 
 <style>
   /* Safe Mode, as the app's SafeModeChip and the viewer's #safeChip: a pill
@@ -977,7 +985,7 @@
   textarea { width: 100%; box-sizing: border-box; padding: 10px var(--s3); border-radius: var(--r-md); border: 1px solid var(--border);
     background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-body); resize: vertical; }
   .inline input:focus, textarea:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
-  .more { margin-top: var(--s3); }
+  .more { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
   .note-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
   .notes { white-space: pre-wrap; margin: 0; font-size: var(--fs-body); }
   .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }

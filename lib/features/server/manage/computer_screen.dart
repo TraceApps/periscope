@@ -29,6 +29,8 @@ import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
 import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
+import 'activity_export.dart';
+import 'activity_export_dialog.dart';
 import 'events.dart';
 import 'agent_logs.dart';
 import 'agent_update.dart';
@@ -1353,6 +1355,19 @@ class _ComputerScreenState extends State<ComputerScreen>
                 title: l.deviceShowAll(history.length),
                 onTap: () => setState(() => _allHistory = true),
               ),
+            // All of it as a file, kept to this computer (for a member who
+            // owns it, what its History shows).
+            SettingsLink(
+              icon: PsIcons.trayArrowUp,
+              title: l.activityExportTitle,
+              onTap: () => unawaited(
+                showExportActivity(
+                  context,
+                  filter: ExportFilter(device: widget.id),
+                  computer: d['name'] as String? ?? '',
+                ),
+              ),
+            ),
           ],
         ),
       // Apart, at the end, alone: nothing everyday sits beside it.

@@ -763,12 +763,10 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     let history = if device.manage {
         db.prepare(
             "SELECT at, actor_name, kind, detail FROM events WHERE device_id = ?1
-             AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update', 'agent_updated', 'agent_update_failed',
-                          'device_shared', 'device_added', 'device_rejoined', 'device_changed',
-                          'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'command_run')
+             AND kind IN (SELECT value FROM json_each(?2))
              ORDER BY at DESC LIMIT 40",
         )?
-        .query_map(params![id], |r| {
+        .query_map(params![id, serde_json::to_string(crate::activity::HISTORY_KINDS).unwrap_or_default()], |r| {
             Ok(json!({
                 "at": r.get::<_, i64>(0)?,
                 "who": r.get::<_, Option<String>>(1)?,

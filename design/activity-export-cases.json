@@ -1,0 +1,760 @@
+{
+ "_doc": "Export Activity, the same in the app and the web console: lib/features/server/manage/activity_export.dart (test/activity_export_test.dart) and web/src/lib/activity-export.js (web/tests/activity-export.test.mjs). times: [unix seconds, the viewer's offset from UTC in minutes east, ISO 8601 as the file has it]. names: [what's exported, the file name] (day is the viewer's date). ranges: [range, now, from when], null for everything. rows: [an entry as GET /api/activity gives it, offset, the row]: What is the sentence Activity shows (events.js / events.dart), Details the lines under it (what changed, Undone) joined with '; ', a kind nobody has words for yet reads as Activity's own fallback; a detail of the wrong shape (a list sent as text) reads as the web console reads it, never an error. csv: [entries, offset, the whole file]. json: [entries, offset, the file parsed]: the columns, then every field the server gave except undoable. fetch: [filter, since, the server's pages in order, the queries asked, the ids exported]: big pages, the range and filter sent along, and an older server's pages (no range, no 'device' said back) cut and kept here.",
+ "times": [
+  [
+   1797327000,
+   -300,
+   "2026-12-15T04:30:00-05:00"
+  ],
+  [
+   1797327000,
+   0,
+   "2026-12-15T09:30:00+00:00"
+  ],
+  [
+   1797327000,
+   330,
+   "2026-12-15T15:00:00+05:30"
+  ],
+  [
+   1797327000,
+   -570,
+   "2026-12-15T00:00:00-09:30"
+  ],
+  [
+   1783000000,
+   -240,
+   "2026-07-02T09:46:40-04:00"
+  ],
+  [
+   0,
+   0,
+   "1970-01-01T00:00:00+00:00"
+  ],
+  [
+   1797327000,
+   60,
+   "2026-12-15T10:30:00+01:00"
+  ]
+ ],
+ "names": [
+  [
+   {
+    "day": "2026-12-15"
+   },
+   "periscope-activity-2026-12-15.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "format": "json"
+   },
+   "periscope-activity-2026-12-15.json"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "computer": "WIN-DESKTOP"
+   },
+   "periscope-activity-2026-12-15-WIN-DESKTOP.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "person": "José Müller"
+   },
+   "periscope-activity-2026-12-15-José-Müller.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "person": "Smith, Jo \"The Fixer\"",
+    "format": "json"
+   },
+   "periscope-activity-2026-12-15-Smith-Jo-The-Fixer.json"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "computer": "=cmd|/C calc"
+   },
+   "periscope-activity-2026-12-15-cmd-C-calc.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "computer": "../../etc/passwd"
+   },
+   "periscope-activity-2026-12-15-etc-passwd.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "computer": "..."
+   },
+   "periscope-activity-2026-12-15.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "computer": "A very long computer name that goes on and on past forty characters"
+   },
+   "periscope-activity-2026-12-15-A-very-long-computer-name-that-goes-on-a.csv"
+  ],
+  [
+   {
+    "day": "2026-12-15",
+    "person": "日本語の名前"
+   },
+   "periscope-activity-2026-12-15-日本語の名前.csv"
+  ]
+ ],
+ "ranges": [
+  [
+   "week",
+   1797327000,
+   1796722200
+  ],
+  [
+   "month",
+   1797327000,
+   1794735000
+  ],
+  [
+   "all",
+   1797327000,
+   null
+  ]
+ ],
+ "rows": [
+  [
+   {
+    "id": 9,
+    "at": 1797327000,
+    "actor": "Alex",
+    "kind": "connect",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {},
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Alex",
+    "computer": "WIN-DESKTOP",
+    "what": "Alex connected to WIN-DESKTOP",
+    "kind": "connect",
+    "details": "",
+    "address": "203.0.113.9"
+   }
+  ],
+  [
+   {
+    "id": 8,
+    "at": 1797327000,
+    "actor": "José Müller",
+    "kind": "role_changed",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "person": "Smith, Jo",
+     "role": "admin",
+     "from": "member"
+    },
+    "ip": "198.51.100.4",
+    "undoable": true,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "José Müller",
+    "computer": "",
+    "what": "José Müller made Smith, Jo an admin",
+    "kind": "role_changed",
+    "details": "Role: Member to Admin",
+    "address": "198.51.100.4"
+   }
+  ],
+  [
+   {
+    "id": 7,
+    "at": 1797327000,
+    "actor": "=HYPERLINK(\"http://198.51.100.7\")",
+    "kind": "device_changed",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "name": "WIN-DESKTOP",
+     "from": {
+      "name": "OLD"
+     }
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": true
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "=HYPERLINK(\"http://198.51.100.7\")",
+    "computer": "WIN-DESKTOP",
+    "what": "=HYPERLINK(\"http://198.51.100.7\") changed WIN-DESKTOP: named it “WIN-DESKTOP”",
+    "kind": "device_changed",
+    "details": "Name: OLD to WIN-DESKTOP; Undone",
+    "address": ""
+   }
+  ],
+  [
+   {
+    "id": 6,
+    "at": 1797327000,
+    "actor": null,
+    "kind": "sign_in_failed",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "username": "root"
+    },
+    "ip": "192.0.2.50",
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "",
+    "computer": "",
+    "what": "Wrong password for “root”",
+    "kind": "sign_in_failed",
+    "details": "",
+    "address": "192.0.2.50"
+   }
+  ],
+  [
+   {
+    "id": 5,
+    "at": 1797327000,
+    "actor": "Sam",
+    "kind": "command_ran_future_kind",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "command": "ls"
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Sam",
+    "computer": "WIN-DESKTOP",
+    "what": "Sam: command_ran_future_kind",
+    "kind": "command_ran_future_kind",
+    "details": "",
+    "address": ""
+   }
+  ],
+  [
+   {
+    "id": 4,
+    "at": 1797327000,
+    "actor": "Sam",
+    "kind": "host_wake_sent",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "host": "NAS"
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Sam",
+    "computer": "NAS",
+    "what": "Sam woke NAS",
+    "kind": "host_wake_sent",
+    "details": "",
+    "address": ""
+   }
+  ],
+  [
+   {
+    "id": 3,
+    "at": 1797327000,
+    "actor": "Ana",
+    "kind": "device_shared",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "with": [
+      "José Müller",
+      "Smith, Jo"
+     ],
+     "limited": []
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Ana",
+    "computer": "WIN-DESKTOP",
+    "what": "Ana shared WIN-DESKTOP with José Müller, Smith, Jo",
+    "kind": "device_shared",
+    "details": "",
+    "address": ""
+   }
+  ],
+  [
+   {
+    "id": 2,
+    "at": 1797327000,
+    "actor": "Ana",
+    "kind": "device_shared",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "with": "José Müller"
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": false
+   },
+   -300,
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Ana",
+    "computer": "WIN-DESKTOP",
+    "what": "Ana stopped sharing WIN-DESKTOP",
+    "kind": "device_shared",
+    "details": "",
+    "address": ""
+   }
+  ]
+ ],
+ "csv": [
+  [
+   {
+    "id": 9,
+    "at": 1797327000,
+    "actor": "Alex",
+    "kind": "connect",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {},
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   {
+    "id": 8,
+    "at": 1797327000,
+    "actor": "José Müller",
+    "kind": "role_changed",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "person": "Smith, Jo",
+     "role": "admin",
+     "from": "member"
+    },
+    "ip": "198.51.100.4",
+    "undoable": true,
+    "undone": false
+   },
+   {
+    "id": 7,
+    "at": 1797327000,
+    "actor": "=HYPERLINK(\"http://198.51.100.7\")",
+    "kind": "device_changed",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {
+     "name": "WIN-DESKTOP",
+     "from": {
+      "name": "OLD"
+     }
+    },
+    "ip": null,
+    "undoable": false,
+    "undone": true
+   }
+  ],
+  -300,
+  "﻿Time,Person,Computer,What,Kind,Details,Address\r\n2026-12-15T04:30:00-05:00,Alex,WIN-DESKTOP,Alex connected to WIN-DESKTOP,connect,,203.0.113.9\r\n2026-12-15T04:30:00-05:00,José Müller,,\"José Müller made Smith, Jo an admin\",role_changed,Role: Member to Admin,198.51.100.4\r\n2026-12-15T04:30:00-05:00,\"'=HYPERLINK(\"\"http://198.51.100.7\"\")\",WIN-DESKTOP,\"'=HYPERLINK(\"\"http://198.51.100.7\"\") changed WIN-DESKTOP: named it “WIN-DESKTOP”\",device_changed,Name: OLD to WIN-DESKTOP; Undone,\r\n"
+ ],
+ "json": [
+  [
+   {
+    "id": 9,
+    "at": 1797327000,
+    "actor": "Alex",
+    "kind": "connect",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {},
+    "ip": "203.0.113.9",
+    "undoable": false,
+    "undone": false
+   },
+   {
+    "id": 8,
+    "at": 1797327000,
+    "actor": "José Müller",
+    "kind": "role_changed",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "person": "Smith, Jo",
+     "role": "admin",
+     "from": "member"
+    },
+    "ip": "198.51.100.4",
+    "undoable": true,
+    "undone": false
+   }
+  ],
+  -300,
+  [
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "Alex",
+    "computer": "WIN-DESKTOP",
+    "what": "Alex connected to WIN-DESKTOP",
+    "kind": "connect",
+    "details": "",
+    "address": "203.0.113.9",
+    "id": 9,
+    "at": 1797327000,
+    "actor": "Alex",
+    "device_id": 7,
+    "device": "WIN-DESKTOP",
+    "detail": {},
+    "ip": "203.0.113.9",
+    "undone": false
+   },
+   {
+    "time": "2026-12-15T04:30:00-05:00",
+    "person": "José Müller",
+    "computer": "",
+    "what": "José Müller made Smith, Jo an admin",
+    "kind": "role_changed",
+    "details": "Role: Member to Admin",
+    "address": "198.51.100.4",
+    "id": 8,
+    "at": 1797327000,
+    "actor": "José Müller",
+    "device_id": null,
+    "device": null,
+    "detail": {
+     "person": "Smith, Jo",
+     "role": "admin",
+     "from": "member"
+    },
+    "ip": "198.51.100.4",
+    "undone": false
+   }
+  ]
+ ],
+ "fetch": [
+  {
+   "_": "two big pages, a range and a search",
+   "filter": {
+    "kinds": [
+     "connect",
+     "sign_in"
+    ],
+    "q": "  José ",
+    "person": null,
+    "device": null
+   },
+   "since": 1000,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 8,
+       "at": 1800,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": true,
+     "person": null,
+     "device": null
+    },
+    {
+     "events": [
+      {
+       "id": 7,
+       "at": 1700,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": false,
+     "person": null,
+     "device": null
+    }
+   ],
+   "queries": [
+    {
+     "kinds": "connect,sign_in",
+     "q": "José",
+     "since": "1000",
+     "limit": "1000"
+    },
+    {
+     "kinds": "connect,sign_in",
+     "q": "José",
+     "since": "1000",
+     "limit": "1000",
+     "before": "8"
+    }
+   ],
+   "ids": [
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "_": "everything for one person",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": 3,
+    "device": null
+   },
+   "since": null,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 5,
+       "at": 500,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": false,
+     "person": 3,
+     "device": null
+    }
+   ],
+   "queries": [
+    {
+     "person": "3",
+     "limit": "1000"
+    }
+   ],
+   "ids": [
+    5
+   ]
+  },
+  {
+   "_": "an older server ignores the range: its pages are cut where the range ends",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": null
+   },
+   "since": 1750,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 8,
+       "at": 1800,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": true
+    },
+    {
+     "events": [
+      {
+       "id": 7,
+       "at": 1760,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 6,
+       "at": 1700,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 5,
+       "at": 1600,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": true
+    }
+   ],
+   "queries": [
+    {
+     "since": "1750",
+     "limit": "1000"
+    },
+    {
+     "since": "1750",
+     "limit": "1000",
+     "before": "8"
+    }
+   ],
+   "ids": [
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "_": "an older server ignores one computer's filter: kept to that computer here, and the pages still follow its last entry",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": 7
+   },
+   "since": null,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      },
+      {
+       "id": 8,
+       "at": 1800,
+       "kind": "connect",
+       "device_id": 8
+      }
+     ],
+     "more": true,
+     "person": null
+    },
+    {
+     "events": [
+      {
+       "id": 7,
+       "at": 1700,
+       "kind": "connect",
+       "device_id": 8
+      },
+      {
+       "id": 6,
+       "at": 1600,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": false,
+     "person": null
+    }
+   ],
+   "queries": [
+    {
+     "device": "7",
+     "limit": "1000"
+    },
+    {
+     "device": "7",
+     "limit": "1000",
+     "before": "8"
+    }
+   ],
+   "ids": [
+    9,
+    6
+   ]
+  },
+  {
+   "_": "a server that knows the filter says so, and every entry is kept",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": 7
+   },
+   "since": null,
+   "pages": [
+    {
+     "events": [
+      {
+       "id": 9,
+       "at": 1900,
+       "kind": "connect",
+       "device_id": 7
+      }
+     ],
+     "more": false,
+     "person": null,
+     "device": 7
+    }
+   ],
+   "queries": [
+    {
+     "device": "7",
+     "limit": "1000"
+    }
+   ],
+   "ids": [
+    9
+   ]
+  },
+  {
+   "_": "nothing matches",
+   "filter": {
+    "kinds": [],
+    "q": "",
+    "person": null,
+    "device": null
+   },
+   "since": null,
+   "pages": [
+    {
+     "events": [],
+     "more": false
+    }
+   ],
+   "queries": [
+    {
+     "limit": "1000"
+    }
+   ],
+   "ids": []
+  }
+ ]
+}

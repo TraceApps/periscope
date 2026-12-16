@@ -32,6 +32,22 @@ EventLine describeEvent(
   Map<String, Object?> e, {
   String? device,
 }) {
+  // A detail of an unexpected shape (a list sent as text, an older or newer
+  // server's) never takes the whole page down: the entry reads as one
+  // nobody has words for, as the web console's tolerant reading would.
+  try {
+    return _describeEvent(l, e, device: device);
+  } on TypeError {
+    final who = e['actor'] is String ? e['actor']! as String : l.evSomeone;
+    return EventLine(PsIcons.circleDashed, l.evOther(who, '${e['kind'] ?? ''}'));
+  }
+}
+
+EventLine _describeEvent(
+  AppLocalizations l,
+  Map<String, Object?> e, {
+  String? device,
+}) {
   final who = (e['actor'] as String?) ?? l.evSomeone;
   final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
   final pc =
@@ -538,9 +554,13 @@ EventLine describeEvent(
     case 'logs_fetched':
       return EventLine(PsIcons.scroll, l.evLogs(who, pc));
     case 'device_shared':
-      final with_ = (d['with'] as List?)?.cast<Object?>() ?? const <Object?>[];
-      final limited =
-          (d['limited'] as List?)?.cast<Object?>() ?? const <Object?>[];
+      // Lists, as the web's Array.isArray: anything else is none.
+      final with_ = d['with'] is List
+          ? (d['with']! as List).cast<Object?>()
+          : const <Object?>[];
+      final limited = d['limited'] is List
+          ? (d['limited']! as List).cast<Object?>()
+          : const <Object?>[];
       return EventLine(
         PsIcons.shareNetwork,
         with_.isEmpty

@@ -14,6 +14,8 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import 'activity_export.dart';
+import 'activity_export_dialog.dart';
 import 'admin_words.dart';
 import 'events.dart';
 import 'manage_common.dart';
@@ -369,6 +371,25 @@ class _ActivityScreenState extends State<ActivityScreen> {
             header: PageHeader(
               title: l.manageActivity,
               intro: l.activityIntro,
+              // Export: what the page shows now (its filter, search and
+              // person), all of it, not only what's loaded.
+              actions: <PageAction>[
+                PageAction(
+                  icon: PsIcons.trayArrowUp,
+                  label: l.activityExport,
+                  onPressed: () => unawaited(
+                    showExportActivity(
+                      context,
+                      filter: ExportFilter(
+                        kinds: _filters[_filter]!,
+                        q: _query.text,
+                        person: _person,
+                      ),
+                      person: _person == null ? null : widget.personName,
+                    ),
+                  ),
+                ),
+              ],
               below: filters,
             ),
             children: <Widget>[
