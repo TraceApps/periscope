@@ -376,6 +376,25 @@ const STEPS: &[&str] = &[
         read_at INTEGER
     );
     CREATE INDEX notes_device ON notes (device_id, created);",
+    // Session Reports (help_report.rs): one for each help session, kept
+    // after its computer is gone; the agent's part and log as it sent them.
+    "CREATE TABLE help_reports (
+        device_id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_id INTEGER,
+        owner_name TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        about TEXT NOT NULL DEFAULT '{}',
+        kind TEXT,
+        started INTEGER NOT NULL,
+        ended INTEGER,
+        how TEXT,
+        ended_by TEXT,
+        part TEXT,
+        log TEXT,
+        uploaded INTEGER
+    );
+    CREATE INDEX events_device ON events (device_id, at);",
 ];
 
 /// How many steps there are: the newest layout this server knows.

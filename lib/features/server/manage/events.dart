@@ -12,6 +12,9 @@ class EventLine {
   final bool warn;
 }
 
+/// How long, as Activity says it ("15 min"), for the Session Report too.
+String eventDuration(AppLocalizations l, int s) => _duration(l, s);
+
 String _duration(AppLocalizations l, int s) {
   if (s < 60) return l.evSeconds(s);
   if (s < 3600) return l.evMinutes((s / 60).round());

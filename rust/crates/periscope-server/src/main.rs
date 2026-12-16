@@ -46,6 +46,7 @@ mod email;
 mod gateway;
 mod health;
 mod helper_invite;
+mod help_report;
 mod guard;
 mod host_probe;
 mod oidc;
@@ -388,6 +389,8 @@ async fn main() -> Result<()> {
         .route("/me/two-step/recovery-codes", post(two_step::recovery_codes))
         .route("/people/{id}/two-step", axum::routing::delete(two_step::reset))
         .route("/activity", get(activity::list))
+        .route("/help-reports", get(help_report::list))
+        .route("/help-reports/{id}", get(help_report::get))
         .route("/activity/{id}/undo", post(activity::undo))
         .route("/deploy", get(deploy::overview))
         .route("/deploy/keys", post(deploy::new_key))
@@ -418,6 +421,7 @@ async fn main() -> Result<()> {
         .route("/enroll", post(devices::enroll))
         .route("/agent", get(agents::connect).delete(agents::leave))
         .route("/agent/handoff", post(agents::handoff))
+        .route("/agent/report", post(help_report::upload).layer(axum::extract::DefaultBodyLimit::max(help_report::MOST_UPLOAD + 1)))
         .route("/agent/keep", post(agents::keep));
     let router = Router::new()
         .nest("/api", api)

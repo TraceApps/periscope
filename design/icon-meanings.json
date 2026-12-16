@@ -1024,6 +1024,14 @@
    "glyph": "scroll"
   },
   {
+   "meaning": "Session report (a help session's record)",
+   "glyph": "notebook"
+  },
+  {
+   "meaning": "Print",
+   "glyph": "printer"
+  },
+  {
    "meaning": "Version",
    "glyph": "hash"
   },

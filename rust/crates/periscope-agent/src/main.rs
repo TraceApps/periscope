@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod logs;
+mod session_report;
 mod about;
 mod controller_support;
 mod display_support;
@@ -355,6 +356,8 @@ fn run(args: &[String]) -> Result<()> {
         // Being helped, from a help link: nothing installed or kept.
         Some("get-help") => {
             let link = args.get(2).context("get-help needs the help link")?;
+            // The session's report and its own log, from the start.
+            crate::session_report::start();
             let identity = periscope_stream::identity::Identity::generate()?;
             // A help session never locks the computer: said from the first About.
             crate::lock_leave::HELP.store(true, std::sync::atomic::Ordering::Relaxed);

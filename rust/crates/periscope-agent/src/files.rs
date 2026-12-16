@@ -206,9 +206,32 @@ pub fn stop(key: u32) -> bool {
 
 /// A place in [GOING], given up when dropped (finished, stopped, failed,
 /// or the viewer gone).
-struct Ticket(u32);
+struct Ticket {
+    key: u32,
+    /// How it ended, for a help session's report ([Ticket::ended]).
+    outcome: AtomicU8,
+    name: String,
+    incoming: bool,
+    size: Option<u64>,
+    done: Arc<AtomicU64>,
+}
+
+/// How a file on its way ended (a help session's report says it).
+struct Outcome;
+
+impl Outcome {
+    const DONE: u8 = 1;
+    const STOPPED: u8 = 2;
+    const CANCELED: u8 = 3;
+    const FAILED: u8 = 4;
+}
 
 impl Ticket {
+    /// It ended so (the first said is kept).
+    fn ended(&self, how: u8) {
+        let _ = self.outcome.compare_exchange(0, how, Ordering::Relaxed, Ordering::Relaxed);
+    }
+
     fn new(id: u32, path: &Path, incoming: bool, size: Option<u64>, work: &Weak<Sender<In>>) -> (Self, Arc<AtomicU64>) {
         let key = KEYS.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
         let done = Arc::new(AtomicU64::new(0));
@@ -227,13 +250,21 @@ impl Ticket {
             id,
             work: work.clone(),
         });
-        (Self(key), done)
+        let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+        (Self { key, outcome: AtomicU8::new(0), name, incoming, size, done: done.clone() }, done)
     }
 }
 
 impl Drop for Ticket {
     fn drop(&mut self) {
-        GOING.lock().unwrap().retain(|l| l.key != self.0);
+        GOING.lock().unwrap().retain(|l| l.key != self.key);
+        let outcome = match self.outcome.load(Ordering::Relaxed) {
+            Outcome::DONE => "done",
+            Outcome::STOPPED => "stopped",
+            Outcome::CANCELED => "canceled",
+            _ => "failed",
+        };
+        crate::session_report::file(&self.name, self.incoming, self.size, self.done.load(Ordering::Relaxed), outcome);
     }
 }
 
@@ -295,6 +326,7 @@ impl Files {
 
     /// Files copied on this computer, for the viewer to hear of.
     pub fn push_copied(&mut self, paths: Vec<String>) {
+        crate::session_report::clipboard(false, "files");
         self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
         let _ = self.requests.send(In::Copied(self.pushed, paths));
     }
@@ -306,6 +338,7 @@ impl Files {
 
     /// A picture copied on this computer, for the viewer's clipboard.
     pub fn push_image(&mut self, png: Vec<u8>) {
+        crate::session_report::clipboard(false, "picture");
         self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
         let _ = self.requests.send(In::Image(self.pushed, png));
     }
@@ -404,6 +437,7 @@ fn work(
                     }
                 }) {
                     let w = writing.remove(&id).unwrap();
+                    w._listed.ended(Outcome::FAILED);
                     let _ = std::fs::remove_file(&w.part);
                     answer(id, json!({ "error": said(&e) }));
                 }
@@ -415,6 +449,7 @@ fn work(
                     read.store(Reading::STOPPED, Ordering::Relaxed);
                 }
                 let wrote = writing.remove(&id).map(|w| {
+                    w._listed.ended(Outcome::STOPPED);
                     drop(w.file);
                     let _ = std::fs::remove_file(&w.part);
                 });
@@ -478,6 +513,7 @@ fn work(
                     },
                     "end" => match (clipping.remove(&id), writing.remove(&id)) {
                         (Some(png), _) => {
+                            crate::session_report::clipboard(true, "picture");
                             if let Some(c) = &clip {
                                 let _ = c.send(Clip::Image(png));
                             }
@@ -499,6 +535,7 @@ fn work(
                         (Some(c), Some(paths))
                             if !paths.is_empty() && paths.iter().all(|p| Path::new(p).is_absolute() && Path::new(p).exists()) =>
                         {
+                            crate::session_report::clipboard(true, "files");
                             let _ = c.send(Clip::Files(paths.to_vec()));
                             Ok(json!({ "ok": true }))
                         }
@@ -518,6 +555,7 @@ fn work(
                             read.store(Reading::CANCELED, Ordering::Relaxed);
                         }
                         if let Some(w) = writing.remove(&id) {
+                            w._listed.ended(Outcome::CANCELED);
                             drop(w.file);
                             let _ = std::fs::remove_file(&w.part);
                         }
@@ -627,12 +665,16 @@ fn open(path: &str) -> Result<(File, u64), String> {
 /// [listed]: its place in the list the person at the computer sees, given
 /// up as it ends.
 fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicU8, listed: (Ticket, Arc<AtomicU64>)) {
-    let (_listed, shown) = listed;
+    let (listed, shown) = listed;
     let mut buf = vec![0u8; CHUNK];
     loop {
         match stop.load(Ordering::Relaxed) {
-            Reading::CANCELED => return,
+            Reading::CANCELED => {
+                listed.ended(Outcome::CANCELED);
+                return;
+            }
             Reading::STOPPED => {
+                listed.ended(Outcome::STOPPED);
                 let _ = give(&out, Out::Text(stopped(id).to_string()));
                 return;
             }
@@ -662,7 +704,13 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicU8, lis
         }
     }
     // Stopped at the computer as the last piece went: said so, not done.
-    let end = if stop.load(Ordering::Relaxed) == Reading::STOPPED { stopped(id) } else { json!({ "id": id, "done": true }) };
+    let end = if stop.load(Ordering::Relaxed) == Reading::STOPPED {
+        listed.ended(Outcome::STOPPED);
+        stopped(id)
+    } else {
+        listed.ended(Outcome::DONE);
+        json!({ "id": id, "done": true })
+    };
     let _ = give(&out, Out::Text(end.to_string()));
 }
 
@@ -721,20 +769,23 @@ fn start_writing(path: &str, size: Option<u64>, id: u32, work: &Weak<Sender<In>>
     Ok(Writing { to, part, file, written: 0, size, _listed, shown })
 }
 
-fn finish(mut w: Writing) -> Result<(), String> {
-    let result = if let Some(size) = w.size.filter(|s| *s != w.written) {
-        Err(format!("Only {} of {size} bytes came", w.written))
+fn finish(w: Writing) -> Result<(), String> {
+    let Writing { to, part, mut file, written, size, _listed: listed, .. } = w;
+    let result = if let Some(size) = size.filter(|s| *s != written) {
+        Err(format!("Only {written} of {size} bytes came"))
     } else {
-        w.file.flush().and_then(|()| w.file.sync_all()).map_err(|e| said(&e))
+        file.flush().and_then(|()| file.sync_all()).map_err(|e| said(&e))
     };
-    drop(w.file);
-    match result.and_then(|()| std::fs::rename(&w.part, &w.to).map_err(|e| said(&e))) {
+    drop(file);
+    let result = match result.and_then(|()| std::fs::rename(&part, &to).map_err(|e| said(&e))) {
         Ok(()) => Ok(()),
         Err(e) => {
-            let _ = std::fs::remove_file(&w.part);
+            let _ = std::fs::remove_file(&part);
             Err(e)
         }
-    }
+    };
+    listed.ended(if result.is_ok() { Outcome::DONE } else { Outcome::FAILED });
+    result
 }
 
 #[cfg(test)]

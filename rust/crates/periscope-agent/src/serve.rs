@@ -141,7 +141,8 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             println!(
                 "Ready. {helper} can connect now: your computer asks you first, and they see \
                  nothing until you allow it.\nClose this window, or press Ctrl+C, to stop.\n\
-                 Messages from {helper} show here: to answer, type and press Enter."
+                 Messages from {helper} show here: to answer, type and press Enter.\n{}",
+                crate::session_report::NOTICE
             );
             // A reply typed in this window.
             let typed = chat.clone();
@@ -2750,6 +2751,7 @@ fn stream(
                                 if crate::diagnostics::on() {
                                     logln!("clipboard from the viewer: {} characters, for this computer's", text.chars().count());
                                 }
+                                crate::session_report::clipboard(true, "text");
                                 // Set before what comes next (a Ctrl+V right behind it).
                                 c.set_now(Clip::Text(text));
                             } else {
@@ -2805,6 +2807,7 @@ fn stream(
                                 // alone ("Jay", not "Jay (Chrome on Android)").
                                 let who = v.short();
                                 if draw_in(cap, view, &v.key(), &who, &json) {
+                                    crate::session_report::drew(&who);
                                     if !drawn_by.contains(&v.key()) {
                                         drawn_by.push(v.key());
                                     }
@@ -3650,6 +3653,7 @@ fn stream(
                     if let Some(id) = v.channel
                         && let Some(mut ch) = v.peer.rtc.channel(id)
                     {
+                        crate::session_report::clipboard(false, "text");
                         let _ = ch.write(true, &input::clipboard_message(&text));
                     }
                 }

@@ -209,6 +209,7 @@ impl State {
             return None;
         }
         let m = Message { id, from: from.to_owned(), here: false, text, at: crate::access::now(), sent: true };
+        crate::session_report::chat(&m);
         self.messages.push(m.clone());
         self.unread += 1;
         // Their message ends their typing.
@@ -231,6 +232,7 @@ impl State {
             at: crate::access::now(),
             sent: false,
         };
+        crate::session_report::chat(&m);
         self.messages.push(m.clone());
         self.to_send.push_back(m.clone());
         // Sent: no longer typing.

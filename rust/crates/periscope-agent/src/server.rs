@@ -146,6 +146,9 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
             match result {
                 Ok(()) => retry.dropped(awake_time()),
                 Err(e) if help && answered(&e, 401) => {
+                    // Ended there (End Help Session, or gone too long): its
+                    // report still goes, by this computer's secret.
+                    crate::session_report::send(&enrollment);
                     println!("The help session is over. You can close this window.");
                     crate::logs::exit(0);
                 }
@@ -267,6 +270,8 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // A write held up as long as the server may stay silent: the connection is gone.
     write_timeout(&mut ws, SILENT_FOR);
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
+        // A help session sends its part of the Session Report as it ends.
+        "report": help,
         // Which start of the computer this is (Restart and Reconnect waits
         // for a new one), whether it's Safe Mode, and whether Restart in
         // Safe Mode can be asked (boot.rs).

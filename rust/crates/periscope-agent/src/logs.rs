@@ -63,6 +63,8 @@ static OUTPUT_IS_FILE: AtomicBool = AtomicBool::new(false);
 
 /// A line: to the log when there is one, and printed.
 pub fn line(text: &str) {
+    // A help session's own log, for its report (crate::session_report).
+    crate::session_report::log_line(text);
     let now = SystemTime::now();
     let mut store = STORE.lock().unwrap_or_else(|e| e.into_inner());
     match store.as_mut() {
@@ -73,7 +75,11 @@ pub fn line(text: &str) {
             }
         }
         None => {
-            eprintln!("{text}");
+            // Periscope Help's window: its output is this session's log
+            // file, which session_report writes (stamped) already.
+            if !(OUTPUT_IS_FILE.load(Ordering::Relaxed) && crate::session_report::on()) {
+                eprintln!("{text}");
+            }
             let mut early = EARLY_LINES.lock().unwrap_or_else(|e| e.into_inner());
             if early.len() < EARLY {
                 early.push((now, text.to_owned()));
@@ -82,8 +88,8 @@ pub fn line(text: &str) {
     }
 }
 
-/// This process's output goes to a file of its own (Windows).
-#[cfg_attr(not(windows), allow(dead_code))]
+/// This process's output goes to a file of its own (the installed Windows
+/// agent's, and Periscope Help's session log).
 pub fn output_is_file() {
     OUTPUT_IS_FILE.store(true, Ordering::Relaxed);
 }

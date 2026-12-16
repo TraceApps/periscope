@@ -514,6 +514,17 @@ download works for one help session, within the hour. Make a new code with
 **Help Someone**; someone already sharing their screen with you can press
 **Let (your name) Control This Computer** again for a fresh one.
 
+**A Session Report has no chat or log.** The computer's agent sends them
+as the help session ends (see [Session Reports](server.md#session-reports)).
+The report says why they're missing: the session is still going, the part
+is on its way, the agent closed without sending it (a crash, or the process
+killed: nothing is sent then), or the agent is older than this server. A
+phone or browser being helped never sends them. The log is still on the
+computer for that session: Periscope Help on Windows keeps one file per
+session, `%TEMP%\periscope-help-YYYYMMDD-HHMMSS.log` (the time is UTC), and
+so does the Linux command in `/tmp`; when the Linux command fails, it keeps
+its whole log and says where ("The whole log is kept in ...").
+
 **Someone sharing from a browser doesn't see where you point.** The ring
 shows on the help page itself, so it's seen when that page is in view.
 **Pop Out** (Chrome and Edge) keeps it in a small window over their other

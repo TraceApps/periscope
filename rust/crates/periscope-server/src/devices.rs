@@ -453,6 +453,10 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     }
     // In the log as the one who made the link: it's theirs, joined.
     let owner_name: String = tx.query_row("SELECT name FROM users WHERE id = ?1", params![owner], |r| r.get(0))?;
+    // A help session's report, from its start (help_report.rs).
+    if help {
+        crate::help_report::open(&tx, id, &name, owner, &owner_name, &secret_hash(&secret), &e.about, t);
+    }
     activity::record(
         &tx,
         Actor::Named(owner, &owner_name),
@@ -2560,6 +2564,13 @@ pub async fn remove(
             })
             .optional()?;
         let name = found.as_ref().map(|(n, _)| n.clone());
+        // A help session a helper (or an admin) ended: its report says so.
+        let help: Option<i64> = tx
+            .query_row("SELECT created FROM devices WHERE id = ?1 AND temporary AND (?2 OR owner_id = ?3)", params![id, user.admin(), user.id], |r| r.get(0))
+            .optional()?;
+        if help.is_some() {
+            crate::help_report::finish(&tx, id, "helper", Some(&user.name));
+        }
         // Its link, used up for good (expires 0) rather than free again
         // once the computer is gone.
         tx.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id])?;
@@ -2580,14 +2591,26 @@ pub async fn remove(
                 params![id, secret, crate::auth::now()],
             )?;
         }
-        activity::record(
-            &tx,
-            Actor::User(&user),
-            "device_removed",
-            Some((id, name.as_deref().unwrap_or(""))),
-            if how.uninstall { json!({ "uninstall": true }) } else { json!({}) },
-            &ip,
-        );
+        // A help session a helper ended is that, in Activity (with its
+        // View Report), not a computer removed.
+        match help {
+            Some(created) => activity::record(
+                &tx,
+                Actor::User(&user),
+                "help_ended",
+                Some((id, name.as_deref().unwrap_or(""))),
+                json!({ "seconds": crate::auth::now() - created, "by": user.name }),
+                &ip,
+            ),
+            None => activity::record(
+                &tx,
+                Actor::User(&user),
+                "device_removed",
+                Some((id, name.as_deref().unwrap_or(""))),
+                if how.uninstall { json!({ "uninstall": true }) } else { json!({}) },
+                &ip,
+            ),
+        }
         tx.commit()?;
     }
     if how.uninstall
@@ -3145,15 +3168,17 @@ case "$arch" in
   *) echo "Periscope runs on x86_64 and aarch64 Linux; this computer is $arch." >&2; exit 1 ;;
 esac
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+trap 'rm -f "$dir/periscope-agent"' EXIT
 echo "Getting Periscope, for {helper} to help..."
 curl -fsSL "{base}/downloads/periscope-agent-linux-$arch" -o "$dir/periscope-agent"
 chmod +x "$dir/periscope-agent"
 if ! "$dir/periscope-agent" get-help "{base}/join/{token}" 2>"$dir/log"; then
   echo "Periscope stopped:" >&2
   tail -n 3 "$dir/log" >&2
+  echo "The whole log is kept in $dir/log" >&2
   exit 1
 fi
+rm -rf "$dir"
 "#
     );
     ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
@@ -3186,6 +3211,7 @@ pub fn start_help_sweep(app: Arc<App>) {
                 }
             };
             for (id, name, owner, owner_name, created) in ended.into_iter().filter(|d| !live.contains(&d.0)) {
+                crate::help_report::finish(&db, id, "lost", None);
                 let _ = db.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id]);
                 let _ = db.execute("DELETE FROM devices WHERE id = ?1", params![id]);
                 activity::record(

@@ -274,6 +274,7 @@ pub fn start_pruning(app: Arc<App>) {
             {
                 crate::log_line!("activity not pruned: {e}");
             }
+            crate::help_report::prune(&app.db.lock().unwrap(), now());
         }
     });
 }

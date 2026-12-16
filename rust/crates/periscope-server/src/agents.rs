@@ -444,6 +444,12 @@ pub const BROWSER_PROTOCOL: &str = "periscope-agent";
 
 /// An agent's `<id>.<secret>`: its `Authorization: Bearer`, or from a
 /// browser, the `auth.` entry among its subprotocols.
+/// A computer's number and secret, as its agent signs in with them.
+pub(crate) fn credentials_of(headers: &HeaderMap) -> Option<(i64, String)> {
+    let (id, secret) = credentials(headers)?;
+    Some((id.parse().ok()?, secret))
+}
+
 fn credentials(headers: &HeaderMap) -> Option<(String, String)> {
     let bearer = headers
         .get(header::AUTHORIZATION)
@@ -675,6 +681,9 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .ok();
+        if helped.is_some() {
+            crate::help_report::finish(&db, id, "person", None);
+        }
         let _ = db.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id]);
         let _ = db.execute("DELETE FROM devices WHERE id = ?1", params![id]);
         match &helped {
