@@ -98,6 +98,16 @@
   Run Command**, and **Allow Run Command** in a computer's agent settings
   turns it off there whatever the server says. See
   [Run Command](server.md#run-command).
+- **Port Forwarding** (an agent session's More, in the app) is only for a
+  computer's owner and admins, as the server says when they connect, never
+  in a help session, for a share or for someone connecting straight to the
+  agent. The ports open on 127.0.0.1 of the device only. The agent checks
+  every target by the addresses its name has at the computer: the computer
+  itself unless **Allow Forwarding to Other Computers** is on there (it's off
+  by default), never every address, broadcast, multicast, link-local or the
+  agent's own port, and nothing at all with **Allow Port Forwarding** off.
+  Activity records each forward started and stopped. See
+  [Port Forwarding](agent.md#port-forwarding).
 - **Lock on Disconnect** locks the computer when the last person
   controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).
 - **Several people on one computer** (see [Together](browser.md#together)):

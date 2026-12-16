@@ -69,6 +69,12 @@ test('Lock on Disconnect: the default changed, and the computer locked as its vi
 });
 
 // The app's controller_support_events_test.dart expects the same lines.
+test('Port Forwarding: a forward started and stopped, with its target', () => {
+  assert.equal(line('forward_started', { viewer: 'Sam (App on Linux)', local: 8080, target: 'localhost:8080' }), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on WIN-DESKTOP');
+  assert.equal(line('forward_stopped', { viewer: 'Sam', local: 15432, target: '192.0.2.20:5432' }), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on WIN-DESKTOP');
+});
+
+// The app's controller_support_events_test.dart expects the same lines.
 test('alerts about backups and the disk are worded', () => {
   assert.equal(line('alert_sent', { event: 'offline' }), 'An alert went out: WIN-DESKTOP has been offline a while');
   assert.equal(line('alert_sent', { event: 'backups_failing' }), "An alert went out: backups aren't being made");

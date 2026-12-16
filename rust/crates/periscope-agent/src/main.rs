@@ -24,6 +24,7 @@ mod diagnostics;
 mod encode;
 mod files;
 mod follow;
+mod forward;
 mod help_link;
 #[cfg(target_os = "linux")]
 mod hostd;

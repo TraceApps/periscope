@@ -662,6 +662,47 @@ offline, restarted, or the server restarted) and didn't report how it ended
 within 30 seconds of its time limit. What it printed before then is kept.
 What it started may still have finished at the computer.
 
+## Port Forwarding
+
+**Port Forwarding is greyed out.** It's for a computer's owner and admins,
+connected through the server; it says why for anyone else (someone it's
+shared with, a share link, a helper, someone connected straight to the
+agent). "Port Forwarding is turned off on Desk": **Allow Port Forwarding**
+is off in that computer's agent settings. "Update the agent on Desk for port
+forwarding.": its agent is from before 1.0.0-dev24. In a browser it's always
+greyed out: a browser can't open a port on the device it runs on, so it's
+in the app.
+
+**Another Computer can't be picked.** Forwarding to other computers is off
+at that computer until someone there turns on **Allow Forwarding to Other
+Computers** in its agent's settings. Until then only the computer itself
+(its `localhost`) can be reached.
+
+**"That address can't be forwarded to."** Some addresses are never reached:
+every address (`0.0.0.0`, `::`), broadcast and multicast, link-local
+(`169.254.x.x`, `fe80::`) and the agent's own port (8740 unless changed).
+A name is judged by the addresses it has at the computer, so a name that
+points to another computer needs **Allow Forwarding to Other Computers**
+even when it's typed as This Computer would be.
+
+**"Port 8080 is in use on this device."** Something on your device already
+listens there. Leave **Local Port** empty to take the next free one, or type
+another.
+
+**The page opens but looks broken, or sends you elsewhere.** The page is
+reached at `127.0.0.1` and your local port, not the name and port it
+expects. Most work as they are; one that insists on its own name (a
+redirect to `https://router.lan`, say) needs the same port here as there
+(type it as Local Port) or its own address setting. **Open in Browser**
+uses `https` for 443, 8443 and 9443; a self-signed certificate there is
+warned about by your browser as it would be at the computer.
+
+**It stopped by itself.** Forwards last as long as the session, and stop
+when **Allow Port Forwarding** (or, for another computer, **Allow
+Forwarding to Other Computers**) is turned off at the computer. A connection
+that drops and comes back starts them again; the connections open at that
+moment end.
+
 ## Together: several people on one computer
 
 **Someone else's mouse still moves while I use mine at the computer (Linux

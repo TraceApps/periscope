@@ -267,6 +267,7 @@ fn connects_to_a_running_agent() {
             name: "Periscope test".into(),
             via_server: via.is_some(),
             files: Some(link.clone()),
+            forwards: None,
             bell: Default::default(),
             instance: String::new(),
             take: false,

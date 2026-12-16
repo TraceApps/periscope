@@ -90,6 +90,8 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     // viewing, which is now.
     crate::notes::startup();
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint(), chat.clone()));
+    // Never a forward's target: its settings page trusts this computer's own.
+    crate::forward::set_own_port(port);
     let status = settings.status.clone();
     let (tx, rx) = channel();
     let door = Door {
@@ -508,6 +510,9 @@ impl Viewer {
             files_channel: None,
             files: None,
             files_held: None,
+            forward_channel: None,
+            forwards: None,
+            forward_held: None,
             leftover: Vec::new(),
             told_quality: None,
             show: None,
@@ -625,6 +630,11 @@ pub(crate) struct Viewer {
     pub(crate) files_channel: Option<str0m::channel::ChannelId>,
     pub(crate) files: Option<Files>,
     pub(crate) files_held: Option<files::Out>,
+    /// Port forwards' channel, and their work, from its first message
+    /// (see crate::forward).
+    pub(crate) forward_channel: Option<str0m::channel::ChannelId>,
+    pub(crate) forwards: Option<crate::forward::Forwards>,
+    pub(crate) forward_held: Option<(bool, Vec<u8>)>,
     /// Events that came with the one that let it in, still to handle.
     pub(crate) leftover: Vec<Event>,
     /// How the connection is doing, as last told, and when.
@@ -2730,6 +2740,19 @@ fn stream(
                     }
                     Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
                     Event::ChannelOpen(id, label) if label == "moves" => v.moves_channel = Some(id),
+                    Event::ChannelOpen(id, label) if label == "forward" => v.forward_channel = Some(id),
+                    // Port forwards: answered for everyone (with why not, for
+                    // one who may not), whether in control or watching.
+                    Event::ChannelData(d) if v.forward_channel.is_some() && Some(d.id) == v.forward_channel => {
+                        let help = crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed);
+                        let (name, rights) = (v.name.clone(), v.rights);
+                        let work = v.forwards.get_or_insert_with(|| crate::forward::Forwards::new(name, rights, help));
+                        if d.binary {
+                            work.binary(&d.data);
+                        } else if let Ok(text) = std::str::from_utf8(&d.data) {
+                            work.text(text);
+                        }
+                    }
                     // Not for one shared this computer without files, nor
                     // one watching (files are whoever's in control's): its
                     // messages go unanswered, whatever its page says.
@@ -3436,6 +3459,23 @@ fn stream(
                     }
                 }
             }
+            // Port forwards' bytes and answers, as fast as the channel takes them.
+            if let (Some(work), Some(id)) = (&mut v.forwards, v.forward_channel)
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                work.tick();
+                while ch.buffered_amount() < FILES_BUFFER {
+                    let Some((binary, data)) = v.forward_held.take().or_else(|| work.next()) else { break };
+                    match ch.write(binary, &data) {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            v.forward_held = Some((binary, data));
+                            break;
+                        }
+                        Err(e) => logln!("port forwarding: a message couldn't be sent: {e}"),
+                    }
+                }
+            }
             if v.keyframe_owed && v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
                 v.keyframe = true;
                 v.keyframe_owed = false;
@@ -3885,6 +3925,9 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     // never in a help session (its notes would go with it).
     mine.notes = Some(!no_chat && !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && crate::notes::possible());
     mine.draws_in_picture = crate::stage::in_picture();
+    // Port Forwarding: to its owner or an admin, as the server vouched,
+    // outside a help session, as the settings here allow; why not otherwise.
+    mine.forwards = Some(crate::forward::verdict(v.rights, crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed)));
     // Privacy Mode: offered to one with control outside a help session, on
     // or with why not (see crate::privacy); to one watching, why not.
     if !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && v.rights & rights::CONTROL != 0 {

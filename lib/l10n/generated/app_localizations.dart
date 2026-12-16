@@ -7480,6 +7480,192 @@ abstract class AppLocalizations {
   /// **'Privacy Mode is on: {host}\'s screens are hidden while you work. Turn it off here.'**
   String privacyChipTip(String host);
 
+  /// No description provided for @sessionPortForwarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Port Forwarding'**
+  String get sessionPortForwarding;
+
+  /// No description provided for @forwardIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach a service on {host} from this device: a web page on its localhost, a database, another computer\'s remote desktop. Each port here is on this device only.'**
+  String forwardIntro(String host);
+
+  /// No description provided for @forwardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No ports forwarded yet.'**
+  String get forwardEmpty;
+
+  /// No description provided for @forwardAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Forward'**
+  String get forwardAdd;
+
+  /// No description provided for @forwardStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Forwarding'**
+  String get forwardStart;
+
+  /// No description provided for @forwardRemoteHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Host'**
+  String get forwardRemoteHost;
+
+  /// No description provided for @forwardThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This Computer'**
+  String get forwardThisComputer;
+
+  /// No description provided for @forwardOtherComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Computer'**
+  String get forwardOtherComputer;
+
+  /// No description provided for @forwardOtherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A name or address, as {host} reaches it'**
+  String forwardOtherHint(String host);
+
+  /// No description provided for @forwardRemotePort.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Port'**
+  String get forwardRemotePort;
+
+  /// No description provided for @forwardLocalPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Port'**
+  String get forwardLocalPort;
+
+  /// No description provided for @forwardLocalPortHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The same as the remote port, or the next free one'**
+  String get forwardLocalPortHint;
+
+  /// No description provided for @forwardPortInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A port from 1 to 65535.'**
+  String get forwardPortInvalid;
+
+  /// No description provided for @forwardListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get forwardListening;
+
+  /// No description provided for @forwardStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get forwardStop;
+
+  /// No description provided for @forwardDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get forwardDismiss;
+
+  /// No description provided for @forwardOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Browser'**
+  String get forwardOpenInBrowser;
+
+  /// No description provided for @forwardCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Address copied.'**
+  String get forwardCopied;
+
+  /// No description provided for @forwardRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get forwardRecent;
+
+  /// No description provided for @forwardWhyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Port Forwarding is turned off on {host}. Someone there can turn on Allow Port Forwarding in Periscope Agent\'s settings.'**
+  String forwardWhyOff(String host);
+
+  /// No description provided for @forwardWhyRights.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the computer\'s owner or an admin can forward ports.'**
+  String get forwardWhyRights;
+
+  /// No description provided for @forwardWhyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Port Forwarding isn\'t available while helping someone.'**
+  String get forwardWhyHelp;
+
+  /// No description provided for @forwardWhyOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwarding to other computers is off on {host}. Someone there can turn on Allow Forwarding to Other Computers in Periscope Agent\'s settings.'**
+  String forwardWhyOthers(String host);
+
+  /// No description provided for @forwardWhyBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'That address can\'t be forwarded to.'**
+  String get forwardWhyBlocked;
+
+  /// No description provided for @forwardWhyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} couldn\'t find that name.'**
+  String forwardWhyUnknown(String host);
+
+  /// No description provided for @forwardWhyRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing answered there.'**
+  String get forwardWhyRefused;
+
+  /// No description provided for @forwardWhyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} for port forwarding.'**
+  String forwardWhyUpdate(String host);
+
+  /// No description provided for @forwardWhyEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The session ended.'**
+  String get forwardWhyEnded;
+
+  /// No description provided for @forwardWhyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Port {port} is in use on this device. Choose another.'**
+  String forwardWhyInUse(int port);
+
+  /// No description provided for @forwardWhyUnanswered.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} didn\'t answer.'**
+  String forwardWhyUnanswered(String host);
+
+  /// No description provided for @forwardAppOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Port Forwarding is in the Periscope app: a browser can\'t open a port on this device.'**
+  String get forwardAppOnly;
+
   /// No description provided for @privacyConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -13929,6 +14115,28 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Privacy Mode ended as the agent on {pc} stopped; it locked first'**
   String evPrivacyEndedStopped(String pc);
+
+  /// No description provided for @evForwardStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} forwarded port {local} to {target} on {pc}'**
+  String evForwardStarted(
+    String viewer,
+    String local,
+    String target,
+    String pc,
+  );
+
+  /// No description provided for @evForwardStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} stopped forwarding port {local} to {target} on {pc}'**
+  String evForwardStopped(
+    String viewer,
+    String local,
+    String target,
+    String pc,
+  );
 
   /// No description provided for @evSessionJoined.
   ///

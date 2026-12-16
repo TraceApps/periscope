@@ -40,6 +40,9 @@ const List<String> sharedWords = <String>[
   'sessionCopyRemoteClipboard',
   'fileClipSendFiles',
   'hostCardBrowseFiles',
+  // Port Forwarding: in the app only, and the viewer says so.
+  'sessionPortForwarding',
+  'forwardAppOnly',
   'sessionPictureInPicture',
   'sessionPhoneNotifications',
   'sessionPhoneQuickSettings',

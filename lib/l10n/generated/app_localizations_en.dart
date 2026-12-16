@@ -4554,6 +4554,119 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionPortForwarding => 'Port Forwarding';
+
+  @override
+  String forwardIntro(String host) {
+    return 'Reach a service on $host from this device: a web page on its localhost, a database, another computer\'s remote desktop. Each port here is on this device only.';
+  }
+
+  @override
+  String get forwardEmpty => 'No ports forwarded yet.';
+
+  @override
+  String get forwardAdd => 'Add Forward';
+
+  @override
+  String get forwardStart => 'Start Forwarding';
+
+  @override
+  String get forwardRemoteHost => 'Remote Host';
+
+  @override
+  String get forwardThisComputer => 'This Computer';
+
+  @override
+  String get forwardOtherComputer => 'Another Computer';
+
+  @override
+  String forwardOtherHint(String host) {
+    return 'A name or address, as $host reaches it';
+  }
+
+  @override
+  String get forwardRemotePort => 'Remote Port';
+
+  @override
+  String get forwardLocalPort => 'Local Port';
+
+  @override
+  String get forwardLocalPortHint =>
+      'The same as the remote port, or the next free one';
+
+  @override
+  String get forwardPortInvalid => 'A port from 1 to 65535.';
+
+  @override
+  String get forwardListening => 'Listening';
+
+  @override
+  String get forwardStop => 'Stop';
+
+  @override
+  String get forwardDismiss => 'Dismiss';
+
+  @override
+  String get forwardOpenInBrowser => 'Open in Browser';
+
+  @override
+  String get forwardCopied => 'Address copied.';
+
+  @override
+  String get forwardRecent => 'Recent';
+
+  @override
+  String forwardWhyOff(String host) {
+    return 'Port Forwarding is turned off on $host. Someone there can turn on Allow Port Forwarding in Periscope Agent\'s settings.';
+  }
+
+  @override
+  String get forwardWhyRights =>
+      'Only the computer\'s owner or an admin can forward ports.';
+
+  @override
+  String get forwardWhyHelp =>
+      'Port Forwarding isn\'t available while helping someone.';
+
+  @override
+  String forwardWhyOthers(String host) {
+    return 'Forwarding to other computers is off on $host. Someone there can turn on Allow Forwarding to Other Computers in Periscope Agent\'s settings.';
+  }
+
+  @override
+  String get forwardWhyBlocked => 'That address can\'t be forwarded to.';
+
+  @override
+  String forwardWhyUnknown(String host) {
+    return '$host couldn\'t find that name.';
+  }
+
+  @override
+  String get forwardWhyRefused => 'Nothing answered there.';
+
+  @override
+  String forwardWhyUpdate(String host) {
+    return 'Update the agent on $host for port forwarding.';
+  }
+
+  @override
+  String get forwardWhyEnded => 'The session ended.';
+
+  @override
+  String forwardWhyInUse(int port) {
+    return 'Port $port is in use on this device. Choose another.';
+  }
+
+  @override
+  String forwardWhyUnanswered(String host) {
+    return '$host didn\'t answer.';
+  }
+
+  @override
+  String get forwardAppOnly =>
+      'Port Forwarding is in the Periscope app: a browser can\'t open a port on this device.';
+
+  @override
   String get privacyConfirmTitle => 'Turn On Privacy Mode?';
 
   @override
@@ -8715,6 +8828,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String evPrivacyEndedStopped(String pc) {
     return 'Privacy Mode ended as the agent on $pc stopped; it locked first';
+  }
+
+  @override
+  String evForwardStarted(
+    String viewer,
+    String local,
+    String target,
+    String pc,
+  ) {
+    return '$viewer forwarded port $local to $target on $pc';
+  }
+
+  @override
+  String evForwardStopped(
+    String viewer,
+    String local,
+    String target,
+    String pc,
+  ) {
+    return '$viewer stopped forwarding port $local to $target on $pc';
   }
 
   @override

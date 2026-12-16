@@ -1013,6 +1013,14 @@ pub struct About {
     /// from before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows_focus: Option<bool>,
+    /// Port Forwarding (a "forward" channel the viewer opens, see
+    /// crate::forward), for this viewer: "local" (to this computer only),
+    /// "lan" (to other computers near it too), or why not, a word each
+    /// viewer says in its own words ("off" at the computer, "rights": only
+    /// its owner or an admin, "help": never in a help session). None from
+    /// an agent from before it (a viewer says to update it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forwards: Option<String>,
 }
 
 pub fn about_message(about: &About) -> String {
