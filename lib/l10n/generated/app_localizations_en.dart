@@ -13011,6 +13011,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A report of this session, with the chat, goes to the helper\'s server.';
 
   @override
+  String get helpReportNoticeShort =>
+      'A report of this session goes to the helper\'s server.';
+
+  @override
   String get reportsTitle => 'Session Reports';
 
   @override
@@ -13100,8 +13104,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reportClipboard(String to, String from) {
-    return 'Clipboard used $to times to this computer, $from from it';
+  String reportClipboard(int to, int from) {
+    String _temp0 = intl.Intl.pluralLogic(
+      to,
+      locale: localeName,
+      other: '$to times',
+      one: '1 time',
+    );
+    return 'Clipboard used $_temp0 to this computer, $from from it';
   }
 
   @override

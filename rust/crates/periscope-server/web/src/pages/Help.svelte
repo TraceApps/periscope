@@ -436,7 +436,7 @@
             {#if asking}
               <h2>{t('getHelpAskTitle', { by: asking.by })}</h2>
               <p class="muted">{t('getHelpAskBody')}</p>
-              <p class="hint">{t('helpReportNotice')}</p>
+              <p class="hint">{t('helpReportNoticeShort')}</p>
               <div class="pair mono">{asking.code}</div>
               <div class="row">
                 <button class="button" type="button" onclick={() => answer(false)}>{t('getHelpDeny')}</button>
@@ -528,7 +528,8 @@
     {:else}
       <h1>{t('helpFromTitle', { inviter: info.inviter })}</h1>
       <p class="muted">{android ? t('helpPhoneBody', { inviter: info.inviter }) : canShare ? t('helpScreenBody', { inviter: info.inviter }) : t('helpFromBody', { inviter: info.inviter })}</p>
-      <p class="hint report">{t('helpReportNotice')}</p>
+      <!-- With the chat only where a computer is helped: a phone or a browser being helped sends none. -->
+      <p class="hint report">{android || canShare ? t('helpReportNoticeShort') : t('helpReportNotice')}</p>
 
       {#if android}
         <div class="step">

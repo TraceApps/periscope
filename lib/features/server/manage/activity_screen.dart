@@ -588,7 +588,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
       onUndo: e['undoable'] == true ? () => unawaited(_undo(e)) : null,
       onReport: hasReport(e)
           ? () => unawaited(
-              openHelpReports(context, id: (e['device_id']! as num).toInt()),
+              openHelpReports(
+                context,
+                id: (e['device_id']! as num).toInt(),
+                backLabel: l.manageActivity,
+              ),
             )
           : null,
     );

@@ -56,7 +56,7 @@ String? countsLine(AppLocalizations l, Report r) {
 String? clipboardLine(AppLocalizations l, Report r) {
   final c = _m(r['clipboard']);
   final to = _i(c['to']), from = _i(c['from']);
-  return to > 0 || from > 0 ? l.reportClipboard('$to', '$from') : null;
+  return to > 0 || from > 0 ? l.reportClipboard(to, from) : null;
 }
 
 /// The computer's system, as About said it: "Windows 11 Pro, x86_64".
@@ -311,7 +311,9 @@ String reportFileName(Report r, String day, [String format = 'text']) {
 }
 
 /// Activity entries that have a Session Report to view: a help session's
-/// start and end.
+/// start and end, where the server says there's one this reader may open
+/// (none from before reports, nor one they weren't in).
 bool hasReport(Map<String, Object?> e) =>
     (e['kind'] == 'help_started' || e['kind'] == 'help_ended') &&
-    e['device_id'] is num;
+    e['device_id'] is num &&
+    e['report'] == true;

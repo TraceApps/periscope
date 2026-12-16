@@ -2221,6 +2221,7 @@
   "runWhyTimedOut",
   "runWhyUpdate",
   "helpReportNotice",
+  "helpReportNoticeShort",
   "reportsTitle",
   "reportsIntro",
   "reportsEmptyTitle",

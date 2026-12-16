@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { howEnded, sourceNote, countsLine, clipboardLine, facts, stretch, item, helpersLine, reportText, reportCsv, reportJson, reportFileName } from '../src/lib/help-report.js';
+import { hasReport, howEnded, sourceNote, countsLine, clipboardLine, facts, stretch, item, helpersLine, reportText, reportCsv, reportJson, reportFileName } from '../src/lib/help-report.js';
 import { isoLocal } from '../src/lib/activity-export.js';
 
 const cases = JSON.parse(readFileSync(new URL('../../../../../design/help-report-cases.json', import.meta.url), 'utf8'));
@@ -20,6 +20,10 @@ test('what the report says when the computer\'s part isn\'t in it', () => {
     assert.equal(sourceNote({ ...r, source }), note, source);
     assert.equal(countsLine({ ...r, source }), counts, source);
   }
+});
+
+test('View Report only where the server says there is one to open', () => {
+  for (const [e, want] of cases.hasReport) assert.equal(hasReport(e), want, JSON.stringify(e));
 });
 
 test('the clipboard is counted, and said only when used', () => {

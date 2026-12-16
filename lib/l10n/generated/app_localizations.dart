@@ -20337,6 +20337,12 @@ abstract class AppLocalizations {
   /// **'A report of this session, with the chat, goes to the helper\'s server.'**
   String get helpReportNotice;
 
+  /// No description provided for @helpReportNoticeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A report of this session goes to the helper\'s server.'**
+  String get helpReportNoticeShort;
+
   /// No description provided for @reportsTitle.
   ///
   /// In en, this message translates to:
@@ -20472,8 +20478,8 @@ abstract class AppLocalizations {
   /// No description provided for @reportClipboard.
   ///
   /// In en, this message translates to:
-  /// **'Clipboard used {to} times to this computer, {from} from it'**
-  String reportClipboard(String to, String from);
+  /// **'Clipboard used {to, plural, =1{1 time} other{{to} times}} to this computer, {from} from it'**
+  String reportClipboard(int to, int from);
 
   /// No description provided for @reportPeople.
   ///

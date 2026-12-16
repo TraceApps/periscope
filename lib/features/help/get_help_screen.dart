@@ -160,7 +160,7 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
               children: <Widget>[
                 Text(l.getHelpAskBody),
                 const SizedBox(height: Tk.s2),
-                Text(l.helpReportNotice, style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: c.textFaint)),
+                Text(l.helpReportNoticeShort, style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: c.textFaint)),
                 const SizedBox(height: Tk.s3),
                 Semantics(
                   label: code,
@@ -264,8 +264,9 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     return <Widget>[
       Text(l.getHelpIntro, style: t.bodyLarge?.copyWith(color: c.textSecondary)),
       const SizedBox(height: Tk.s2),
-      // The help page's words too: what the helper's server keeps.
-      Text(l.helpReportNotice, style: t.bodySmall?.copyWith(color: c.textFaint)),
+      // The help page's words too: what the helper's server keeps (no
+      // chat: a phone being helped has none).
+      Text(l.helpReportNoticeShort, style: t.bodySmall?.copyWith(color: c.textFaint)),
       const SizedBox(height: Tk.s5),
       LabeledField(label: l.helpCodeField, child: TextField(
         controller: _code,

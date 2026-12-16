@@ -11,8 +11,9 @@ import { csvDocument } from './csv.js';
 import { isoLocal, localOffset, fileNamePart } from './activity-export.js';
 
 /** Activity entries that have a Session Report to view: a help session's
- *  start and end (an older server's too: one without a report says so). */
-export const hasReport = (e) => (e.kind === 'help_started' || e.kind === 'help_ended') && typeof e.device_id === 'number';
+ *  start and end, where the server says there's one this reader may open
+ *  (none from before reports, nor one they weren't in). */
+export const hasReport = (e) => (e.kind === 'help_started' || e.kind === 'help_ended') && typeof e.device_id === 'number' && e.report === true;
 
 /** Opens Session Reports ([id]: one report) from [from] ('/activity' or
  *  '/devices'), as the sidebar's links do (Shell.svelte takes it). */

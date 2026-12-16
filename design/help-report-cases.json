@@ -357,6 +357,14 @@
    null
   ]
  ],
+ "hasReport": [
+  [{"kind": "help_started", "device_id": 7, "report": true}, true],
+  [{"kind": "help_ended", "device_id": 7, "report": true}, true],
+  [{"kind": "help_started", "device_id": 7, "report": false}, false],
+  [{"kind": "help_ended", "device_id": 7}, false],
+  [{"kind": "session_start", "device_id": 7, "report": true}, false],
+  [{"kind": "help_started", "report": true}, false]
+ ],
  "clipboard": [
   [
    {
@@ -364,6 +372,13 @@
     "from": 1
    },
    "Clipboard used 3 times to this computer, 1 from it"
+  ],
+  [
+   {
+    "to": 1,
+    "from": 0
+   },
+   "Clipboard used 1 time to this computer, 0 from it"
   ],
   [
    {

@@ -12,6 +12,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/settings_widgets.dart';
+import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
@@ -172,7 +173,23 @@ class _HelpReportsScreenState extends State<HelpReportsScreen> {
                 child: Center(
                   child: OutlinedButton(
                     onPressed: _loading ? null : () => unawaited(_load(append: true)),
-                    child: Text(l.activityMore),
+                    // Working: a spinner beside the words, as Activity's
+                    // and the web console's.
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (_loading) ...<Widget>[
+                          Builder(
+                            builder: (context) => SizedBox.square(
+                              dimension: 16,
+                              child: PsSpinner(strokeWidth: 2, color: IconTheme.of(context).color),
+                            ),
+                          ),
+                          const SizedBox(width: Tk.s2),
+                        ],
+                        Text(l.activityMore),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -436,10 +453,11 @@ class _HelpReportScreenState extends State<HelpReportScreen> {
                     child: Text(l.reportPeopleNone, style: TypeRoles.body.style(c.textSecondary)),
                   ),
                 for (final p in people)
+                  // When they were in it on the right, as the web's meta.
                   SettingsRow(
                     icon: PsIcons.user,
                     title: '${p['name'] ?? ''}',
-                    subtitle: stretch(l, p, time),
+                    trailing: Text(stretch(l, p, time), style: TypeRoles.meta.style(c.textSecondary)),
                     badge: p['invited'] == true ? _Pill(l.reportInvited) : null,
                   ),
               ],
@@ -733,9 +751,14 @@ class _Log extends StatelessWidget {
                     spacing: Tk.s2,
                     children: <Widget>[
                       OutlinedButton.icon(
-                        onPressed: () {
-                          unawaited(Clipboard.setData(ClipboardData(text: log)));
-                          showToast(context, l.reportLogCopied);
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            await Clipboard.setData(ClipboardData(text: log));
+                            messenger.toast(l.reportLogCopied);
+                          } on Object {
+                            messenger.toast(l.reportLogCopyFailed, error: true);
+                          }
                         },
                         icon: const Icon(PsIcons.copy, size: 16),
                         label: Text(l.reportLogCopy),
@@ -769,13 +792,15 @@ class _Log extends StatelessWidget {
 }
 
 /// Session Reports from [context] (Help Someone, Activity): the list, or
-/// one report when [id] is given.
-Future<void> openHelpReports(BuildContext context, {int? id, String? backLabel, PeriscopeServer? server}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => id == null
-            ? HelpReportsScreen(server: server, backLabel: backLabel)
-            : HelpReportScreen(id: id, server: server),
-      ),
-    );
-
+/// one report when [id] is given, over the list (as the web's: a report's
+/// back link is Session Reports, and goes there; the list's goes back to
+/// [backLabel]).
+Future<void> openHelpReports(BuildContext context, {int? id, String? backLabel, PeriscopeServer? server}) {
+  final nav = Navigator.of(context);
+  final list = nav.push(
+    MaterialPageRoute<void>(builder: (_) => HelpReportsScreen(server: server, backLabel: backLabel)),
+  );
+  if (id == null) return list;
+  unawaited(list);
+  return nav.push(MaterialPageRoute<void>(builder: (_) => HelpReportScreen(id: id, server: server)));
+}

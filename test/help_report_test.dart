@@ -37,6 +37,12 @@ void main() {
     }
   });
 
+  test('View Report only where the server says there is one to open', () {
+    for (final c in cases['hasReport']! as List) {
+      expect(hasReport(m((c as List)[0])), c[1], reason: '$c');
+    }
+  });
+
   test('the clipboard is counted, and said only when used', () {
     for (final c in cases['clipboard']! as List) {
       expect(
