@@ -26,6 +26,7 @@ mod help_link;
 mod hostd;
 mod joining;
 mod lock_leave;
+mod notes;
 mod os;
 mod probe;
 mod serve;

@@ -264,6 +264,19 @@ pub fn agent_chat_typing(texture_id: i64, typing: bool) -> Result<(), String> {
     control(texture_id, Control::ChatTyping(typing))
 }
 
+/// Leave a Note for whoever uses the agent's computer, straight on the
+/// agent (a session through a server leaves it there instead): kept by
+/// the agent, shown on a card once nobody's viewing. Only where About's
+/// notes is true.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_leave_note(texture_id: i64, id: String, text: String) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(());
+    }
+    control(texture_id, Control::LeaveNote { id, text: text.chars().take(2000).collect() })
+}
+
 /// Drawing on the computer's screen in Draw: a stroke's batch, an undo, a
 /// clear or Keep, as the JSON object the agent takes ("D", see
 /// lib/features/draw/draw_logic.dart). Taken while only watching too.
@@ -606,6 +619,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             privacy_why: a.privacy_why,
             privacy_name: a.privacy_name,
             viewers: a.viewers,
+            notes: a.notes,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

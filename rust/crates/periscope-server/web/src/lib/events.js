@@ -219,6 +219,10 @@ export function describe(e) {
       return { icon: 'plug-charging', text: has('why') ? t('evPowerFailed', { pc, why: s('why') }) : t('evPowerFailedPlain', { pc }), warn: true };
     case 'lock_on_disconnect':
       return { icon: 'lock-key', text: d.on === true ? t('evLockOnDisconnectOn', { who, pc }) : t('evLockOnDisconnectOff', { who, pc }) };
+    case 'note_left':
+      return { icon: 'note-pencil', text: t('evNoteLeft', { who, pc }) };
+    case 'note_read':
+      return { icon: 'note-pencil', text: t('evNoteRead', { pc }) };
     case 'computer_locked': {
       const viewer = s('viewer');
       const text = d.error ? t('evComputerLockFailed', { pc, viewer, why: s('error') })

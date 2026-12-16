@@ -217,6 +217,9 @@ pub enum Control {
     ChatSeen(String),
     /// The person here is typing, or stopped (chat_live only).
     ChatTyping(bool),
+    /// Leave a Note (wire::InputEvent::Note): kept and shown at the
+    /// computer once nobody's viewing.
+    LeaveNote { id: String, text: String },
     /// Drawing on the computer's screen (wire::InputEvent::Draw): a batch
     /// of a stroke, an undo, a clear or Keep, as its JSON object.
     Draw(String),
@@ -1348,6 +1351,7 @@ fn session(
                 Control::Nav(nav) => wire::nav_message(nav),
                 Control::Point { x, y } => wire::point_message(x, y),
                 Control::Draw(json) => wire::draw_message(&json),
+                Control::LeaveNote { id, text } => wire::note_message(&id, &text),
                 // Kept while paused, and sent on coming back.
                 Control::Gamepad { pad, buttons, sticks, triggers } => {
                     let say = format!(

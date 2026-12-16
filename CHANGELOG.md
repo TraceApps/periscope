@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Leave a Note for whoever uses the computer next.** **Leave a Note** in a session's More menu (beside Invite, in the app, the browser viewer and so the web console) and at the top of a computer's page (the app and the web console) leaves a message of up to 2,000 characters: "Updates are done, restart when you can." It shows at the computer on a card like the chat card ("Note from Sam Rivera", "5 min ago", the note and **Got It**) once nobody's connected, never while someone is viewing: as soon as the last viewer leaves. From the computer's page it works while the computer is asleep or offline: the server keeps the note and hands it over when the agent connects; a note not taken within 30 days is deleted. Several notes share one card, newest first ("1 of 2"). Notes waiting at the computer survive the agent restarting. The computer's page lists **Notes Left** (all for its owner and admins, your own for everyone else) as Waiting, Delivered or Read with when, and **Delete** takes back an unread note, from the computer's screen too if it's showing. Activity records "left a note" and "note read". Anyone who may connect can leave one; a share link's guest can't. Not offered on a phone or browser being helped, or by the agent running as the Linux system service with nobody signed in (no desktop to show it on); an older agent says "Update the agent on {computer} for notes.", and the server keeps the note until it's updated. Proven live on Linux (KDE Plasma on Wayland, with a real server and agent): notes left while the agent was off shown as it connected, a note from a browser session hidden while viewing and shown as the viewer disconnected, Got It read on the server within a second, Delete taking a showing note off the screen, notes kept through an agent restart, and a dev21 agent left waiting until it was updated, then given its notes. The Windows service's card (through its tray) is built, not yet tried on a PC.
+
 ## [1.0.0-dev21] - 2026-12-15
 
 ### Security

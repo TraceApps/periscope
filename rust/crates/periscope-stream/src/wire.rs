@@ -140,6 +140,13 @@ pub enum InputEvent {
     /// Kept as its JSON text: the agent's stage/draw.rs reads it (and the
     /// shared rules are design/draw-cases.json). Agents from before ignore it.
     Draw(String),
+    /// Leave a Note ("J" and {"id","text"}): a note for whoever uses the
+    /// computer, shown on a card once nobody's viewing, kept by the agent
+    /// until it's dismissed (Got It). The way a viewer straight on the
+    /// agent leaves one; through the server it comes on the server's
+    /// connection instead. Only where About::notes says so; agents from
+    /// before ignore it.
+    Note { id: String, text: String },
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -402,6 +409,11 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "D" {
         return draw_json(msg).map(InputEvent::Draw);
+    }
+    if kind == "J" {
+        let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
+        let id = v["id"].as_str().filter(|i| !i.is_empty() && i.len() <= 64)?;
+        return Some(InputEvent::Note { id: id.to_owned(), text: v["text"].as_str()?.to_owned() });
     }
     if kind == "c" {
         let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
@@ -793,6 +805,12 @@ pub fn chat_message(m: &ChatMessage) -> String {
     format!("c {}", serde_json::to_string(m).unwrap_or_default())
 }
 
+/// A note for whoever uses the computer, from a viewer straight on the
+/// agent ([InputEvent::Note]).
+pub fn note_message(id: &str, text: &str) -> String {
+    format!("J {}", serde_json::json!({ "id": id, "text": text }))
+}
+
 /// A chat message got here (either way: the viewer's to the agent, the
 /// agent's to the viewer).
 pub fn chat_ack(id: &str) -> String {
@@ -968,6 +986,13 @@ pub struct About {
     /// one of them in control; "W", "U", "G", "A"). 0 from an agent from
     /// before it, which takes one viewer at a time.
     pub viewers: u8,
+    /// Leave a Note ("J", or from the server): Some(true) where a note is
+    /// kept and shown on a card at the computer once nobody's viewing;
+    /// Some(false) where it can't be shown (no desktop the agent can draw
+    /// on: a Linux system service, a browser being helped); None from an
+    /// agent from before notes (a viewer says to update it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<bool>,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -1333,6 +1358,10 @@ mod tests {
         assert_eq!(parse(&chat_ack("h1")), Some(InputEvent::ChatAck("h1".into())));
         assert_eq!(parse(&chat_seen("h2")), Some(InputEvent::ChatSeen("h2".into())));
         assert_eq!(parse(&chat_typing(true)), Some(InputEvent::ChatTyping(true)));
+        // Leave a Note, straight on the agent: kept with its newlines; no id, no note.
+        assert_eq!(parse(&note_message("n1", "Printer's updated.\nRestart later.")), Some(InputEvent::Note { id: "n1".into(), text: "Printer's updated.\nRestart later.".into() }));
+        assert_eq!(parse("J {\"text\":\"hi\"}"), None);
+        assert_eq!(parse("J {\"id\":\"\",\"text\":\"hi\"}"), None);
         // Something else in a "c" is nothing (a peer from later).
         assert_eq!(parse(r#"c {"reaction":"x"}"#), None);
         assert_eq!(parse("V 2400"), None);

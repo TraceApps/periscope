@@ -487,6 +487,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::ChatAck(_)
                 | InputEvent::ChatSeen(_)
                 | InputEvent::ChatTyping(_)
+                | InputEvent::Note { .. }
                 | InputEvent::GameMode(_)
                 | InputEvent::CodecPref(_)
                 | InputEvent::Recording(_)

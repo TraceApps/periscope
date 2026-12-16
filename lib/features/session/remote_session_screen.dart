@@ -31,6 +31,9 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../../src/rust/api/agent.dart' as agent;
+import '../notes/leave_note_dialog.dart';
+import '../notes/note_logic.dart';
+import '../notes/notes_left.dart' show leaveNoteOn;
 import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/recording.dart' as recording;
 import '../../src/rust/api/session.dart' as rust;
@@ -503,6 +506,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// reconnect it's said again by the agent if it's still on, quietly, or
   /// that it ended while away (see privacyHeard).
   bool _agentPrivacy = false;
+
+  /// Leave a Note there (About.notes): true, false (it can't show one), or
+  /// null from an agent from before notes.
+  bool? _agentNotes;
   String? _privacyWhy;
   String? _privacyName;
   PrivacyNow _privacyNow = privacyNone;
@@ -832,6 +839,39 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       // The session's over.
     }
     return true;
+  }
+
+  /// Leave a Note: through the server for a computer of the server's (it
+  /// keeps it, and the computer's page says when it's read), straight on
+  /// the agent otherwise; shown there once nobody's connected.
+  Future<void> _leaveNote() async {
+    final l = context.l10n;
+    final server = AppScope.of(context).server;
+    final device = _host.fromServer ? server?.deviceFor(_host) : null;
+    final host = _host.label;
+    final left = await showLeaveNote(
+      context,
+      host: host,
+      leave: (text) async {
+        if (server != null && device != null) {
+          return leaveNoteOn(server, device.id, text, l.noteFailed);
+        }
+        final id = _textureId;
+        if (id == null) return l.noteFailed;
+        try {
+          agent.agentLeaveNote(
+            textureId: id,
+            id: '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 30).toRadixString(36)}',
+            text: text,
+          );
+          return null;
+        } catch (_) {
+          return l.noteFailed;
+        }
+      },
+    );
+    if (!left || !mounted) return;
+    _notices.showSnackBar(SnackBar(content: Text(l.noteLeft(host))));
   }
 
   void _chatHeard(String id, String from, String text, int at) {
@@ -2714,8 +2754,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final privacy,
         :final privacyWhy,
         :final privacyName,
+        :final notes,
       ):
         setState(() {
+          _agentNotes = notes;
           _agentSystem = agentSystemText(osName, osVersion);
           _agentDesktop = agentDesktopText(desktop, session);
           _agentGpu = gpu;
@@ -4534,6 +4576,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         await _showSessionInfo();
       case _SessionAction.invite:
         await _togetherInvite();
+      case _SessionAction.leaveNote:
+        await _leaveNote();
       case _SessionAction.stats:
         final settings = AppScope.of(context).settings;
         await settings.setShowStats(!settings.showStats);
@@ -5579,6 +5623,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         ) => _MoreRow(a, icon, label);
         final settings = AppScope.of(context).settings;
         final privacy = _privacyMenu;
+        final noteRow = noteMenu(
+          agent: _isAgent && _aboutHeard,
+          phone: _isPhone,
+          guest: false,
+          notes: _agentNotes,
+        );
         // Watching (Together): what needs control is shown off, with why.
         final watchingWhy = togetherWatchingText(l, _together);
         final needsControl = watchingWhy != null;
@@ -5819,6 +5869,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                     : (_together!.help
                           ? l.togetherInviteHelperNone
                           : l.togetherInviteNone(_host.label)),
+              ),
+            // Leave a Note for whoever uses the computer (note_logic.dart,
+            // as the browser viewer's More): beside Invite, with the people.
+            if (noteRow.show)
+              _MoreRow(
+                _SessionAction.leaveNote,
+                PsIcons.notePencil,
+                l.noteLeave,
+                enabled: noteRow.enabled,
+                note: noteRow.why == null
+                    ? null
+                    : l.noteUpdateAgent(_host.label),
               ),
           ],
           // A Periscope computer's picture: how it's paced and coded, as
@@ -7043,6 +7105,7 @@ enum _SessionAction {
   sharedFiles,
   info,
   invite,
+  leaveNote,
   stats,
   power,
   disconnect,

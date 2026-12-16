@@ -35,6 +35,10 @@
 //!   "by":"Jay"}`, the computer's default for Lock on Disconnect (see
 //!   lock_leave.rs), answered with a fresh `{"type":"about",…}`; agent →
 //!   server `{"type":"locked","by":"Jay","how":"left"}` once it locked;
+//! * server → agent: `{"type":"notes","notes":[{"id":N,"from":"Jay",
+//!   "text":"…","at":T}]}`, every note still to be read there (Leave a
+//!   Note, notes.rs), on hello and whenever one's left or deleted; agent →
+//!   server `{"type":"note_status","id":N,"state":"delivered"|"read"}`;
 //! * server → agent, from its page: `{"type":"display_support","by":"Jay"}`,
 //!   install or update the virtual display driver (Windows), followed in
 //!   the same way by `{"type":"display_support_status",…}` and `about`.
@@ -963,7 +967,11 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             {
                 let _ = live.tx.send(crate::devices::diagnostics_message(until, now()).to_string());
             }
+            // The notes left for it while it was away (notes.rs).
+            crate::notes::push(app, id);
         }
+        // What became of a note: held there, or read (notes.rs).
+        Some("note_status") => crate::notes::status(app, id, &message),
         Some("diagnostics") => {
             let minutes = message["minutes"].as_i64().unwrap_or(0);
             // Just back from a restart, it says it's off, then on again once

@@ -239,7 +239,7 @@ impl Settings {
                     .with_header(header("Cache-Control", "no-store")),
             );
         }
-        if url == "/api/chat" || url == "/api/chat?seen=1" || url == "/api/chat/typing" || url.starts_with("/api/chat/card") {
+        if url == "/api/chat" || url == "/api/chat?seen=1" || url == "/api/chat/typing" || url == "/api/chat/note-read" || url.starts_with("/api/chat/card") {
             let token_ok = req
                 .headers()
                 .iter()
@@ -254,7 +254,7 @@ impl Settings {
                 let after = query.strip_prefix("?after=").and_then(|n| n.parse::<u64>().ok());
                 CARD_CLIENT_SEEN.store(now(), std::sync::atomic::Ordering::Relaxed);
                 let until = std::time::Instant::now() + CARD_WAIT;
-                while after.is_some_and(|a| a == self.chat.lock().unwrap().revision) && std::time::Instant::now() < until {
+                while after.is_some_and(|a| a == self.card_revision()) && std::time::Instant::now() < until {
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
                 CARD_CLIENT_SEEN.store(now(), std::sync::atomic::Ordering::Relaxed);
@@ -266,6 +266,13 @@ impl Settings {
                     if url.ends_with("?seen=1") {
                         self.chat.lock().unwrap().shown();
                     }
+                    self.chat_state()
+                }
+                // Got It on a note, on the card in the tray (card::remote).
+                tiny_http::Method::Post if url == "/api/chat/note-read" => {
+                    let mut body = String::new();
+                    let _ = req.as_reader().take(128).read_to_string(&mut body);
+                    crate::notes::read(body.trim());
                     self.chat_state()
                 }
                 tiny_http::Method::Post if url == "/api/chat/typing" => {
@@ -466,8 +473,17 @@ impl Settings {
             .with_header(header("Cache-Control", "no-store"))
     }
 
-    /// The conversation as the chat card shows it (see card::remote).
+    /// What the card in the tray follows: the conversation's changes and
+    /// the notes' (and whether someone's viewing), together.
+    fn card_revision(&self) -> u64 {
+        self.chat.lock().unwrap().revision + crate::notes::revision()
+    }
+
+    /// The conversation as the chat card shows it (see card::remote), and
+    /// the notes to show now: none while someone's viewing.
     fn card_state(&self) -> Response {
+        let revision = self.card_revision();
+        let notes = if crate::notes::viewing() { Vec::new() } else { crate::notes::waiting() };
         let chat = self.chat.lock().unwrap();
         let now = std::time::Instant::now();
         let body = json!({
@@ -478,8 +494,9 @@ impl Settings {
             "delivery": chat.delivery(),
             "typing_ms": chat.typing_until().filter(|_| chat.typing_now(now)).map(|t| t.duration_since(now).as_millis() as u64),
             "unread": chat.unread,
-            "revision": chat.revision,
+            "revision": revision,
             "sound": crate::access::chat_sound(),
+            "notes": notes,
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())
             .with_header(header("Content-Type", "application/json"))

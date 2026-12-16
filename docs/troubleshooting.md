@@ -305,6 +305,14 @@ administrator's terminal.
 `journalctl -u periscope-agent-system`, and its environment (such as
 `PERISCOPE_X11_DISPLAY`) in `/var/lib/periscope-agent/environment`.
 
+**A note I left hasn't shown.** It shows only once nobody's connected to
+the computer, and only to someone signed in at it: Notes Left on the
+computer's page says **Waiting** until the agent has it and **Delivered**
+once it has. A computer that's off or asleep gets it when it's back. A
+note the computer doesn't take within 30 days is deleted. The agent
+running as the Linux system service, with nobody signed in, can't show
+one, and an older agent needs updating first.
+
 **Power says a Windows PC can't go to sleep** ("its system says it has no
 way to"). Many newer laptops and some desktops have only Modern Standby,
 which leaves no sleep a program can ask for. Restart and Shut Down still

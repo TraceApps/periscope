@@ -1,0 +1,36 @@
+{
+ "_doc": "Leave a Note as every side words it: one set of cases for the app (lib/features/notes/note_logic.dart, test/note_logic_test.dart), the web console (web/src/lib/notes.js) and the browser viewer's <note-logic> block (both in web/tests/notes.test.mjs). menu: a session's More row from {agent: a Periscope agent session, phone: an Android phone being helped, guest: a share link's guest, notes: About.notes (true, false, or null from an agent from before notes)} to {show, enabled, why} (why 'update': the agent's too old). check: a note's text to 'ok', 'empty' or 'long' (over 2000 characters, counted as Unicode code points, after trimming; \"@@N\" in a case stands for N letters x). state: a note from GET /api/devices/{id}/notes to 'waiting', 'delivered' or 'read'. gap: the list's agent word ('ok', 'update', 'cant') to the ARB key the computer's page says under Leave a Note, or null.",
+ "most": 2000,
+ "menu": [
+  [{"agent": true, "phone": false, "guest": false, "notes": true}, {"show": true, "enabled": true, "why": null}],
+  [{"agent": true, "phone": false, "guest": false, "notes": null}, {"show": true, "enabled": false, "why": "update"}],
+  [{"agent": true, "phone": false, "guest": false, "notes": false}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": true, "guest": false, "notes": null}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": true, "guest": false, "notes": true}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": false, "guest": true, "notes": true}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": false, "phone": false, "guest": false, "notes": null}, {"show": false, "enabled": false, "why": null}]
+ ],
+ "check": [
+  ["Your printer driver is updated.", "ok"],
+  ["", "empty"],
+  ["   \n  ", "empty"],
+  ["@@2000", "ok"],
+  ["@@2001", "long"],
+  ["  @@2000  ", "ok"],
+  ["😀@@1999", "ok"],
+  ["😀@@2000", "long"]
+ ],
+ "state": [
+  [{"delivered_at": null, "read_at": null}, "waiting"],
+  [{"delivered_at": 100, "read_at": null}, "delivered"],
+  [{"delivered_at": 100, "read_at": 200}, "read"],
+  [{"read_at": 200}, "read"],
+  [{}, "waiting"]
+ ],
+ "gap": [
+  ["ok", null],
+  ["update", "noteUpdateAgent"],
+  ["cant", "noteCantShow"],
+  [null, null]
+ ]
+}

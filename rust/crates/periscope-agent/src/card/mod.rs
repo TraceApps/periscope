@@ -105,6 +105,23 @@ impl Source {
         }
     }
 
+    /// The notes to show now (crate::notes): none while someone's viewing.
+    pub fn notes(&self) -> Vec<ui::NoteView> {
+        match self {
+            Self::Here(_) if crate::notes::viewing() => Vec::new(),
+            Self::Here(_) => crate::notes::waiting().into_iter().map(ui::NoteView::from).collect(),
+            Self::Service(r) => r.notes(),
+        }
+    }
+
+    /// Got It on the note [id].
+    pub fn note_read(&self, id: &str) {
+        match self {
+            Self::Here(_) => crate::notes::read(id),
+            Self::Service(r) => r.note_read(id),
+        }
+    }
+
     /// Whether the viewer is connected, and whether the conversation is over.
     pub fn state(&self) -> (bool, bool) {
         match self {
@@ -150,6 +167,33 @@ pub(crate) fn wake(w: Wake) -> bool {
     match &*s.avail.lock().unwrap() {
         Avail::Running { proxy, .. } => proxy.send_event(w).is_ok(),
         _ => false,
+    }
+}
+
+/// Whether a note can be shown at this computer (About::notes): the card
+/// can be made here, or a Windows service's tray holds it for whoever
+/// signs in.
+pub fn possible_here() -> bool {
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        return true;
+    }
+    impossible().is_none() && !CARD.get().is_some_and(|s| matches!(*s.avail.lock().unwrap(), Avail::Gone))
+}
+
+/// The notes changed, or whether someone's viewing did: the card shows
+/// them (started for them if it has to be, when there's one to show), or
+/// puts them away. A Windows service's tray hears it from card_state.
+pub fn notes_changed() {
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        return;
+    }
+    let Some(s) = CARD.get() else { return };
+    if s.chat.notes().is_empty() {
+        wake(Wake::Notes);
+    } else if running().is_some() {
+        wake(Wake::Notes);
     }
 }
 

@@ -95,6 +95,10 @@ test('several lines in one message are each read', () => {
   assert.deepEqual(linesOf('z 1920 1080\nr 30\n'), ['z 1920 1080', 'r 30']);
 });
 
+test('a browser being helped takes no notes: nowhere to keep one', () => {
+  assert.equal(aboutFor(WIN_CHROME).notes, false);
+});
+
 test('chat: Sent, Seen and typing are read, and said to be taken', () => {
   assert.equal(aboutFor(WIN_CHROME).chat_live, true);
   assert.deepEqual(chatLine('c {"ack":"b1"}'), { ack: 'b1' });

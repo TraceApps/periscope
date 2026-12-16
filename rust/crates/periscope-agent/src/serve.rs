@@ -86,6 +86,9 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     // at the computer (crate::card) where a window can be made.
     let chat: crate::chat::Chat = Arc::default();
     crate::card::init(chat.clone(), crate::access::chat_sound);
+    // Notes kept from before (a restart, an update): shown once nobody's
+    // viewing, which is now.
+    crate::notes::startup();
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint(), chat.clone()));
     let status = settings.status.clone();
     let (tx, rx) = channel();
@@ -1164,6 +1167,8 @@ fn set_people(status: &Mutex<settings::Status>, viewers: &[Viewer], control: Opt
     if lead.is_some() {
         s.screen = true;
     }
+    // Notes wait while anyone's viewing (crate::notes).
+    crate::notes::set_viewing(lead.is_some());
     s.viewer = lead;
     s.people = people;
 }
@@ -2541,6 +2546,7 @@ fn stream(
                 s.people.clear();
                 s.recording = false;
             }
+            crate::notes::set_viewing(false);
             continue;
         }
         idle_since = None;
@@ -2808,6 +2814,13 @@ fn stream(
                                     if !crate::stage::in_picture() {
                                         echo.push((v.person, input::draw_message(&input::drawn_by(&json, &format!("p{}", v.person), &who))));
                                     }
+                                }
+                            } else if let InputEvent::Note { id, text } = ev {
+                                // Leave a Note, straight on the agent: kept here,
+                                // shown once nobody's viewing. Not a share
+                                // link's guest's (as chat).
+                                if !crate::joining::is_guest(&v.name) && crate::notes::possible() {
+                                    crate::notes::left(&id, &v.short(), &text);
                                 }
                             } else if let InputEvent::Chat { id, text } = ev {
                                 // Answered by its id, new or sent again.
@@ -3817,6 +3830,8 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     }
     // Draw: where a layer can be shown here (see crate::stage).
     mine.draws = crate::stage::possible();
+    // Leave a Note: where one can be shown here, to anyone but a guest.
+    mine.notes = Some(!no_chat && crate::notes::possible());
     mine.draws_in_picture = crate::stage::in_picture();
     // Privacy Mode: offered to one with control outside a help session, on
     // or with why not (see crate::privacy); to one watching, why not.
