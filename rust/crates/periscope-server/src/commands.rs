@@ -3,7 +3,7 @@
 //! each of them (its owner or an admin). Never a help session's computer,
 //! never through a share link or for someone it's only shared with, and
 //! not at all once an admin turns it off for the server (Server >
-//! Security) or the person at the computer turns Allow Run Command off in
+//! Features) or the person at the computer turns Allow Run Command off in
 //! its agent's settings.
 //!
 //! The server keeps every run (who, what, as which account, how long it may
@@ -225,10 +225,12 @@ fn outcome(db: &Connection, event: i64, state: &str, exit: Option<i64>) {
     );
 }
 
-/// Forgets runs past the newest [KEEP_RUNS] or older than [KEEP_DAYS].
+/// Forgets runs past the newest [KEEP_RUNS] or older than [KEEP_DAYS],
+/// never one still running somewhere (someone may be watching it).
 fn prune(db: &Connection, now: i64) {
     let _ = db.execute(
-        "DELETE FROM command_runs WHERE created < ?1 OR id NOT IN (SELECT id FROM command_runs ORDER BY id DESC LIMIT ?2)",
+        "DELETE FROM command_runs WHERE (created < ?1 OR id NOT IN (SELECT id FROM command_runs ORDER BY id DESC LIMIT ?2))
+         AND id NOT IN (SELECT run_id FROM command_results WHERE state = 'running')",
         params![now - KEEP_DAYS * 86_400, KEEP_RUNS],
     );
 }
@@ -336,6 +338,18 @@ pub async fn stop(State(app): State<Arc<App>>, user: User, Path(run): Path<i64>,
     for d in &mine {
         if let Some(live) = agents.get(d) {
             let _ = live.tx.send(json!({ "type": "command_stop", "id": run, "by": user.name }).to_string());
+        } else {
+            // Its agent has dropped: nothing can reach it to stop it, so it
+            // ends now as lost (what's true: whether the command still runs
+            // there isn't known), not Running until its time limit is long past.
+            let event: Option<i64> = db
+                .query_row("SELECT event_id FROM command_results WHERE run_id = ?1 AND device_id = ?2", params![run, d], |r| r.get(0))
+                .optional()?
+                .flatten();
+            db.execute("UPDATE command_results SET state = 'lost', ended = ?1 WHERE run_id = ?2 AND device_id = ?3 AND state = 'running'", params![now(), run, d])?;
+            if let Some(event) = event {
+                outcome(&db, event, "lost", None);
+            }
         }
     }
     Ok(Json(json!({ "ok": true, "stopping": mine.len() })))
@@ -623,8 +637,9 @@ mod tests {
         assert_eq!(view(&app.db.lock().unwrap(), &person(2, "member"), run).unwrap()["results"][0]["state"], "running");
         settle_lost(&app.db.lock().unwrap(), now() + 60 + LOST_AFTER + 1);
         assert_eq!(view(&app.db.lock().unwrap(), &person(2, "member"), run).unwrap()["results"][0]["state"], "lost");
+        // (To Quiet, where they end at once: one still running is kept.)
         for _ in 0..KEEP_RUNS + 5 {
-            run_as(&app, person(2, "member"), ask(&[7], "true")).await.unwrap();
+            run_as(&app, person(2, "member"), ask(&[11], "true")).await.unwrap();
         }
         let n: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM command_runs", [], |r| r.get(0)).unwrap();
         assert_eq!(n, KEEP_RUNS);
@@ -633,6 +648,34 @@ mod tests {
         prune(&app.db.lock().unwrap(), now() + KEEP_DAYS * 86_400 + 1);
         let n: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM command_runs", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[tokio::test]
+    async fn stop_ends_a_run_at_once_where_the_agent_has_dropped() {
+        let app = rig("dropped");
+        let (desk, _told) = crate::agents::test_live();
+        app.agents.lock().unwrap().insert(7, desk);
+        let run = run_as(&app, person(2, "member"), ask(&[7], "sleep 100")).await.unwrap();
+        app.agents.lock().unwrap().remove(&7);
+        let stopped = stop(State(app.clone()), person(2, "member"), Path(run), None).await.unwrap();
+        assert_eq!(stopped.0["stopping"], 1);
+        assert_eq!(view(&app.db.lock().unwrap(), &person(2, "member"), run).unwrap()["results"][0]["state"], "lost");
+        let detail: String = app.db.lock().unwrap().query_row("SELECT detail FROM events WHERE kind = 'command_run'", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&detail).unwrap()["outcome"], "lost");
+    }
+
+    #[tokio::test]
+    async fn a_run_still_running_is_never_forgotten() {
+        let app = rig("keep");
+        let (desk, _told) = crate::agents::test_live();
+        app.agents.lock().unwrap().insert(7, desk);
+        let first = run_as(&app, person(2, "member"), ask(&[7], "sleep 100")).await.unwrap();
+        for _ in 0..KEEP_RUNS + 5 {
+            run_as(&app, person(2, "member"), ask(&[11], "true")).await.unwrap();
+        }
+        assert_eq!(view(&app.db.lock().unwrap(), &person(2, "member"), first).unwrap()["results"][0]["state"], "running");
+        let n: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM command_runs", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, KEEP_RUNS + 1, "the newest 50 and the one still running");
     }
 
     #[test]

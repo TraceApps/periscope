@@ -479,8 +479,9 @@ EventLine _describeEvent(
         warn: true,
       );
     case 'command_run':
-      // What it was (its first line) and, once known, how it went.
-      final exit = (d['exit'] as num?)?.toInt();
+      // What it was (its first line) and, once known, how it went. An exit
+      // code that isn't a whole number is left out, as on the web.
+      final exit = commandExit(d['exit']);
       final outcome = switch (d['outcome']) {
         'done' => l.evCommandOutcomeDone,
         'failed' =>
@@ -500,10 +501,10 @@ EventLine _describeEvent(
       return EventLine(
         PsIcons.codeBlock,
         l.evCommandRun(who, pc, s('command')) + outcome,
+        // Stopped is someone's choice, not a warning (as the results list).
         warn: const <String>{
           'failed',
           'timed_out',
-          'stopped',
           'lost',
           'error',
         }.contains(d['outcome']),
@@ -773,3 +774,12 @@ String _wakeExtra(AppLocalizations l, Map<String, Object?> d) {
   if (d['unicast'] is String) return l.evWakeUnicast;
   return asked is List ? l.evWakeNotSent : '';
 }
+
+/// A command's exit code from its Activity entry: a whole number, or null
+/// for anything else (events.js's commandExit).
+int? commandExit(Object? v) => switch (v) {
+  final int n => n,
+  final num n when n == n.roundToDouble() && n.isFinite => n.toInt(),
+  final String t => int.tryParse(t.trim()),
+  _ => null,
+};

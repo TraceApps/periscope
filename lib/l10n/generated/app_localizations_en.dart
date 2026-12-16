@@ -12924,7 +12924,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminRunCommandBody =>
-      'Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.';
+      'Owners and admins can run a command on their computers from the Computers page or a computer\'s own page. Off: nobody can, and each run in Activity stays.';
 
   @override
   String evCommandRun(String who, String pc, String command) {

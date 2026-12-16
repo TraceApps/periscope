@@ -71,6 +71,12 @@
   let loadError = $state('');
   let open = $state({});
   let stopping = $state(false);
+  // The run isn't there any more (404: forgotten): no more asking.
+  let gone = $state(false);
+  // Each ask numbered: an answer to anything but the newest is dropped
+  // (one asked before Stop mustn't show Running again after it).
+  let asked = 0;
+  let asking = false;
 
   const targets = $derived(devices);
   const title = $derived(
@@ -104,6 +110,7 @@
       const r = await api('POST', '/commands', { devices: targets.map((d) => d.id), command, run_as: runAs, timeout });
       runId = r.id;
       result = null;
+      gone = false;
       open = targets.length === 1 ? { [targets[0].id]: true } : {};
       stage = 'results';
       await load();
@@ -116,24 +123,34 @@
 
   async function load() {
     if (runId == null) return;
+    const ask = ++asked;
+    asking = true;
     try {
-      result = await api('GET', `/commands/${runId}`);
+      const r = await api('GET', `/commands/${runId}`);
+      if (ask !== asked) return;
+      result = r;
+      gone = false;
       loadError = '';
       // Shown again (Recent Commands): one computer's output open at once.
       if (run != null && Object.keys(open).length === 0 && result.results.length === 1) open = { [result.results[0].device]: true };
     } catch (e) {
+      if (ask !== asked) return;
+      gone = e.status === 404;
       loadError = e.message;
+    } finally {
+      if (ask === asked) asking = false;
     }
   }
 
   // The server's word each second while anything runs (as a computer's
-  // page is kept current), not while the tab is hidden.
+  // page is kept current), not while the tab is hidden, nor once the run
+  // isn't there any more.
   $effect(() => {
-    if (stage !== 'results' || runId == null) return;
-    if (!result) load();
+    if (stage !== 'results' || runId == null || gone) return;
+    if (!result) untrack(load);
     if (result && !going) return;
     const every = setInterval(() => {
-      if (!document.hidden) load();
+      if (!document.hidden && !asking) load();
     }, 1000);
     return () => clearInterval(every);
   });
@@ -174,7 +191,7 @@
           <span>{t('runCommandField')}</span>
           <!-- svelte-ignore a11y_autofocus -->
           <textarea class="mono" rows="5" maxlength="16384" spellcheck="false" autocapitalize="off" autocomplete="off" bind:value={command} autofocus
-            onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ask(); } }}></textarea>
+            onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!busy) ask(); } }}></textarea>
           <span class="hint">{t('runCommandFieldHint')} {t('runCommandShellHint')}</span>
         </label>
         <div class="field">
@@ -204,10 +221,10 @@
             <span class="summary" aria-live="polite">{summary}</span>
           </div>
           {#if going}
-            <button class="button small danger-text" type="button" disabled={stopping} onclick={stop}><Icon name="stop-circle" size={16} />{t('runStop')}</button>
+            <button class="button small danger-text" type="button" disabled={stopping} onclick={stop}><Icon name="stop-circle" size={18} />{t('runStop')}</button>
           {/if}
         </div>
-        {#if loadError}<p class="error" role="alert">{loadError}</p>{/if}
+        {#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
         <ul class="results">
           {#each result.results as r (r.device)}
             {@const tone = runTone(r.state)}
@@ -255,9 +272,7 @@
       <button class="button primary" type="button" disabled={busy} onclick={go}>{t('runCommandRun')}</button>
     {:else}
       <button class="button text" type="button" onclick={() => close(true)}>{t('commonClose')}</button>
-      {#if result}
-        <button class="button primary" type="button" disabled={going} onclick={again}><Icon name="arrow-counter-clockwise" size={18} />{t('runAgain')}</button>
-      {/if}
+      <button class="button primary" type="button" disabled={!result || going} onclick={again}><Icon name="arrow-counter-clockwise" size={18} />{t('runAgain')}</button>
     {/if}
   {/snippet}
 </Modal>

@@ -4878,7 +4878,7 @@
   "runAgain": "Run Again",
   "runRecent": "Recent Commands",
   "adminRunCommand": "Run Command",
-  "adminRunCommandBody": "Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.",
+  "adminRunCommandBody": "Owners and admins can run a command on their computers from the Computers page or a computer's own page. Off: nobody can, and each run in Activity stays.",
   "evCommandRun": "{who} ran a command on {pc}: {command}",
   "@evCommandRun": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}, "command": {"type": "String"}}},
   "evCommandOutcomeDone": " (done)",

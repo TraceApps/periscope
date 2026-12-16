@@ -128,6 +128,16 @@ void main() {
     expect(line('command_run', {'command': 'ls', 'outcome': 'no_user'}), 'Jay ran a command on WIN-DESKTOP: ls (nobody signed in, not run)');
     expect(line('command_run', {'command': 'ls', 'outcome': 'update'}), 'Jay ran a command on WIN-DESKTOP: ls (agent too old, not run)');
     expect(line('command_run', {'command': 'ls', 'outcome': 'lost'}), 'Jay ran a command on WIN-DESKTOP: ls (connection lost)');
+    // An exit code in an odd shape: a whole number as text is read, anything
+    // else left out, never a failure to show the entry.
+    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': '3'}), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 'abc'}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 2.5}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': <Object?>[1]}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
+    // Warned of: what went wrong; not what someone stopped (as the results list).
+    bool warn(String outcome) => describeEvent(l, <String, Object?>{'kind': 'command_run', 'actor': 'Jay', 'device': 'PC', 'detail': <String, Object?>{'command': 'ls', 'outcome': outcome}}).warn;
+    expect(<String, bool>{for (final o in <String>['done', 'failed', 'timed_out', 'stopped', 'lost', 'error', 'offline']) o: warn(o)},
+        <String, bool>{'done': false, 'failed': true, 'timed_out': true, 'stopped': false, 'lost': true, 'error': true, 'offline': false});
     expect(line('run_command_on', {}), 'Jay turned on Run Command');
     expect(line('run_command_off', {}), 'Jay turned off Run Command');
     expect(diffLines(l, <String, Object?>{'kind': 'command_run', 'detail': <String, Object?>{'command': 'echo one…', 'text': 'echo one\necho two'}}), <String>['echo one\necho two']);

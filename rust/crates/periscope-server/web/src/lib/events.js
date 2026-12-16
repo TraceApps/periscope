@@ -218,9 +218,11 @@ export function describe(e) {
     case 'computer_power_failed':
       return { icon: 'plug-charging', text: has('why') ? t('evPowerFailed', { pc, why: s('why') }) : t('evPowerFailedPlain', { pc }), warn: true };
     case 'command_run': {
-      // What it was (its first line) and, once known, how it went.
+      // What it was (its first line) and, once known, how it went. An exit
+      // code that isn't a whole number is left out, as in the app.
+      const exit = commandExit(d.exit);
       const outcome = d.outcome === 'done' ? t('evCommandOutcomeDone')
-        : d.outcome === 'failed' ? (d.exit == null ? t('evCommandOutcomeFailedPlain') : t('evCommandOutcomeFailed', { code: d.exit }))
+        : d.outcome === 'failed' ? (exit == null ? t('evCommandOutcomeFailedPlain') : t('evCommandOutcomeFailed', { code: exit }))
         : d.outcome === 'timed_out' ? t('evCommandOutcomeTimedOut')
         : d.outcome === 'stopped' ? t('evCommandOutcomeStopped')
         : d.outcome === 'lost' ? t('evCommandOutcomeLost')
@@ -230,7 +232,8 @@ export function describe(e) {
         : d.outcome === 'update' ? t('evCommandOutcomeUpdate')
         : d.outcome === 'error' ? t('evCommandOutcomeError')
         : '';
-      const bad = ['failed', 'timed_out', 'stopped', 'lost', 'error'].includes(d.outcome);
+      // Stopped is someone's choice, not a warning (as the results list).
+      const bad = ['failed', 'timed_out', 'lost', 'error'].includes(d.outcome);
       return { icon: 'code-block', text: t('evCommandRun', { who, pc, command: s('command') }) + outcome, warn: bad };
     }
     case 'run_command_on':
@@ -430,4 +433,12 @@ function wakeExtra(d) {
   if (typeof d.unicast === 'string' && typeof d.network === 'string') return t('evWakeAcross');
   if (typeof d.unicast === 'string') return t('evWakeUnicast');
   return Array.isArray(d.asked) ? t('evWakeNotSent') : '';
+}
+
+// A command's exit code from its Activity entry: a whole number, or null
+// for anything else (events.dart's commandExit).
+export function commandExit(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : null;
+  if (typeof v === 'string' && /^\s*[+-]?\d+\s*$/.test(v)) return Number.parseInt(v, 10);
+  return null;
 }

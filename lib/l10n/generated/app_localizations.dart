@@ -20196,7 +20196,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminRunCommandBody.
   ///
   /// In en, this message translates to:
-  /// **'Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.'**
+  /// **'Owners and admins can run a command on their computers from the Computers page or a computer\'s own page. Off: nobody can, and each run in Activity stays.'**
   String get adminRunCommandBody;
 
   /// No description provided for @evCommandRun.

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/ps_icons.g.dart';
 import '../../../core/theme/theme.dart';
@@ -129,6 +130,13 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
   Timer? _poll;
   bool _shownAgain = false;
 
+  /// The run isn't there any more (404: forgotten): no more asking.
+  bool _gone = false;
+
+  /// Each ask numbered: an answer to anything but the newest is dropped
+  /// (one asked before Stop mustn't show Running again after it).
+  int _asked = 0;
+
   @override
   void initState() {
     super.initState();
@@ -152,6 +160,10 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
   ];
 
   List<String> get _states => <String>[for (final r in _rows) '${r['state']}'];
+
+  void _runKey() {
+    if (!_busy) _ask();
+  }
 
   void _ask() {
     setState(() => _error = null);
@@ -185,6 +197,7 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
       setState(() {
         _runId = (r['id'] as num).toInt();
         _result = null;
+        _gone = false;
         _open
           ..clear()
           ..addAll(_devices.length == 1 ? <int>[_devices.first.$1] : <int>[]);
@@ -205,11 +218,13 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
   Future<void> _load() async {
     final id = _runId;
     if (id == null) return;
+    final ask = ++_asked;
     try {
       final r = await widget.server.api('GET', '/commands/$id') as Map;
-      if (!mounted) return;
+      if (!mounted || ask != _asked) return;
       setState(() {
         _result = r.cast<String, Object?>();
+        _gone = false;
         _loadError = null;
         // Shown again (Recent Commands): one computer's output open at once.
         if (_shownAgain && _open.isEmpty && _rows.length == 1) {
@@ -218,16 +233,20 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
         _shownAgain = false;
       });
     } on ServerException catch (e) {
-      if (mounted) setState(() => _loadError = e.message);
+      if (!mounted || ask != _asked) return;
+      setState(() {
+        _gone = e.status == 404;
+        _loadError = e.message;
+      });
     }
     _schedule();
   }
 
   /// The server's word each second while anything runs, as a computer's
-  /// page is kept current.
+  /// page is kept current; not once the run isn't there any more.
   void _schedule() {
     _poll?.cancel();
-    if (!mounted || _stage != _Stage.results) return;
+    if (!mounted || _stage != _Stage.results || _gone) return;
     if (_result != null && !runGoing(_states)) return;
     _poll = Timer(const Duration(seconds: 1), () {
       final state = WidgetsBinding.instance.lifecycleState;
@@ -369,20 +388,27 @@ class _RunCommandPanelState extends State<RunCommandPanel> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       _label(l.runCommandField),
-      TextField(
-        key: const ValueKey('run-command-field'),
-        controller: _command,
-        autofocus: true,
-        minLines: 4,
-        maxLines: 10,
-        maxLength: 16384,
-        buildCounter:
-            (_, {required currentLength, required isFocused, maxLength}) =>
-                null,
-        keyboardType: TextInputType.multiline,
-        autocorrect: false,
-        enableSuggestions: false,
-        style: monoStyle(context, color: PsColors.of(context).textPrimary),
+      // Ctrl+Enter (Cmd+Enter) runs it, as the web's; Enter is a new line.
+      CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): _runKey,
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): _runKey,
+        },
+        child: TextField(
+          key: const ValueKey('run-command-field'),
+          controller: _command,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 10,
+          maxLength: 16384,
+          buildCounter:
+              (_, {required currentLength, required isFocused, maxLength}) =>
+                  null,
+          keyboardType: TextInputType.multiline,
+          autocorrect: false,
+          enableSuggestions: false,
+          style: monoStyle(context, color: PsColors.of(context).textPrimary),
+        ),
       ),
       _hint('${l.runCommandFieldHint} ${l.runCommandShellHint}'),
       const SizedBox(height: Tk.s4),

@@ -228,7 +228,7 @@ export const STRINGS = {
   "adminPrivacyMode": "Privacy Mode",
   "adminPrivacyModeBody": "Lets a computer's owner and admins hide its screens while they work on it, holding its keyboard, mouse and sound. It locks when they leave, and Ctrl+Alt+Del at the computer always ends it. Windows 10 (2004) and later, with the agent as a service. Never on a computer someone is being helped on.",
   "adminRunCommand": "Run Command",
-  "adminRunCommandBody": "Owners and admins can run a command on their computers from the Computers page. Off: nobody can, and each run in Activity stays.",
+  "adminRunCommandBody": "Owners and admins can run a command on their computers from the Computers page or a computer's own page. Off: nobody can, and each run in Activity stays.",
   "adminServerLog": "Server Log",
   "adminServerName": "Server Name",
   "adminServerNameBody": "Shown when people sign in, on invites and install pages, and in the Periscope app.",
