@@ -477,12 +477,17 @@ fn grab(screen: Screen, monitors: &[Monitor], cursor: &CursorSlot, alive: &Atomi
     let mut dirty = true;
     // The window in use, as the window manager says it, looked at five
     // times a second (Follow Remote Window Focus).
-    let active = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW")?.reply()?.atom;
+    let atom = |name: &[u8]| -> Result<xproto::Atom> { Ok(conn.intern_atom(false, name)?.reply()?.atom) };
+    let active = FocusAtoms {
+        active: atom(b"_NET_ACTIVE_WINDOW")?,
+        kind: atom(b"_NET_WM_WINDOW_TYPE")?,
+        skipped: [atom(b"_NET_WM_WINDOW_TYPE_DESKTOP")?, atom(b"_NET_WM_WINDOW_TYPE_DOCK")?],
+    };
     let mut focus_at = Instant::now() - Duration::from_secs(1);
     while alive.load(Ordering::Relaxed) {
         if focus_at.elapsed() >= Duration::from_millis(200) {
             focus_at = Instant::now();
-            crate::follow::set_focus(active_window(&conn, root, active));
+            crate::follow::set_focus(active_window(&conn, root, &active));
         }
         while let Some(event) = conn.poll_for_event()? {
             match event {
@@ -532,12 +537,35 @@ fn grab(screen: Screen, monitors: &[Monitor], cursor: &CursorSlot, alive: &Atomi
     Ok(())
 }
 
-/// Where the window in use is on the root window ([active]:
-/// _NET_ACTIVE_WINDOW), its frame's place and size; None with no window
-/// manager saying, no window in use, or one that's gone or unmapped.
-fn active_window(conn: &RustConnection, root: xproto::Window, active: xproto::Atom) -> Option<crate::follow::Rect> {
-    let reply = conn.get_property(false, root, active, xproto::AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
+/// The atoms [active_window] reads: the window in use, a window's types,
+/// and the types that aren't a window in use to follow.
+struct FocusAtoms {
+    active: xproto::Atom,
+    kind: xproto::Atom,
+    /// _NET_WM_WINDOW_TYPE_DESKTOP and _DOCK.
+    skipped: [xproto::Atom; 2],
+}
+
+/// Whether a window of these _NET_WM_WINDOW_TYPEs is one to follow: not
+/// the desktop (clicking it makes it the active window, and it spans every
+/// monitor, so it would always mean Monitor 1) nor a panel or dock, as
+/// Windows' Progman and WorkerW aren't followed.
+fn followed_type(types: &[xproto::Atom], skipped: &[xproto::Atom; 2]) -> bool {
+    !types.iter().any(|t| skipped.contains(t))
+}
+
+/// Where the window in use is on the root window (_NET_ACTIVE_WINDOW), its
+/// frame's place and size; None with no window manager saying, no window
+/// in use, one that's gone or unmapped, or the desktop or a panel.
+fn active_window(conn: &RustConnection, root: xproto::Window, atoms: &FocusAtoms) -> Option<crate::follow::Rect> {
+    let reply = conn.get_property(false, root, atoms.active, xproto::AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
     let window = reply.value32()?.next().filter(|w| *w != 0)?;
+    if let Some(types) = conn.get_property(false, window, atoms.kind, xproto::AtomEnum::ATOM, 0, 16).ok().and_then(|c| c.reply().ok()) {
+        let types: Vec<xproto::Atom> = types.value32().map(Iterator::collect).unwrap_or_default();
+        if !followed_type(&types, &atoms.skipped) {
+            return None;
+        }
+    }
     let attrs = conn.get_window_attributes(window).ok()?.reply().ok()?;
     if attrs.map_state != xproto::MapState::VIEWABLE {
         return None;
@@ -689,6 +717,18 @@ fn drive(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_desktop_and_panels_arent_a_window_to_follow() {
+        let (desktop, dock, normal, dialog) = (101, 102, 103, 104);
+        let skipped = [desktop, dock];
+        assert!(followed_type(&[], &skipped), "no type said: an ordinary window");
+        assert!(followed_type(&[normal], &skipped));
+        assert!(followed_type(&[dialog, normal], &skipped));
+        assert!(!followed_type(&[desktop], &skipped));
+        assert!(!followed_type(&[dock], &skipped));
+        assert!(!followed_type(&[normal, dock], &skipped));
+    }
 
     fn entry(family: u16, host: &str, number: &str, data: &[u8]) -> Vec<u8> {
         let mut out = family.to_be_bytes().to_vec();

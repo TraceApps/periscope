@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 const cases = JSON.parse(readFileSync(new URL('../../../../../design/follow-cases.json', import.meta.url), 'utf8'));
 const viewer = readFileSync(new URL('../../../periscope-agent/src/viewer.html', import.meta.url), 'utf8');
 const block = viewer.slice(viewer.indexOf('// <follow-logic>'), viewer.indexOf('// </follow-logic>'));
-const v = new Function(`${block}\nreturn { FOLLOW_SETTLE, FOLLOW_PAUSE, followParse, followNew, followReport, followPicked, followMoved, followDecide, followDue };`)();
+const v = new Function(`${block}\nreturn { FOLLOW_SETTLE, FOLLOW_PAUSE, followScreens, followRowsShown, followParse, followNew, followReport, followPicked, followMoved, followDecide, followDue };`)();
 
 test('the timings are the shared ones', () => {
   assert.equal(v.FOLLOW_SETTLE, cases.settle);
@@ -19,6 +19,13 @@ test("the agent's F line", () => {
   for (const [line, want] of cases.parse) {
     const got = v.followParse(line);
     assert.deepEqual(got && [got.cursor, got.focus], want, line);
+  }
+});
+
+test('the screens there are, and when the Follow rows show', () => {
+  for (const [monitors, virtual, screens, shown] of cases.screens) {
+    assert.equal(v.followScreens(monitors, virtual), screens);
+    assert.equal(v.followRowsShown(screens), shown);
   }
 });
 
@@ -39,6 +46,11 @@ for (const run of cases.runs) {
 test('the viewer follows through its own monitor switch, and pauses on a pick by hand', () => {
   assert.match(viewer, /else if \(line\.startsWith\('F '\)\) followHeard\(line\);/);
   assert.match(viewer, /function pickScreen\(n\) \{\n\s*followPicked\(follow, performance\.now\(\)\);/);
+  assert.match(viewer, /if \(to !== null\) showScreen\(to\);/);
+  // The virtual display's answer switches, not as a pick (the app's _virtualSaid).
+  const said = viewer.slice(viewer.indexOf('function virtualSaid('), viewer.indexOf('// Turned or resized (a phone on its side)'));
+  assert.match(said, /showScreen\(n\)/);
+  assert.doesNotMatch(said, /pickScreen|followPicked/);
 });
 
 test("the viewer's words are the app's", () => {
@@ -51,6 +63,13 @@ test("the viewer's words are the app's", () => {
 
 test('the rows: under the monitors, only with more than one, a checkbox each', () => {
   assert.match(viewer, /\.\.\.followRows\(\),\n\]\)\);/);
-  assert.match(viewer, /if \(monitorList\.length < 2\) return \[\];/);
+  assert.match(viewer, /if \(!followRowsShown\(followScreens\(monitorList\.length, virtualAt >= 0\)\)\) return \[\];/);
+  assert.match(viewer, /screens: followScreens\(monitorList\.length, virtualAt >= 0\),/);
   assert.match(viewer, /row\.toggle \? 'menuitemcheckbox' : 'menuitemradio'/);
+});
+
+test("the Monitors menu says what's shown, whoever chose it (nobody in control too)", () => {
+  assert.match(viewer, /\n\s*if \(shownScreen !== \(people\.shown \?\? -1\)\) \{\n\s*shownScreen = people\.shown \?\? -1;/);
+  const app = readFileSync(new URL('../../../../../lib/features/session/session_together.dart', import.meta.url), 'utf8');
+  assert.match(app, /if \(_t\._isAgent && _t\._monitorShown != people\.shown\) \{\n\s*_t\._monitorShown = people\.shown;/);
 });

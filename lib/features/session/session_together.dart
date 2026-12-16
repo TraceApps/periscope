@@ -77,11 +77,9 @@ mixin _SessionTogether on State<_RemoteSession> {
     setState(() {
       _together = people;
       if (people.people.length < 2) _peopleOpen = false;
-      // Someone else in control chooses the monitor shown (picked or
-      // followed): the Monitors menu says which.
-      if (_t._isAgent &&
-          people.control != null &&
-          people.control != people.you) {
+      // The monitor shown, whoever chose it (picked or followed; with
+      // nobody in control, anyone may): the Monitors menu says which.
+      if (_t._isAgent && _t._monitorShown != people.shown) {
         _t._monitorShown = people.shown;
       }
     });

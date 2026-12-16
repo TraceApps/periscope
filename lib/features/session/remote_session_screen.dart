@@ -2372,6 +2372,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       input.unicodeText = () => !settings.typeTextAsKeys;
       input.layout = () => _host.keyboardLayout ?? settings.remoteLayout;
       input.viewOnly = _viewOnly;
+      // Moved here (a move that went, as the viewer's sendMove): a monitor
+      // picked by hand no longer holds following off.
+      input.onMoved = _follow.moved;
       _latch.sender = input.key;
       setState(() {
         _textureId = id;
@@ -5588,6 +5591,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                   : PsIcons.rectangle,
             ),
             position: PopupMenuPosition.under,
+            constraints: const BoxConstraints(minWidth: 250, maxWidth: 360),
             // Open, it holds the bar up, as More does.
             onOpened: () => _toolbarHovered = true,
             onCanceled: () => _toolbarHovered = false,
@@ -6090,29 +6094,47 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     }
   }
 
-  /// Monitors from More, on a phone: the same choices in a sheet.
+  /// Monitors from More, on a phone: the same choices in a sheet, the
+  /// same rows as the menu (icon, words, check on the right), as More's.
   Future<void> _chooseMonitor() async {
     final l = context.l10n;
-    final items = _monitorItems(l).whereType<CheckedPopupMenuItem<int>>();
+    final rows = _monitorRows(l);
     final i = await showModalBottomSheet<int>(
       context: context,
       sheetAnimationStyle: psSheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final item in items) ...<Widget>[
-              // The Follow switches under the monitors, as the menu has them.
-              if (item.value == _followCursorItem) const Divider(),
-              ListTile(
-                enabled: item.enabled,
-                title: item.child,
-                trailing: item.checked ? const Icon(PsIcons.check) : null,
-                onTap: () => Navigator.of(ctx).pop(item.value),
-              ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final row in rows)
+                if (row == null)
+                  // The Follow switches under the monitors, as the menu has them.
+                  Divider(
+                    height: Tk.s3,
+                    thickness: 1,
+                    color: PsColors.of(ctx).border,
+                  )
+                else
+                  InkWell(
+                    onTap: row.enabled
+                        ? () => Navigator.of(ctx).pop(row.value)
+                        : null,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minHeight: _MoreRow.height,
+                      ),
+                      alignment: Alignment.centerLeft,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: Tk.s4,
+                        vertical: row.note == null ? 0 : Tk.s2,
+                      ),
+                      child: row.view(),
+                    ),
+                  ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -6151,7 +6173,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       cursor: _isAgent && settings.followCursor && _followsCursor == true,
       focus: _isAgent && settings.followFocus && _followsFocus == true,
       shown: _monitorShown ?? -1,
-      screens: _monitors.length + (_virtualScreen == null ? 0 : 1),
+      screens: _followScreens,
       mayPick: _choosesView,
     );
   }
@@ -6182,66 +6204,96 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     return _monitorShown == null ? l.sessionFollowOneMonitor : null;
   }
 
-  /// The two Follow switches, under the monitors, where the agent's
-  /// computer has more than one.
-  List<PopupMenuEntry<int>> _followItems(AppLocalizations l) {
-    if (!_isAgent || _monitors.length < 2) return const <PopupMenuEntry<int>>[];
+  /// The screens there are to follow between: the monitors, and the
+  /// virtual display once there is one.
+  int get _followScreens =>
+      followScreens(_monitors.length, virtual: _virtualScreen != null);
+
+  /// The two Follow switches, under the monitors (null: the line between),
+  /// where the agent's computer has more than one screen (the virtual
+  /// display counts). Checked only where they're in use: watching, they're
+  /// off, and say why.
+  List<_MonitorRow?> _followItems(AppLocalizations l) {
+    if (!_isAgent || !followRowsShown(_followScreens)) return const <_MonitorRow?>[];
     final settings = AppScope.of(context).settings;
-    PopupMenuEntry<int> item(int value, String label, bool on, bool? able) {
+    _MonitorRow item(int value, String label, IconData icon, bool on, bool? able) {
       final hint = _followHint(l, able, cursor: value == _followCursorItem);
-      return CheckedPopupMenuItem<int>(
-        value: value,
-        checked: on && able == true,
+      return _MonitorRow(
+        value,
+        icon,
+        label,
+        checked: on && able == true && _choosesView,
         enabled: able == true && _choosesView,
-        child: _FollowLabel(label: label, hint: hint),
+        note: hint,
       );
     }
 
-    return <PopupMenuEntry<int>>[
-      const PopupMenuDivider(),
+    return <_MonitorRow?>[
+      null,
       item(
         _followCursorItem,
         l.sessionFollowCursor,
+        PsIcons.footprints,
         settings.followCursor,
         _followsCursor,
       ),
       item(
         _followFocusItem,
         l.sessionFollowFocus,
+        PsIcons.browsers,
         settings.followFocus,
         _followsFocus,
       ),
     ];
   }
 
-  /// All of them, each one, and a Virtual Display where the agent has one.
-  List<PopupMenuEntry<int>> _monitorItems(
-    AppLocalizations l,
-  ) => <PopupMenuEntry<int>>[
-    CheckedPopupMenuItem<int>(
-      value: -1,
+  /// All of them, each one, and a Virtual Display where the agent has one,
+  /// each with its icon as the viewer's menu has them (null: a line).
+  List<_MonitorRow?> _monitorRows(AppLocalizations l) => <_MonitorRow?>[
+    _MonitorRow(
+      -1,
+      PsIcons.squareSplitHorizontal,
+      l.sessionAllMonitors,
       checked: _monitorShown == null,
-      child: Text(l.sessionAllMonitors),
     ),
     for (var i = 0; i < _monitors.length; i++)
-      CheckedPopupMenuItem<int>(
-        value: i,
-        checked: _monitorShown == i,
-        child: Text(
-          l.sessionMonitor(
-            i + 1,
-            '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
-          ),
+      _MonitorRow(
+        i,
+        PsIcons.rectangle,
+        l.sessionMonitor(
+          i + 1,
+          '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
         ),
+        checked: _monitorShown == i,
       ),
     if (_agentVirtualDisplay && !_viewOnly)
-      CheckedPopupMenuItem<int>(
-        value: _virtualItem,
+      _MonitorRow(
+        _virtualItem,
+        PsIcons.rectangleDashed,
+        l.sessionVirtualDisplay,
         checked: _virtualScreen != null && _monitorShown == _virtualScreen,
-        child: Text(l.sessionVirtualDisplay),
       ),
     ..._followItems(l),
   ];
+
+  /// The Monitors menu: [_monitorRows] as More's menu rows.
+  List<PopupMenuEntry<int>> _monitorItems(AppLocalizations l) =>
+      <PopupMenuEntry<int>>[
+        for (final row in _monitorRows(l))
+          if (row == null)
+            const PopupMenuDivider()
+          else
+            PopupMenuItem<int>(
+              value: row.value,
+              enabled: row.enabled,
+              height: _MoreRow.height,
+              padding: EdgeInsets.symmetric(
+                horizontal: Tk.s4,
+                vertical: row.note == null ? 0 : Tk.s2,
+              ),
+              child: row.view(),
+            ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -6752,9 +6804,6 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerMove: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
                 _togetherPoint(e.localPosition);
-                // Moved here: a monitor picked by hand no longer holds
-                // following off.
-                if (!_viewOnly) _follow.moved();
                 if (_drawPointerEvent(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
@@ -6786,7 +6835,6 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerHover: (e) {
                 _togetherPoint(e.localPosition);
-                if (!_viewOnly) _follow.moved();
                 if (_drawPointerEvent(e)) return;
                 if (!_mouseCaptured) {
                   _mouseMove(
@@ -7040,16 +7088,72 @@ class _MoreRow {
   static const double height = 44;
 }
 
+/// A row of the Monitors menu and sheet: what picking it does ([value]: a
+/// monitor's index, -1 for All Monitors, or one of the Virtual Display
+/// and Follow items), laid out as More's rows.
+class _MonitorRow {
+  const _MonitorRow(
+    this.value,
+    this.icon,
+    this.label, {
+    this.checked = false,
+    this.enabled = true,
+    this.note,
+  });
+
+  final int value;
+  final IconData icon;
+  final String label;
+  final bool checked;
+  final bool enabled;
+  final String? note;
+
+  Widget view() => _MenuRowView(
+    icon: icon,
+    label: label,
+    checked: checked,
+    enabled: enabled,
+    note: note,
+  );
+}
+
 class _MoreRowView extends StatelessWidget {
   const _MoreRowView({required this.row});
 
   final _MoreRow row;
 
   @override
+  Widget build(BuildContext context) => _MenuRowView(
+    icon: row.icon,
+    label: row.label,
+    checked: row.checked,
+    enabled: row.enabled,
+    note: row.note,
+  );
+}
+
+/// One menu row as the viewer's: its icon, its words (and why it isn't
+/// offered, under them), and a check on the right when it's on.
+class _MenuRowView extends StatelessWidget {
+  const _MenuRowView({
+    required this.icon,
+    required this.label,
+    required this.checked,
+    required this.enabled,
+    this.note,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool checked;
+  final bool enabled;
+  final String? note;
+
+  @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final color = row.enabled ? c.textPrimary : c.textFaint;
-    final note = row.note;
+    final color = enabled ? c.textPrimary : c.textFaint;
+    final note = this.note;
     return Row(
       crossAxisAlignment: note == null
           ? CrossAxisAlignment.center
@@ -7057,7 +7161,7 @@ class _MoreRowView extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: EdgeInsets.only(top: note == null ? 0 : 1),
-          child: Icon(row.icon, size: 20, color: color),
+          child: Icon(icon, size: 20, color: color),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -7066,7 +7170,7 @@ class _MoreRowView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                row.label,
+                label,
                 style: TextStyle(fontSize: 15, height: 22 / 15, color: color),
               ),
               // Why it isn't offered here, as the viewer's menu says it.
@@ -7082,7 +7186,7 @@ class _MoreRowView extends StatelessWidget {
             ],
           ),
         ),
-        if (row.checked) ...<Widget>[
+        if (checked) ...<Widget>[
           const SizedBox(width: Tk.s3),
           Icon(PsIcons.check, size: 20, color: c.accent),
         ],
@@ -7491,31 +7595,3 @@ Widget moreRowsPreview(
 
 /// A Follow switch in the Monitors menu: its name, and under it why it
 /// can't be used now, in the menu's hint style.
-class _FollowLabel extends StatelessWidget {
-  const _FollowLabel({required this.label, this.hint});
-
-  final String label;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final hint = this.hint;
-    if (hint == null) return Text(label);
-    // As More's rows say why one isn't offered (_MoreRowView).
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(label),
-        Text(
-          hint,
-          style: TextStyle(
-            fontSize: 13,
-            height: 18 / 13,
-            color: PsColors.of(context).textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-}

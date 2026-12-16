@@ -22,6 +22,16 @@ const followPauseMs = 3000;
   return (cursor: screen(parts[1]), focus: screen(parts[2]));
 }
 
+/// The screens a view can show by itself: the monitors, and a virtual
+/// display once there is one.
+int followScreens(int monitors, {required bool virtual}) =>
+    monitors + (virtual ? 1 : 0);
+
+/// Whether the Follow rows are in the Monitors menu: from two screens
+/// (switching to the virtual display is a choice too), the same count
+/// following uses.
+bool followRowsShown(int screens) => screens >= 2;
+
 /// What a session is doing, for [FollowLogic.decide]: which kinds to
 /// follow, the screen shown (-1 for All Monitors), how many screens there
 /// are (the monitors and a virtual display) and whether this viewer

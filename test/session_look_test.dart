@@ -197,8 +197,8 @@ void main() {
   test('R7 More: under its button at the right, 44 px rows, 20 px icons, 15 px words; a sheet on a phone above the keys', () {
     expect(app, contains('static const double height = 44;'));
     // Faint where it's shown but not offered (Privacy Mode with why not).
-    expect(app, contains('final color = row.enabled ? c.textPrimary : c.textFaint;'));
-    expect(app, contains('Icon(row.icon, size: 20, color: color)'));
+    expect(app, contains('final color = enabled ? c.textPrimary : c.textFaint;'));
+    expect(app, contains('Icon(icon, size: 20, color: color)'));
     expect(app, contains('style: TextStyle(fontSize: 15,'));
     expect(app, contains('math.max(r.left, right + 1)'));
     expect(app, contains('if (MediaQuery.sizeOf(context).width < 520) {'));

@@ -1697,6 +1697,11 @@ function followReport(f, now, cursor, focus) {
     k.since = now;
   }
 }
+// The screens a view can show by itself: the monitors, and a virtual
+// display once there is one. The Follow rows show from two (switching to
+// the virtual display is a choice too), the same count following uses.
+function followScreens(monitors, virtual) { return monitors + (virtual ? 1 : 0); }
+function followRowsShown(screens) { return screens >= 2; }
 function followPicked(f, now) { f.paused = now + FOLLOW_PAUSE; }
 function followMoved(f) { f.paused = 0; }
 // The screen to show now, or null to stay. o: { cursor, focus, shown (-1
@@ -1763,6 +1768,10 @@ monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pend
 ]));
 function pickScreen(n) {
   followPicked(follow, performance.now());
+  showScreen(n);
+}
+// The switch itself: a pick, following, the virtual display's answer.
+function showScreen(n) {
   shownScreen = n;
   sendMonitor(`o ${n}`);
   showMonitorsBtn();
@@ -1770,9 +1779,10 @@ function pickScreen(n) {
 
 // Follow Remote Cursor and Follow Remote Window Focus (see follow-logic):
 // this browser's choices, as the web console's Settings > Remote Desktop
-// keeps them and the app's Settings has them for its device; both off
-// unless turned on. Only with more than one monitor, and only where the
-// computer can say (About; an agent from before says nothing).
+// keeps them (the app's Settings keeps its own, synced with the account
+// like its other Remote Desktop settings); both off unless turned on. Only
+// with more than one screen (a virtual display counts), and only where
+// the computer can say (About; an agent from before says nothing).
 const FOLLOW_KEYS = { cursor: 'periscope-follow-cursor', focus: 'periscope-follow-focus' };
 const followOn = { cursor: sessionPref('periscope-follow-cursor') === '1', focus: sessionPref('periscope-follow-focus') === '1' };
 const follow = followNew();
@@ -1783,7 +1793,7 @@ function followOptions() {
     cursor: followOn.cursor && followAble('cursor') === true,
     focus: followOn.focus && followAble('focus') === true,
     shown: shownScreen,
-    screens: monitorList.length + (virtualAt >= 0 ? 1 : 0),
+    screens: followScreens(monitorList.length, virtualAt >= 0),
     // Watching (Together): whoever's in control chooses what's shown.
     mayPick: together.choosesView,
   };
@@ -1801,18 +1811,14 @@ function followCheck() {
   clearTimeout(followTimer);
   const o = followOptions();
   const to = followDecide(follow, performance.now(), o);
-  if (to !== null) {
-    shownScreen = to;
-    sendMonitor(`o ${to}`);
-    showMonitorsBtn();
-  }
+  if (to !== null) showScreen(to);
   const due = followDue(follow, performance.now(), o);
   if (due !== null) followTimer = setTimeout(followCheck, due + 1);
 }
 // The two rows under the monitors: shown but not to be picked, and why,
 // with All Monitors shown, while watching or where the computer can't say.
 function followRows() {
-  if (monitorList.length < 2) return [];
+  if (!followRowsShown(followScreens(monitorList.length, virtualAt >= 0))) return [];
   const item = (k, label, icon) => {
     const able = followAble(k);
     const hint = able === undefined ? `Update the agent on ${COMPUTER} to follow its monitors.`
@@ -1820,7 +1826,8 @@ function followRows() {
       : !together.choosesView ? together.whyNot()
       : shownScreen < 0 ? 'Works when one monitor is shown.' : '';
     return {
-      label, icon, toggle: true, checked: followOn[k] && able === true, disabled: able !== true || !together.choosesView,
+      // Checked only where it's in use: watching, it's off, and says why.
+      label, icon, toggle: true, checked: followOn[k] && able === true && together.choosesView, disabled: able !== true || !together.choosesView,
       ...(hint ? { hint } : {}),
       act: () => {
         followOn[k] = !followOn[k];
@@ -1928,8 +1935,10 @@ function virtualSaid(line) {
     const first = virtualAt < 0;
     virtualAt = n;
     // Shown once it's made, and again after a reconnect if it was being
-    // looked at (asked for again then, it leaves the view as it is).
-    if (first || shownScreen === n) pickScreen(n);
+    // looked at (asked for again then, it leaves the view as it is). Not
+    // a pick by hand (that paused following as it was asked for), as the
+    // app's _virtualSaid.
+    if (first || shownScreen === n) showScreen(n);
     if (first) notice('Virtual display added, sized to this screen. It goes when you disconnect.');
   } else {
     if (virtualWanted && virtualAt < 0) notice("The computer couldn't make a virtual display.");
@@ -6073,9 +6082,9 @@ function wireTogether() {
       if (!t) return false;
       if (t.kind === 'people') {
         people = t.people;
-        // Someone else in control chooses the monitor shown (picked or
-        // followed): this Monitors menu says which.
-        if (people.control != null && people.control !== people.you && shownScreen !== (people.shown ?? -1)) {
+        // The monitor shown, whoever chose it (picked or followed; with
+        // nobody in control, anyone may): this Monitors menu says which.
+        if (shownScreen !== (people.shown ?? -1)) {
           shownScreen = people.shown ?? -1;
           if (!monitorsBtn.classList.contains('pending')) showMonitorsBtn();
         }

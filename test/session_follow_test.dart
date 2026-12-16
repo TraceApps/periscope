@@ -20,7 +20,7 @@ void main() {
 
   test('the switches come under the monitors, agent sessions only', () {
     final items = app.substring(
-      app.indexOf('List<PopupMenuEntry<int>> _monitorItems('),
+      app.indexOf('List<_MonitorRow?> _monitorRows('),
     );
     expect(
       items.indexOf('l.sessionVirtualDisplay'),
@@ -29,16 +29,44 @@ void main() {
     expect(
       app,
       contains(
-        'if (!_isAgent || _monitors.length < 2) return const <PopupMenuEntry<int>>[];',
+        'if (!_isAgent || !followRowsShown(_followScreens)) return const <_MonitorRow?>[];',
+      ),
+    );
+    // The viewer's icons, in its order, and the check on the right as
+    // More's rows (watching: unchecked, with why).
+    var at = -1;
+    for (final icon in <String>[
+      'PsIcons.squareSplitHorizontal',
+      'PsIcons.rectangle,',
+      'PsIcons.rectangleDashed',
+    ]) {
+      final i = items.indexOf(icon);
+      expect(i, greaterThan(at), reason: icon);
+      at = i;
+    }
+    expect(app, contains('checked: on && able == true && _choosesView,'));
+    expect(app, contains('child: row.view(),'));
+    final viewer = File(
+      'rust/crates/periscope-agent/src/viewer.html',
+    ).readAsStringSync();
+    expect(
+      viewer,
+      contains(
+        'checked: followOn[k] && able === true && together.choosesView,',
       ),
     );
     final followItems = app.substring(
-      app.indexOf('List<PopupMenuEntry<int>> _followItems('),
+      app.indexOf('List<_MonitorRow?> _followItems('),
     );
     expect(
       followItems.indexOf('l.sessionFollowCursor'),
       lessThan(followItems.indexOf('l.sessionFollowFocus')),
     );
+    expect(
+      followItems.indexOf('PsIcons.footprints'),
+      lessThan(followItems.indexOf('PsIcons.browsers')),
+    );
+    expect(followItems.indexOf('PsIcons.footprints'), greaterThan(0));
   });
 
   test(
@@ -53,6 +81,8 @@ void main() {
       );
       expect(app, contains('if (to != null) _showMonitor(to);'));
       expect(app, contains('mayPick: _choosesView,'));
+      // One count of screens for showing the rows and for following.
+      expect(app, contains('screens: _followScreens,'));
       expect(
         app,
         contains(
@@ -63,6 +93,59 @@ void main() {
       );
     },
   );
+
+  test("the Monitors menu says what's shown, whoever chose it", () {
+    final together = File(
+      'lib/features/session/session_together.dart',
+    ).readAsStringSync();
+    expect(
+      together,
+      contains(
+        'if (_t._isAgent && _t._monitorShown != people.shown) {\n'
+        '        _t._monitorShown = people.shown;',
+      ),
+    );
+    final viewer = File(
+      'rust/crates/periscope-agent/src/viewer.html',
+    ).readAsStringSync();
+    expect(
+      viewer,
+      contains(
+        'if (shownScreen !== (people.shown ?? -1)) {\n'
+        '          shownScreen = people.shown ?? -1;',
+      ),
+    );
+  });
+
+  test('only a move that goes ends the pause, as the viewer\'s sendMove', () {
+    final input = File(
+      'lib/features/session/input/session_input.dart',
+    ).readAsStringSync();
+    expect(
+      input,
+      contains(
+        '    if (viewOnly) return;\n'
+        '    onMoved?.call();\n'
+        '    _sendPosition();',
+      ),
+    );
+    expect(app, contains('input.onMoved = _follow.moved;'));
+    // Not on any pointer motion (Draw, a pinch, View Only).
+    final handlers = app.substring(
+      app.indexOf('onPointerMove: (e) {'),
+      app.indexOf('onPointerHover: (e) {') + 400,
+    );
+    expect(handlers, isNot(contains('_follow.moved()')));
+    final viewer = File(
+      'rust/crates/periscope-agent/src/viewer.html',
+    ).readAsStringSync();
+    expect(
+      viewer,
+      contains('  if (viewOnly) return;\n'
+          '  // Moved here: a monitor picked by hand no longer holds following off.\n'
+          '  followMoved(follow);'),
+    );
+  });
 
   test('why a switch is off, in the order the viewer says it', () {
     final hint = app.substring(app.indexOf('String? _followHint('));

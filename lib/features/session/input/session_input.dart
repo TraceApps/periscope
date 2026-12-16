@@ -235,9 +235,16 @@ abstract class SessionInput {
   factory SessionInput.vnc(int textureId) = _VncInput;
   factory SessionInput.rdp(int textureId) = _RdpInput;
 
+  /// A move went to the remote (a mouse, a touch trackpad, a tap), for
+  /// Follow Remote Cursor: a monitor picked by hand no longer holds
+  /// following off. Not for what's held back (View Only, Draw).
+  void Function()? onMoved;
+
   void moveTo(Offset remote) {
     _position = remote;
-    if (!viewOnly) _sendPosition();
+    if (viewOnly) return;
+    onMoved?.call();
+    _sendPosition();
   }
 
   /// A captured mouse moved by [dx], [dy] (its own movement, unscaled):

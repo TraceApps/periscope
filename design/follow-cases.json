@@ -1,5 +1,5 @@
 {
-  "_doc": "Follow Remote Cursor and Follow Remote Window Focus: when a viewer shows another monitor by itself. The agent says which screen its pointer and the window in use are on ('F c f', '-' for not known); a change counts once it has stayed 300 ms (settle), and a monitor picked by hand pauses following for 3 s (pause) or until this viewer moves the pointer. Only a change is followed: a monitor picked by hand stays until the pointer or the window in use goes somewhere else. Nothing follows with All Monitors shown, one screen, or while watching (whoever's in control chooses what's shown); what changes then is taken as seen. Read by test/follow_logic_test.dart (lib/features/session/follow_logic.dart) and the web console's tests/follow.test.mjs (the viewer's follow-logic block in viewer.html). Steps: [\"report\", ms, cursor, focus], [\"pick\", ms], [\"move\", ms], [\"decide\", ms, options or {}, screen or null], [\"due\", ms, options or {}, ms or null]. A step's options are laid over the run's.",
+  "_doc": "Follow Remote Cursor and Follow Remote Window Focus: when a viewer shows another monitor by itself. The agent says which screen its pointer and the window in use are on ('F c f', '-' for not known); a change counts once it has stayed 300 ms (settle), and a monitor picked by hand pauses following for 3 s (pause) or until this viewer moves the pointer. Only a change is followed: a monitor picked by hand stays until the pointer or the window in use goes somewhere else. Nothing follows with All Monitors shown, one screen, or while watching (whoever's in control chooses what's shown); what changes then is taken as seen. Read by test/follow_logic_test.dart (lib/features/session/follow_logic.dart) and the web console's tests/follow.test.mjs (the viewer's follow-logic block in viewer.html). Steps: [\"report\", ms, cursor, focus], [\"pick\", ms], [\"move\", ms], [\"decide\", ms, options or {}, screen or null], [\"due\", ms, options or {}, ms or null]. A step's options are laid over the run's. screens: [monitors, virtual display made, screens, Follow rows shown]: the rows show from two screens, the count following uses.",
   "settle": 300,
   "pause": 3000,
   "parse": [
@@ -10,7 +10,14 @@
     ["F x 1", null],
     ["M 0 0 1920 1080", null]
   ],
-  "runs": [
+  "screens": [
+  [1, false, 1, false],
+  [1, true, 2, true],
+  [2, false, 2, true],
+  [2, true, 3, true],
+  [0, true, 1, false]
+ ],
+ "runs": [
     {
       "name": "the pointer goes to another monitor and stays: shown once it has for 300 ms",
       "options": { "cursor": true, "focus": false, "shown": 0, "screens": 2, "mayPick": true },

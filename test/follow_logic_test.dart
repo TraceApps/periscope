@@ -27,6 +27,14 @@ void main() {
     }
   });
 
+  test('the screens there are, and when the Follow rows show', () {
+    for (final c in (cases['screens']! as List).cast<List<Object?>>()) {
+      final screens = followScreens(c[0]! as int, virtual: c[1]! as bool);
+      expect(screens, c[2], reason: '$c');
+      expect(followRowsShown(screens), c[3], reason: '$c');
+    }
+  });
+
   for (final run in (cases['runs']! as List).cast<Map<String, Object?>>()) {
     test(run['name']! as String, () {
       final base = (run['options']! as Map).cast<String, Object?>();

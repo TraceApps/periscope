@@ -19,7 +19,7 @@ void main() {
     expect(app, contains('(_viewOnly || _remoteCursor.mode == RemoteCursorMode.system'));
     expect(app, contains('if (_mouseCaptured || _viewOnly) _drawAgentPointer();'));
     expect(app, contains('if (!_viewOnly) _mouseAt.value = local;'));
-    expect(input, contains('if (!viewOnly) _sendPosition();'));
+    expect(input, contains('    if (viewOnly) return;\n    onMoved?.call();\n    _sendPosition();'));
     // A captured mouse is let go, and its late answer draws nothing.
     expect(app, contains('unawaited(_captureMouse(false));'));
     expect(app, contains('if (got && !_isAgent && input != null && !_viewOnly)'));
