@@ -144,6 +144,15 @@ class _SegmentState<T> extends State<_Segment<T>> {
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Tk.quick;
+    final text = Text(
+      widget.option.label,
+      maxLines: 1,
+      softWrap: false,
+      style: TypeRoles.body.style(
+        fg,
+        weight: on ? FontWeight.w600 : FontWeight.w500,
+      ),
+    );
     return Semantics(
       button: true,
       selected: on,
@@ -159,7 +168,7 @@ class _SegmentState<T> extends State<_Segment<T>> {
           duration: motion,
           curve: Tk.ease,
           height: widget.height,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(horizontal: widget.fill ? Tk.s2 : 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? c.accentMuted : Colors.transparent,
@@ -177,18 +186,11 @@ class _SegmentState<T> extends State<_Segment<T>> {
                 const SizedBox(width: 6),
               ],
               Flexible(
-                child: Text(
-                  widget.option.label,
-                  maxLines: 1,
-                  overflow: widget.fill
-                      ? TextOverflow.ellipsis
-                      : TextOverflow.visible,
-                  softWrap: false,
-                  style: TypeRoles.body.style(
-                    fg,
-                    weight: on ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
+                // A shared width too narrow for a word shrinks it a little
+                // rather than cutting it ("Everyt..." on a phone).
+                child: widget.fill
+                    ? FittedBox(fit: BoxFit.scaleDown, child: text)
+                    : text,
               ),
             ],
           ),

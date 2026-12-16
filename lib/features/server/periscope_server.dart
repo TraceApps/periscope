@@ -1263,6 +1263,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         _why(r),
         data: _body(r),
         missing: r.statusCode == 404 && r.body.trim() == 'Not found',
+        status: r.statusCode,
       );
     }
     if (r.body.isEmpty) return null;
