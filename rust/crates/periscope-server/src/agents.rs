@@ -874,7 +874,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
     // Off while someone was on it: that's when they stopped.
     if let Some(live) = gone {
         for p in &live.people {
-            in_use(&app, id, "session_end", &p.name, (last - p.since).max(0));
+            in_use(&app, id, "session_end", &p.name, (last - p.since).max(0), None);
         }
     }
     let _ = app
@@ -1180,20 +1180,22 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
                 let ended: Vec<OnIt> = before.iter().filter(|p| !named.iter().any(|(n, _)| *n == p.name)).cloned().collect();
                 // Who came: the first on started using it; anyone after
                 // joined them.
-                let started: Vec<(String, bool)> = live
+                // (And who they are, where the server let them in: a
+                // Session Report is theirs to read once they're in.)
+                let started: Vec<(String, bool, Option<i64>)> = live
                     .people
                     .iter()
                     .enumerate()
                     .filter(|(_, p)| !before.iter().any(|b| b.name == p.name))
-                    .map(|(i, p)| (p.name.clone(), i == 0 && ended.len() == before.len()))
+                    .map(|(i, p)| (p.name.clone(), i == 0 && ended.len() == before.len(), user_of(&live.vouched, &p.name)))
                     .collect();
                 (started, ended)
             };
             for p in ended {
-                in_use(app, id, "session_end", &p.name, now() - p.since);
+                in_use(app, id, "session_end", &p.name, now() - p.since, None);
             }
-            for (name, first) in started {
-                in_use(app, id, if first { "session_start" } else { "session_joined" }, &name, 0);
+            for (name, first, user) in started {
+                in_use(app, id, if first { "session_start" } else { "session_joined" }, &name, 0, user);
             }
         }
         // Together: control asked for, given, taken or let go, or someone
@@ -1237,8 +1239,11 @@ fn update_failure_words(detail: &str) -> String {
 
 /// Someone started or stopped using computer [id] (as it says: through the
 /// server, or on its own network).
-fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
+/// [user]: who came, when the server let them in (their account, by name
+/// as it is now); None for a link's guest or someone leaving.
+fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64, user: Option<i64>) {
     let db = app.db.lock().unwrap();
+    let account: Option<(i64, String)> = user.and_then(|u| db.query_row("SELECT id, name FROM users WHERE id = ?1", params![u], |r| Ok((r.get(0)?, r.get(1)?))).ok());
     let name: String = db
         .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
         .unwrap_or_default();
@@ -1247,7 +1252,11 @@ fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
     } else {
         serde_json::json!({ "viewer": viewer })
     };
-    activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
+    let actor = match &account {
+        Some((u, n)) => Actor::Named(*u, n),
+        None => Actor::Nobody,
+    };
+    activity::record(&db, actor, kind, Some((id, &name)), detail, &ClientIp::default());
 }
 
 #[cfg(test)]
@@ -1272,6 +1281,8 @@ mod tests {
         ).unwrap();
         let (desk, mut told) = test_live();
         app.agents.lock().unwrap().insert(7, desk);
+        // Jodie was let in by the server (a share link's guest wouldn't be).
+        note_vouched(&app, 7, "Jodie (Periscope for Android)", 2, "");
         let kinds = || -> Vec<(String, String)> {
             let db = app.db.lock().unwrap();
             let mut q = db.prepare("SELECT kind, detail FROM events ORDER BY id").unwrap();
@@ -1295,6 +1306,21 @@ mod tests {
                 ("session_joined".to_owned(), "Jodie (Periscope for Android)".to_owned()),
                 ("control_given".to_owned(), "Jodie".to_owned()),
                 ("session_end".to_owned(), "Sam (Chrome on Linux)".to_owned()),
+            ]
+        );
+        // Who came in, by account where the server let them in (a Session
+        // Report is theirs to read once they're in); nobody named otherwise.
+        let actors: Vec<(String, Option<i64>, Option<String>)> = {
+            let db = app.db.lock().unwrap();
+            let mut q = db.prepare("SELECT kind, actor_id, actor_name FROM events WHERE kind IN ('session_start', 'session_joined', 'session_end') ORDER BY id").unwrap();
+            q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(
+            actors,
+            [
+                ("session_start".to_owned(), None, None),
+                ("session_joined".to_owned(), Some(2), Some("Jodie".to_owned())),
+                ("session_end".to_owned(), None, None),
             ]
         );
         {

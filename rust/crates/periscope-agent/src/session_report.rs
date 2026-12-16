@@ -208,6 +208,9 @@ fn report() -> Value {
     let r = RECORD.lock().unwrap_or_else(|e| e.into_inner());
     let log = LOG.lock().unwrap_or_else(|e| e.into_inner());
     json!({
+        // This computer's clock as it sends: the server moves the times
+        // onto its own by how far apart the two are.
+        "now": crate::access::now(),
         "person": crate::chat::local_name(),
         "entries": r.entries(crate::access::now()),
         "cut": r.cut,
@@ -217,8 +220,9 @@ fn report() -> Value {
 }
 
 /// Sends it to the helper's server, once, as the session ends (the person
-/// closed the window, or the server said it's over). Whether it went.
-pub fn send(e: &crate::server::Enrollment) -> bool {
+/// closed the window, or the server said it's over), waiting up to
+/// [within] for it to go. Whether it went.
+pub fn send(e: &crate::server::Enrollment, within: Duration) -> bool {
     if !on() || SENT.swap(true, Ordering::SeqCst) {
         return false;
     }
@@ -227,7 +231,7 @@ pub fn send(e: &crate::server::Enrollment) -> bool {
     let sent = ureq::post(&format!("{}/api/agent/report", e.url))
         .header("Authorization", &format!("Bearer {}.{}", e.device, e.secret))
         .config()
-        .timeout_global(Some(Duration::from_secs(10)))
+        .timeout_global(Some(within))
         .build()
         .send_json(&body);
     match sent {

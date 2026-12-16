@@ -66,14 +66,17 @@ fn leave() {
     crate::server::DISCONNECT.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(400));
     if let Some(e) = ENROLLED.get() {
-        // Its report first: the computer is still known there.
-        crate::session_report::send(e);
+        // Over there first: Windows closes the console about 5 seconds
+        // after its window is closed, and the session then ends as lost.
+        // Its report after (the server keeps it by the help session's own
+        // secret once the computer is gone), in what's left of those seconds.
         let _ = ureq::delete(&format!("{}/api/agent", e.url))
             .header("Authorization", &format!("Bearer {}.{}", e.device, e.secret))
             .config()
-            .timeout_global(Some(Duration::from_secs(3)))
+            .timeout_global(Some(Duration::from_millis(1500)))
             .build()
             .call();
+        crate::session_report::send(e, Duration::from_secs(3));
     }
     println!("\nThe help session is over.");
 }

@@ -148,7 +148,7 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
                 Err(e) if help && answered(&e, 401) => {
                     // Ended there (End Help Session, or gone too long): its
                     // report still goes, by this computer's secret.
-                    crate::session_report::send(&enrollment);
+                    crate::session_report::send(&enrollment, Duration::from_secs(10));
                     println!("The help session is over. You can close this window.");
                     crate::logs::exit(0);
                 }

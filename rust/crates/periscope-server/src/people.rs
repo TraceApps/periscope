@@ -476,12 +476,15 @@ fn removal_in(db: &Connection, id: i64) -> rusqlite::Result<Value> {
 /// made, and the Add Computer and help links they made that nobody has used
 /// yet (the database would let them go with the account, but said here so
 /// nobody moves them again). How many computers moved.
-fn take_over(db: &Connection, from: i64, to: i64) -> rusqlite::Result<usize> {
+pub(crate) fn take_over(db: &Connection, from: i64, to: i64) -> rusqlite::Result<usize> {
     let moved = db.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
     db.execute("DELETE FROM join_links WHERE owner_id = ?1 AND device_id IS NULL AND from_device IS NULL", params![from])?;
     db.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
     db.execute("DELETE FROM deploy_keys WHERE owner_id = ?1", params![from])?;
     db.execute("DELETE FROM invites WHERE created_by = ?1", params![from])?;
+    // Their help sessions' reports stay (an admin reads them), but aren't
+    // theirs any more: the next account may be given their id.
+    db.execute("UPDATE help_reports SET owner_id = NULL WHERE owner_id = ?1", params![from])?;
     // Shared with the one taking them over already: theirs outright now.
     db.execute(
         "DELETE FROM device_shares WHERE user_id = ?1 AND device_id IN (SELECT id FROM devices WHERE owner_id = ?1)",

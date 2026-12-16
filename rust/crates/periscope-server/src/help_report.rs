@@ -212,28 +212,40 @@ pub async fn upload(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes
         return (StatusCode::BAD_REQUEST, "That isn't a report.").into_response();
     };
     let db = app.db.lock().unwrap();
-    let found: Option<(String, Option<i64>)> = db
-        .query_row("SELECT secret, ended FROM help_reports WHERE device_id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+    let found: Option<(String, i64, Option<i64>, bool)> = db
+        .query_row("SELECT secret, started, ended, uploaded IS NOT NULL FROM help_reports WHERE device_id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
         .optional()
         .ok()
         .flatten();
-    let Some((stored, ended)) = found else {
+    let Some((stored, started, ended, sent)) = found else {
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     };
     if stored != crate::devices::secret_hash(&secret) {
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     }
-    if ended.is_some_and(|t| t + UPLOAD_FOR < now()) {
+    let at = now();
+    if ended.is_some_and(|t| t + UPLOAD_FOR < at) {
         return (StatusCode::GONE, "This help session's report is closed.").into_response();
     }
+    // Sent once: a second (a retry after it went) never replaces the first.
+    if sent {
+        return (StatusCode::CONFLICT, "This help session's report is already in.").into_response();
+    }
+    // The computer's clock may be off: its times moved onto the server's
+    // (by how far apart the two were as it sent them), and kept within the
+    // session, so the timeline reads in the order things happened.
+    let mut part = part;
+    let by = body["now"].as_i64().map_or(0, |then| at - then);
+    on_server_clock(&mut part, by, started, ended.unwrap_or(at));
     match db.execute(
-        "UPDATE help_reports SET part = ?2, log = ?3, uploaded = ?4 WHERE device_id = ?1",
-        params![id, part.to_string(), log, now()],
+        "UPDATE help_reports SET part = ?2, log = ?3, uploaded = ?4 WHERE device_id = ?1 AND uploaded IS NULL",
+        params![id, part.to_string(), log, at],
     ) {
-        Ok(_) => {
+        Ok(1) => {
             crate::log_line!("help report: #{id} sent its part ({} entries, log {} bytes)", part["entries"].as_array().map_or(0, Vec::len), log.len());
             (StatusCode::OK, "Kept.").into_response()
         }
+        Ok(_) => (StatusCode::CONFLICT, "This help session's report is already in.").into_response(),
         Err(e) => {
             crate::log_line!("help report not kept (#{id}): {e}");
             (StatusCode::INTERNAL_SERVER_ERROR, "Couldn't keep the report.").into_response()
@@ -241,18 +253,35 @@ pub async fn upload(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes
     }
 }
 
-/// Whether [user] may see help session [id]'s report: an admin, or a
-/// helper who was in it (made its link, came through an invite, or
-/// connected to it).
-fn may_see(db: &Connection, user: &User, id: i64) -> rusqlite::Result<bool> {
-    if user.admin() {
-        return Ok(true);
+/// The agent's times ([part]'s entries) moved [by] seconds onto the
+/// server's clock and kept between [from] and [to].
+fn on_server_clock(part: &mut Value, by: i64, from: i64, to: i64) {
+    let to = to.max(from);
+    for e in part["entries"].as_array_mut().into_iter().flatten() {
+        for key in ["at", "asked_at"] {
+            if let Some(t) = e[key].as_i64() {
+                e[key] = (t.saturating_add(by)).clamp(from, to).into();
+            }
+        }
     }
+}
+
+/// Who may see a report, as SQL on `r` (the help_reports row), with ?1
+/// whether the reader is an admin and ?2 their id: an admin, or a helper
+/// who was in it (made its link, or was let in by the person at the
+/// computer: asking to connect, or an invite used, isn't being in it). Only
+/// what they did since their account was made: a removed person's id is
+/// given to the next account, and their old entries stay.
+const SEES: &str = "(?1 OR (r.owner_id = ?2 AND r.started >= (SELECT created FROM users WHERE id = ?2))
+     OR EXISTS (SELECT 1 FROM events e WHERE e.device_id = r.device_id AND e.actor_id = ?2
+                AND e.kind IN ('help_started', 'session_start', 'session_joined')
+                AND e.at >= (SELECT created FROM users WHERE id = ?2)))";
+
+/// Whether [user] may see help session [id]'s report (and there is one).
+pub fn may_see(db: &Connection, user: &User, id: i64) -> rusqlite::Result<bool> {
     db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM help_reports WHERE device_id = ?1 AND owner_id = ?2)
-             OR EXISTS (SELECT 1 FROM events WHERE device_id = ?1 AND actor_id = ?2
-                        AND kind IN ('connect', 'help_started', 'helper_invited', 'helper_invite_used'))",
-        params![id, user.id],
+        &format!("SELECT EXISTS (SELECT 1 FROM help_reports r WHERE r.device_id = ?3 AND {SEES})"),
+        params![user.admin(), user.id, id],
         |r| r.get(0),
     )
 }
@@ -269,19 +298,17 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(p): Query<Page>
     let page = p.limit.unwrap_or(50).clamp(1, 200);
     let db = app.db.lock().unwrap();
     prune(&db, now());
-    let mut q = db.prepare(
+    let mut q = db.prepare(&format!(
         "SELECT r.device_id, r.name, r.about, r.owner_name, r.started, r.ended, r.how, r.kind, r.uploaded IS NOT NULL,
                 r.ended_by, (SELECT json_group_array(DISTINCT actor_name) FROM events e WHERE e.device_id = r.device_id AND e.actor_name IS NOT NULL
-                   AND e.kind IN ('connect', 'help_started', 'helper_invite_used'))
+                   AND e.kind IN ('help_started', 'session_start', 'session_joined'))
          FROM help_reports r
-         WHERE (?1 IS NULL OR r.device_id < ?1)
-           AND (?2 OR r.owner_id = ?3 OR EXISTS (SELECT 1 FROM events e WHERE e.device_id = r.device_id AND e.actor_id = ?3
-                AND e.kind IN ('connect', 'help_started', 'helper_invited', 'helper_invite_used')))
-         ORDER BY r.device_id DESC LIMIT ?4",
-    )?;
+         WHERE (?3 IS NULL OR r.device_id < ?3) AND {SEES}
+         ORDER BY r.device_id DESC LIMIT ?4"
+    ))?;
     let at = now();
     let rows = q
-        .query_map(params![p.before, user.admin(), user.id, page + 1], |r| {
+        .query_map(params![user.admin(), user.id, p.before, page + 1], |r| {
             let about: Value = serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or(Value::Null);
             let started: i64 = r.get(4)?;
             let ended: Option<i64> = r.get(5)?;
@@ -524,11 +551,11 @@ mod tests {
             let db = app.db.lock().unwrap();
             helped(&db, r#"{"version":"1.0.0-dev23","report":true}"#, t);
             event(&db, t + 5, Some((1, "Sam")), "connect", json!({ "from": "Sam (Chrome on Linux)" }));
-            event(&db, t + 10, None, "session_start", json!({ "viewer": "Sam (Chrome on Linux)" }));
+            event(&db, t + 10, Some((1, "Sam")), "session_start", json!({ "viewer": "Sam (Chrome on Linux)" }));
             event(&db, t + 60, Some((1, "Sam")), "helper_invited", json!({ "minutes": 15 }));
             event(&db, t + 90, Some((2, "Kim")), "helper_invite_used", json!({ "viewer": "Kim (Periscope for Linux)" }));
             event(&db, t + 91, Some((2, "Kim")), "connect", json!({ "from": "Kim (Periscope for Linux)" }));
-            event(&db, t + 95, None, "session_joined", json!({ "viewer": "Kim (Periscope for Linux)" }));
+            event(&db, t + 95, Some((2, "Kim")), "session_joined", json!({ "viewer": "Kim (Periscope for Linux)" }));
             event(&db, t + 200, None, "handed_over", json!({ "viewer": "Kim", "by": "Sam" }));
             event(&db, t + 300, None, "session_end", json!({ "viewer": "Sam (Chrome on Linux)", "seconds": 290 }));
             finish(&db, 7, "helper", Some("Kim"));
@@ -593,7 +620,12 @@ mod tests {
         {
             let db = app.db.lock().unwrap();
             helped(&db, "{}", t);
+            // Kim was let in; Pat asked (and used an invite) and was turned
+            // away at the computer.
             event(&db, t + 5, Some((2, "Kim")), "connect", json!({ "from": "Kim" }));
+            event(&db, t + 8, Some((2, "Kim")), "session_start", json!({ "viewer": "Kim" }));
+            event(&db, t + 9, Some((3, "Pat")), "helper_invite_used", json!({ "viewer": "Pat" }));
+            event(&db, t + 10, Some((3, "Pat")), "connect", json!({ "from": "Pat" }));
             finish(&db, 7, "person", None);
         }
         let sees = |u: User| {
@@ -601,9 +633,11 @@ mod tests {
             async move { get(State(app), u, Path(7)).await.is_ok() }
         };
         assert!(sees(who(1, "Sam", "member")).await, "its helper");
-        assert!(sees(who(2, "Kim", "member")).await, "a helper who connected");
-        assert!(!sees(who(3, "Pat", "member")).await, "someone not in it");
+        assert!(sees(who(2, "Kim", "member")).await, "a helper who was let in");
+        assert!(!sees(who(3, "Pat", "member")).await, "a helper turned away");
         assert!(sees(who(4, "Ada", "admin")).await, "an admin");
+        let denied = get(State(app.clone()), who(3, "Pat", "member"), Path(7)).await.err().unwrap();
+        assert_eq!(denied.0, StatusCode::NOT_FOUND);
         let listed = |u: User| {
             let app = app.clone();
             async move { list(State(app), u, Query(Page::default())).await.unwrap().0["reports"].as_array().unwrap().len() }
@@ -611,6 +645,121 @@ mod tests {
         assert_eq!(listed(who(3, "Pat", "member")).await, 0);
         assert_eq!(listed(who(2, "Kim", "member")).await, 1);
         assert_eq!(listed(who(4, "Ada", "admin")).await, 1);
+        // Who was in it, by name: not the one turned away.
+        let row = list(State(app.clone()), who(4, "Ada", "admin"), Query(Page::default())).await.unwrap().0["reports"][0].clone();
+        let mut helpers: Vec<&str> = row["helpers"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        helpers.sort_unstable();
+        assert_eq!(helpers, ["Kim", "Sam"]);
+    }
+
+    #[tokio::test]
+    async fn a_removed_helpers_reports_arent_the_next_accounts_with_their_id() {
+        let app = app("reuse");
+        let t = now() - 1000;
+        {
+            let db = app.db.lock().unwrap();
+            // Lee, the newest account (the highest id), had the link (#7)
+            // and was in it.
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (5, 'Lee', 'lee', 'x', 'member', 0)", []).unwrap();
+            helped(&db, "{}", t);
+            db.execute("UPDATE help_reports SET owner_id = 5 WHERE device_id = 7", []).unwrap();
+            event(&db, t + 8, Some((5, "Lee")), "session_start", json!({ "viewer": "Lee" }));
+            finish(&db, 7, "person", None);
+            // Lee removed (as people.rs does: its reports no longer theirs),
+            // and the next account made gets id 9 again.
+            crate::people::take_over(&db, 5, 4).unwrap();
+            db.execute("DELETE FROM users WHERE id = 5", []).unwrap();
+            db.execute("INSERT INTO users (name, username, password, role, created) VALUES ('New', 'new', 'x', 'member', ?1)", params![now()]).unwrap();
+            let id: i64 = db.query_row("SELECT id FROM users WHERE username = 'new'", [], |r| r.get(0)).unwrap();
+            assert_eq!(id, 5, "the id is given again");
+            let owner: Option<i64> = db.query_row("SELECT owner_id FROM help_reports WHERE device_id = 7", [], |r| r.get(0)).unwrap();
+            assert_eq!(owner, None);
+        }
+        let new = who(5, "New", "member");
+        assert!(get(State(app.clone()), new.clone(), Path(7)).await.is_err());
+        assert_eq!(list(State(app.clone()), new.clone(), Query(Page::default())).await.unwrap().0["reports"].as_array().unwrap().len(), 0);
+        // Even with the owner still set (a report from before the fix, or
+        // a database restored): the account is newer than the session.
+        app.db.lock().unwrap().execute("UPDATE help_reports SET owner_id = 5 WHERE device_id = 7", []).unwrap();
+        assert!(get(State(app.clone()), new.clone(), Path(7)).await.is_err());
+        assert_eq!(list(State(app.clone()), new, Query(Page::default())).await.unwrap().0["reports"].as_array().unwrap().len(), 0);
+        assert!(get(State(app.clone()), who(4, "Ada", "admin"), Path(7)).await.is_ok(), "an admin still reads it");
+    }
+
+    #[tokio::test]
+    async fn activity_says_which_help_sessions_have_a_report_to_open() {
+        let app = app("activity");
+        let t = now() - 100;
+        {
+            let db = app.db.lock().unwrap();
+            helped(&db, "{}", t);
+            // One from before reports: in Activity, with no report.
+            db.execute(
+                "INSERT INTO events (at, actor_id, actor_name, kind, device_id, device_name, detail) VALUES (?1, 1, 'Sam', 'help_started', 6, 'OLD-6', '{}')",
+                params![t - 50],
+            ).unwrap();
+        }
+        let events = crate::activity::list(State(app.clone()), who(4, "Ada", "admin"), Query(Default::default())).await.unwrap().0;
+        let report_of = |device: i64| events["events"].as_array().unwrap().iter().find(|e| e["device_id"] == device).unwrap()["report"].clone();
+        assert_eq!(report_of(7), true);
+        assert_eq!(report_of(6), false);
+    }
+
+    #[tokio::test]
+    async fn a_part_is_sent_once_and_after_the_computer_is_gone() {
+        let app = app("once");
+        let t = now() - 100;
+        {
+            let db = app.db.lock().unwrap();
+            helped(&db, r#"{"report":true}"#, t);
+            finish(&db, 7, "person", None);
+            // The person closed the window: the computer goes first.
+            db.execute("DELETE FROM devices WHERE id = 7", []).unwrap();
+        }
+        let first = json!({ "entries": [{ "at": t + 5, "type": "chat", "from": "jo", "here": true, "text": "first" }] }).to_string();
+        let second = json!({ "entries": [{ "at": t + 6, "type": "chat", "from": "jo", "here": true, "text": "second" }] }).to_string();
+        assert_eq!(upload(State(app.clone()), bearer("s3cret"), Bytes::from(first)).await.status(), StatusCode::OK);
+        assert_eq!(upload(State(app.clone()), bearer("s3cret"), Bytes::from(second)).await.status(), StatusCode::CONFLICT);
+        let report = build(&app.db.lock().unwrap(), 7, now()).unwrap().unwrap();
+        let said: Vec<&str> = report["timeline"].as_array().unwrap().iter().filter_map(|e| e["text"].as_str()).collect();
+        assert_eq!(said, ["first"]);
+    }
+
+    #[tokio::test]
+    async fn a_computer_with_its_clock_off_lands_on_the_servers() {
+        let app = app("clock");
+        let t = now() - 600;
+        {
+            let db = app.db.lock().unwrap();
+            helped(&db, r#"{"report":true}"#, t);
+            event(&db, t + 30, Some((1, "Sam")), "session_start", json!({ "viewer": "Sam" }));
+            finish(&db, 7, "person", None);
+        }
+        // Seven minutes fast: what it says happened at t + 40 (its t + 460),
+        // and one it puts past the end, which can't be.
+        let fast = 7 * 60;
+        let part = json!({
+            "now": now() + fast,
+            "entries": [
+                { "at": t + 40 + fast, "type": "asked", "who": "Sam", "answer": "allowed", "asked_at": t + 35 + fast },
+                { "at": t + 100_000, "type": "chat", "from": "jo", "here": true, "text": "late" },
+                { "at": t - 100_000, "type": "chat", "from": "jo", "here": true, "text": "early" },
+            ],
+        });
+        assert_eq!(upload(State(app.clone()), bearer("s3cret"), Bytes::from(part.to_string())).await.status(), StatusCode::OK);
+        let report = build(&app.db.lock().unwrap(), 7, now()).unwrap().unwrap();
+        let (started, ended) = (report["started"].as_i64().unwrap(), report["ended"].as_i64().unwrap());
+        let asked = report["timeline"].as_array().unwrap().iter().find(|e| e["type"] == "asked").unwrap();
+        // Within a second or two of when it happened (the upload took a moment).
+        assert!((asked["at"].as_i64().unwrap() - (t + 40)).abs() <= 2, "{asked}");
+        assert!((asked["asked_at"].as_i64().unwrap() - (t + 35)).abs() <= 2, "{asked}");
+        for e in report["timeline"].as_array().unwrap() {
+            let at = e["at"].as_i64().unwrap();
+            assert!(at >= started && at <= ended, "{e} outside {started}..{ended}");
+        }
+        // In order: who came in (t + 30), then what they were asked.
+        let kinds: Vec<&str> = report["timeline"].as_array().unwrap().iter().map(|e| e["event"]["kind"].as_str().or(e["type"].as_str()).unwrap()).collect();
+        assert_eq!(kinds, ["help_started", "chat", "session_start", "asked", "chat"]);
     }
 
     #[tokio::test]

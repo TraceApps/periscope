@@ -405,8 +405,17 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
             && e["detail"]["from"].is_object()
             || (matches!(kind, "role_changed" | "server_renamed" | "password_policy") && !e["detail"]["from"].is_null());
         let undone = undone_ids.contains(&id);
+        let help = matches!(kind, "help_started" | "help_ended");
         e["undoable"] = json!(reversible && !undone && !member);
         e["undone"] = json!(undone);
+        // A help session's start and end: whether it has a Session Report
+        // this reader may open (none from before reports, nor one they
+        // weren't in), for View Report.
+        if help {
+            if let Some(device) = e["device_id"].as_i64() {
+                e["report"] = json!(crate::help_report::may_see(&db, &user, device)?);
+            }
+        }
     }
     let more = events.len() as i64 > page;
     let events: Vec<Value> = events.into_iter().take(page as usize).collect();
