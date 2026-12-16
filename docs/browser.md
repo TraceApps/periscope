@@ -85,7 +85,7 @@ inside them while they're open, and **Esc** closes them.
   you want to click.
 - **Monitors:** all of them, one at a time, or a **Virtual Display** (see
   below; not offered while in View Only). Under them, on a computer with
-  more than one, **Follow Remote Cursor** and **Follow Remote Window Focus**
+  more than one (a virtual display counts), **Follow Remote Cursor** and **Follow Remote Window Focus**
   show the monitor the computer's pointer or its window in use goes to (see
   [Following the pointer and windows](agent.md#following-the-pointer-and-windows));
   their defaults are in Settings > Remote Desktop.

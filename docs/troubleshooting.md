@@ -328,7 +328,7 @@ straight from the graphics card (a Wayland sign-in screen).
 **Follow Remote Cursor doesn't move the picture.** It works with one monitor
 shown (not All Monitors) and, with several people on, only for whoever's in
 control. After you pick a monitor yourself it waits 3 seconds, or until you
-move the pointer on the picture, and the pointer has to stay on the other
+move the computer's pointer from the picture (drawing doesn't count), and the pointer has to stay on the other
 monitor for a moment.
 
 ## The app

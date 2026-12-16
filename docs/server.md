@@ -1109,10 +1109,13 @@ any other, and they can uninstall it whenever they like.
 ### Session Reports
 
 Every help session leaves a **Session Report** when it ends: what happened,
-in time order, for the helpers who were in it and for admins. Open them
+in time order, for the helpers who were in it (who made the link, or were
+let in by the person at the computer) and for admins. Open them
 from **Session Reports** (under Help Someone's intro, "Earlier help
 sessions?", and at the top of Activity for an admin), or with **View
-Report** on a help session's entries in Activity. The web console and the
+Report** on a help session's entries in Activity (shown where there's a
+report you can open, so not on help sessions from before reports or ones
+you weren't in). The web console and the
 app show the same report.
 
 - **Summary:** the computer (its name and system, from About), who asked
@@ -1137,7 +1140,9 @@ app show the same report.
 Time, Who, What Happened, Details) or JSON; in the web console **Print**
 prints it (the page is laid out for paper). A report is kept 90 days, then
 deleted ("Kept until" at its foot). Someone who wasn't a helper in that
-session sees no report for it, unless they're an admin.
+session sees no report for it, unless they're an admin: asking to connect
+and being turned away at the computer isn't being in it. When a person is
+removed, their reports stay for admins only.
 
 **Where it comes from:** the server knows who connected, who was invited
 and how it ended. The chat, files, Draw, the clipboard counts and the log
@@ -1145,8 +1150,13 @@ only pass between the helper and the computer, so the computer's agent
 sends them when the session ends (Periscope Help and the Linux command:
 the chat is kept to 1 MB, the log to its last 256 KB). The person being
 helped is told: "A report of this session, with the chat, goes to the
-helper's server." (in the question before each helper connects, on the
-/help page and in the app's Get Help). If the agent never sends its part
+helper's server." (in the question before each helper connects, and on the
+/help page); a phone being helped (the app's Get Help) and a browser
+sharing its screen are told "A report of this session goes to the helper's
+server." The computer sends its part once, as it ends (Periscope Help on
+Windows ends the session first, then sends it within 3 seconds, before
+Windows closes its window); its times are put on the server's clock, so a
+computer whose clock is off still reads in order. If the agent never sends its part
 (it crashed, or was killed), the report says so and has what the server
 saw. An agent older than this server's version sends nothing: "The
 computer's agent is older, so its chat and log aren't in this report." A
