@@ -362,6 +362,20 @@ const STEPS: &[&str] = &[
         PRIMARY KEY (run_id, device_id)
      );
      CREATE INDEX command_results_device ON command_results (device_id);",
+    // Leave a Note: notes for whoever uses a computer, kept until its agent
+    // says they were read (notes.rs). Ids are never used twice (AUTOINCREMENT):
+    // an agent still holding a deleted note mustn't take a new one for it.
+    "CREATE TABLE notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        from_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        from_name TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        delivered_at INTEGER,
+        read_at INTEGER
+    );
+    CREATE INDEX notes_device ON notes (device_id, created);",
 ];
 
 /// How many steps there are: the newest layout this server knows.

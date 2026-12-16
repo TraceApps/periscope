@@ -28,6 +28,10 @@ pub enum Wake {
     /// The person here asked for it (the tray's Chat): opened with the
     /// keyboard in its reply box.
     Open,
+    /// The notes changed, or whether someone's viewing did (crate::notes):
+    /// the card shows them when it isn't holding a conversation, or goes
+    /// when there are none to show.
+    Notes,
 }
 
 /// How long the card stays after the viewer leaves, saying so.
@@ -39,6 +43,8 @@ const MARGIN: f64 = 16.0;
 enum Mode {
     Card,
     Pill,
+    /// The notes left for whoever's here (ui::note_card).
+    Note,
 }
 
 enum Presenter {
@@ -79,6 +85,8 @@ pub struct App {
     closing_at: Option<Instant>,
     repaint_at: Option<Instant>,
     wants: f32,
+    /// Which note shows, newest first.
+    note_page: usize,
     sound: fn() -> bool,
     started: Instant,
     /// The clear room around the card for its shadow (left, top, right,
@@ -138,6 +146,7 @@ pub fn start(chat: Source, sound: fn() -> bool) -> Result<(EventLoopProxy<Wake>,
             closing_at: None,
             repaint_at: None,
             wants: ui::LEAST_HEIGHT,
+            note_page: 0,
             sound,
             started: Instant::now(),
             room: [0.0; 4],
@@ -219,7 +228,7 @@ impl App {
     /// The card's (or pill's) own size, in points.
     fn card_size(&self, view: &ui::View) -> egui::Vec2 {
         match self.mode {
-            Mode::Card => egui::vec2(ui::WIDTH, self.wants),
+            Mode::Card | Mode::Note => egui::vec2(ui::WIDTH, self.wants),
             Mode::Pill => egui::vec2(ui::pill_width(&self.ctx, view), ui::PILL_HEIGHT),
         }
     }
@@ -264,7 +273,9 @@ impl App {
             };
             let mut wants = self.wants;
             let draft = &mut self.draft;
-            let mut output = self.ctx.run_ui(input, |ui| wants = ui::card(ui, view, draft, 0.0).wants);
+            let (note, notes, page) = (self.mode == Mode::Note, self.chat.notes(), self.note_page);
+            let now = crate::access::now();
+            let mut output = self.ctx.run_ui(input, |ui| wants = if note { ui::note_card(ui, &notes, page, now).wants } else { ui::card(ui, view, draft, 0.0).wants });
             self.canvas.set_textures(&mut output.textures_delta);
             self.canvas.free_textures(&mut output.textures_delta);
             self.wants = wants;
@@ -273,13 +284,16 @@ impl App {
 
     fn make(&mut self, event_loop: &ActiveEventLoop, focus: bool) -> Result<Open> {
         let view = self.view();
-        if self.mode == Mode::Card {
+        if matches!(self.mode, Mode::Card | Mode::Note) {
             self.measure(&view);
         }
         let wayland = matches!(event_loop.display_handle()?.as_raw(), RawDisplayHandle::Wayland(_));
         self.room = shadow_room(wayland);
         let size = self.logical_size(&view);
-        let title = format!("Chat with {}", view.name);
+        let title = match self.chat.notes().first() {
+            Some(n) if self.mode == Mode::Note => format!("Note from {}", n.from),
+            _ => format!("Chat with {}", view.name),
+        };
         #[allow(unused_mut)]
         let mut attrs = WindowAttributes::default()
             .with_title(title)
@@ -364,7 +378,11 @@ impl App {
             #[cfg(target_os = "linux")]
             ctrl: false,
         };
-        logln!("chat card opened{}", if focus { "" } else { " (without the keyboard)" });
+        if self.mode == Mode::Note {
+            logln!("note card opened");
+        } else {
+            logln!("chat card opened{}", if focus { "" } else { " (without the keyboard)" });
+        }
         Ok(open)
     }
 
@@ -402,6 +420,8 @@ impl App {
             self.chat.shown();
         }
         let view = self.chat.view();
+        let notes = if mode_is_note(self.mode) { self.chat.notes() } else { Vec::new() };
+        let (page, now) = (self.note_page, crate::access::now());
         let input = o.state.take_egui_input(&o.window);
         let time = self.started.elapsed().as_secs_f64();
         let mut out = ui::Out::default();
@@ -409,7 +429,7 @@ impl App {
         let draft = &mut self.draft;
         // The card in the window, the room for its shadow around it.
         let card = egui::Rect::from_min_size(egui::pos2(self.room[0], self.room[1]), match mode {
-            Mode::Card => egui::vec2(ui::WIDTH, self.wants),
+            Mode::Card | Mode::Note => egui::vec2(ui::WIDTH, self.wants),
             Mode::Pill => egui::vec2(ui::pill_width(&self.ctx, &view), ui::PILL_HEIGHT),
         });
         let mut output = self.ctx.run_ui(input, |ui| {
@@ -417,6 +437,7 @@ impl App {
                 .scope_builder(egui::UiBuilder::new().max_rect(card), |ui| match mode {
                     Mode::Card => ui::card(ui, &view, draft, time),
                     Mode::Pill => ui::pill(ui, &view),
+                    Mode::Note => ui::note_card(ui, &notes, page, now),
                 })
                 .inner;
         });
@@ -435,7 +456,7 @@ impl App {
         let primitives = self.ctx.tessellate(std::mem::take(&mut output.shapes), output.pixels_per_point);
         self.canvas.paint(&primitives, output.pixels_per_point);
         self.canvas.free_textures(&mut output.textures_delta);
-        let spec = if mode == Mode::Card { ui::CARD_SHADOW } else { ui::PILL_SHADOW };
+        let spec = if mode == Mode::Pill { ui::PILL_SHADOW } else { ui::CARD_SHADOW };
         let scale = output.pixels_per_point;
         if self.room != [0.0; 4] {
             let px = (card.min.x * scale, card.min.y * scale, card.width() * scale, card.height() * scale);
@@ -513,6 +534,15 @@ impl App {
         if let Some(url) = out.link {
             crate::os::open_url(&url);
         }
+        if let Some(id) = &out.got_it {
+            self.chat.note_read(id);
+        }
+        if let Some(p) = out.page {
+            self.note_page = p;
+            if let Some(o) = &self.open {
+                o.window.request_redraw();
+            }
+        }
         if out.drag
             && let Some(o) = &self.open
         {
@@ -530,7 +560,7 @@ impl App {
             if let Some(o) = &self.open {
                 o.window.request_redraw();
             }
-        } else if self.mode == Mode::Card && (out.wants - self.wants).abs() > 0.5 {
+        } else if matches!(self.mode, Mode::Card | Mode::Note) && (out.wants - self.wants).abs() > 0.5 {
             self.wants = out.wants;
             self.resize();
         } else if self.mode == Mode::Pill {
@@ -539,7 +569,37 @@ impl App {
         }
     }
 
+    /// The notes changed, or whether someone's viewing did: shown when the
+    /// card isn't holding a conversation (it shows them once that goes),
+    /// put away when there are none to show.
+    fn notes(&mut self, event_loop: &ActiveEventLoop) {
+        let notes = self.chat.notes();
+        if self.mode == Mode::Note {
+            if notes.is_empty() {
+                return self.close();
+            }
+            self.note_page = self.note_page.min(notes.len() - 1);
+            self.resize();
+            if let Some(o) = &self.open {
+                o.window.request_redraw();
+            }
+        } else if self.open.is_none() && !notes.is_empty() {
+            self.mode = Mode::Note;
+            self.note_page = 0;
+            self.wants = ui::NOTE_LEAST;
+            self.ensure(event_loop, false);
+            self.resize();
+            if let Some(o) = &self.open {
+                o.window.request_redraw();
+            }
+        }
+    }
+
     fn changed(&mut self) {
+        // The notes aren't the conversation's.
+        if self.mode == Mode::Note {
+            return;
+        }
         let (connected, ended) = self.chat.state();
         if ended {
             return self.close();
@@ -558,6 +618,10 @@ impl App {
             o.window.request_redraw();
         }
     }
+}
+
+fn mode_is_note(mode: Mode) -> bool {
+    mode == Mode::Note
 }
 
 /// The room around the card for its shadow, where the window can be partly
@@ -596,6 +660,8 @@ impl ApplicationHandler<Wake> for App {
         if let StartCause::ResumeTimeReached { .. } = cause {
             if self.closing_at.is_some_and(|at| now >= at) {
                 self.close();
+                // The conversation's gone: any notes are next.
+                self.notes(event_loop);
             }
             if self.repaint_at.is_some_and(|at| now >= at) {
                 self.repaint_at = None;
@@ -609,7 +675,15 @@ impl ApplicationHandler<Wake> for App {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, wake: Wake) {
         match wake {
-            Wake::Changed => self.changed(),
+            Wake::Changed => {
+                let was_open = self.open.is_some();
+                self.changed();
+                // The conversation ended there and then: any notes are next.
+                if was_open && self.open.is_none() {
+                    self.notes(event_loop);
+                }
+            }
+            Wake::Notes => self.notes(event_loop),
             Wake::Arrived | Wake::Open => {
                 let focus = matches!(wake, Wake::Open);
                 self.closing_at = None;
@@ -617,7 +691,11 @@ impl ApplicationHandler<Wake> for App {
                 // Minimized by the person here: a new message stays in the
                 // pill (its line and the unread count, always in sight)
                 // rather than opening what they put away.
-                if focus || self.open.is_none() {
+                if focus || self.open.is_none() || self.mode == Mode::Note {
+                    if self.mode == Mode::Note {
+                        // The window's made again, for the conversation.
+                        self.close();
+                    }
                     self.mode = Mode::Card;
                 }
                 self.ensure(event_loop, focus);
@@ -643,6 +721,11 @@ impl ApplicationHandler<Wake> for App {
         let Some(o) = self.open.as_mut() else { return };
         match &event {
             WindowEvent::RedrawRequested => return self.redraw(),
+            WindowEvent::CloseRequested if self.mode == Mode::Note => {
+                // Closed by the desktop (Alt+F4): put away, still kept; it's
+                // back when the notes change or the next viewer leaves.
+                return self.close();
+            }
             WindowEvent::CloseRequested => {
                 // Closed by the desktop (Alt+F4): to its pill, as Minimize.
                 self.mode = Mode::Pill;

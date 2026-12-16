@@ -557,6 +557,47 @@ at an office desk.
   shows while Windows asks." In tests it covered UAC's prompt and the
   sign-in screen.
 
+### Leave a Note
+
+**Leave a Note** leaves a short message for whoever uses the computer next:
+"Updates are done, restart when you can." It shows at the computer on a
+card once nobody's connected, never while someone is viewing, so it isn't
+missed in the middle of a session and isn't seen over your shoulder.
+
+- **Where:** in a session's **More** menu, next to Chat and Draw (the app
+  and the browser viewer, and so the web console), and as **Leave a Note**
+  at the top of a computer's page (the app and the web console). From the
+  computer's page it works while the computer is asleep or offline: the
+  server keeps the note and hands it over when the agent connects. Anyone
+  who may connect to the computer can leave one; a share link's guest
+  can't.
+- **What:** plain text, up to 2,000 characters (a web address stays as
+  text). Ctrl+Enter (Cmd+Enter on a Mac) leaves it.
+- **At the computer:** the card looks like the chat card: "Note from Sam
+  Rivera", how long ago ("5 min ago"), the note and **Got It**. It shows as
+  soon as nobody's connected, or when the last viewer leaves. With nobody
+  signed in, the note waits until someone is. Several notes share one card,
+  newest first, with "1 of 2" and arrows to page through them; Got It
+  dismisses the one showing. Notes waiting are kept in the agent's data
+  folder (`notes.json`), so they survive a restart.
+- **On the computer's page:** **Notes Left** lists the latest notes there
+  (all of them for its owner and admins, your own for everyone else), each
+  marked **Waiting for {computer}**, **Delivered** or **Read**, with when.
+  **Delete** takes back a note nobody has read yet, from the computer too,
+  even while its card is showing. The server's Activity records who left a
+  note and when one was read.
+- **Kept for:** a note the computer hasn't taken within 30 days is
+  deleted.
+- **Where it isn't:** a phone being helped (the Periscope app on Android)
+  and a browser sharing its screen (Share My Screen) have nowhere to keep a
+  note, so neither offers it. The agent running as the Linux system service
+  (before anyone signs in, with no desktop of its own) can't show a card,
+  and the menu doesn't offer it there either. An older agent says "Update
+  the agent on {computer} for notes.", and the server keeps notes for it
+  until it's updated. A note left in a session straight on the agent
+  (without a server) is kept by the agent alone, so it isn't listed in
+  Notes Left.
+
 ### Video codec
 
 The agent sends H.264, or H.265 to a viewer that offers it, when this

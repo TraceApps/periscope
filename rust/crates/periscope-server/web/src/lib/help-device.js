@@ -70,6 +70,9 @@ export function aboutFor(ua) {
     // shared picture: each viewer draws its own strokes itself.
     draws: true,
     draws_in_picture: false,
+    // Leave a Note isn't offered: a page being helped has nowhere to keep
+    // a note for after the session.
+    notes: false,
     limits: ['control', 'files', 'clipboard'],
   };
 }

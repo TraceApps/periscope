@@ -61,6 +61,7 @@ mod sync;
 mod terminal_tools;
 mod settings;
 mod lock_leave;
+mod notes;
 mod recover;
 mod share;
 mod signed_in;
@@ -360,6 +361,8 @@ async fn main() -> Result<()> {
         .route("/commands/{id}", get(commands::get))
         .route("/commands/{id}/stop", post(commands::stop))
         .route("/devices/{id}/commands", get(commands::for_device))
+        .route("/devices/{id}/notes", get(notes::list).post(notes::leave))
+        .route("/devices/{id}/notes/{note}", axum::routing::delete(notes::withdraw))
         .route("/devices/{id}/upgrade", post(devices::upgrade))
         .route("/devices/{id}/ping", post(devices::ping))
         .route("/devices/{id}/probe", post(devices::probe))

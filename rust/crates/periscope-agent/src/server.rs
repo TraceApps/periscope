@@ -409,6 +409,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         for answer in crate::probe::drain() {
             ws.send(Message::text(answer))?;
         }
+        // What became of the server's notes: held here, or read (notes.rs).
+        for n in crate::notes::for_server() {
+            ws.send(Message::text(n.to_string()))?;
+        }
         // What became of a Power request (power.rs).
         for answer in crate::power::drain() {
             ws.send(Message::text(answer))?;
@@ -662,6 +666,12 @@ fn handle(
         // says who's connected.
         // Lock on Disconnect as this computer's default (its page on the
         // server); what it can do is said again, with it.
+        // The server's notes for this computer, all of them still to be
+        // read (notes.rs): a help session's too, for its helper.
+        "notes" => {
+            crate::notes::from_server(&m);
+            None
+        }
         "lock_on_disconnect" if !help => {
             crate::lock_leave::set_default(m["on"].as_bool() == Some(true), m["by"].as_str().unwrap_or("The server"));
             Some(json!({ "type": "about", "about": fresh(about, help) }))
@@ -747,6 +757,7 @@ fn fresh(about: &About, help: bool) -> About {
     about.run_command = (!help).then(crate::command::allowed);
     about.virtual_display = crate::virtual_display::available();
     about.video_encoder = crate::encode::used();
+    about.notes = Some(crate::notes::possible());
     about
 }
 

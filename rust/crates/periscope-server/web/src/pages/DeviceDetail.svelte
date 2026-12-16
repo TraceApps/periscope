@@ -15,6 +15,8 @@
   import RowTile from '../lib/RowTile.svelte';
   import { updateStatus, controllerSupportStatus, displaySupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
+  import NoteDialog from '../lib/NoteDialog.svelte';
+  import NotesLeft from '../lib/NotesLeft.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
@@ -63,6 +65,14 @@
   let updating = $state(false);
   // The history's latest, or all of it.
   let allHistory = $state(false);
+  // Leave a Note: its dialog open, the list told to load again after, and
+  // the agent's word on notes (notes.rs: ok, update, cant).
+  let noting = $state(false);
+  let notesBump = $state(0);
+  let notesAgent = $state('ok');
+  // Not for a phone being helped or a browser sharing its screen, where a
+  // note would never arrive (as the app's).
+  const mayNote = $derived(d && d.about?.notes !== false && d.about?.id !== 'android');
 
   async function load() {
     try {
@@ -450,6 +460,9 @@
     {#if d.online && d.about?.files && d.access === 'unattended' && !d.temporary}
       <button class="button" type="button" onclick={onOpenFiles}><Icon name="folder-open" size={18} />{t('navFiles')}</button>
     {/if}
+    {#if mayNote}
+      <button class="button" type="button" onclick={() => (noting = true)}><Icon name="note-pencil" size={18} />{t('noteLeave')}</button>
+    {/if}
     {#if d.manage && !d.temporary}
       <button class="button" type="button" onclick={() => (sharing = true)}><Icon name="share-network" size={18} />{t('commonShare')}</button>
     {/if}
@@ -467,6 +480,8 @@
        A phone: what it is first, then its settings. -->
   <div class="cols">
   <div class="col about-col">
+  <!-- The notes left here, and how each is doing (only once there's one). -->
+  <NotesLeft id={d.id} host={d.name} bump={notesBump} onAgent={(a) => (notesAgent = a)} />
   <!-- What it is, in titled groups, two columns where there's room (the
        app's the same: lib/facts.js). A bar turns brass when it's nearly
        full. -->
@@ -823,6 +838,10 @@
       <button class="button primary" type="button" disabled={saving} onclick={() => saveNotes(close)}>{t('manageSave')}</button>
     {/snippet}
   </Modal>
+{/if}
+
+{#if noting && d}
+  <NoteDialog id={d.id} host={d.name} online={d.online} agent={notesAgent} onClose={() => { noting = false; notesBump += 1; }} />
 {/if}
 
 {#if inUse}

@@ -103,6 +103,10 @@ pub struct Out {
     pub wants: f32,
     /// Something moves (the typing dots): draw again soon.
     pub animating: bool,
+    /// Got It on the note with this id.
+    pub got_it: Option<String>,
+    /// Another note shown (its place, newest first).
+    pub page: Option<usize>,
 }
 
 const SEMIBOLD: &str = "semibold";
@@ -539,9 +543,187 @@ pub fn pill(ui: &mut egui::Ui, view: &View) -> Out {
     out
 }
 
+/// A note on the card (see crate::notes), as shown.
+#[derive(Clone, Debug, Default)]
+pub struct NoteView {
+    pub id: String,
+    /// Who left it, in full.
+    pub from: String,
+    pub text: String,
+    /// When, in seconds since 1970.
+    pub at: u64,
+}
+
+impl From<crate::notes::Note> for NoteView {
+    fn from(n: crate::notes::Note) -> Self {
+        NoteView { id: n.id, from: n.from, text: n.text, at: n.at }
+    }
+}
+
+/// How long ago [at] was, as the app and the web console say it ("Just
+/// now", "5 min ago", "2 h ago", "Yesterday", "3 days ago", then the
+/// date), by this computer's calendar.
+pub fn ago(at: u64, now: u64) -> String {
+    ago_at(at, now, crate::logs::utc_offset(std::time::UNIX_EPOCH + std::time::Duration::from_secs(now)))
+}
+
+fn ago_at(at: u64, now: u64, offset: i64) -> String {
+    let s = now.saturating_sub(at);
+    if s < 45 {
+        return "Just now".to_owned();
+    }
+    if s < 3600 {
+        return format!("{} min ago", (s / 60).max(1));
+    }
+    if s < 86_400 {
+        return format!("{} h ago", s / 3600);
+    }
+    let day = |t: u64| (t as i64 + offset).div_euclid(86_400);
+    match day(now) - day(at) {
+        1 => "Yesterday".to_owned(),
+        d if d < 7 => format!("{d} days ago"),
+        _ => {
+            // Days since 1970 to a month and day (Howard Hinnant's civil_from_days).
+            let z = day(at) + 719_468;
+            let era = z.div_euclid(146_097);
+            let doe = z - era * 146_097;
+            let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+            let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+            let mp = (5 * doy + 2) / 153;
+            let d = doy - (153 * mp + 2) / 5 + 1;
+            let m = if mp < 10 { mp + 3 } else { mp - 9 };
+            let y = yoe + era * 400 + i64::from(m <= 2);
+            let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m - 1) as usize];
+            let this_year = {
+                let z = day(now) + 719_468;
+                let era = z.div_euclid(146_097);
+                let doe = z - era * 146_097;
+                let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+                let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+                let mp = (5 * doy + 2) / 153;
+                yoe + era * 400 + i64::from(mp >= 10)
+            };
+            if y == this_year { format!("{month} {d}") } else { format!("{month} {d}, {y}") }
+        }
+    }
+}
+
+/// The footer of the note card: Got It, and the paging when there's more
+/// than one.
+const NOTE_FOOTER: f32 = 12.0 + 36.0 + 12.0;
+/// The note card's least height.
+pub const NOTE_LEAST: f32 = 150.0;
+
+/// The paging arrows: a chevron left or right.
+fn chevron(painter: &egui::Painter, center: Pos2, left: bool, color: Color32) {
+    let d = if left { -1.0 } else { 1.0 };
+    let stroke = Stroke::new(2.0, color);
+    let pts = vec![center + vec2(-2.5 * d, -5.0), center + vec2(2.5 * d, 0.0), center + vec2(-2.5 * d, 5.0)];
+    painter.add(egui::Shape::line(pts, stroke));
+}
+
+/// A note at the computer, filling [ui]: "Note from Sam Rivera", how long
+/// ago, the note (its links as text), Got It, and "1 of 2" with arrows
+/// when several wait. [page]: which one, newest first. [now]: seconds
+/// since 1970.
+pub fn note_card(ui: &mut egui::Ui, notes: &[NoteView], page: usize, now: u64) -> Out {
+    let mut out = Out::default();
+    let ctx = ui.ctx().clone();
+    let full = ui.max_rect();
+    let painter = ui.painter().clone();
+    painter.rect(full, CornerRadius::same(16), SURFACE, Stroke::new(1.0, BORDER_STRONG), StrokeKind::Inside);
+    let inner = full.shrink(1.0);
+    let Some(note) = notes.get(page.min(notes.len().saturating_sub(1))) else {
+        out.wants = NOTE_LEAST;
+        return out;
+    };
+
+    // The header: who left it, and when. Dragged by it, as the chat card.
+    let header = Rect::from_min_size(inner.min, vec2(inner.width(), HEADER - 1.0));
+    let drag = ui.interact(header, ui.scope_id().with("drag"), Sense::click_and_drag());
+    if drag.drag_started() {
+        out.drag = true;
+    }
+    avatar(&painter, pos2(inner.left() + 12.0 + 16.0, inner.top() + 10.0 + 16.0), &note.from);
+    let text_left = inner.left() + 12.0 + 32.0 + 10.0;
+    let text_width = inner.right() - 14.0 - text_left;
+    let top = inner.top() + 10.0 + (32.0 - 34.0) / 2.0;
+    let title = one_line(&ctx, &format!("Note from {}", note.from), semibold(14.0), 18.0, TEXT, text_width);
+    painter.galley(pos2(text_left, top), title, TEXT);
+    let when = one_line(&ctx, &ago(note.at, now), regular(12.0), 16.0, TEXT_3, text_width);
+    painter.galley(pos2(text_left, top + 18.0), when, TEXT_3);
+    painter.hline(inner.x_range(), inner.top() + HEADER - 1.0, Stroke::new(1.0, BORDER));
+
+    // The footer: the paging, then Got It (primary, last).
+    let footer_top = inner.bottom() - NOTE_FOOTER;
+    painter.hline(inner.x_range(), footer_top, Stroke::new(1.0, BORDER));
+    let got = ctx.fonts_mut(|f| f.layout_no_wrap("Got It".to_owned(), semibold(14.0), ON_ACCENT));
+    let button = Rect::from_min_size(pos2(inner.right() - 12.0 - (got.size().x + 32.0), footer_top + 12.0), vec2(got.size().x + 32.0, 36.0));
+    let got_it = ui.interact(button, ui.scope_id().with(("got-it", &note.id)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+    painter.rect_filled(button, CornerRadius::same(10), if got_it.hovered() { ACCENT_HOVER } else { ACCENT });
+    painter.galley(button.center() - got.size() / 2.0, got, ON_ACCENT);
+    if got_it.clicked() {
+        out.got_it = Some(note.id.clone());
+    }
+    if notes.len() > 1 {
+        let at = page.min(notes.len() - 1);
+        let y = footer_top + 12.0 + 18.0;
+        let prev = Rect::from_center_size(pos2(inner.left() + 12.0 + 16.0, y), vec2(32.0, 32.0));
+        let count = ctx.fonts_mut(|f| f.layout_no_wrap(format!("{} of {}", at + 1, notes.len()), regular(13.0), TEXT_2));
+        let next = Rect::from_center_size(pos2(prev.right() + 6.0 + count.size().x + 6.0 + 16.0, y), vec2(32.0, 32.0));
+        painter.galley(pos2(prev.right() + 6.0, y - count.size().y / 2.0), count, TEXT_2);
+        for (rect, left, to, word) in [(prev, true, at.checked_sub(1), "Newer"), (next, false, (at + 1 < notes.len()).then_some(at + 1), "Older")] {
+            let r = ui.interact(rect, ui.scope_id().with(("page", left)), if to.is_some() { Sense::click() } else { Sense::hover() });
+            let r = if to.is_some() { r.on_hover_text(word) } else { r };
+            if to.is_some() && r.hovered() {
+                painter.rect_filled(rect, CornerRadius::same(8), SURFACE_HIGH);
+            }
+            chevron(&painter, rect.center(), left, if to.is_none() { TEXT_3.gamma_multiply(0.5) } else if r.hovered() { TEXT } else { TEXT_2 });
+            if r.clicked() {
+                out.page = to;
+            }
+        }
+    }
+
+    // The note, scrolling when it's long.
+    let width = inner.width() - 2.0 * PAD;
+    let mut job = LayoutJob::single_section(note.text.clone(), format(regular(14.0), 20.0, TEXT));
+    job.wrap.max_width = width;
+    let galley = ctx.fonts_mut(|f| f.layout_job(job));
+    let text_h = galley.size().y;
+    let area = Rect::from_min_max(pos2(inner.left(), inner.top() + HEADER), pos2(inner.right(), footer_top));
+    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    body.set_clip_rect(area);
+    egui::ScrollArea::vertical().id_salt(("note", &note.id)).auto_shrink([false, false]).show(&mut body, |ui| {
+        ui.add_space(PAD);
+        ui.horizontal(|ui| {
+            ui.add_space(PAD);
+            let (rect, _) = ui.allocate_exact_size(vec2(width, text_h), Sense::hover());
+            ui.painter().galley(rect.min, galley, TEXT);
+        });
+        ui.add_space(PAD);
+    });
+    out.wants = (HEADER + PAD + text_h + PAD + NOTE_FOOTER + 2.0).clamp(NOTE_LEAST, MOST_HEIGHT);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_s_age_reads_as_everywhere_else() {
+        let now = 1_765_800_000;
+        assert_eq!(ago_at(now - 10, now, 0), "Just now");
+        assert_eq!(ago_at(now - 50, now, 0), "1 min ago");
+        assert_eq!(ago_at(now - 5 * 60, now, 0), "5 min ago");
+        assert_eq!(ago_at(now - 2 * 3600, now, 0), "2 h ago");
+        // 2025-12-15 12:00 UTC is now: the day before, then days, then the date.
+        assert_eq!(ago_at(now - 30 * 3600, now, 0), "Yesterday");
+        assert_eq!(ago_at(now - 3 * 86_400, now, 0), "3 days ago");
+        assert_eq!(ago_at(now - 20 * 86_400, now, 0), "Nov 25");
+        assert_eq!(ago_at(now - 400 * 86_400, now, 0), "Nov 10, 2024");
+    }
 
     #[test]
     fn the_colors_are_periscope_s_tokens() {

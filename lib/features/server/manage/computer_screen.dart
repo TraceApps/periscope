@@ -46,6 +46,9 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/loading_bar.dart';
 import '../../../core/widgets/dialog_motion.dart';
+import '../../notes/leave_note_dialog.dart';
+import '../../notes/note_logic.dart';
+import '../../notes/notes_left.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
 /// or an admin can do (rename, tag, share, wake, update, log, remove).
@@ -62,6 +65,10 @@ class _ComputerScreenState extends State<ComputerScreen>
   bool _allHistory = false;
   bool _busy = false;
   Timer? _poll;
+  // Leave a Note: the list told to load again after one's left, and the
+  // agent's word on notes ('ok', 'update', 'cant'), as the web's page.
+  int _notesBump = 0;
+  String _notesAgent = 'ok';
 
   @override
   void initState() {
@@ -311,6 +318,28 @@ class _ComputerScreenState extends State<ComputerScreen>
   Host? _host() => _server.hosts
       .where((h) => h.id == '${PeriscopeServer.hostPrefix}${widget.id}')
       .firstOrNull;
+
+  /// Leave a Note, for whoever uses it: kept by the server until its agent
+  /// shows it, even while it's offline or asleep.
+  Future<void> _leaveNote() async {
+    final l = context.l10n;
+    final d = data!;
+    final host = d['name'] as String;
+    final gap = noteGapKey(_notesAgent);
+    final left = await showLeaveNote(
+      context,
+      host: host,
+      gapKey: gap,
+      leave: (text) => leaveNoteOn(_server, widget.id, text, l.noteFailed),
+    );
+    if (!left || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.toast(
+      d['online'] == true && gap == null
+          ? l.noteLeft(host)
+          : l.noteLeftOffline(host),
+    );
+    setState(() => _notesBump++);
+  }
 
   /// Its files, as Files opens a computer's (the session view comes
   /// forward over this page).
@@ -832,6 +861,14 @@ class _ComputerScreenState extends State<ComputerScreen>
                   icon: const Icon(PsIcons.folderOpen, size: 18),
                   label: Text(l.navFiles),
                 ),
+              // Not for a phone being helped or a browser sharing its
+              // screen, where a note would never arrive (the web's too).
+              if (about['notes'] != false && about['id'] != 'android')
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_leaveNote()),
+                  icon: const Icon(PsIcons.notePencil, size: 18),
+                  label: Text(l.noteLeave),
+                ),
               if (manage && !temporary)
                 OutlinedButton.icon(
                   onPressed: () => unawaited(_share()),
@@ -840,6 +877,17 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ),
             ],
           ),
+        ),
+      ),
+      // The notes left here, and how each is doing (only once there's one).
+      KeyedSubtree(
+        key: const ValueKey<String>('about:notes'),
+        child: NotesLeft(
+          server: _server,
+          id: widget.id,
+          host: d['name'] as String,
+          bump: _notesBump,
+          onAgent: (a) => _notesAgent = a,
         ),
       ),
       // What it is, in titled groups, two columns where there's room, as

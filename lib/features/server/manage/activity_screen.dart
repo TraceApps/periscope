@@ -102,6 +102,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'diagnostics_on',
     'connection_notices',
     'lock_on_disconnect',
+    'note_left',
+    'note_read',
     'diagnostics_off',
     'logs_fetched',
     'install_link_made',

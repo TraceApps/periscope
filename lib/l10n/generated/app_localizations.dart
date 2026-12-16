@@ -7540,6 +7540,150 @@ abstract class AppLocalizations {
   /// **'Only whoever\'s in control can turn on Privacy Mode.'**
   String get privacyWhyControl;
 
+  /// No description provided for @noteLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a Note'**
+  String get noteLeave;
+
+  /// No description provided for @noteDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever uses {host} sees it on a card once nobody\'s connected, and dismisses it with Got It.'**
+  String noteDialogBody(String host);
+
+  /// No description provided for @noteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your printer driver is updated. Restart when convenient.'**
+  String get noteHint;
+
+  /// No description provided for @noteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Note'**
+  String get noteSend;
+
+  /// No description provided for @noteCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} / {most}'**
+  String noteCounter(int count, int most);
+
+  /// No description provided for @noteTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'A note can be up to {most} characters.'**
+  String noteTooLong(int most);
+
+  /// No description provided for @noteLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Note left for {host}. It shows once nobody\'s connected.'**
+  String noteLeft(String host);
+
+  /// No description provided for @noteLeftOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Note left for {host}. It shows when {host} is back online.'**
+  String noteLeftOffline(String host);
+
+  /// No description provided for @noteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t leave the note.'**
+  String get noteFailed;
+
+  /// No description provided for @noteUpdateAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} for notes.'**
+  String noteUpdateAgent(String host);
+
+  /// No description provided for @noteCantShow.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} can\'t show notes: its agent has no desktop to show them on.'**
+  String noteCantShow(String host);
+
+  /// No description provided for @notesLeftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes Left'**
+  String get notesLeftTitle;
+
+  /// No description provided for @notesLeftFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the notes.'**
+  String get notesLeftFailed;
+
+  /// No description provided for @noteWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {host}'**
+  String noteWaiting(String host);
+
+  /// No description provided for @noteDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered, {when}'**
+  String noteDelivered(String when);
+
+  /// No description provided for @noteRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read, {when}'**
+  String noteRead(String when);
+
+  /// No description provided for @noteFromYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You, {when}'**
+  String noteFromYou(String when);
+
+  /// No description provided for @noteFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {when}'**
+  String noteFrom(String name, String when);
+
+  /// No description provided for @noteDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Note?'**
+  String get noteDeleteTitle;
+
+  /// No description provided for @noteDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s taken off {host} too, even if it\'s showing there now.'**
+  String noteDeleteBody(String host);
+
+  /// No description provided for @noteDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Note deleted.'**
+  String get noteDeleted;
+
+  /// No description provided for @noteDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the note.'**
+  String get noteDeleteFailed;
+
+  /// No description provided for @evNoteLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} left a note for {pc}'**
+  String evNoteLeft(String who, String pc);
+
+  /// No description provided for @evNoteRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc}: note read'**
+  String evNoteRead(String pc);
+
   /// No description provided for @sessionGameModeOn.
   ///
   /// In en, this message translates to:

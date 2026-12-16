@@ -471,6 +471,10 @@ pub enum BridgeEvent {
         /// How many people may be on it at once (Together); 0 from an agent
         /// from before it, which has one at a time.
         viewers: u8,
+        /// Leave a Note: kept and shown there (true), can't be shown there
+        /// (false: no desktop for the card), or None from an agent from
+        /// before notes.
+        notes: Option<bool>,
     },
 }
 

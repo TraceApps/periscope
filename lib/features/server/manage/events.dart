@@ -503,6 +503,10 @@ EventLine describeEvent(
             ? l.evLockOnDisconnectOn(who, pc)
             : l.evLockOnDisconnectOff(who, pc),
       );
+    case 'note_left':
+      return EventLine(PsIcons.notePencil, l.evNoteLeft(who, pc));
+    case 'note_read':
+      return EventLine(PsIcons.notePencil, l.evNoteRead(pc));
     case 'computer_locked':
       final viewer = s('viewer');
       final text = has('error')

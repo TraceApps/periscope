@@ -241,6 +241,20 @@ void agentChatTyping({
   typing: typing,
 );
 
+/// Leave a Note for whoever uses the agent's computer, straight on the
+/// agent (a session through a server leaves it there instead): kept by
+/// the agent, shown on a card once nobody's viewing. Only where About's
+/// notes is true.
+void agentLeaveNote({
+  required PlatformInt64 textureId,
+  required String id,
+  required String text,
+}) => RustLib.instance.api.crateApiAgentAgentLeaveNote(
+  textureId: textureId,
+  id: id,
+  text: text,
+);
+
 /// Drawing on the computer's screen in Draw: a stroke's batch, an undo, a
 /// clear or Keep, as the JSON object the agent takes ("D", see
 /// lib/features/draw/draw_logic.dart). Taken while only watching too.
@@ -256,7 +270,8 @@ void agentJoin({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiAgentAgentJoin(textureId: textureId);
 
 /// Control among the people on the computer (Together): "ask", "take",
-/// "release", or "give", "no" (Not Now) or "remove" with [person].
+/// "release", or "give", "no" (Not Now), "remove" or "hand" (Hand Over, a
+/// help session) with [person].
 void agentTogether({
   required PlatformInt64 textureId,
   required String action,

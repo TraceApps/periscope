@@ -34,6 +34,10 @@ pub struct Sent {
     pub revision: u64,
     #[serde(default = "yes")]
     pub sound: bool,
+    /// The notes to show now (none while someone's viewing; a service from
+    /// before notes sends none).
+    #[serde(default)]
+    pub notes: Vec<crate::notes::Note>,
 }
 
 fn yes() -> bool {
@@ -53,6 +57,7 @@ enum Act {
     Send(String),
     Typing(bool),
     Shown,
+    NoteRead(String),
 }
 
 pub struct Remote {
@@ -85,6 +90,17 @@ impl Remote {
             typing: m.typing_until.is_some_and(|t| Instant::now() < t),
             unread: s.unread,
         }
+    }
+
+    pub fn notes(&self) -> Vec<ui::NoteView> {
+        self.mirror.lock().unwrap().sent.notes.iter().cloned().map(ui::NoteView::from).collect()
+    }
+
+    /// Got It: gone from the card at once, and the service told.
+    pub fn note_read(&self, id: &str) {
+        self.mirror.lock().unwrap().sent.notes.retain(|n| n.id != id);
+        let _ = self.acts.lock().unwrap().send(Act::NoteRead(id.to_owned()));
+        super::wake(super::window::Wake::Notes);
     }
 
     pub fn typing_until(&self) -> Option<Instant> {
@@ -134,8 +150,9 @@ impl Remote {
     /// [sent] heard from the service: whether anything changed, and
     /// whether a new message from the viewer came with it (the card opens
     /// for it, as it does in the agent itself).
-    fn take(&self, sent: Sent) -> (bool, bool) {
+    fn take(&self, sent: Sent) -> (bool, bool, bool) {
         let mut m = self.mirror.lock().unwrap();
+        let notes = sent.notes != m.sent.notes;
         let ids = |s: &Sent| s.messages.iter().filter(|m| !m.here).map(|m| m.id.clone()).collect::<Vec<_>>();
         let before = ids(&m.sent);
         let arrived = ids(&sent).iter().any(|id| !before.contains(id)) && sent.unread > 0;
@@ -144,7 +161,7 @@ impl Remote {
         SOUND.store(sent.sound, Ordering::Relaxed);
         m.sent = sent;
         m.heard = true;
-        (changed, arrived)
+        (changed, arrived, notes)
     }
 }
 
@@ -216,7 +233,10 @@ fn follow(port: u16, remote: &Remote, token: &Mutex<String>) {
             Ok(mut r) if r.status() == 200 => match r.body_mut().read_json::<Sent>() {
                 Ok(sent) => {
                     revision = Some(sent.revision);
-                    let (changed, arrived) = remote.take(sent);
+                    let (changed, arrived, notes) = remote.take(sent);
+                    if notes {
+                        super::wake(super::window::Wake::Notes);
+                    }
                     if arrived {
                         super::arrived();
                     } else if changed {
@@ -247,6 +267,7 @@ fn act(port: u16, acts: Receiver<Act>, token: &Mutex<String>) {
                 agent.post(&format!("{base}/api/chat/typing")).header("Host", &host).header("X-Periscope-Token", &t).send(if on { "on" } else { "off" })
             }
             Act::Shown => agent.get(&format!("{base}/api/chat?seen=1")).header("Host", &host).header("X-Periscope-Token", &t).call(),
+            Act::NoteRead(id) => agent.post(&format!("{base}/api/chat/note-read")).header("Host", &host).header("X-Periscope-Token", &t).send(id.as_str()),
         };
         if let Err(e) = done {
             logln!("the chat card couldn't reach the service: {e}");
@@ -282,7 +303,7 @@ mod tests {
     fn the_service_s_conversation_drives_the_card() {
         let (r, _rx) = remote();
         let msg = |id: &str, here: bool| serde_json::json!({ "id": id, "from": if here { "Sam" } else { "Ann" }, "here": here, "text": "hi", "at": 1, "sent": true });
-        let (changed, arrived) = r.take(sent(serde_json::json!({
+        let (changed, arrived, _) = r.take(sent(serde_json::json!({
             "name": "Ann Lee", "device": "Firefox on Linux", "connected": true,
             "messages": [msg("v1", false)], "delivery": null, "typing_ms": 4000, "unread": 1, "revision": 3, "sound": false,
         })));
@@ -291,17 +312,24 @@ mod tests {
         assert_eq!((v.name.as_str(), v.device.as_deref(), v.connected, v.unread, v.typing), ("Ann Lee", Some("Firefox on Linux"), true, 1, true));
         assert!(!r.mirror.lock().unwrap().sent.sound, "the service says no sound");
         // A reply from here and its Seen: changed, nothing new arrived.
-        let (changed, arrived) = r.take(sent(serde_json::json!({
+        let (changed, arrived, _) = r.take(sent(serde_json::json!({
             "name": "Ann Lee", "connected": true, "messages": [msg("v1", false), msg("h1", true)], "delivery": "Seen", "unread": 0, "revision": 5,
         })));
         assert!(changed && !arrived);
         assert_eq!(r.view().delivery, Some(Delivery::Seen));
         assert!(!r.view().typing);
         // The same again (the wait ran out): nothing to do.
-        let (changed, arrived) = r.take(sent(serde_json::json!({
+        let (changed, arrived, _) = r.take(sent(serde_json::json!({
             "name": "Ann Lee", "connected": true, "messages": [msg("v1", false), msg("h1", true)], "delivery": "Seen", "unread": 0, "revision": 5,
         })));
         assert!(!changed && !arrived);
+        // A note to show (nobody's viewing now): the card hears it.
+        let (_, _, notes) = r.take(sent(serde_json::json!({
+            "name": "Ann Lee", "connected": true, "messages": [msg("v1", false), msg("h1", true)], "delivery": "Seen", "unread": 0, "revision": 7,
+            "notes": [{ "id": "12", "from": "Sam Rivera", "text": "Printer's updated.", "at": 5 }],
+        })));
+        assert!(notes);
+        assert_eq!(r.notes()[0].from, "Sam Rivera");
         // Over: the card goes.
         r.take(sent(serde_json::json!({ "name": null, "connected": false, "messages": [], "revision": 6 })));
         assert_eq!(r.state(), (false, true));
@@ -329,6 +357,7 @@ mod tests {
                 Act::Send(t) => format!("send {t}"),
                 Act::Typing(on) => format!("typing {on}"),
                 Act::Shown => "shown".to_owned(),
+                Act::NoteRead(id) => format!("read {id}"),
             })
             .collect();
         assert_eq!(acts, ["shown", "typing true", "typing false", "send on my way"]);

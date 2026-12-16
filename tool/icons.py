@@ -65,6 +65,7 @@ def dart_file():
 
 
 VIEWER_NAMES = [
+    "note-pencil",
     "detective",
     "user-minus",
     "user-plus",

@@ -1164,6 +1164,10 @@
    "glyph": "note"
   },
   {
+   "meaning": "Leave a Note",
+   "glyph": "note-pencil"
+  },
+  {
    "meaning": "App update",
    "glyph": "arrow-circle-down"
   },

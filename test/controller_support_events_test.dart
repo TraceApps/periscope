@@ -94,6 +94,9 @@ void main() {
   test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () {
     expect(line('lock_on_disconnect', {'on': true}), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
     expect(line('lock_on_disconnect', {'on': false}), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+    // Leave a Note: left, and read at the computer (notes.rs).
+    expect(line('note_left', {}), 'Jay left a note for WIN-DESKTOP');
+    expect(line('note_read', {'from': 'Jay'}), 'WIN-DESKTOP: note read');
     expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left'}), 'WIN-DESKTOP was locked as Sam disconnected');
     expect(line('computer_locked', {'viewer': 'Sam', 'how': 'dropped'}), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
     expect(line('computer_locked', {'viewer': 'Sam', 'how': 'ended'}), "WIN-DESKTOP was locked as Sam's session was ended");

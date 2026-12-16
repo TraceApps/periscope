@@ -58,6 +58,9 @@ test('a reset link or two-step turned off on the server itself says so', () => {
 test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () => {
   assert.equal(line('lock_on_disconnect', { on: true }), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
   assert.equal(line('lock_on_disconnect', { on: false }), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+  // Leave a Note: left, and read at the computer (notes.rs).
+  assert.equal(line('note_left', {}), 'Jay left a note for WIN-DESKTOP');
+  assert.equal(line('note_read', { from: 'Jay' }), 'WIN-DESKTOP: note read');
   assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left' }), 'WIN-DESKTOP was locked as Sam disconnected');
   assert.equal(line('computer_locked', { viewer: 'Sam', how: 'dropped' }), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
   assert.equal(line('computer_locked', { viewer: 'Sam', how: 'ended' }), "WIN-DESKTOP was locked as Sam's session was ended");

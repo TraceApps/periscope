@@ -4601,6 +4601,109 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only whoever\'s in control can turn on Privacy Mode.';
 
   @override
+  String get noteLeave => 'Leave a Note';
+
+  @override
+  String noteDialogBody(String host) {
+    return 'Whoever uses $host sees it on a card once nobody\'s connected, and dismisses it with Got It.';
+  }
+
+  @override
+  String get noteHint =>
+      'Your printer driver is updated. Restart when convenient.';
+
+  @override
+  String get noteSend => 'Leave Note';
+
+  @override
+  String noteCounter(int count, int most) {
+    return '$count / $most';
+  }
+
+  @override
+  String noteTooLong(int most) {
+    return 'A note can be up to $most characters.';
+  }
+
+  @override
+  String noteLeft(String host) {
+    return 'Note left for $host. It shows once nobody\'s connected.';
+  }
+
+  @override
+  String noteLeftOffline(String host) {
+    return 'Note left for $host. It shows when $host is back online.';
+  }
+
+  @override
+  String get noteFailed => 'Couldn\'t leave the note.';
+
+  @override
+  String noteUpdateAgent(String host) {
+    return 'Update the agent on $host for notes.';
+  }
+
+  @override
+  String noteCantShow(String host) {
+    return '$host can\'t show notes: its agent has no desktop to show them on.';
+  }
+
+  @override
+  String get notesLeftTitle => 'Notes Left';
+
+  @override
+  String get notesLeftFailed => 'Couldn\'t load the notes.';
+
+  @override
+  String noteWaiting(String host) {
+    return 'Waiting for $host';
+  }
+
+  @override
+  String noteDelivered(String when) {
+    return 'Delivered, $when';
+  }
+
+  @override
+  String noteRead(String when) {
+    return 'Read, $when';
+  }
+
+  @override
+  String noteFromYou(String when) {
+    return 'You, $when';
+  }
+
+  @override
+  String noteFrom(String name, String when) {
+    return '$name, $when';
+  }
+
+  @override
+  String get noteDeleteTitle => 'Delete Note?';
+
+  @override
+  String noteDeleteBody(String host) {
+    return 'It\'s taken off $host too, even if it\'s showing there now.';
+  }
+
+  @override
+  String get noteDeleted => 'Note deleted.';
+
+  @override
+  String get noteDeleteFailed => 'Couldn\'t delete the note.';
+
+  @override
+  String evNoteLeft(String who, String pc) {
+    return '$who left a note for $pc';
+  }
+
+  @override
+  String evNoteRead(String pc) {
+    return '$pc: note read';
+  }
+
+  @override
   String get sessionGameModeOn =>
       'Game Mode: smooth motion first, and the least delay.';
 

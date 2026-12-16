@@ -221,6 +221,13 @@ session's tab or screen is open, through reconnects; nothing is written down
 anywhere, and it's gone when you close it. What the computer keeps is in
 [At the computer](agent.md#at-the-computer).
 
+## Leave a Note
+
+**Leave a Note** in **More** (beside Invite) leaves a message for whoever
+uses the computer next, shown on a card there once nobody's connected. It's
+the same as in the app; see [Leave a Note](agent.md#leave-a-note) for where
+it shows, how notes are kept and the computer page's **Notes Left**.
+
 ## Together
 
 Up to 6 people can be on one computer at once, all seeing the same picture.
