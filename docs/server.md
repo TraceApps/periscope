@@ -697,8 +697,8 @@ when you select computers on the Computers page, in the app and the web
 console alike. Only a computer's owner and admins have it: never someone it's
 shared with, a share link, or a computer that's only here for a help session.
 
-Type the command (one line or several; **Ctrl+Enter** runs it in the web
-console), then pick:
+Type the command (one line or several; **Ctrl+Enter**, or Cmd+Enter on a
+Mac, runs it), then pick:
 
 - **Run As:** **The Agent's Account** (SYSTEM on Windows and root on Linux
   when the agent is installed as the service; otherwise the account the
@@ -721,11 +721,12 @@ and **Couldn't Start**. A row opens to what it printed (what it prints and
 its errors together, in order), with **Copy**; each computer's output is
 kept to its first 256 KB ("Output cut at 256 KB."). **Stop** ends it
 everywhere it's still running, with everything it started; the time limit
-does the same. **Run Again** opens the same command for the same computers.
+does the same. A computer whose agent has dropped can't be reached to stop
+it, so Stop marks it **Connection Lost** at once. **Run Again** opens the same command for the same computers.
 
 Each computer's page lists its **Recent Commands** (the last five); one
 opens its results again, still live if it's running. The server keeps the
-last 50 runs, for up to 7 days. Activity records every run before it's sent
+last 50 runs, for up to 7 days, and never drops one that's still running. Activity records every run before it's sent
 ("Sam ran a command on Desk: uname -a"), with its first line and how it
 ended ("(failed, exit 3)"); the whole command is in its details.
 

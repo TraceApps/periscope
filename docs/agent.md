@@ -590,7 +590,8 @@ missed in the middle of a session and isn't seen over your shoulder.
   deleted.
 - **Where it isn't:** a phone being helped (the Periscope app on Android)
   and a browser sharing its screen (Share My Screen) have nowhere to keep a
-  note, so neither offers it. The agent running as the Linux system service
+  note, so neither offers it; nor does a computer that's only here for a
+  help session (its notes would go with the session). The agent running as the Linux system service
   (before anyone signs in, with no desktop of its own) can't show a card,
   and the menu doesn't offer it there either. An older agent says "Update
   the agent on {computer} for notes.", and the server keeps notes for it
