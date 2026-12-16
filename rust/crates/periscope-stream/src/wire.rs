@@ -19,7 +19,8 @@
 //! Agent to viewer: `s w h` (the screen's size, sent as the channel opens
 //! and whenever it changes; a decoder's pictures can be taller, rounded up
 //! to a whole number of macroblocks), `M x y w h;x y w h…` (the monitors,
-//! left to right, where they sit in the every-monitor picture).
+//! left to right, where they sit in the every-monitor picture), `F c f`
+//! (the screens the pointer and the window in use are on, for following).
 
 /// One thing the viewer did.
 #[derive(Debug, Clone, PartialEq)]
@@ -580,6 +581,9 @@ pub enum AgentMessage {
     /// The viewer's virtual display is made, and is this screen (after the
     /// monitors); or it's gone ("v" alone).
     VirtualDisplay(Option<u16>),
+    /// Which screen the computer's pointer is on, and which the window in
+    /// use is on ("F c f"; see [follow_message]).
+    Follow { cursor: Option<u16>, focus: Option<u16> },
     /// A chat message from whoever's at the computer.
     Chat(ChatMessage),
     /// A chat message from the viewer got there (its id).
@@ -997,10 +1001,31 @@ pub struct About {
     /// agent from before notes (a viewer says to update it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<bool>,
+    /// Follow Remote Cursor: it says which monitor its pointer is on ("F"),
+    /// where its capture knows where the pointer is (X11, the desktop's
+    /// portal, Windows; not DRM). None from an agent from before it (a
+    /// viewer says to update it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows_cursor: Option<bool>,
+    /// Follow Remote Window Focus: it says which monitor the window in use
+    /// is on ("F"), where it can tell (Windows, X11 with a window manager;
+    /// not Wayland, which keeps windows to itself). None from an agent
+    /// from before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows_focus: Option<bool>,
 }
 
 pub fn about_message(about: &About) -> String {
     format!("i {}", serde_json::to_string(about).unwrap_or_default())
+}
+
+/// Which screen (as `o n` numbers them: the monitors, then a virtual
+/// display) the pointer is on and the window in use is on ("F c f", "-"
+/// for not known), said when either changes: a viewer following one shows
+/// that screen.
+pub fn follow_message(cursor: Option<u16>, focus: Option<u16>) -> String {
+    let say = |n: Option<u16>| n.map_or_else(|| "-".to_owned(), |n| n.to_string());
+    format!("F {} {}", say(cursor), say(focus))
 }
 
 pub fn monitors_message(monitors: &[MonitorRect]) -> String {
@@ -1101,6 +1126,15 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             }
             _ => return None,
         })),
+        "F" => {
+            let screen = |p: Option<&str>| -> Option<Option<u16>> {
+                match p? {
+                    "-" => Some(None),
+                    n => n.parse().ok().map(Some),
+                }
+            };
+            Some(AgentMessage::Follow { cursor: screen(parts.next())?, focus: screen(parts.next())? })
+        }
         "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
             Some(n) => Some(n.parse().ok()?),
             None => None,
@@ -1463,6 +1497,10 @@ mod tests {
         assert_eq!(parse_agent("p"), Some(AgentMessage::Pointer(None)));
         assert_eq!(parse_agent("v 2"), Some(AgentMessage::VirtualDisplay(Some(2))));
         assert_eq!(parse_agent("v"), Some(AgentMessage::VirtualDisplay(None)));
+        assert_eq!(parse_agent(&follow_message(Some(1), None)), Some(AgentMessage::Follow { cursor: Some(1), focus: None }));
+        assert_eq!(parse_agent("F - 2"), Some(AgentMessage::Follow { cursor: None, focus: Some(2) }));
+        assert_eq!(parse_agent("F 1"), None);
+        assert_eq!(parse_agent("F x 1"), None);
         assert_eq!(parse_agent(&sign_in_screen_message(true)), Some(AgentMessage::SignInScreen(true)));
         assert_eq!(parse_agent(&sign_in_screen_message(false)), Some(AgentMessage::SignInScreen(false)));
         for state in [InputBlock::On, InputBlock::Off, InputBlock::TakenBack, InputBlock::Refused("This computer can't block input.".into())] {

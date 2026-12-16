@@ -570,6 +570,17 @@ class SettingsStore extends ChangeNotifier {
   bool get showStats => _get('showStats', false);
   Future<void> setShowStats(bool v) => _set('showStats', v, showStats);
 
+  /// Follow Remote Cursor: with one of a computer's monitors shown, show
+  /// the one its pointer moves to (see follow_logic.dart). Off unless asked
+  /// for, as AnyDesk and RustDesk have it.
+  bool get followCursor => _get('followCursor', false);
+  Future<void> setFollowCursor(bool v) =>
+      _set('followCursor', v, followCursor);
+
+  /// Follow Remote Window Focus: show the monitor the window in use is on.
+  bool get followFocus => _get('followFocus', false);
+  Future<void> setFollowFocus(bool v) => _set('followFocus', v, followFocus);
+
   /// A magnifier under the finger while pointing directly at a desktop too
   /// small to aim at.
   bool get magnifier => _get('magnifier', true);
@@ -760,6 +771,8 @@ class SettingsStore extends ChangeNotifier {
     'scaling',
     'quality',
     'showStats',
+    'followCursor',
+    'followFocus',
     'typeTextAsKeys',
     'showInputLog',
     'terminalTheme',

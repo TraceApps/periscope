@@ -3998,16 +3998,24 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 };
             }
             31 => {
+                let mut var_cursor = <Option<u16>>::sse_decode(deserializer);
+                let mut var_focus = <Option<u16>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::AgentFollow {
+                    cursor: var_cursor,
+                    focus: var_focus,
+                };
+            }
+            32 => {
                 let mut var_up = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentSignInScreen { up: var_up };
             }
-            32 => {
+            33 => {
                 let mut var_fromCard = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentPicturesOnCard {
                     from_card: var_fromCard,
                 };
             }
-            33 => {
+            34 => {
                 let mut var_state = <String>::sse_decode(deserializer);
                 let mut var_why = <Option<String>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentInputBlock {
@@ -4015,7 +4023,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     why: var_why,
                 };
             }
-            34 => {
+            35 => {
                 let mut var_state = <String>::sse_decode(deserializer);
                 let mut var_why = <Option<String>>::sse_decode(deserializer);
                 let mut var_words = <Option<String>>::sse_decode(deserializer);
@@ -4025,11 +4033,11 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     words: var_words,
                 };
             }
-            35 => {
+            36 => {
                 let mut var_device = <i64>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentHandoff { device: var_device };
             }
-            36 => {
+            37 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 let mut var_from = <String>::sse_decode(deserializer);
                 let mut var_text = <String>::sse_decode(deserializer);
@@ -4041,27 +4049,27 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     at: var_at,
                 };
             }
-            37 => {
+            38 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentChatAck { id: var_id };
             }
-            38 => {
+            39 => {
                 let mut var_id = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentChatSeen { id: var_id };
             }
-            39 => {
+            40 => {
                 let mut var_typing = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentChatTyping { typing: var_typing };
             }
-            40 => {
+            41 => {
                 let mut var_json = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentDraw { json: var_json };
             }
-            41 => {
+            42 => {
                 let mut var_json = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentPeople { json: var_json };
             }
-            42 => {
+            43 => {
                 let mut var_id = <u32>::sse_decode(deserializer);
                 let mut var_x = <f64>::sse_decode(deserializer);
                 let mut var_y = <f64>::sse_decode(deserializer);
@@ -4073,33 +4081,33 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     shown: var_shown,
                 };
             }
-            43 => {
+            44 => {
                 let mut var_json = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentGoings { json: var_json };
             }
-            44 => {
+            45 => {
                 let mut var_open = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::Microphone { open: var_open };
             }
-            45 => {
+            46 => {
                 return crate::api::session::BridgeEvent::MicrophoneFailed;
             }
-            46 => {
+            47 => {
                 let mut var_png = <Vec<u8>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentClipboardImage { png: var_png };
             }
-            47 => {
+            48 => {
                 let mut var_files =
                     <Vec<crate::api::session::AgentCopiedFile>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentFilesCopied { files: var_files };
             }
-            48 => {
+            49 => {
                 let mut var_description = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentControllerSeen {
                     description: var_description,
                 };
             }
-            49 => {
+            50 => {
                 let mut var_osId = <Option<String>>::sse_decode(deserializer);
                 let mut var_osName = <Option<String>>::sse_decode(deserializer);
                 let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
@@ -4127,6 +4135,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_privacyName = <Option<String>>::sse_decode(deserializer);
                 let mut var_viewers = <u8>::sse_decode(deserializer);
                 let mut var_notes = <Option<bool>>::sse_decode(deserializer);
+                let mut var_followsCursor = <Option<bool>>::sse_decode(deserializer);
+                let mut var_followsFocus = <Option<bool>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentAbout {
                     os_id: var_osId,
                     os_name: var_osName,
@@ -4155,6 +4165,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     privacy_name: var_privacyName,
                     viewers: var_viewers,
                     notes: var_notes,
+                    follows_cursor: var_followsCursor,
+                    follows_focus: var_followsFocus,
                 };
             }
             _ => {
@@ -5309,30 +5321,36 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::AgentVirtualDisplay { screen } => {
                 [30.into_dart(), screen.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentFollow { cursor, focus } => [
+                31.into_dart(),
+                cursor.into_into_dart().into_dart(),
+                focus.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::session::BridgeEvent::AgentSignInScreen { up } => {
-                [31.into_dart(), up.into_into_dart().into_dart()].into_dart()
+                [32.into_dart(), up.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentPicturesOnCard { from_card } => {
-                [32.into_dart(), from_card.into_into_dart().into_dart()].into_dart()
+                [33.into_dart(), from_card.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentInputBlock { state, why } => [
-                33.into_dart(),
+                34.into_dart(),
                 state.into_into_dart().into_dart(),
                 why.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentPrivacy { state, why, words } => [
-                34.into_dart(),
+                35.into_dart(),
                 state.into_into_dart().into_dart(),
                 why.into_into_dart().into_dart(),
                 words.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentHandoff { device } => {
-                [35.into_dart(), device.into_into_dart().into_dart()].into_dart()
+                [36.into_dart(), device.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentChat { id, from, text, at } => [
-                36.into_dart(),
+                37.into_dart(),
                 id.into_into_dart().into_dart(),
                 from.into_into_dart().into_dart(),
                 text.into_into_dart().into_dart(),
@@ -5340,22 +5358,22 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentChatAck { id } => {
-                [37.into_dart(), id.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::session::BridgeEvent::AgentChatSeen { id } => {
                 [38.into_dart(), id.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentChatSeen { id } => {
+                [39.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::AgentChatTyping { typing } => {
-                [39.into_dart(), typing.into_into_dart().into_dart()].into_dart()
+                [40.into_dart(), typing.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentDraw { json } => {
-                [40.into_dart(), json.into_into_dart().into_dart()].into_dart()
-            }
-            crate::api::session::BridgeEvent::AgentPeople { json } => {
                 [41.into_dart(), json.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentPeople { json } => {
+                [42.into_dart(), json.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::AgentPersonPointer { id, x, y, shown } => [
-                42.into_dart(),
+                43.into_dart(),
                 id.into_into_dart().into_dart(),
                 x.into_into_dart().into_dart(),
                 y.into_into_dart().into_dart(),
@@ -5363,20 +5381,20 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::AgentGoings { json } => {
-                [43.into_dart(), json.into_into_dart().into_dart()].into_dart()
+                [44.into_dart(), json.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::Microphone { open } => {
-                [44.into_dart(), open.into_into_dart().into_dart()].into_dart()
+                [45.into_dart(), open.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::BridgeEvent::MicrophoneFailed => [45.into_dart()].into_dart(),
+            crate::api::session::BridgeEvent::MicrophoneFailed => [46.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::AgentClipboardImage { png } => {
-                [46.into_dart(), png.into_into_dart().into_dart()].into_dart()
+                [47.into_dart(), png.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
-                [47.into_dart(), files.into_into_dart().into_dart()].into_dart()
+                [48.into_dart(), files.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentControllerSeen { description } => {
-                [48.into_dart(), description.into_into_dart().into_dart()].into_dart()
+                [49.into_dart(), description.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
@@ -5406,8 +5424,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 privacy_name,
                 viewers,
                 notes,
+                follows_cursor,
+                follows_focus,
             } => [
-                49.into_dart(),
+                50.into_dart(),
                 os_id.into_into_dart().into_dart(),
                 os_name.into_into_dart().into_dart(),
                 os_version.into_into_dart().into_dart(),
@@ -5435,6 +5455,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 privacy_name.into_into_dart().into_dart(),
                 viewers.into_into_dart().into_dart(),
                 notes.into_into_dart().into_dart(),
+                follows_cursor.into_into_dart().into_dart(),
+                follows_focus.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -6202,84 +6224,89 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(30, serializer);
                 <Option<u16>>::sse_encode(screen, serializer);
             }
-            crate::api::session::BridgeEvent::AgentSignInScreen { up } => {
+            crate::api::session::BridgeEvent::AgentFollow { cursor, focus } => {
                 <i32>::sse_encode(31, serializer);
+                <Option<u16>>::sse_encode(cursor, serializer);
+                <Option<u16>>::sse_encode(focus, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentSignInScreen { up } => {
+                <i32>::sse_encode(32, serializer);
                 <bool>::sse_encode(up, serializer);
             }
             crate::api::session::BridgeEvent::AgentPicturesOnCard { from_card } => {
-                <i32>::sse_encode(32, serializer);
+                <i32>::sse_encode(33, serializer);
                 <bool>::sse_encode(from_card, serializer);
             }
             crate::api::session::BridgeEvent::AgentInputBlock { state, why } => {
-                <i32>::sse_encode(33, serializer);
+                <i32>::sse_encode(34, serializer);
                 <String>::sse_encode(state, serializer);
                 <Option<String>>::sse_encode(why, serializer);
             }
             crate::api::session::BridgeEvent::AgentPrivacy { state, why, words } => {
-                <i32>::sse_encode(34, serializer);
+                <i32>::sse_encode(35, serializer);
                 <String>::sse_encode(state, serializer);
                 <Option<String>>::sse_encode(why, serializer);
                 <Option<String>>::sse_encode(words, serializer);
             }
             crate::api::session::BridgeEvent::AgentHandoff { device } => {
-                <i32>::sse_encode(35, serializer);
+                <i32>::sse_encode(36, serializer);
                 <i64>::sse_encode(device, serializer);
             }
             crate::api::session::BridgeEvent::AgentChat { id, from, text, at } => {
-                <i32>::sse_encode(36, serializer);
+                <i32>::sse_encode(37, serializer);
                 <String>::sse_encode(id, serializer);
                 <String>::sse_encode(from, serializer);
                 <String>::sse_encode(text, serializer);
                 <i64>::sse_encode(at, serializer);
             }
             crate::api::session::BridgeEvent::AgentChatAck { id } => {
-                <i32>::sse_encode(37, serializer);
-                <String>::sse_encode(id, serializer);
-            }
-            crate::api::session::BridgeEvent::AgentChatSeen { id } => {
                 <i32>::sse_encode(38, serializer);
                 <String>::sse_encode(id, serializer);
             }
-            crate::api::session::BridgeEvent::AgentChatTyping { typing } => {
+            crate::api::session::BridgeEvent::AgentChatSeen { id } => {
                 <i32>::sse_encode(39, serializer);
+                <String>::sse_encode(id, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentChatTyping { typing } => {
+                <i32>::sse_encode(40, serializer);
                 <bool>::sse_encode(typing, serializer);
             }
             crate::api::session::BridgeEvent::AgentDraw { json } => {
-                <i32>::sse_encode(40, serializer);
-                <String>::sse_encode(json, serializer);
-            }
-            crate::api::session::BridgeEvent::AgentPeople { json } => {
                 <i32>::sse_encode(41, serializer);
                 <String>::sse_encode(json, serializer);
             }
-            crate::api::session::BridgeEvent::AgentPersonPointer { id, x, y, shown } => {
+            crate::api::session::BridgeEvent::AgentPeople { json } => {
                 <i32>::sse_encode(42, serializer);
+                <String>::sse_encode(json, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentPersonPointer { id, x, y, shown } => {
+                <i32>::sse_encode(43, serializer);
                 <u32>::sse_encode(id, serializer);
                 <f64>::sse_encode(x, serializer);
                 <f64>::sse_encode(y, serializer);
                 <bool>::sse_encode(shown, serializer);
             }
             crate::api::session::BridgeEvent::AgentGoings { json } => {
-                <i32>::sse_encode(43, serializer);
+                <i32>::sse_encode(44, serializer);
                 <String>::sse_encode(json, serializer);
             }
             crate::api::session::BridgeEvent::Microphone { open } => {
-                <i32>::sse_encode(44, serializer);
+                <i32>::sse_encode(45, serializer);
                 <bool>::sse_encode(open, serializer);
             }
             crate::api::session::BridgeEvent::MicrophoneFailed => {
-                <i32>::sse_encode(45, serializer);
+                <i32>::sse_encode(46, serializer);
             }
             crate::api::session::BridgeEvent::AgentClipboardImage { png } => {
-                <i32>::sse_encode(46, serializer);
+                <i32>::sse_encode(47, serializer);
                 <Vec<u8>>::sse_encode(png, serializer);
             }
             crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
-                <i32>::sse_encode(47, serializer);
+                <i32>::sse_encode(48, serializer);
                 <Vec<crate::api::session::AgentCopiedFile>>::sse_encode(files, serializer);
             }
             crate::api::session::BridgeEvent::AgentControllerSeen { description } => {
-                <i32>::sse_encode(48, serializer);
+                <i32>::sse_encode(49, serializer);
                 <String>::sse_encode(description, serializer);
             }
             crate::api::session::BridgeEvent::AgentAbout {
@@ -6310,8 +6337,10 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 privacy_name,
                 viewers,
                 notes,
+                follows_cursor,
+                follows_focus,
             } => {
-                <i32>::sse_encode(49, serializer);
+                <i32>::sse_encode(50, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
                 <Option<String>>::sse_encode(os_name, serializer);
                 <Option<String>>::sse_encode(os_version, serializer);
@@ -6339,6 +6368,8 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<String>>::sse_encode(privacy_name, serializer);
                 <u8>::sse_encode(viewers, serializer);
                 <Option<bool>>::sse_encode(notes, serializer);
+                <Option<bool>>::sse_encode(follows_cursor, serializer);
+                <Option<bool>>::sse_encode(follows_focus, serializer);
             }
             _ => {
                 unimplemented!("");

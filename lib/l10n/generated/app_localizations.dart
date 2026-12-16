@@ -1780,6 +1780,42 @@ abstract class AppLocalizations {
   /// **'The computer couldn\'t make a virtual display.'**
   String get sessionVirtualDisplayFailed;
 
+  /// No description provided for @sessionFollowCursor.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow Remote Cursor'**
+  String get sessionFollowCursor;
+
+  /// No description provided for @sessionFollowFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow Remote Window Focus'**
+  String get sessionFollowFocus;
+
+  /// No description provided for @sessionFollowOneMonitor.
+  ///
+  /// In en, this message translates to:
+  /// **'Works when one monitor is shown.'**
+  String get sessionFollowOneMonitor;
+
+  /// No description provided for @sessionFollowCursorCant.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer doesn\'t say where its pointer is.'**
+  String get sessionFollowCursorCant;
+
+  /// No description provided for @sessionFollowFocusCant.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer doesn\'t say which window is in use.'**
+  String get sessionFollowFocusCant;
+
+  /// No description provided for @sessionFollowUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} to follow its monitors.'**
+  String sessionFollowUpdate(String host);
+
   /// No description provided for @sessionActualSize.
   ///
   /// In en, this message translates to:
@@ -6327,6 +6363,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Frame rate, bandwidth, round trip and codec over every remote desktop.'**
   String get settingsStatsBody;
+
+  /// No description provided for @settingsFollowCursorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On a computer with several monitors, show the one its pointer moves to.'**
+  String get settingsFollowCursorBody;
+
+  /// No description provided for @settingsFollowFocusBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On a computer with several monitors, show the one with the window in use.'**
+  String get settingsFollowFocusBody;
 
   /// No description provided for @settingsSearchHint.
   ///

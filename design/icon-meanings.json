@@ -1281,6 +1281,14 @@
    "meaning": "Draw: Keep (drawings stay until it's off)",
    "glyph": "push-pin-simple",
    "fill": true
+  },
+  {
+   "meaning": "Follow Remote Cursor (the view goes to the monitor the computer's pointer moves to)",
+   "glyph": "footprints"
+  },
+  {
+   "meaning": "Follow Remote Window Focus (the view goes to the monitor of the window in use)",
+   "glyph": "browsers"
   }
  ]
 }

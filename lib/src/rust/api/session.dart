@@ -308,6 +308,12 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentVirtualDisplay({int? screen}) =
       BridgeEvent_AgentVirtualDisplay;
 
+  /// Which screen (as agent_show_monitor numbers them) the agent's
+  /// pointer is on, and which the window in use is on (None: not known),
+  /// as they change: Follow Remote Cursor and Follow Remote Window Focus.
+  const factory BridgeEvent.agentFollow({int? cursor, int? focus}) =
+      BridgeEvent_AgentFollow;
+
   /// The sign-in screen, lock screen or an admin prompt is up on an agent
   /// computer (or gone), which its agent can't show: it runs for one
   /// person, and only the service reaches those.
@@ -490,6 +496,14 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// (false: no desktop for the card), or None from an agent from
     /// before notes.
     bool? notes,
+
+    /// It says which monitor its pointer is on (Follow Remote Cursor);
+    /// None from an agent from before it.
+    bool? followsCursor,
+
+    /// It says which monitor the window in use is on (Follow Remote
+    /// Window Focus; not on Wayland); None from an agent from before it.
+    bool? followsFocus,
   }) = BridgeEvent_AgentAbout;
 }
 

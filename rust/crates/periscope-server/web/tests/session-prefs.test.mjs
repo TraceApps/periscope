@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEYS, confirmDisconnect, pointerSpeed, magnifier, naturalScroll, shareClipboard } from '../src/lib/session-prefs.js';
+import { KEYS, confirmDisconnect, pointerSpeed, magnifier, naturalScroll, shareClipboard, followCursor, followFocus } from '../src/lib/session-prefs.js';
 
 test('the app\'s defaults when nothing is kept', () => {
   assert.equal(confirmDisconnect(null), false);
@@ -42,4 +42,14 @@ test('Share Clipboard is on unless turned off, as the app\'s (settings_store.dar
   assert.equal(shareClipboard('1'), true);
   assert.equal(shareClipboard('0'), false);
   assert.equal(KEYS.shareClipboard, 'periscope-share-clipboard');
+});
+
+test('Follow Remote Cursor and Window Focus are off unless turned on, as the app\'s (settings_store.dart followCursor, followFocus false)', () => {
+  for (const read of [followCursor, followFocus]) {
+    assert.equal(read(null), false);
+    assert.equal(read('0'), false);
+    assert.equal(read('1'), true);
+  }
+  assert.equal(KEYS.followCursor, 'periscope-follow-cursor');
+  assert.equal(KEYS.followFocus, 'periscope-follow-focus');
 });

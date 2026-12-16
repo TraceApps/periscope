@@ -40,6 +40,13 @@ mixin _SessionTogether on State<_RemoteSession> {
   /// Someone else is in control (or nobody): this viewer watches.
   bool get _watching => togetherBar(_together).state == 'watching';
 
+  /// This viewer chooses the monitor shown: in control, or nobody is (the
+  /// agent takes "o" from anyone then); following goes by it.
+  bool get _choosesView {
+    final p = _together;
+    return p == null || p.control == null || p.control == p.you;
+  }
+
   static int _nowMs() => DateTime.now().millisecondsSinceEpoch;
 
   void _togetherAbout(rust.BridgeEvent_AgentAbout about) {
@@ -70,6 +77,13 @@ mixin _SessionTogether on State<_RemoteSession> {
     setState(() {
       _together = people;
       if (people.people.length < 2) _peopleOpen = false;
+      // Someone else in control chooses the monitor shown (picked or
+      // followed): the Monitors menu says which.
+      if (_t._isAgent &&
+          people.control != null &&
+          people.control != people.you) {
+        _t._monitorShown = people.shown;
+      }
     });
     final watching = _watching;
     // Watching: nothing of this device's input goes there (the agent drops

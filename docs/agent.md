@@ -386,6 +386,12 @@ In a session:
   when you zoom in. On KDE Plasma 6, and on Windows with its Virtual Display
   driver, **Virtual Display** adds a display the size of your screen and
   shows it alone (see [In a Browser](browser.md#virtual-display)).
+- **Follow Remote Cursor** and **Follow Remote Window Focus**, under the
+  monitors in the Monitors menu on a computer with more than one: with one
+  monitor shown, the session goes to the monitor the computer's pointer
+  moves to, or the one where a window comes to the front, whoever moved it
+  (someone at the computer, a program, or you with the mouse captured). See
+  [Following the pointer and windows](#following-the-pointer-and-windows).
 - **Files:** **Browse Files** opens the computer's folders over the same
   connection (no SSH needed): download, upload, new folder, rename, delete.
   **Send Files** puts files in the computer's Downloads folder, or in the
@@ -620,6 +626,42 @@ to memory; on X11, or wherever a picture can't be shown that way, they go
 through memory as before. (On Windows that's built but off for now; starting
 the app with `PERISCOPE_ZERO_COPY=1` set tries it, and `PERISCOPE_ZERO_COPY=0`
 turns it off on Linux.)
+
+
+### Following the pointer and windows
+
+On a computer with more than one monitor, the Monitors menu has two
+switches under the monitors, in the app, the browser viewer and the web
+console: **Follow Remote Cursor** and **Follow Remote Window Focus**. Their
+defaults are in Settings > Remote Desktop (the app's for that device, the
+web console's for that browser), and switching one in a session changes the
+same setting. Both start off, as in AnyDesk and RustDesk: a view that moves
+by itself surprises anyone who picked a monitor on purpose.
+
+- **Follow Remote Cursor:** with one monitor shown, when the computer's
+  pointer goes onto another monitor and stays there for a moment (300 ms, so
+  it doesn't flap along an edge), the session shows that one. It doesn't
+  matter who moved it: someone at the computer, a program, or you (with the
+  mouse captured, moving past the edge).
+- **Follow Remote Window Focus:** when a window comes to the front on
+  another monitor (the one with most of the window), the session shows that
+  monitor.
+- Picking a monitor yourself pauses following for 3 seconds, or until you
+  move the pointer on the picture, so it doesn't take you straight back. A
+  monitor you picked stays until the pointer or the window in use goes
+  somewhere else.
+- With **All Monitors** shown there's nothing to follow; the switches say
+  "Works when one monitor is shown."
+- With several people on the computer (Together), what's shown is whoever's
+  in control's to choose, so only their switches move the picture, for
+  everyone; a watcher's switches wait until they have control.
+- Where it works: Windows (both), Linux on X11 (both; window focus needs a
+  window manager that says which window is in use, as all common ones do),
+  Linux on Wayland (Follow Remote Cursor only: Wayland doesn't tell programs
+  which window is in use). Not when the agent reads the screen straight from
+  the graphics card (the Linux service at a Wayland sign-in screen). An
+  agent from before this version shows the switches with "Update the agent
+  on (computer) to follow its monitors."
 
 ## At the computer
 

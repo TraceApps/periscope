@@ -318,6 +318,19 @@ way to"). Many newer laptops and some desktops have only Modern Standby,
 which leaves no sleep a program can ask for. Restart and Shut Down still
 work. This is built but hasn't been tried on such a PC.
 
+**Follow Remote Window Focus is off and says the computer doesn't say which
+window is in use.** On Linux with Wayland, programs aren't told which window
+is in use, so only Follow Remote Cursor works there. On X11 the window
+manager says it (`_NET_ACTIVE_WINDOW`); a bare X server with no window
+manager doesn't. Neither works while the Linux service reads the screen
+straight from the graphics card (a Wayland sign-in screen).
+
+**Follow Remote Cursor doesn't move the picture.** It works with one monitor
+shown (not All Monitors) and, with several people on, only for whoever's in
+control. After you pick a monitor yourself it waits 3 seconds, or until you
+move the pointer on the picture, and the pointer has to stay on the other
+monitor for a moment.
+
 ## The app
 
 **The helper's drawing doesn't show on an Android phone being helped.**

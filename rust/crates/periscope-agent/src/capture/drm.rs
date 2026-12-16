@@ -397,6 +397,8 @@ pub fn start_remote() -> Result<Capture> {
             input.release_all();
         })?;
     }
+    // Framebuffers say nothing of the pointer or the windows.
+    crate::follow::set_able(false, false);
     Ok(Capture {
         monitors,
         cursor,

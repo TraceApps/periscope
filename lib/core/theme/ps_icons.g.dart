@@ -54,6 +54,7 @@ abstract final class PsIcons {
   static const IconData broadcast = IconData(0xe0f2, fontFamily: 'PhosphorRegular');
   static const IconData broom = IconData(0xec54, fontFamily: 'PhosphorRegular');
   static const IconData browser = IconData(0xe0f4, fontFamily: 'PhosphorRegular');
+  static const IconData browsers = IconData(0xe0f6, fontFamily: 'PhosphorRegular');
   static const IconData bug = IconData(0xe5f4, fontFamily: 'PhosphorRegular');
   static const IconData calendarDots = IconData(0xe7b4, fontFamily: 'PhosphorRegular');
   static const IconData camera = IconData(0xe10e, fontFamily: 'PhosphorRegular');
@@ -148,6 +149,7 @@ abstract final class PsIcons {
   static const IconData folderStar = IconData(0xea86, fontFamily: 'PhosphorRegular');
   static const IconData folderUser = IconData(0xeb46, fontFamily: 'PhosphorRegular');
   static const IconData folders = IconData(0xe260, fontFamily: 'PhosphorRegular');
+  static const IconData footprints = IconData(0xea88, fontFamily: 'PhosphorRegular');
   static const IconData frameCorners = IconData(0xe626, fontFamily: 'PhosphorRegular');
   static const IconData funnel = IconData(0xe266, fontFamily: 'PhosphorRegular');
   static const IconData gameController = IconData(0xe26e, fontFamily: 'PhosphorRegular');

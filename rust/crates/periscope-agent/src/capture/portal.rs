@@ -522,6 +522,9 @@ pub fn start_remote() -> Result<Capture> {
         }
     });
 
+    // The portal says where the pointer is (its streams' metadata), not
+    // which window is in use: Wayland keeps that to the compositor.
+    crate::follow::set_able(true, false);
     Ok(Capture {
         monitors,
         cursor,
@@ -583,6 +586,9 @@ pub fn start() -> Result<Capture> {
 
     let alive = Arc::new(AtomicBool::new(true));
     let (monitors, cursor, quit) = spawn_pipewire(fd, vec![stream], alive.clone())?;
+    // The portal says where the pointer is (its streams' metadata), not
+    // which window is in use: Wayland keeps that to the compositor.
+    crate::follow::set_able(true, false);
     Ok(Capture {
         monitors,
         cursor,

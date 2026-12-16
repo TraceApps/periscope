@@ -421,6 +421,12 @@ List<_Entry> _searchIndex(
     if (_decodesVideo(platform))
       _Entry(_Section.desktop, l.settingsVideoCodec, l.settingsVideoCodecBody),
     _Entry(_Section.desktop, l.statsShow, l.settingsStatsBody),
+    _Entry(
+      _Section.desktop,
+      l.sessionFollowCursor,
+      l.settingsFollowCursorBody,
+    ),
+    _Entry(_Section.desktop, l.sessionFollowFocus, l.settingsFollowFocusBody),
     _Entry(_Section.desktop, l.settingsPlayAudio, l.settingsPlayAudioBody),
     _Entry(
       _Section.desktop,
@@ -1220,6 +1226,23 @@ class _SectionBody extends StatelessWidget {
           subtitle: context.l10n.settingsStatsBody,
           value: s.showStats,
           onChanged: s.setShowStats,
+        ),
+        // A computer with several monitors, one shown: the session goes to
+        // the one its pointer or its window in use goes to (the session's
+        // Monitors menu turns them on and off too).
+        SettingsSwitch(
+          icon: PsIcons.footprints,
+          title: context.l10n.sessionFollowCursor,
+          subtitle: context.l10n.settingsFollowCursorBody,
+          value: s.followCursor,
+          onChanged: s.setFollowCursor,
+        ),
+        SettingsSwitch(
+          icon: PsIcons.browsers,
+          title: context.l10n.sessionFollowFocus,
+          subtitle: context.l10n.settingsFollowFocusBody,
+          value: s.followFocus,
+          onChanged: s.setFollowFocus,
         ),
       ],
     ),

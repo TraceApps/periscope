@@ -78,6 +78,9 @@ pub enum StreamUpdate {
     /// The virtual display is made, and which screen it is (after the
     /// monitors); or it's gone, or couldn't be made (None).
     VirtualDisplay(Option<u16>),
+    /// Which screen the computer's pointer is on, and which the window in
+    /// use is on (None: not known), as they change: for following them.
+    Follow { cursor: Option<u16>, focus: Option<u16> },
     /// A chat message from whoever's at the computer.
     Chat(wire::ChatMessage),
     /// A chat message sent from here got there (its id).
@@ -876,6 +879,7 @@ fn session(
                             }
                             wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
+                            wire::AgentMessage::Follow { cursor, focus } => on_update(StreamUpdate::Follow { cursor, focus }),
                             wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
                             wire::AgentMessage::InputBlock(state) => on_update(StreamUpdate::InputBlock(state)),
                             wire::AgentMessage::Privacy(state) => on_update(StreamUpdate::Privacy(state)),

@@ -43,6 +43,16 @@ mod sys {
             logln!("capturing through DRM/KMS (PERISCOPE_CAPTURE)");
             return drm::start_remote();
         }
+        // PERISCOPE_CAPTURE=x11 takes the X display in DISPLAY (XAUTHORITY's
+        // cookie) for a person's own agent too, as the service does: for
+        // trying the X11 backend on a headless X server (a test rig's).
+        if std::env::var("PERISCOPE_CAPTURE").is_ok_and(|v| v.eq_ignore_ascii_case("x11"))
+            && let Some(display) = std::env::var("DISPLAY").ok().as_deref().and_then(crate::hostd::valid_display)
+        {
+            let auth = std::env::var_os("XAUTHORITY").map(std::path::PathBuf::from);
+            logln!("X11 {display} (PERISCOPE_CAPTURE)");
+            return x11::start_remote(display, auth.as_deref());
+        }
         if !crate::hostd::system_mode() {
             return portal::start_remote();
         }
@@ -206,6 +216,11 @@ impl CursorSlot {
     pub fn place_since(&self, seen: u64) -> Option<(u64, Option<Place>)> {
         let p = self.place.lock().unwrap();
         (p.0 != seen).then_some(*p)
+    }
+
+    /// Where the pointer is now, if it's been said.
+    pub fn place(&self) -> Option<Place> {
+        self.place.lock().unwrap().1
     }
 
     pub(crate) fn set_place(&self, node: u32, x: f64, y: f64) {
@@ -601,6 +616,8 @@ pub fn pattern(fps: u32) -> Result<Capture> {
                 }
             }
         })?;
+    // The pointer goes where it's moved, and says where: followed.
+    crate::follow::set_able(true, false);
     Ok(Capture {
         monitors,
         cursor,

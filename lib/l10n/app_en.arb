@@ -437,6 +437,19 @@
   "sessionVirtualDisplayMaking": "Making a virtual display…",
   "sessionVirtualDisplayAdded": "Virtual display added, sized to this screen. It goes when you disconnect.",
   "sessionVirtualDisplayFailed": "The computer couldn't make a virtual display.",
+  "sessionFollowCursor": "Follow Remote Cursor",
+  "sessionFollowFocus": "Follow Remote Window Focus",
+  "sessionFollowOneMonitor": "Works when one monitor is shown.",
+  "sessionFollowCursorCant": "This computer doesn't say where its pointer is.",
+  "sessionFollowFocusCant": "This computer doesn't say which window is in use.",
+  "sessionFollowUpdate": "Update the agent on {host} to follow its monitors.",
+  "@sessionFollowUpdate": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "sessionActualSize": "Actual Size",
   "sessionFitToWindow": "Fit to Window",
   "keyBarShowKeyboard": "Show Keyboard",
@@ -1851,6 +1864,8 @@
   "settingsWidgetHint": "There's also a home screen widget: long-press your home screen, choose Widgets, then Periscope.",
   "diagnosticsTools": "Tools",
   "settingsStatsBody": "Frame rate, bandwidth, round trip and codec over every remote desktop.",
+  "settingsFollowCursorBody": "On a computer with several monitors, show the one its pointer moves to.",
+  "settingsFollowFocusBody": "On a computer with several monitors, show the one with the window in use.",
   "settingsSearchHint": "Search settings",
   "settingsSearchNone": "No settings match.",
   "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation recent animation motion",

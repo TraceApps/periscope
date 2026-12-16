@@ -47,6 +47,7 @@ import '../tunnels/port_forward.dart';
 import '../previews/preview_store.dart';
 import '../sessions/session_manager.dart';
 import 'clipboard_sync.dart';
+import 'follow_logic.dart';
 import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
@@ -510,6 +511,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// Leave a Note there (About.notes): true, false (it can't show one), or
   /// null from an agent from before notes.
   bool? _agentNotes;
+
+  /// What the agent can follow (About.follows_cursor, follows_focus): true,
+  /// false (it can't say, Wayland's windows say), or null from an agent from
+  /// before following.
+  bool? _followsCursor;
+  bool? _followsFocus;
+
+  /// Following the computer's pointer and window in use (see
+  /// follow_logic.dart), timed from when the session opened.
+  final FollowLogic _follow = FollowLogic();
+  final Stopwatch _followClock = Stopwatch()..start();
+  Timer? _followTimer;
   String? _privacyWhy;
   String? _privacyName;
   PrivacyNow _privacyNow = privacyNone;
@@ -1198,6 +1211,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// The Monitors menu's item for the virtual display.
   static const int _virtualItem = -2;
 
+  /// The Monitors menu's Follow Remote Cursor and Follow Remote Window
+  /// Focus (switches, under the monitors).
+  static const int _followCursorItem = -3;
+  static const int _followFocusItem = -4;
+
   static const MethodChannel _mouseChannel = MethodChannel(
     'app.periscope/mouse',
   );
@@ -1281,6 +1299,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           _mouseAt.value = _viewport.toScreen(input.position);
           return;
         }
+        _follow.moved();
         try {
           agent.agentMoveBy(textureId: id, dx: dx, dy: dy);
         } catch (_) {
@@ -1666,6 +1685,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   @override
   void dispose() {
     _disposed = true;
+    _followTimer?.cancel();
     _restartWatch?.dispose();
     _notices.dispose();
     final edge = _edgeFrame;
@@ -2755,9 +2775,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final privacyWhy,
         :final privacyName,
         :final notes,
+        :final followsCursor,
+        :final followsFocus,
       ):
         setState(() {
           _agentNotes = notes;
+          _followsCursor = followsCursor;
+          _followsFocus = followsFocus;
           _agentSystem = agentSystemText(osName, osVersion);
           _agentDesktop = agentDesktopText(desktop, session);
           _agentGpu = gpu;
@@ -3158,6 +3182,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         if (_mouseCaptured || _viewOnly) _drawAgentPointer();
       case rust.BridgeEvent_AgentVirtualDisplay(:final screen):
         _virtualSaid(screen);
+      case rust.BridgeEvent_AgentFollow(:final cursor, :final focus):
+        _follow.report(_followClock.elapsedMilliseconds, cursor, focus);
+        _followCheck();
       case rust.BridgeEvent_AgentSignInScreen(:final up):
         setState(() => _signInOutOfReach = up);
       case rust.BridgeEvent_AgentPicturesOnCard(:final fromCard):
@@ -6075,12 +6102,16 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            for (final item in items)
+            for (final item in items) ...<Widget>[
+              // The Follow switches under the monitors, as the menu has them.
+              if (item.value == _followCursorItem) const Divider(),
               ListTile(
+                enabled: item.enabled,
                 title: item.child,
                 trailing: item.checked ? const Icon(PsIcons.check) : null,
                 onTap: () => Navigator.of(ctx).pop(item.value),
               ),
+            ],
           ],
         ),
       ),
@@ -6088,8 +6119,100 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     if (i != null && mounted) _pickMonitor(i);
   }
 
-  void _pickMonitor(int i) =>
-      i == _virtualItem ? _pickVirtual() : _showMonitor(i < 0 ? null : i);
+  void _pickMonitor(int i) {
+    final settings = AppScope.of(context).settings;
+    switch (i) {
+      case _followCursorItem:
+        unawaited(
+          settings.setFollowCursor(!settings.followCursor).then((_) {
+            if (mounted) _followCheck();
+          }),
+        );
+      case _followFocusItem:
+        unawaited(
+          settings.setFollowFocus(!settings.followFocus).then((_) {
+            if (mounted) _followCheck();
+          }),
+        );
+      default:
+        // Picked by hand: following waits (see follow_logic.dart).
+        _follow.picked(_followClock.elapsedMilliseconds);
+        i == _virtualItem ? _pickVirtual() : _showMonitor(i < 0 ? null : i);
+    }
+  }
+
+  /// Follow Remote Cursor and Follow Remote Window Focus, as this session
+  /// is now: on where the setting is and the agent can say, the screen
+  /// shown, the screens there are, and whether this viewer chooses what's
+  /// shown (watching, whoever's in control does).
+  FollowOptions _followOptions() {
+    final settings = AppScope.of(context).settings;
+    return FollowOptions(
+      cursor: _isAgent && settings.followCursor && _followsCursor == true,
+      focus: _isAgent && settings.followFocus && _followsFocus == true,
+      shown: _monitorShown ?? -1,
+      screens: _monitors.length + (_virtualScreen == null ? 0 : 1),
+      mayPick: _choosesView,
+    );
+  }
+
+  /// Shows the screen to follow to, through the same switch a pick makes
+  /// (no pause: it wasn't picked by hand), or waits for a change to settle.
+  void _followCheck() {
+    _followTimer?.cancel();
+    if (!mounted) return;
+    final o = _followOptions();
+    final to = _follow.decide(_followClock.elapsedMilliseconds, o);
+    if (to != null) _showMonitor(to);
+    final due = _follow.due(_followClock.elapsedMilliseconds, o);
+    if (due != null) {
+      _followTimer = Timer(Duration(milliseconds: due + 1), _followCheck);
+    }
+  }
+
+  /// A Follow switch's words under the monitors: why it can't be used now
+  /// (an older agent, a computer that can't say, watching, All Monitors),
+  /// or null when it can.
+  String? _followHint(AppLocalizations l, bool? able, {required bool cursor}) {
+    if (able == null) return l.sessionFollowUpdate(_host.label);
+    if (!able) {
+      return cursor ? l.sessionFollowCursorCant : l.sessionFollowFocusCant;
+    }
+    if (!_choosesView) return togetherWatchingText(l, _together);
+    return _monitorShown == null ? l.sessionFollowOneMonitor : null;
+  }
+
+  /// The two Follow switches, under the monitors, where the agent's
+  /// computer has more than one.
+  List<PopupMenuEntry<int>> _followItems(AppLocalizations l) {
+    if (!_isAgent || _monitors.length < 2) return const <PopupMenuEntry<int>>[];
+    final settings = AppScope.of(context).settings;
+    PopupMenuEntry<int> item(int value, String label, bool on, bool? able) {
+      final hint = _followHint(l, able, cursor: value == _followCursorItem);
+      return CheckedPopupMenuItem<int>(
+        value: value,
+        checked: on && able == true,
+        enabled: able == true && _choosesView,
+        child: _FollowLabel(label: label, hint: hint),
+      );
+    }
+
+    return <PopupMenuEntry<int>>[
+      const PopupMenuDivider(),
+      item(
+        _followCursorItem,
+        l.sessionFollowCursor,
+        settings.followCursor,
+        _followsCursor,
+      ),
+      item(
+        _followFocusItem,
+        l.sessionFollowFocus,
+        settings.followFocus,
+        _followsFocus,
+      ),
+    ];
+  }
 
   /// All of them, each one, and a Virtual Display where the agent has one.
   List<PopupMenuEntry<int>> _monitorItems(
@@ -6117,6 +6240,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         checked: _virtualScreen != null && _monitorShown == _virtualScreen,
         child: Text(l.sessionVirtualDisplay),
       ),
+    ..._followItems(l),
   ];
 
   @override
@@ -6628,6 +6752,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerMove: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
                 _togetherPoint(e.localPosition);
+                // Moved here: a monitor picked by hand no longer holds
+                // following off.
+                if (!_viewOnly) _follow.moved();
                 if (_drawPointerEvent(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
@@ -6659,6 +6786,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               },
               onPointerHover: (e) {
                 _togetherPoint(e.localPosition);
+                if (!_viewOnly) _follow.moved();
                 if (_drawPointerEvent(e)) return;
                 if (!_mouseCaptured) {
                   _mouseMove(
@@ -7359,4 +7487,35 @@ Widget moreRowsPreview(
       );
     },
   );
+}
+
+/// A Follow switch in the Monitors menu: its name, and under it why it
+/// can't be used now, in the menu's hint style.
+class _FollowLabel extends StatelessWidget {
+  const _FollowLabel({required this.label, this.hint});
+
+  final String label;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = this.hint;
+    if (hint == null) return Text(label);
+    // As More's rows say why one isn't offered (_MoreRowView).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(label),
+        Text(
+          hint,
+          style: TextStyle(
+            fontSize: 13,
+            height: 18 / 13,
+            color: PsColors.of(context).textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
 }

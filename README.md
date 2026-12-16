@@ -203,6 +203,7 @@ the agent and server are newer, working daily, and changing fast.
 | Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working, 60 fps at 1080p and up to the monitor's rate (120 Hz tested) |
 | H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines), or on Windows no encoder of its own (Safe Mode) | Working (OpenH264) |
 | Every monitor, or one at a time, picked while connected | Working |
+| Follow Remote Cursor and Follow Remote Window Focus (the view goes to the monitor the pointer or window in use goes to) | Working (window focus: Windows and X11) |
 | Sound, with mute | Working |
 | Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
 | Files: browse, send, fetch, drag and drop, copy and paste | Working |

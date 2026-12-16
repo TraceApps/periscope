@@ -84,7 +84,11 @@ inside them while they're open, and **Esc** closes them.
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.
 - **Monitors:** all of them, one at a time, or a **Virtual Display** (see
-  below; not offered while in View Only).
+  below; not offered while in View Only). Under them, on a computer with
+  more than one, **Follow Remote Cursor** and **Follow Remote Window Focus**
+  show the monitor the computer's pointer or its window in use goes to (see
+  [Following the pointer and windows](agent.md#following-the-pointer-and-windows));
+  their defaults are in Settings > Remote Desktop.
 - **Full Screen.** In Chrome and Edge it also sends your shortcuts (Alt+Tab,
   the Windows key, Ctrl+W) to the computer; hold Esc to leave.
 - **Keyboard** (on touch screens): brings up your keyboard to type on the

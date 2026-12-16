@@ -1024,6 +1024,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'The computer couldn\'t make a virtual display.';
 
   @override
+  String get sessionFollowCursor => 'Follow Remote Cursor';
+
+  @override
+  String get sessionFollowFocus => 'Follow Remote Window Focus';
+
+  @override
+  String get sessionFollowOneMonitor => 'Works when one monitor is shown.';
+
+  @override
+  String get sessionFollowCursorCant =>
+      'This computer doesn\'t say where its pointer is.';
+
+  @override
+  String get sessionFollowFocusCant =>
+      'This computer doesn\'t say which window is in use.';
+
+  @override
+  String sessionFollowUpdate(String host) {
+    return 'Update the agent on $host to follow its monitors.';
+  }
+
+  @override
   String get sessionActualSize => 'Actual Size';
 
   @override
@@ -3847,6 +3869,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsStatsBody =>
       'Frame rate, bandwidth, round trip and codec over every remote desktop.';
+
+  @override
+  String get settingsFollowCursorBody =>
+      'On a computer with several monitors, show the one its pointer moves to.';
+
+  @override
+  String get settingsFollowFocusBody =>
+      'On a computer with several monitors, show the one with the window in use.';
 
   @override
   String get settingsSearchHint => 'Search settings';

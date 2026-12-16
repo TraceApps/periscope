@@ -27,6 +27,8 @@
   let magnifier = $state(sessionPrefs.magnifier());
   let natural = $state(sessionPrefs.naturalScroll());
   let clipboard = $state(sessionPrefs.shareClipboard());
+  let followCursor = $state(sessionPrefs.followCursor());
+  let followFocus = $state(sessionPrefs.followFocus());
 
   // In the app's order (Automatic first, as a session's Video menu).
   const codecs = [
@@ -59,6 +61,25 @@
       <span class="hint">{t('settingsStatsBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={stats}
       onchange={(e) => { stats = e.currentTarget.checked; keep('periscope-viewer-stats', stats ? '1' : '0'); }}>
+  </label>
+
+  <!-- As the app's, under Show Stats: a computer with several monitors,
+       one shown, goes to the monitor its pointer or its window in use goes
+       to. The viewer's Monitors menu turns them on and off too. -->
+  <label class="setting tiled">
+    <RowTile icon="footprints" />
+    <span class="what"><span class="label">{t('sessionFollowCursor')}</span>
+      <span class="hint">{t('settingsFollowCursorBody')}</span></span>
+    <input type="checkbox" role="switch" class="switch" checked={followCursor}
+      onchange={(e) => { followCursor = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.followCursor, followCursor ? '1' : '0'); }}>
+  </label>
+
+  <label class="setting tiled">
+    <RowTile icon="browsers" />
+    <span class="what"><span class="label">{t('sessionFollowFocus')}</span>
+      <span class="hint">{t('settingsFollowFocusBody')}</span></span>
+    <input type="checkbox" role="switch" class="switch" checked={followFocus}
+      onchange={(e) => { followFocus = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.followFocus, followFocus ? '1' : '0'); }}>
   </label>
 
   <label class="setting tiled">

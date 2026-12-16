@@ -1,0 +1,153 @@
+{
+  "_doc": "Follow Remote Cursor and Follow Remote Window Focus: when a viewer shows another monitor by itself. The agent says which screen its pointer and the window in use are on ('F c f', '-' for not known); a change counts once it has stayed 300 ms (settle), and a monitor picked by hand pauses following for 3 s (pause) or until this viewer moves the pointer. Only a change is followed: a monitor picked by hand stays until the pointer or the window in use goes somewhere else. Nothing follows with All Monitors shown, one screen, or while watching (whoever's in control chooses what's shown); what changes then is taken as seen. Read by test/follow_logic_test.dart (lib/features/session/follow_logic.dart) and the web console's tests/follow.test.mjs (the viewer's follow-logic block in viewer.html). Steps: [\"report\", ms, cursor, focus], [\"pick\", ms], [\"move\", ms], [\"decide\", ms, options or {}, screen or null], [\"due\", ms, options or {}, ms or null]. A step's options are laid over the run's.",
+  "settle": 300,
+  "pause": 3000,
+  "parse": [
+    ["F 1 0", [1, 0]],
+    ["F - 2", [null, 2]],
+    ["F - -", [null, null]],
+    ["F 1", null],
+    ["F x 1", null],
+    ["M 0 0 1920 1080", null]
+  ],
+  "runs": [
+    {
+      "name": "the pointer goes to another monitor and stays: shown once it has for 300 ms",
+      "options": { "cursor": true, "focus": false, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, null],
+        ["decide", 0, {}, null],
+        ["decide", 300, {}, null],
+        ["report", 1000, 1, null],
+        ["decide", 1100, {}, null],
+        ["due", 1100, {}, 200],
+        ["decide", 1300, {}, 1],
+        ["decide", 1400, { "shown": 1 }, null],
+        ["due", 1400, { "shown": 1 }, null]
+      ]
+    },
+    {
+      "name": "back and forth at an edge: nothing",
+      "options": { "cursor": true, "focus": false, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, null],
+        ["decide", 400, {}, null],
+        ["report", 1000, 1, null],
+        ["report", 1100, 0, null],
+        ["report", 1150, 1, null],
+        ["report", 1200, 0, null],
+        ["decide", 1300, {}, null],
+        ["decide", 1600, {}, null]
+      ]
+    },
+    {
+      "name": "with All Monitors shown nothing follows, and picking one isn't undone",
+      "options": { "cursor": true, "focus": true, "shown": -1, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 1, 1],
+        ["decide", 300, {}, null],
+        ["decide", 400, { "shown": 0 }, null],
+        ["report", 1000, 0, 1],
+        ["decide", 1300, { "shown": 0 }, null]
+      ]
+    },
+    {
+      "name": "a monitor picked by hand pauses following for 3 s",
+      "options": { "cursor": true, "focus": false, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, null],
+        ["decide", 300, {}, null],
+        ["pick", 1000],
+        ["report", 2000, 1, null],
+        ["decide", 2300, { "shown": 1 }, null],
+        ["report", 2500, 0, null],
+        ["decide", 2800, { "shown": 1 }, null],
+        ["decide", 4500, { "shown": 1 }, null],
+        ["report", 5000, 1, null],
+        ["decide", 5300, { "shown": 1 }, null],
+        ["report", 6000, 0, null],
+        ["decide", 6300, { "shown": 1 }, 0]
+      ]
+    },
+    {
+      "name": "moving the pointer here ends the pause at once",
+      "options": { "cursor": true, "focus": false, "shown": 1, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 1, null],
+        ["decide", 300, {}, null],
+        ["pick", 1000],
+        ["move", 1100],
+        ["report", 1200, 0, null],
+        ["decide", 1500, {}, 0]
+      ]
+    },
+    {
+      "name": "the window in use moves to another monitor",
+      "options": { "cursor": false, "focus": true, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, 0],
+        ["decide", 300, {}, null],
+        ["report", 1000, 1, 0],
+        ["decide", 1300, {}, null],
+        ["report", 2000, 1, 1],
+        ["decide", 2200, {}, null],
+        ["decide", 2300, {}, 1]
+      ]
+    },
+    {
+      "name": "both on: the newer change wins",
+      "options": { "cursor": true, "focus": true, "shown": 0, "screens": 3, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, 0],
+        ["decide", 300, {}, null],
+        ["report", 1000, 1, 0],
+        ["report", 1100, 1, 2],
+        ["decide", 1400, {}, 2],
+        ["decide", 1500, { "shown": 2 }, null]
+      ]
+    },
+    {
+      "name": "watching: what changes is seen, not followed, and not followed later either",
+      "options": { "cursor": true, "focus": false, "shown": 0, "screens": 2, "mayPick": false },
+      "steps": [
+        ["report", 0, 1, null],
+        ["decide", 300, {}, null],
+        ["decide", 400, { "mayPick": true }, null]
+      ]
+    },
+    {
+      "name": "turned on: the monitor with the pointer is shown",
+      "options": { "cursor": false, "focus": false, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, 1, null],
+        ["decide", 300, {}, null],
+        ["due", 300, {}, null],
+        ["decide", 400, { "cursor": true }, 1],
+        ["decide", 500, { "cursor": true, "shown": 1 }, null]
+      ]
+    },
+    {
+      "name": "not known, a screen that isn't there, or one screen: nothing",
+      "options": { "cursor": true, "focus": true, "shown": 0, "screens": 2, "mayPick": true },
+      "steps": [
+        ["report", 0, null, null],
+        ["decide", 400, {}, null],
+        ["due", 400, {}, null],
+        ["report", 1000, 2, null],
+        ["decide", 1400, {}, null],
+        ["report", 2000, 1, null],
+        ["decide", 2400, { "screens": 1 }, null]
+      ]
+    },
+    {
+      "name": "the virtual display is a screen too (after the monitors)",
+      "options": { "cursor": true, "focus": false, "shown": 0, "screens": 3, "mayPick": true },
+      "steps": [
+        ["report", 0, 0, null],
+        ["decide", 300, {}, null],
+        ["report", 1000, 2, null],
+        ["decide", 1300, {}, 2]
+      ]
+    }
+  ]
+}

@@ -480,6 +480,7 @@ impl Viewer {
                 SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             },
             monitors_sent: false,
+            follow_sent: None,
             about_sent: false,
             last_keyframe: None,
             keyframe_owed: false,
@@ -577,6 +578,9 @@ pub(crate) struct Viewer {
     pub(crate) place_sent: Option<(u64, capture::View)>,
     /// Whether it's been told the monitors.
     pub(crate) monitors_sent: bool,
+    /// The screens the pointer and the window in use were last said to be
+    /// on ("F"), for following them.
+    pub(crate) follow_sent: Option<(Option<u16>, Option<u16>)>,
     /// Whether it's been told what this computer is.
     pub(crate) about_sent: bool,
     /// The last keyframe sent: requests coming quicker are folded into one.
@@ -1993,6 +1997,7 @@ fn put_screen(
     *source = Source::default();
     for v in viewers {
         v.monitors_sent = false;
+        v.follow_sent = None;
         v.keyframe = true;
     }
 }
@@ -2153,6 +2158,8 @@ fn stream(
     // The people list's count: each viewer is told it again when it goes
     // up; and who was active (the green dot) when it was last said.
     let mut people_rev: u64 = 1;
+    // The monitor shown as the people list last said it.
+    let mut shown_told: Option<u16> = None;
     let mut actives: Vec<(u32, bool)> = Vec::new();
     let mut last_control: Option<u32> = None;
     // The last keyframe made for a watcher that fell behind.
@@ -2730,6 +2737,7 @@ fn stream(
                         v.cursor_sent = 0;
                         v.place_sent = None;
                         v.monitors_sent = false;
+                        v.follow_sent = None;
                     }
                     // Copied at the viewer: onto this computer's clipboard.
                     Event::ChannelData(d) if d.binary => {
@@ -3186,6 +3194,12 @@ fn stream(
             View::One(i) => u16::try_from(i).ok(),
             View::All => None,
         };
+        // The monitor shown changed (whoever's in control picked or followed
+        // one): said again, so a watcher's Monitors menu shows it.
+        if shown != shown_told {
+            shown_told = shown;
+            people_rev += 1;
+        }
         for i in 0..viewers.len() {
             if viewers[i].people_told == people_rev {
                 continue;
@@ -3215,6 +3229,18 @@ fn stream(
 
         // Each one: what's to be said to it.
         let sign_in = sign_in_out_of_reach();
+        // What this capture can follow (said in About; a capture taken again
+        // another way, DRM after X11, says it again), and where the pointer
+        // and the window in use are now (see crate::follow).
+        let follows = crate::follow::able();
+        if (about.follows_cursor, about.follows_focus) != (Some(follows.0), Some(follows.1)) {
+            about.follows_cursor = Some(follows.0);
+            about.follows_focus = Some(follows.1);
+            for v in viewers.iter_mut() {
+                v.about_sent = false;
+            }
+        }
+        let follow_now = follow_screens(cap, follows);
         for (vi, v) in viewers.iter_mut().enumerate() {
             let in_control = Some(v.person) == room.control;
             if v.mid.filter(|_| v.connected).is_none() {
@@ -3327,6 +3353,17 @@ fn stream(
                 && let Some(mut ch) = v.peer.rtc.channel(id)
             {
                 let _ = ch.write(false, say.as_bytes());
+            }
+            // The screens the pointer and the window in use are on, as they
+            // change, once it knows it can follow them (About).
+            if (follows.0 || follows.1)
+                && v.about_sent
+                && v.follow_sent != Some(follow_now)
+                && let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, input::follow_message(follow_now.0, follow_now.1).as_bytes()).is_ok()
+            {
+                v.follow_sent = Some(follow_now);
             }
             // The pointer's image, whenever it changes.
             if let Some(id) = v.channel
@@ -3843,6 +3880,26 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
         mine.privacy_name = Some(crate::stage::page::shown_name(&v.short()).to_owned());
     }
     mine
+}
+
+/// The screens (as "o n" numbers them: the monitors, then a virtual
+/// display) the pointer and the window in use are on, where [follows] says
+/// the capture can tell.
+fn follow_screens(cap: &capture::Capture, follows: (bool, bool)) -> (Option<u16>, Option<u16>) {
+    let virtual_display = cap.virtual_monitor();
+    let screens: Vec<&capture::Monitor> = cap.monitors.iter().chain(virtual_display.as_ref()).collect();
+    let rects: Vec<crate::follow::Rect> = screens.iter().map(|m| (m.x, m.y, m.width, m.height)).collect();
+    // The pointer on the desktop where the backend says (Windows), or
+    // else the capture's place.
+    let cursor = follows
+        .0
+        .then(|| match crate::follow::pointer() {
+            Some(at) => crate::follow::screen_of(&rects, at),
+            None => cap.cursor.place().and_then(|(node, _, _)| screens.iter().position(|m| m.node == node)),
+        })
+        .flatten();
+    let focus = follows.1.then(crate::follow::focus).flatten().and_then(|r| crate::follow::screen_of(&rects, r));
+    (cursor.and_then(|i| u16::try_from(i).ok()), focus.and_then(|i| u16::try_from(i).ok()))
 }
 
 /// The monitors the layer covers: the capture's, and a virtual display.

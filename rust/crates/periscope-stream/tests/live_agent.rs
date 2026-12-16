@@ -122,6 +122,37 @@ fn connects_to_a_running_agent() {
             let _ = control_tx.send(periscope_stream::Control::VirtualDisplay(None));
             return;
         }
+        // FOLLOW=secs: monitor 1 shown, then the agent's "F" (where its
+        // pointer and window in use are) printed as they come, for that long.
+        if let Some(secs) = std::env::var("FOLLOW").ok().and_then(|s| s.parse::<u64>().ok()) {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            // VIRTUAL_TOO=1: a computer with one monitor gets a second, a
+            // virtual display, first.
+            if std::env::var_os("VIRTUAL_TOO").is_some() {
+                println!("-> virtual display for 1920x1080");
+                let _ = control_tx.send(periscope_stream::Control::VirtualDisplay(Some((1920, 1080, 1.0))));
+                std::thread::sleep(std::time::Duration::from_secs(6));
+            }
+            println!("-> monitor 1");
+            let _ = control_tx.send(periscope_stream::Control::ShowMonitor(Some(0)));
+            // DRAG=1: this viewer's own captured mouse moving the pointer
+            // past Monitor 1's right edge and back: DRAG_STEPS moves of 150
+            // pixels each way, 10 unless set.
+            if std::env::var_os("DRAG").is_some() {
+                let steps: u32 = std::env::var("DRAG_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                for (dx, what) in [(150.0, "right"), (-150.0, "back left")] {
+                    println!("-> mouse moved {} {what} at {:?}", steps * 150, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis());
+                    for _ in 0..steps {
+                        let _ = control_tx.send(periscope_stream::Control::MoveBy(dx, 0.0));
+                        std::thread::sleep(std::time::Duration::from_millis(30));
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(secs));
+            return;
+        }
         // NUDGE=1: the captured mouse's moves, 100 pixels right in five.
         if std::env::var_os("NUDGE").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -175,6 +206,7 @@ fn connects_to_a_running_agent() {
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
             StreamUpdate::Pointer(at) => println!("pointer: {at:?}"),
             StreamUpdate::VirtualDisplay(at) => println!("virtual display: {at:?}"),
+            StreamUpdate::Follow { cursor, focus } => println!("follow: pointer on {cursor:?}, window in use on {focus:?} at {:?}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis()),
             StreamUpdate::Chat(m) => println!("chat from {}: {}", m.from, m.text),
             StreamUpdate::ChatAck(id) => println!("chat got there: {id}"),
             StreamUpdate::ChatSeen(id) => println!("chat seen there: {id}"),

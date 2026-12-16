@@ -267,6 +267,9 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
             }
         })?;
     }
+    // The pointer's place and the window in use (the window manager's
+    // _NET_ACTIVE_WINDOW): both followed.
+    crate::follow::set_able(true, true);
     Ok(Capture {
         monitors,
         cursor,
@@ -472,7 +475,15 @@ fn grab(screen: Screen, monitors: &[Monitor], cursor: &CursorSlot, alive: &Atomi
     let mut next = Instant::now();
     let mut last_put = Instant::now() - Duration::from_secs(1);
     let mut dirty = true;
+    // The window in use, as the window manager says it, looked at five
+    // times a second (Follow Remote Window Focus).
+    let active = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW")?.reply()?.atom;
+    let mut focus_at = Instant::now() - Duration::from_secs(1);
     while alive.load(Ordering::Relaxed) {
+        if focus_at.elapsed() >= Duration::from_millis(200) {
+            focus_at = Instant::now();
+            crate::follow::set_focus(active_window(&conn, root, active));
+        }
         while let Some(event) = conn.poll_for_event()? {
             match event {
                 Event::DamageNotify(_) => dirty = true,
@@ -519,6 +530,21 @@ fn grab(screen: Screen, monitors: &[Monitor], cursor: &CursorSlot, alive: &Atomi
         }
     }
     Ok(())
+}
+
+/// Where the window in use is on the root window ([active]:
+/// _NET_ACTIVE_WINDOW), its frame's place and size; None with no window
+/// manager saying, no window in use, or one that's gone or unmapped.
+fn active_window(conn: &RustConnection, root: xproto::Window, active: xproto::Atom) -> Option<crate::follow::Rect> {
+    let reply = conn.get_property(false, root, active, xproto::AtomEnum::WINDOW, 0, 1).ok()?.reply().ok()?;
+    let window = reply.value32()?.next().filter(|w| *w != 0)?;
+    let attrs = conn.get_window_attributes(window).ok()?.reply().ok()?;
+    if attrs.map_state != xproto::MapState::VIEWABLE {
+        return None;
+    }
+    let geometry = conn.get_geometry(window).ok()?.reply().ok()?;
+    let at = conn.translate_coordinates(window, root, 0, 0).ok()?.reply().ok()?;
+    Some((i32::from(at.dst_x), i32::from(at.dst_y), u32::from(geometry.width), u32::from(geometry.height)))
 }
 
 fn send_cursor(conn: &RustConnection, cursor: &CursorSlot) {

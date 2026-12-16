@@ -167,6 +167,9 @@ VIEWER_NAMES = [
     "x",
     # Restart and Reconnect: Safe Mode.
     "toolbox",
+    # The Monitors menu: Follow Remote Cursor, Follow Remote Window Focus.
+    "footprints",
+    "browsers",
 ]
 
 # Where phosphor_flutter's camelCase name isn't the file's name, kebab-cased.

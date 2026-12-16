@@ -162,6 +162,10 @@ pub fn start() -> Result<Capture> {
             duplicate(o, node, (w as u32, h as u32), latest, cursor, pointer, alive);
         })?;
     }
+    // The pointer's place (from duplication) and the foreground window's
+    // monitor (see focus_watch): both followed.
+    crate::follow::set_able(true, true);
+    focus_watch(alive.clone());
     Ok(Capture {
         monitors: Arc::new(monitors),
         cursor,
@@ -171,6 +175,68 @@ pub fn start() -> Result<Capture> {
         alive: alive.clone(),
         _session: Box::new(Stopper(alive)),
     })
+}
+
+/// The foreground window's monitor and the pointer, ten times a second while
+/// the capture runs (Follow Remote Window Focus and Follow Remote Cursor), on the desktop that has the input
+/// (as the capture's threads follow it), in physical pixels as the
+/// capture's monitors are.
+fn focus_watch(alive: Arc<AtomicBool>) {
+    let _ = std::thread::Builder::new().name("focus".into()).spawn(move || {
+        use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
+        // SAFETY: this thread's own setting.
+        unsafe {
+            let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
+        while alive.load(Ordering::Relaxed) {
+            super::desktop::follow_input();
+            crate::follow::set_focus(foreground_monitor());
+            crate::follow::set_pointer(pointer_at());
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        crate::follow::set_focus(None);
+        crate::follow::set_pointer(None);
+    });
+}
+
+/// The monitor with most of the foreground window (Windows' own choice):
+/// None for none, a minimized one, or the desktop itself (which spans them
+/// all: a click on it isn't a window to follow).
+fn foreground_monitor() -> Option<crate::follow::Rect> {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, IsIconic};
+    // SAFETY: plain queries; the buffers' sizes are given.
+    unsafe {
+        let window = GetForegroundWindow();
+        if window.0.is_null() || IsIconic(window).as_bool() {
+            return None;
+        }
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(window, &mut class).max(0) as usize;
+        if matches!(String::from_utf16_lossy(&class[..n]).as_str(), "Progman" | "WorkerW") {
+            return None;
+        }
+        let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
+        if monitor.is_invalid() {
+            return None;
+        }
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return None;
+        }
+        let r = info.rcMonitor;
+        Some((r.left, r.top, (r.right - r.left).max(0) as u32, (r.bottom - r.top).max(0) as u32))
+    }
+}
+
+/// Where the pointer is on the desktop (None when it can't be read, as on
+/// the secure desktop before the thread has moved there).
+fn pointer_at() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    // SAFETY: a plain query into a local.
+    unsafe { GetCursorPos(&mut p) }.ok().map(|()| (p.x, p.y))
 }
 
 /// Stops the monitors' threads when the capture is let go.

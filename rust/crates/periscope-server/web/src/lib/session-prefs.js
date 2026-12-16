@@ -1,6 +1,7 @@
 // A remote session's own choices in this browser, as the app's Settings has
-// them for its device: Confirm Before Disconnecting, and a touch screen's
-// Pointer Speed, Magnifier and Natural Scrolling. Kept under the same keys
+// them for its device: Confirm Before Disconnecting, Follow Remote Cursor
+// and Follow Remote Window Focus, and a touch screen's Pointer Speed,
+// Magnifier and Natural Scrolling. Kept under the same keys
 // the agent's browser viewer reads (viewer.html), so one choice in Settings
 // > Remote Desktop holds for both; the defaults are the app's.
 
@@ -10,6 +11,8 @@ export const KEYS = {
   magnifier: 'periscope-magnifier',
   naturalScroll: 'periscope-natural-scroll',
   shareClipboard: 'periscope-share-clipboard',
+  followCursor: 'periscope-follow-cursor',
+  followFocus: 'periscope-follow-focus',
 };
 
 function read(key) {
@@ -33,3 +36,8 @@ export const naturalScroll = (v = read(KEYS.naturalScroll)) => v !== '0';
 // from or written to this device's clipboard by a session itself (More's
 // own items still do, when pressed).
 export const shareClipboard = (v = read(KEYS.shareClipboard)) => v !== '0';
+// Follow Remote Cursor and Follow Remote Window Focus, off unless asked
+// for, as the app's: the viewer shows the monitor the computer's pointer, or
+// its window in use, goes to (the Monitors menu turns them on and off too).
+export const followCursor = (v = read(KEYS.followCursor)) => v === '1';
+export const followFocus = (v = read(KEYS.followFocus)) => v === '1';

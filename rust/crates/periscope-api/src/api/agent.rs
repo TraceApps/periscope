@@ -494,6 +494,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             gaps: Some(gaps),
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
+        StreamUpdate::Follow { cursor, focus } => BridgeEvent::AgentFollow { cursor, focus },
         StreamUpdate::SignInScreen(up) => BridgeEvent::AgentSignInScreen { up },
         StreamUpdate::PicturesOnCard(on) => BridgeEvent::AgentPicturesOnCard { from_card: on },
         StreamUpdate::InputBlock(state) => {
@@ -620,6 +621,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             privacy_name: a.privacy_name,
             viewers: a.viewers,
             notes: a.notes,
+            follows_cursor: a.follows_cursor,
+            follows_focus: a.follows_focus,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -731,6 +734,21 @@ fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Where the pointer and the window in use are, and whether the
+    /// computer can say, reach the app: Follow Remote Cursor and Focus.
+    #[test]
+    fn follow_and_what_it_can_follow() {
+        assert!(matches!(
+            to_bridge(StreamUpdate::Follow { cursor: Some(1), focus: None }),
+            BridgeEvent::AgentFollow { cursor: Some(1), focus: None }
+        ));
+        let about = periscope_stream::wire::About { follows_cursor: Some(true), follows_focus: Some(false), ..Default::default() };
+        match to_bridge(StreamUpdate::About(about)) {
+            BridgeEvent::AgentAbout { follows_cursor, follows_focus, .. } => assert_eq!((follows_cursor, follows_focus), (Some(true), Some(false))),
+            _ => panic!("not an About"),
+        }
+    }
 
     /// Whether the computer shows a viewer's drawing (and whether it's in
     /// its picture) reaches the app: without it the app never offers Draw.

@@ -359,6 +359,10 @@ pub enum BridgeEvent {
     /// The virtual display asked for is made, and is this screen (after the
     /// monitors); or it's gone, or couldn't be made (None).
     AgentVirtualDisplay { screen: Option<u16> },
+    /// Which screen (as agent_show_monitor numbers them) the agent's
+    /// pointer is on, and which the window in use is on (None: not known),
+    /// as they change: Follow Remote Cursor and Follow Remote Window Focus.
+    AgentFollow { cursor: Option<u16>, focus: Option<u16> },
     /// The sign-in screen, lock screen or an admin prompt is up on an agent
     /// computer (or gone), which its agent can't show: it runs for one
     /// person, and only the service reaches those.
@@ -475,6 +479,12 @@ pub enum BridgeEvent {
         /// (false: no desktop for the card), or None from an agent from
         /// before notes.
         notes: Option<bool>,
+        /// It says which monitor its pointer is on (Follow Remote Cursor);
+        /// None from an agent from before it.
+        follows_cursor: Option<bool>,
+        /// It says which monitor the window in use is on (Follow Remote
+        /// Window Focus; not on Wayland); None from an agent from before it.
+        follows_focus: Option<bool>,
     },
 }
 
