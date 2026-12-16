@@ -18,6 +18,8 @@ import 'activity_export.dart';
 import 'activity_export_dialog.dart';
 import 'admin_words.dart';
 import 'events.dart';
+import 'help_report.dart' show hasReport;
+import 'help_reports_screen.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/spinner.dart';
 import '../../../core/widgets/loading_bar.dart';
@@ -374,6 +376,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
               // Export: what the page shows now (its filter, search and
               // person), all of it, not only what's loaded.
               actions: <PageAction>[
+                // Every help session's report, as the web's.
+                PageAction(
+                  icon: PsIcons.notebook,
+                  label: l.reportsTitle,
+                  tooltip: l.reportsTitle,
+                  onPressed: () => unawaited(
+                    openHelpReports(context, backLabel: l.manageActivity),
+                  ),
+                ),
                 PageAction(
                   icon: PsIcons.trayArrowUp,
                   label: l.activityExport,
@@ -535,6 +546,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       final plain =
           e['undoable'] != true &&
           e['undone'] != true &&
+          !hasReport(e) &&
           diffLines(l, e).isEmpty;
       final sig = plain
           ? '${e['kind']}|${e['ip'] ?? ''}|${describeEvent(l, e).text}'
@@ -574,6 +586,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
       diff: diff,
       extras: activityExtras(l, e, when),
       onUndo: e['undoable'] == true ? () => unawaited(_undo(e)) : null,
+      onReport: hasReport(e)
+          ? () => unawaited(
+              openHelpReports(context, id: (e['device_id']! as num).toInt()),
+            )
+          : null,
     );
   }
 }
@@ -590,6 +607,7 @@ class _ActivityRow extends StatelessWidget {
     required this.diff,
     required this.extras,
     required this.onUndo,
+    this.onReport,
   });
 
   final IconData icon;
@@ -598,6 +616,9 @@ class _ActivityRow extends StatelessWidget {
   final List<String> diff;
   final List<String> extras;
   final VoidCallback? onUndo;
+
+  /// View Report, on a help session's start and end.
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -621,6 +642,15 @@ class _ActivityRow extends StatelessWidget {
             ),
             onPressed: onUndo,
             child: Text(l.activityUndo),
+          );
+    final report = onReport == null
+        ? null
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: onReport,
+            child: Text(l.reportView),
           );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -654,6 +684,10 @@ class _ActivityRow extends StatelessWidget {
                     undo,
                     const SizedBox(width: 14),
                   ],
+                  if (report != null) ...<Widget>[
+                    report,
+                    const SizedBox(width: 14),
+                  ],
                   for (final (i, x) in extras.indexed) ...<Widget>[
                     if (i > 0) const SizedBox(width: 14),
                     Text(
@@ -678,6 +712,10 @@ class _ActivityRow extends StatelessWidget {
                         if (undo != null) ...<Widget>[
                           const SizedBox(height: Tk.s2),
                           undo,
+                        ],
+                        if (report != null) ...<Widget>[
+                          const SizedBox(height: Tk.s2),
+                          report,
                         ],
                       ],
                     ),

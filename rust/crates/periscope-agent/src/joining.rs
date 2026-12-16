@@ -334,6 +334,8 @@ pub struct Joining {
     /// This computer's, for the pairing code.
     agent: String,
     asked: Option<(Receiver<Answer>, Asked)>,
+    /// When that was asked, for the help session's report.
+    asked_at: u64,
     pairing: Option<Pairing>,
     tries: u32,
     since: Instant,
@@ -388,6 +390,7 @@ impl Joining {
             fingerprint,
             agent,
             asked: None,
+            asked_at: 0,
             pairing: None,
             tries: 0,
             since: Instant::now(),
@@ -607,6 +610,11 @@ impl Joining {
                 Ok(answer @ (Answer::Yes | Answer::ViewOnly | Answer::TenMinutes)) => {
                     let (_, Asked::Once(name) | Asked::Server(name, _)) = self.asked.take().unwrap();
                     self.viewer.asked = true;
+                    crate::session_report::asked(&crate::chat::split_name(&name).0, match answer {
+                        Answer::ViewOnly => "view_only",
+                        Answer::TenMinutes => "ten_minutes",
+                        _ => "allowed",
+                    }, self.asked_at);
                     match answer {
                         Answer::ViewOnly => {
                             logln!("viewer let in to watch only: {name}");
@@ -627,7 +635,9 @@ impl Joining {
                     return Step::Waiting;
                 }
                 Ok(Answer::No) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.asked = None;
+                    if let Some((_, Asked::Once(name) | Asked::Server(name, _))) = self.asked.take() {
+                        crate::session_report::asked(&crate::chat::split_name(&name).0, "denied", self.asked_at);
+                    }
                     self.turn_away("not allowed at the computer");
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
@@ -940,6 +950,7 @@ impl Joining {
         // Nothing but watching: View Only would be all they'd get anyway.
         let watch = matches!(asked, Asked::Server(_, may) if may & rights::ALL == 0);
         self.asked = Some((approvals.ask(title, body, Some(code), watch), asked));
+        self.asked_at = crate::access::now();
         self.say(&Hello::Wait);
         None
     }
@@ -950,6 +961,16 @@ impl Joining {
 /// "control" of them is both untrue and alarming. Someone who can't control
 /// but was given files or the clipboard is said to have those.
 fn server_question(name: &str, may: u8) -> (String, String) {
+    let (title, body) = server_question_words(name, may);
+    // A help session: the person is told a report of it goes to the server
+    // (the app's and the help page's words, helpReportNotice).
+    if crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) {
+        return (title, format!("{body} {}", crate::session_report::NOTICE));
+    }
+    (title, body)
+}
+
+fn server_question_words(name: &str, may: u8) -> (String, String) {
     let check = "Allow it only if you expect them, and they see this code.";
     if may & rights::CONTROL != 0 {
         return (format!("Allow {name} to Connect?"), format!("{name} wants to see and control this computer. {check}"));

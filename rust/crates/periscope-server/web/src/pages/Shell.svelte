@@ -35,6 +35,8 @@
   import Terminal from './Terminal.svelte';
   import Screen from './Screen.svelte';
   import HostFiles from './HostFiles.svelte';
+  import HelpReports from './HelpReports.svelte';
+  import HelpReport from './HelpReport.svelte';
   import ShortcutsDialog from '../lib/ShortcutsDialog.svelte';
   import CommandBar from '../lib/CommandBar.svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
@@ -197,6 +199,9 @@
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
   const filesId = $derived(Number(/^\/hosts\/(\d+)\/files$/.exec(path)?.[1]) || null);
+  // Session Reports (Help Someone's, or Activity's), and one report.
+  const reportsList = $derived(path === '/help-reports');
+  const reportId = $derived(Number(/^\/help-reports\/(\d+)$/.exec(path)?.[1]) || null);
   // A computer's files, opened from Files.
   const computerFilesId = $derived(Number(/^\/devices\/(\d+)\/files$/.exec(path)?.[1]) || null);
   // Where a saved host's files were opened from: Files, or Computers. Kept
@@ -209,6 +214,7 @@
   const current = $derived(
     mine.find((m) => m.path === path) ??
       (shown.find((p) => p.path === (((computerFilesId || filesId) && filesFrom === '/files') ? '/files'
+        : (reportsList || reportId) ? (filesFrom === '/activity' ? '/activity' : '/devices')
         : deviceId || terminalId || screenId || filesId || computerFilesId ? '/devices' : personId ? '/people' : path)) ?? shown[0]),
   );
 
@@ -301,7 +307,7 @@
   // place, for a member) becomes the one they get, and You, wider than a
   // phone, is your name's menu, so Account.
   const known = $derived(!!(mine.some((m) => m.path === path) || shown.some((p) => p.path === path)
-    || deviceId || terminalId || screenId || filesId || computerFilesId || (personId && shown.some((p) => p.path === '/people'))));
+    || deviceId || terminalId || screenId || filesId || computerFilesId || reportsList || reportId || (personId && shown.some((p) => p.path === '/people'))));
   let phone = $state(matchMedia('(max-width: 760px)').matches);
   $effect(() => {
     const q = matchMedia('(max-width: 760px)');
@@ -396,7 +402,15 @@
     {#if underYou && !personId && !ownBack.on}
       <a class="to-you" href="/you" onclick={(e) => go(e, '/you')}><Icon name="arrow-left" size={18} />{t('navYou')}</a>
     {/if}
-    {#if current.path === '/devices' && deviceId}
+    {#if reportsList}
+      <!-- Back where they were opened from: Computers (Help Someone) or Activity. -->
+      <HelpReports backLabel={filesFrom === '/activity' ? t('manageActivity') : t('navHosts')} onBack={() => go(null, filesFrom === '/activity' ? '/activity' : '/devices')}
+        onOpen={(id) => go(null, `/help-reports/${id}`, filesFrom === '/activity' ? '/activity' : '/devices')} />
+    {:else if reportId}
+      {#key reportId}
+        <HelpReport id={reportId} backLabel={t('reportsTitle')} onBack={() => go(null, '/help-reports', filesFrom === '/activity' ? '/activity' : '/devices')} />
+      {/key}
+    {:else if current.path === '/devices' && deviceId}
       {#key deviceId}
         <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')}
           onOpenFiles={() => go(null, `/devices/${deviceId}/files`, `/devices/${deviceId}`)} />

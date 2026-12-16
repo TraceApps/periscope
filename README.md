@@ -223,6 +223,7 @@ the agent and server are newer, working daily, and changing fast.
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link or QR code, nothing left installed | Working |
+| Session Reports for help sessions: who helped, what was asked and answered, the chat, files and the agent's log, kept 90 days, export to text, CSV or JSON | New; proven on Linux |
 | Share links: watch one computer for 15 minutes to 7 days, optionally a number of opens, asked at the computer first | Working |
 | Sessions (who is connected where, with End Session) and Server Overview (what's worth checking) | Working |
 | Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |

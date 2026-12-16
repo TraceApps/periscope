@@ -16,6 +16,7 @@ import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
 import 'manage/manage_common.dart' show untilText;
 import 'helper_invite_dialog.dart';
+import 'manage/help_reports_screen.dart';
 import 'periscope_server.dart';
 import '../../core/widgets/toast.dart';
 import '../../core/widgets/page_parts.dart';
@@ -144,6 +145,13 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
     final navigator = Navigator.of(context);
     navigator.pop();
     unawaited(showHelperInvite(navigator.context, widget.server));
+  }
+
+  void _reports() {
+    final navigator = Navigator.of(context);
+    final back = context.l10n.navHosts;
+    navigator.pop();
+    unawaited(openHelpReports(navigator.context, backLabel: back, server: widget.server));
   }
 
   void _connect() {
@@ -382,6 +390,20 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
                     TextButton(
                       onPressed: _busy ? null : _haveInvite,
                       child: Text(l.helperInviteHave),
+                    ),
+                  ],
+                ),
+                // What happened in earlier ones: their Session Reports.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      l.reportsHelpBody,
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    TextButton(
+                      onPressed: _reports,
+                      child: Text(l.reportsTitle),
                     ),
                   ],
                 ),

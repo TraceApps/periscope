@@ -15,6 +15,7 @@
   import { describe, diffLines } from '../lib/events.js';
   import { activityExtras } from '../lib/admin-words.js';
   import ExportActivity from '../lib/ExportActivity.svelte';
+  import { hasReport, openReports } from '../lib/help-report.js';
 
   const FILTERS = [
     { key: 'all', label: t('activityAll'), kinds: [] },
@@ -124,7 +125,7 @@
       const rows = out.at(-1).events;
       // The same thing again straight after (a run of sign-ins, say) is one
       // row with a count, unless it can be undone or has changes to show.
-      const plain = !e.undoable && !e.undone && diffLines(e).length === 0;
+      const plain = !e.undoable && !e.undone && !hasReport(e) && diffLines(e).length === 0;
       const sig = plain ? `${e.kind}|${e.ip ?? ''}|${describe(e).text}` : null;
       const last = rows.at(-1);
       if (sig && last?.sig === sig) {
@@ -140,6 +141,7 @@
 
 <PageHead title={t('manageActivity')} intro={t('activityIntro')}>
   {#snippet actions()}
+    <button class="button label-wide" type="button" aria-label={t('reportsTitle')} title={t('reportsTitle')} onclick={() => openReports(null, '/activity')}><Icon name="notebook" size={18} /><span class="label">{t('reportsTitle')}</span></button>
     <button class="button label-wide" type="button" aria-label={t('activityExport')} title={t('activityExportTitle')} onclick={openExport}><Icon name="tray-arrow-up" size={18} /><span class="label">{t('activityExport')}</span></button>
   {/snippet}
 </PageHead>
@@ -191,6 +193,7 @@
                where from, the time (admin-words.js). -->
           <span class="meta">
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>{t('activityUndo')}</button>{/if}
+            {#if hasReport(e)}<button class="button small" type="button" onclick={() => openReports(e.device_id, '/activity')}>{t('reportView')}</button>{/if}
             {#each xs.slice(0, -1) as x (x)}<span class="ip">{x}</span>{/each}
             <time datetime={new Date(e.at * 1000).toISOString()}>{xs.at(-1)}</time>
           </span>

@@ -159,6 +159,8 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(l.getHelpAskBody),
+                const SizedBox(height: Tk.s2),
+                Text(l.helpReportNotice, style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: c.textFaint)),
                 const SizedBox(height: Tk.s3),
                 Semantics(
                   label: code,
@@ -261,6 +263,9 @@ class _GetHelpScreenState extends State<GetHelpScreen> with WidgetsBindingObserv
     void go() => unawaited(_session.check(address: _server.text, code: _code.text));
     return <Widget>[
       Text(l.getHelpIntro, style: t.bodyLarge?.copyWith(color: c.textSecondary)),
+      const SizedBox(height: Tk.s2),
+      // The help page's words too: what the helper's server keeps.
+      Text(l.helpReportNotice, style: t.bodySmall?.copyWith(color: c.textFaint)),
       const SizedBox(height: Tk.s5),
       LabeledField(label: l.helpCodeField, child: TextField(
         controller: _code,

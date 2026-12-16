@@ -1,0 +1,616 @@
+{
+ "_doc": "Session Reports worded the same on both sides: web src/lib/help-report.js (tests/help-report.test.mjs) and the app lib/features/server/manage/help_report.dart (test/help_report_test.dart). Times are ISO 8601 at UTC-5 (offset -300) so they are the same everywhere. Written from the web module by the team that made it; change both sides with it.",
+ "offset": -300,
+ "report": {
+  "id": 7,
+  "computer": "DESK-7",
+  "os": "Windows 11 Pro",
+  "system": {
+   "os": "Windows 11 Pro",
+   "kernel": null,
+   "arch": "x86_64",
+   "desktop": null,
+   "host": "DESK-7",
+   "gpu": null
+  },
+  "kind": "computer",
+  "person": "jo",
+  "helper": "Sam",
+  "started": 1797427200,
+  "ended": 1797428490,
+  "seconds": 1290,
+  "how": "helper",
+  "ended_by": "Kim",
+  "source": "agent",
+  "people": [
+   {
+    "name": "Sam (Chrome on Linux)",
+    "joined": 1797427210,
+    "left": 1797428100,
+    "times": 1,
+    "invited": false
+   },
+   {
+    "name": "Kim (Periscope for Linux)",
+    "joined": 1797427500,
+    "left": null,
+    "times": 2,
+    "invited": true
+   }
+  ],
+  "timeline": [
+   {
+    "at": 1797427200,
+    "type": "event",
+    "event": {
+     "id": 1,
+     "at": 1797427200,
+     "actor": "Sam",
+     "kind": "help_started",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "system": "Windows 11 Pro"
+     }
+    }
+   },
+   {
+    "at": 1797427210,
+    "type": "event",
+    "event": {
+     "id": 2,
+     "at": 1797427210,
+     "actor": null,
+     "kind": "session_start",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Sam (Chrome on Linux)"
+     }
+    }
+   },
+   {
+    "at": 1797427212,
+    "type": "asked",
+    "who": "Sam",
+    "answer": "allowed",
+    "asked_at": 1797427206
+   },
+   {
+    "at": 1797427220,
+    "type": "chat",
+    "from": "Sam",
+    "here": false,
+    "text": "Hi, I can see your screen now."
+   },
+   {
+    "at": 1797427231,
+    "type": "chat",
+    "from": "jo",
+    "here": true,
+    "text": "Great, \"thanks\", the printer, again"
+   },
+   {
+    "at": 1797427240,
+    "type": "file",
+    "name": "fix-printer.reg",
+    "incoming": true,
+    "size": 2048,
+    "bytes": 2048,
+    "outcome": "done"
+   },
+   {
+    "at": 1797427245,
+    "type": "file",
+    "name": "big.iso",
+    "incoming": true,
+    "size": 104857600,
+    "bytes": 5242880,
+    "outcome": "canceled"
+   },
+   {
+    "at": 1797427250,
+    "type": "file",
+    "name": "report.pdf",
+    "incoming": false,
+    "size": 1536000,
+    "bytes": 0,
+    "outcome": "stopped"
+   },
+   {
+    "at": 1797427255,
+    "type": "file",
+    "name": "x.bin",
+    "incoming": true,
+    "size": null,
+    "bytes": 10,
+    "outcome": "failed"
+   },
+   {
+    "at": 1797427260,
+    "type": "draw",
+    "who": "Sam"
+   },
+   {
+    "at": 1797427261,
+    "type": "chat",
+    "from": "Sam",
+    "here": false,
+    "picture": true
+   },
+   {
+    "at": 1797427400,
+    "type": "event",
+    "event": {
+     "id": 3,
+     "at": 1797427400,
+     "actor": "Sam",
+     "kind": "helper_invited",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "minutes": 15
+     }
+    }
+   },
+   {
+    "at": 1797427490,
+    "type": "event",
+    "event": {
+     "id": 4,
+     "at": 1797427490,
+     "actor": "Kim",
+     "kind": "helper_invite_used",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Kim (Periscope for Linux)"
+     }
+    }
+   },
+   {
+    "at": 1797427495,
+    "type": "asked",
+    "who": "Kim",
+    "answer": "view_only",
+    "asked_at": 1797427491
+   },
+   {
+    "at": 1797427496,
+    "type": "asked",
+    "who": "Pat",
+    "answer": "denied",
+    "asked_at": 1797427493
+   },
+   {
+    "at": 1797427497,
+    "type": "asked",
+    "who": "Lee",
+    "answer": "ten_minutes",
+    "asked_at": 1797427494
+   },
+   {
+    "at": 1797427500,
+    "type": "event",
+    "event": {
+     "id": 5,
+     "at": 1797427500,
+     "actor": null,
+     "kind": "session_joined",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Kim (Periscope for Linux)"
+     }
+    }
+   },
+   {
+    "at": 1797427800,
+    "type": "event",
+    "event": {
+     "id": 6,
+     "at": 1797427800,
+     "actor": null,
+     "kind": "handed_over",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Kim",
+      "by": "Sam"
+     }
+    }
+   },
+   {
+    "at": 1797427850,
+    "type": "event",
+    "event": {
+     "id": 7,
+     "at": 1797427850,
+     "actor": null,
+     "kind": "privacy_started",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Kim",
+      "how": "viewer"
+     }
+    }
+   },
+   {
+    "at": 1797428100,
+    "type": "event",
+    "event": {
+     "id": 8,
+     "at": 1797428100,
+     "actor": null,
+     "kind": "session_end",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "viewer": "Sam (Chrome on Linux)",
+      "seconds": 890
+     }
+    }
+   },
+   {
+    "at": 1797428490,
+    "type": "event",
+    "event": {
+     "id": 9,
+     "at": 1797428490,
+     "actor": "Kim",
+     "kind": "help_ended",
+     "device_id": 7,
+     "device": "DESK-7",
+     "detail": {
+      "seconds": 1290,
+      "by": "Kim"
+     }
+    }
+   }
+  ],
+  "clipboard": {
+   "to": 3,
+   "from": 1
+  },
+  "counts": {
+   "messages": 3,
+   "files": 4,
+   "denied": 1
+  },
+  "cut": true,
+  "log": "2026-12-16 13:20:01Z connected\n2026-12-16 13:20:12Z viewer let in this once: Sam\n",
+  "log_cut": false,
+  "keep_days": 90,
+  "expires": 1805204490
+ },
+ "how": [
+  [
+   {
+    "how": "person",
+    "ended_by": null
+   },
+   "The person being helped ended it"
+  ],
+  [
+   {
+    "how": "helper",
+    "ended_by": "Kim"
+   },
+   "Kim ended it"
+  ],
+  [
+   {
+    "how": "helper",
+    "ended_by": null
+   },
+   "Someone ended it"
+  ],
+  [
+   {
+    "how": "lost"
+   },
+   "The connection was lost"
+  ],
+  [
+   {
+    "how": null,
+    "ended": null
+   },
+   "Still going"
+  ]
+ ],
+ "sources": [
+  [
+   "agent",
+   null,
+   "3 messages, 4 files"
+  ],
+  [
+   "older",
+   "The computer's agent is older, so its chat and log aren't in this report.",
+   null
+  ],
+  [
+   "phone",
+   "A phone being helped keeps its chat and files to itself, so this report has what the server saw.",
+   null
+  ],
+  [
+   "browser",
+   "A browser being helped keeps its chat and files to itself, so this report has what the server saw.",
+   null
+  ],
+  [
+   "missing",
+   "The computer's part never came (its agent closed without sending it, or crashed), so its chat and log aren't in this report.",
+   null
+  ],
+  [
+   "waiting",
+   "The computer's part of this report is on its way.",
+   null
+  ],
+  [
+   "live",
+   "This help session is still going: the report fills in as it ends.",
+   null
+  ]
+ ],
+ "clipboard": [
+  [
+   {
+    "to": 3,
+    "from": 1
+   },
+   "Clipboard used 3 times to this computer, 1 from it"
+  ],
+  [
+   {
+    "to": 0,
+    "from": 0
+   },
+   null
+  ]
+ ],
+ "facts": [
+  [
+   "Computer",
+   "DESK-7"
+  ],
+  [
+   "System",
+   "Windows 11 Pro, x86_64"
+  ],
+  [
+   "Person Helped",
+   "jo"
+  ],
+  [
+   "Helper",
+   "Sam"
+  ],
+  [
+   "Started",
+   "2026-12-16T08:20:00-05:00"
+  ],
+  [
+   "Ended",
+   "2026-12-16T08:41:30-05:00"
+  ],
+  [
+   "Duration",
+   "22 min"
+  ],
+  [
+   "How It Ended",
+   "Kim ended it"
+  ]
+ ],
+ "factsLive": [
+  [
+   "Computer",
+   "DESK-7"
+  ],
+  [
+   "System",
+   "Windows 11 Pro"
+  ],
+  [
+   "Helper",
+   "Sam"
+  ],
+  [
+   "Started",
+   "2026-12-16T08:20:00-05:00"
+  ],
+  [
+   "Duration",
+   "22 min"
+  ],
+  [
+   "How It Ended",
+   "Still going"
+  ]
+ ],
+ "stretch": [
+  "2026-12-16T08:20:10-05:00 to 2026-12-16T08:35:00-05:00",
+  "2026-12-16T08:25:00-05:00 to the end"
+ ],
+ "items": [
+  {
+   "icon": "headset",
+   "text": "DESK-7 is ready for Sam to help (Windows 11 Pro)",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "plugs-connected",
+   "text": "DESK-7 in use by Sam (Chrome on Linux)",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "door-open",
+   "text": "Sam was allowed in",
+   "sub": "Asked at 2026-12-16T08:20:06-05:00",
+   "warn": false
+  },
+  {
+   "icon": "chat-circle",
+   "who": "Sam",
+   "message": "Hi, I can see your screen now.",
+   "here": false,
+   "text": "Sam: Hi, I can see your screen now.",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "chat-circle",
+   "who": "jo, at the computer",
+   "message": "Great, \"thanks\", the printer, again",
+   "here": true,
+   "text": "jo, at the computer: Great, \"thanks\", the printer, again",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "upload-simple",
+   "text": "fix-printer.reg sent to this computer (2.0 KB)",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "upload-simple",
+   "text": "big.iso sent to this computer (100 MB)",
+   "sub": "Canceled after 5.0 MB",
+   "warn": true
+  },
+  {
+   "icon": "download-simple",
+   "text": "report.pdf fetched from this computer (1.5 MB)",
+   "sub": "Stopped at the computer after 0 B",
+   "warn": true
+  },
+  {
+   "icon": "upload-simple",
+   "text": "x.bin sent to this computer (10 B)",
+   "sub": "Didn't finish: 10 B came",
+   "warn": true
+  },
+  {
+   "icon": "scribble",
+   "text": "Sam drew on the screen",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "chat-circle",
+   "who": "Sam",
+   "message": "(picture)",
+   "here": false,
+   "text": "Sam: (picture)",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "user-plus",
+   "text": "Sam invited a helper to DESK-7",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "users",
+   "text": "Kim (Periscope for Linux) joined DESK-7 from a helper invite",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "door-open",
+   "text": "Kim was allowed to watch only",
+   "sub": "Asked at 2026-12-16T08:24:51-05:00",
+   "warn": false
+  },
+  {
+   "icon": "door-open",
+   "text": "Pat wasn't allowed in",
+   "sub": "Asked at 2026-12-16T08:24:53-05:00",
+   "warn": true
+  },
+  {
+   "icon": "door-open",
+   "text": "Lee was allowed in, and again for ten minutes",
+   "sub": "Asked at 2026-12-16T08:24:54-05:00",
+   "warn": false
+  },
+  {
+   "icon": "users",
+   "text": "Kim (Periscope for Linux) joined the session on DESK-7",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "cursor",
+   "text": "Sam handed DESK-7 over to Kim",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "detective",
+   "text": "Kim turned on Privacy Mode at DESK-7",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "plugs",
+   "text": "Sam (Chrome on Linux) stopped using DESK-7, after 15 min",
+   "sub": "",
+   "warn": false
+  },
+  {
+   "icon": "phone-disconnect",
+   "text": "The help session with DESK-7 ended, after 22 min",
+   "sub": "",
+   "warn": false
+  }
+ ],
+ "helpers": [
+  [
+   {
+    "helper": "Sam",
+    "helpers": [
+     "Sam",
+     "Kim"
+    ]
+   },
+   "Helped by Sam and Kim"
+  ],
+  [
+   {
+    "helper": "Sam",
+    "helpers": []
+   },
+   "Helped by Sam"
+  ]
+ ],
+ "text": "Session Report: DESK-7\n\nComputer: DESK-7\nSystem: Windows 11 Pro, x86_64\nPerson Helped: jo\nHelper: Sam\nStarted: 2026-12-16T08:20:00-05:00\nEnded: 2026-12-16T08:41:30-05:00\nDuration: 22 min\nHow It Ended: Kim ended it\n3 messages, 4 files\nClipboard used 3 times to this computer, 1 from it\nThe chat ran past 1 MB, so the end of it isn't in this report.\n\nPeople\nSam (Chrome on Linux): 2026-12-16T08:20:10-05:00 to 2026-12-16T08:35:00-05:00\nKim (Periscope for Linux): 2026-12-16T08:25:00-05:00 to the end (Invited)\n\nTimeline\n2026-12-16T08:20:00-05:00  DESK-7 is ready for Sam to help (Windows 11 Pro)\n2026-12-16T08:20:10-05:00  DESK-7 in use by Sam (Chrome on Linux)\n2026-12-16T08:20:12-05:00  Sam was allowed in (Asked at 2026-12-16T08:20:06-05:00)\n2026-12-16T08:20:20-05:00  Sam: Hi, I can see your screen now.\n2026-12-16T08:20:31-05:00  jo, at the computer: Great, \"thanks\", the printer, again\n2026-12-16T08:20:40-05:00  fix-printer.reg sent to this computer (2.0 KB)\n2026-12-16T08:20:45-05:00  big.iso sent to this computer (100 MB) (Canceled after 5.0 MB)\n2026-12-16T08:20:50-05:00  report.pdf fetched from this computer (1.5 MB) (Stopped at the computer after 0 B)\n2026-12-16T08:20:55-05:00  x.bin sent to this computer (10 B) (Didn't finish: 10 B came)\n2026-12-16T08:21:00-05:00  Sam drew on the screen\n2026-12-16T08:21:01-05:00  Sam: (picture)\n2026-12-16T08:23:20-05:00  Sam invited a helper to DESK-7\n2026-12-16T08:24:50-05:00  Kim (Periscope for Linux) joined DESK-7 from a helper invite\n2026-12-16T08:24:55-05:00  Kim was allowed to watch only (Asked at 2026-12-16T08:24:51-05:00)\n2026-12-16T08:24:56-05:00  Pat wasn't allowed in (Asked at 2026-12-16T08:24:53-05:00)\n2026-12-16T08:24:57-05:00  Lee was allowed in, and again for ten minutes (Asked at 2026-12-16T08:24:54-05:00)\n2026-12-16T08:25:00-05:00  Kim (Periscope for Linux) joined the session on DESK-7\n2026-12-16T08:30:00-05:00  Sam handed DESK-7 over to Kim\n2026-12-16T08:30:50-05:00  Kim turned on Privacy Mode at DESK-7\n2026-12-16T08:35:00-05:00  Sam (Chrome on Linux) stopped using DESK-7, after 15 min\n2026-12-16T08:41:30-05:00  The help session with DESK-7 ended, after 22 min\n\nTechnical Log\n2026-12-16 13:20:01Z connected\n2026-12-16 13:20:12Z viewer let in this once: Sam\n",
+ "csv": "﻿Time,Who,What Happened,Details\r\n2026-12-16T08:20:00-05:00,Sam,DESK-7 is ready for Sam to help (Windows 11 Pro),\r\n2026-12-16T08:20:10-05:00,Sam (Chrome on Linux),DESK-7 in use by Sam (Chrome on Linux),\r\n2026-12-16T08:20:12-05:00,Sam,Sam was allowed in,Asked at 2026-12-16T08:20:06-05:00\r\n2026-12-16T08:20:20-05:00,Sam,\"Sam: Hi, I can see your screen now.\",\r\n2026-12-16T08:20:31-05:00,jo,\"jo, at the computer: Great, \"\"thanks\"\", the printer, again\",\r\n2026-12-16T08:20:40-05:00,,fix-printer.reg sent to this computer (2.0 KB),\r\n2026-12-16T08:20:45-05:00,,big.iso sent to this computer (100 MB),Canceled after 5.0 MB\r\n2026-12-16T08:20:50-05:00,,report.pdf fetched from this computer (1.5 MB),Stopped at the computer after 0 B\r\n2026-12-16T08:20:55-05:00,,x.bin sent to this computer (10 B),Didn't finish: 10 B came\r\n2026-12-16T08:21:00-05:00,Sam,Sam drew on the screen,\r\n2026-12-16T08:21:01-05:00,Sam,Sam: (picture),\r\n2026-12-16T08:23:20-05:00,Sam,Sam invited a helper to DESK-7,\r\n2026-12-16T08:24:50-05:00,Kim,Kim (Periscope for Linux) joined DESK-7 from a helper invite,\r\n2026-12-16T08:24:55-05:00,Kim,Kim was allowed to watch only,Asked at 2026-12-16T08:24:51-05:00\r\n2026-12-16T08:24:56-05:00,Pat,Pat wasn't allowed in,Asked at 2026-12-16T08:24:53-05:00\r\n2026-12-16T08:24:57-05:00,Lee,\"Lee was allowed in, and again for ten minutes\",Asked at 2026-12-16T08:24:54-05:00\r\n2026-12-16T08:25:00-05:00,Kim (Periscope for Linux),Kim (Periscope for Linux) joined the session on DESK-7,\r\n2026-12-16T08:30:00-05:00,Kim,Sam handed DESK-7 over to Kim,\r\n2026-12-16T08:30:50-05:00,Kim,Kim turned on Privacy Mode at DESK-7,\r\n2026-12-16T08:35:00-05:00,Sam (Chrome on Linux),\"Sam (Chrome on Linux) stopped using DESK-7, after 15 min\",\r\n2026-12-16T08:41:30-05:00,Kim,\"The help session with DESK-7 ended, after 22 min\",\r\n",
+ "names": [
+  [
+   "text",
+   "periscope-session-report-2026-12-16-DESK-7.txt"
+  ],
+  [
+   "csv",
+   "periscope-session-report-2026-12-16-DESK-7.csv"
+  ],
+  [
+   "json",
+   "periscope-session-report-2026-12-16-DESK-7.json"
+  ],
+  [
+   "log",
+   "periscope-session-report-2026-12-16-DESK-7.log"
+  ]
+ ]
+}

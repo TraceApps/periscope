@@ -1106,6 +1106,54 @@ runs out within the hour. (Not on a Chromebook, which the agent doesn't
 run on.) The computer then shows on your Computers list like
 any other, and they can uninstall it whenever they like.
 
+### Session Reports
+
+Every help session leaves a **Session Report** when it ends: what happened,
+in time order, for the helpers who were in it and for admins. Open them
+from **Session Reports** (under Help Someone's intro, "Earlier help
+sessions?", and at the top of Activity for an admin), or with **View
+Report** on a help session's entries in Activity. The web console and the
+app show the same report.
+
+- **Summary:** the computer (its name and system, from About), who asked
+  for help, when it started and ended, how long it took, and how it ended:
+  "The person being helped ended it", "Sam ended it" (End Help Session) or
+  "The connection was lost".
+- **People:** every helper who joined (the first one, anyone who came from
+  Invite a Helper, marked **Invited**), from when to when.
+- **Timeline:** each question at the computer and the answer ("Sam was
+  allowed in", "Kim wasn't allowed in", with when it was asked), the chat
+  from both sides with names and times (a picture shows as "(picture)"),
+  Draw (once per helper), each file sent to or fetched from the computer
+  with its size (and whether it was stopped, canceled or didn't finish),
+  how many times the clipboard was used each way (never what was in it),
+  and what Activity records for that computer during the session: control
+  given and handed over, Run Command, notes, Restart or Power, Privacy Mode
+  and Block Keyboard and Mouse turned on and off.
+- **Technical Log:** the agent's log for that session, folded away, with
+  **Copy** and **Download**.
+
+**Export** saves the report as a text file, a CSV file (one row per moment:
+Time, Who, What Happened, Details) or JSON; in the web console **Print**
+prints it (the page is laid out for paper). A report is kept 90 days, then
+deleted ("Kept until" at its foot). Someone who wasn't a helper in that
+session sees no report for it, unless they're an admin.
+
+**Where it comes from:** the server knows who connected, who was invited
+and how it ended. The chat, files, Draw, the clipboard counts and the log
+only pass between the helper and the computer, so the computer's agent
+sends them when the session ends (Periscope Help and the Linux command:
+the chat is kept to 1 MB, the log to its last 256 KB). The person being
+helped is told: "A report of this session, with the chat, goes to the
+helper's server." (in the question before each helper connects, on the
+/help page and in the app's Get Help). If the agent never sends its part
+(it crashed, or was killed), the report says so and has what the server
+saw. An agent older than this server's version sends nothing: "The
+computer's agent is older, so its chat and log aren't in this report." A
+phone being helped (the Android app) and a browser sharing its screen keep
+their chat and files to themselves, so their reports have what the server
+saw, said at the top.
+
 ### On an Android phone
 
 The person gets help through the Periscope app:

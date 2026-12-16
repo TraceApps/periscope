@@ -9,6 +9,7 @@
   import Modal from '../lib/Modal.svelte';
   import { sessionTarget } from '../lib/pwa.js';
   import { until } from '../lib/time.js';
+  import { openReports } from '../lib/help-report.js';
 
   // onInvite: I Have a Helper Invite, after this closes.
   let { onClose, onInvite = null } = $props();
@@ -119,6 +120,9 @@
         <p class="other"><span class="hint">{t('helperInviteHaveBody')}</span>
           <button class="button text" type="button" disabled={busy} onclick={() => { close(); onInvite(); }}>{t('helperInviteHave')}</button></p>
       {/if}
+      <!-- What happened in earlier ones: their Session Reports. -->
+      <p class="other"><span class="hint">{t('reportsHelpBody')}</span>
+        <button class="button text" type="button" onclick={() => { close(); openReports(null, '/devices'); }}>{t('reportsTitle')}</button></p>
     {/if}
   {/snippet}
   {#snippet footer(close)}

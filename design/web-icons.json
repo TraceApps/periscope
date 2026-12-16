@@ -216,5 +216,9 @@
   "wifi-high-fill": "!wifi-high",
   "wrench": "wrench",
   "x": "x",
-  "x-circle": "x-circle"
+  "x-circle": "x-circle",
+  "chat-circle": "chat-circle",
+  "scribble": "scribble",
+  "notebook": "notebook",
+  "printer": "printer"
 }

@@ -20282,6 +20282,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off Run Command'**
   String evRunCommandOff(String who);
+
+  /// No description provided for @helpReportNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'A report of this session, with the chat, goes to the helper\'s server.'**
+  String get helpReportNotice;
+
+  /// No description provided for @reportsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Reports'**
+  String get reportsTitle;
+
+  /// No description provided for @reportsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A report of every help session: who helped, what was asked and answered, the chat and the files. Kept {days} days, for the helpers in it and admins.'**
+  String reportsIntro(int days);
+
+  /// No description provided for @reportsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Session Reports Yet'**
+  String get reportsEmptyTitle;
+
+  /// No description provided for @reportsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each help session leaves a report here when it ends.'**
+  String get reportsEmptyBody;
+
+  /// No description provided for @reportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Report'**
+  String get reportTitle;
+
+  /// No description provided for @reportView.
+  ///
+  /// In en, this message translates to:
+  /// **'View Report'**
+  String get reportView;
+
+  /// No description provided for @reportsHelpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier help sessions?'**
+  String get reportsHelpBody;
+
+  /// No description provided for @reportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get reportSummary;
+
+  /// No description provided for @reportComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get reportComputer;
+
+  /// No description provided for @reportSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get reportSystem;
+
+  /// No description provided for @reportPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person Helped'**
+  String get reportPerson;
+
+  /// No description provided for @reportHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Helper'**
+  String get reportHelper;
+
+  /// No description provided for @reportStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get reportStarted;
+
+  /// No description provided for @reportEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get reportEnded;
+
+  /// No description provided for @reportDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get reportDuration;
+
+  /// No description provided for @reportHow.
+  ///
+  /// In en, this message translates to:
+  /// **'How It Ended'**
+  String get reportHow;
+
+  /// No description provided for @reportHowPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'The person being helped ended it'**
+  String get reportHowPerson;
+
+  /// No description provided for @reportHowHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ended it'**
+  String reportHowHelper(String name);
+
+  /// No description provided for @reportHowLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was lost'**
+  String get reportHowLost;
+
+  /// No description provided for @reportHowLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Still going'**
+  String get reportHowLive;
+
+  /// No description provided for @reportMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No messages} =1{1 message} other{{count} messages}}'**
+  String reportMessages(int count);
+
+  /// No description provided for @reportFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no files} =1{1 file} other{{count} files}}'**
+  String reportFiles(int count);
+
+  /// No description provided for @reportClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard used {to} times to this computer, {from} from it'**
+  String reportClipboard(String to, String from);
+
+  /// No description provided for @reportPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get reportPeople;
+
+  /// No description provided for @reportPeopleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody connected.'**
+  String get reportPeopleNone;
+
+  /// No description provided for @reportInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited'**
+  String get reportInvited;
+
+  /// No description provided for @reportStayed.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to the end'**
+  String reportStayed(String from);
+
+  /// No description provided for @reportStretch.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String reportStretch(String from, String to);
+
+  /// No description provided for @reportTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get reportTimeline;
+
+  /// No description provided for @reportPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'(picture)'**
+  String get reportPicture;
+
+  /// No description provided for @reportChatHere.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, at the computer'**
+  String reportChatHere(String name);
+
+  /// No description provided for @reportFileIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} sent to this computer ({size})'**
+  String reportFileIn(String name, String size);
+
+  /// No description provided for @reportFileOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} fetched from this computer ({size})'**
+  String reportFileOut(String name, String size);
+
+  /// No description provided for @reportFileStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at the computer after {done}'**
+  String reportFileStopped(String done);
+
+  /// No description provided for @reportFileCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled after {done}'**
+  String reportFileCanceled(String done);
+
+  /// No description provided for @reportFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t finish: {done} came'**
+  String reportFileFailed(String done);
+
+  /// No description provided for @reportAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} was allowed in'**
+  String reportAllowed(String who);
+
+  /// No description provided for @reportAllowedWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} was allowed to watch only'**
+  String reportAllowedWatch(String who);
+
+  /// No description provided for @reportAllowedTen.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} was allowed in, and again for ten minutes'**
+  String reportAllowedTen(String who);
+
+  /// No description provided for @reportDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} wasn\'t allowed in'**
+  String reportDenied(String who);
+
+  /// No description provided for @reportAskedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked at {time}'**
+  String reportAskedAt(String time);
+
+  /// No description provided for @reportDrew.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} drew on the screen'**
+  String reportDrew(String who);
+
+  /// No description provided for @reportCut.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat ran past 1 MB, so the end of it isn\'t in this report.'**
+  String get reportCut;
+
+  /// No description provided for @reportSourceOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s agent is older, so its chat and log aren\'t in this report.'**
+  String get reportSourceOlder;
+
+  /// No description provided for @reportSourcePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'A phone being helped keeps its chat and files to itself, so this report has what the server saw.'**
+  String get reportSourcePhone;
+
+  /// No description provided for @reportSourceBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'A browser being helped keeps its chat and files to itself, so this report has what the server saw.'**
+  String get reportSourceBrowser;
+
+  /// No description provided for @reportSourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s part never came (its agent closed without sending it, or crashed), so its chat and log aren\'t in this report.'**
+  String get reportSourceMissing;
+
+  /// No description provided for @reportSourceWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s part of this report is on its way.'**
+  String get reportSourceWaiting;
+
+  /// No description provided for @reportSourceLive.
+  ///
+  /// In en, this message translates to:
+  /// **'This help session is still going: the report fills in as it ends.'**
+  String get reportSourceLive;
+
+  /// No description provided for @reportTechnicalLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical Log'**
+  String get reportTechnicalLog;
+
+  /// No description provided for @reportLogNone.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer sent no log.'**
+  String get reportLogNone;
+
+  /// No description provided for @reportLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Log copied'**
+  String get reportLogCopied;
+
+  /// No description provided for @reportLogCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get reportLogCopy;
+
+  /// No description provided for @reportLogDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get reportLogDownload;
+
+  /// No description provided for @reportLogCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the log. Use Download instead.'**
+  String get reportLogCopyFailed;
+
+  /// No description provided for @reportExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get reportExport;
+
+  /// No description provided for @reportExportText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get reportExportText;
+
+  /// No description provided for @reportExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV'**
+  String get reportExportCsv;
+
+  /// No description provided for @reportExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON'**
+  String get reportExportJson;
+
+  /// No description provided for @reportPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get reportPrint;
+
+  /// No description provided for @reportKeptUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept until {date}'**
+  String reportKeptUntil(String date);
+
+  /// No description provided for @reportHelpers.
+  ///
+  /// In en, this message translates to:
+  /// **'Helped by {names}'**
+  String reportHelpers(String names);
+
+  /// No description provided for @reportColTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get reportColTime;
+
+  /// No description provided for @reportColWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who'**
+  String get reportColWho;
+
+  /// No description provided for @reportColWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'What Happened'**
+  String get reportColWhat;
+
+  /// No description provided for @reportColDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get reportColDetails;
 }
 
 class _AppLocalizationsDelegate

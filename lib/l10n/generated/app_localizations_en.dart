@@ -12975,4 +12975,271 @@ class AppLocalizationsEn extends AppLocalizations {
   String evRunCommandOff(String who) {
     return '$who turned off Run Command';
   }
+
+  @override
+  String get helpReportNotice =>
+      'A report of this session, with the chat, goes to the helper\'s server.';
+
+  @override
+  String get reportsTitle => 'Session Reports';
+
+  @override
+  String reportsIntro(int days) {
+    return 'A report of every help session: who helped, what was asked and answered, the chat and the files. Kept $days days, for the helpers in it and admins.';
+  }
+
+  @override
+  String get reportsEmptyTitle => 'No Session Reports Yet';
+
+  @override
+  String get reportsEmptyBody =>
+      'Each help session leaves a report here when it ends.';
+
+  @override
+  String get reportTitle => 'Session Report';
+
+  @override
+  String get reportView => 'View Report';
+
+  @override
+  String get reportsHelpBody => 'Earlier help sessions?';
+
+  @override
+  String get reportSummary => 'Summary';
+
+  @override
+  String get reportComputer => 'Computer';
+
+  @override
+  String get reportSystem => 'System';
+
+  @override
+  String get reportPerson => 'Person Helped';
+
+  @override
+  String get reportHelper => 'Helper';
+
+  @override
+  String get reportStarted => 'Started';
+
+  @override
+  String get reportEnded => 'Ended';
+
+  @override
+  String get reportDuration => 'Duration';
+
+  @override
+  String get reportHow => 'How It Ended';
+
+  @override
+  String get reportHowPerson => 'The person being helped ended it';
+
+  @override
+  String reportHowHelper(String name) {
+    return '$name ended it';
+  }
+
+  @override
+  String get reportHowLost => 'The connection was lost';
+
+  @override
+  String get reportHowLive => 'Still going';
+
+  @override
+  String reportMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+      zero: 'No messages',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reportFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+      zero: 'no files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reportClipboard(String to, String from) {
+    return 'Clipboard used $to times to this computer, $from from it';
+  }
+
+  @override
+  String get reportPeople => 'People';
+
+  @override
+  String get reportPeopleNone => 'Nobody connected.';
+
+  @override
+  String get reportInvited => 'Invited';
+
+  @override
+  String reportStayed(String from) {
+    return '$from to the end';
+  }
+
+  @override
+  String reportStretch(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get reportTimeline => 'Timeline';
+
+  @override
+  String get reportPicture => '(picture)';
+
+  @override
+  String reportChatHere(String name) {
+    return '$name, at the computer';
+  }
+
+  @override
+  String reportFileIn(String name, String size) {
+    return '$name sent to this computer ($size)';
+  }
+
+  @override
+  String reportFileOut(String name, String size) {
+    return '$name fetched from this computer ($size)';
+  }
+
+  @override
+  String reportFileStopped(String done) {
+    return 'Stopped at the computer after $done';
+  }
+
+  @override
+  String reportFileCanceled(String done) {
+    return 'Canceled after $done';
+  }
+
+  @override
+  String reportFileFailed(String done) {
+    return 'Didn\'t finish: $done came';
+  }
+
+  @override
+  String reportAllowed(String who) {
+    return '$who was allowed in';
+  }
+
+  @override
+  String reportAllowedWatch(String who) {
+    return '$who was allowed to watch only';
+  }
+
+  @override
+  String reportAllowedTen(String who) {
+    return '$who was allowed in, and again for ten minutes';
+  }
+
+  @override
+  String reportDenied(String who) {
+    return '$who wasn\'t allowed in';
+  }
+
+  @override
+  String reportAskedAt(String time) {
+    return 'Asked at $time';
+  }
+
+  @override
+  String reportDrew(String who) {
+    return '$who drew on the screen';
+  }
+
+  @override
+  String get reportCut =>
+      'The chat ran past 1 MB, so the end of it isn\'t in this report.';
+
+  @override
+  String get reportSourceOlder =>
+      'The computer\'s agent is older, so its chat and log aren\'t in this report.';
+
+  @override
+  String get reportSourcePhone =>
+      'A phone being helped keeps its chat and files to itself, so this report has what the server saw.';
+
+  @override
+  String get reportSourceBrowser =>
+      'A browser being helped keeps its chat and files to itself, so this report has what the server saw.';
+
+  @override
+  String get reportSourceMissing =>
+      'The computer\'s part never came (its agent closed without sending it, or crashed), so its chat and log aren\'t in this report.';
+
+  @override
+  String get reportSourceWaiting =>
+      'The computer\'s part of this report is on its way.';
+
+  @override
+  String get reportSourceLive =>
+      'This help session is still going: the report fills in as it ends.';
+
+  @override
+  String get reportTechnicalLog => 'Technical Log';
+
+  @override
+  String get reportLogNone => 'The computer sent no log.';
+
+  @override
+  String get reportLogCopied => 'Log copied';
+
+  @override
+  String get reportLogCopy => 'Copy';
+
+  @override
+  String get reportLogDownload => 'Download';
+
+  @override
+  String get reportLogCopyFailed =>
+      'Couldn\'t copy the log. Use Download instead.';
+
+  @override
+  String get reportExport => 'Export';
+
+  @override
+  String get reportExportText => 'Text';
+
+  @override
+  String get reportExportCsv => 'CSV';
+
+  @override
+  String get reportExportJson => 'JSON';
+
+  @override
+  String get reportPrint => 'Print';
+
+  @override
+  String reportKeptUntil(String date) {
+    return 'Kept until $date';
+  }
+
+  @override
+  String reportHelpers(String names) {
+    return 'Helped by $names';
+  }
+
+  @override
+  String get reportColTime => 'Time';
+
+  @override
+  String get reportColWho => 'Who';
+
+  @override
+  String get reportColWhat => 'What Happened';
+
+  @override
+  String get reportColDetails => 'Details';
 }

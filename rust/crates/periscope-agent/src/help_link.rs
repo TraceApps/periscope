@@ -66,6 +66,8 @@ fn leave() {
     crate::server::DISCONNECT.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(400));
     if let Some(e) = ENROLLED.get() {
+        // Its report first: the computer is still known there.
+        crate::session_report::send(e);
         let _ = ureq::delete(&format!("{}/api/agent", e.url))
             .header("Authorization", &format!("Bearer {}.{}", e.device, e.secret))
             .config()
@@ -91,11 +93,15 @@ pub fn in_tail(tail: &[u8]) -> Option<String> {
 }
 
 /// The window shows the person only what's for them (Ready, messages, files
-/// on their way, as the Linux command's does): the log goes to a file in
-/// the temporary folder, and the video libraries' own chatter nowhere.
+/// on their way, as the Linux command's does): the log goes to this
+/// session's file in the temporary folder, and the video libraries' own
+/// chatter nowhere.
 pub fn quiet_window() {
     ffmpeg_next::util::log::set_level(ffmpeg_next::util::log::Level::Quiet);
-    let Ok(file) = std::fs::File::create(std::env::temp_dir().join("periscope-help.log")) else { return };
+    // This session's own file (a new one each time, never one overwritten),
+    // shared with its report's log (crate::session_report).
+    let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(crate::session_report::log_path()) else { return };
+    crate::logs::output_is_file();
     #[cfg(windows)]
     {
         use std::os::windows::io::IntoRawHandle as _;

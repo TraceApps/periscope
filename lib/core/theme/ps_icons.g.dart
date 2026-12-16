@@ -223,6 +223,7 @@ abstract final class PsIcons {
   static const IconData network = IconData(0xedde, fontFamily: 'PhosphorRegular');
   static const IconData note = IconData(0xe348, fontFamily: 'PhosphorRegular');
   static const IconData notePencil = IconData(0xe34c, fontFamily: 'PhosphorRegular');
+  static const IconData notebook = IconData(0xe34e, fontFamily: 'PhosphorRegular');
   static const IconData notepad = IconData(0xe63e, fontFamily: 'PhosphorRegular');
   static const IconData notification = IconData(0xe6fa, fontFamily: 'PhosphorRegular');
   static const IconData numberCircleOne = IconData(0xe36a, fontFamily: 'PhosphorRegular');
