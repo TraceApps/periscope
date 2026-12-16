@@ -28,11 +28,98 @@ const COOKIE: u32 = 0x2112_a442;
 /// address goes on without it (on the same network, or through a relay).
 const WAIT: Duration = Duration::from_millis(800);
 
-/// Where [servers] ("host:port") are, in [local]'s address family.
+/// How long finding where the services are may take. A name server that's
+/// slow or gone holds a lookup 10 s or more (5 s a try, twice, for each
+/// name server listed), and a connection being made waited for each name in
+/// turn: over the 20 s the server gives an agent to answer. A name not found
+/// in time is left out of this connection, still looked up meanwhile, for
+/// the next.
+const FIND_WITHIN: Duration = Duration::from_secs(1);
+
+/// How long what a lookup found is kept: names looked up again every few
+/// minutes, not for each connection; a lookup that found nothing, again
+/// soon.
+const KEEP_FOUND: Duration = Duration::from_secs(300);
+const KEEP_NOT_FOUND: Duration = Duration::from_secs(30);
+
+/// Each name as last looked up: its addresses (kept from an earlier lookup
+/// when the last found none: a name server gone doesn't move the services),
+/// when, whether that lookup found any, and whether another is under way.
+#[derive(Default)]
+struct Name {
+    addrs: Vec<SocketAddr>,
+    at: Option<Instant>,
+    found: bool,
+    looking: bool,
+}
+
+impl Name {
+    /// Looked up lately enough not to look again.
+    fn fresh(&self) -> bool {
+        self.at.is_some_and(|at| at.elapsed() < if self.found { KEEP_FOUND } else { KEEP_NOT_FOUND })
+    }
+}
+
+type Found = std::collections::HashMap<String, Name>;
+static FOUND: std::sync::Mutex<Option<Found>> = std::sync::Mutex::new(None);
+static FOUND_NOW: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Where [servers] ("host:port") are, in [local]'s address family, as far
+/// as found within [FIND_WITHIN].
 pub fn targets(servers: &[String], local: SocketAddr) -> Vec<SocketAddr> {
+    find(servers, FIND_WITHIN, |s| s.to_socket_addrs().map(Iterator::collect).unwrap_or_default())
+        .into_iter()
+        .filter_map(|addrs| addrs.into_iter().find(|a| a.is_ipv4() == local.is_ipv4()))
+        .collect()
+}
+
+/// Each of [servers]' addresses: an address as it is, a name as [lookup]
+/// (on a thread of its own) finds it, or as an earlier lookup found it when
+/// this one doesn't finish within [within] (see [FIND_WITHIN]); nothing for
+/// a name never found.
+fn find(servers: &[String], within: Duration, lookup: fn(&str) -> Vec<SocketAddr>) -> Vec<Vec<SocketAddr>> {
+    let until = Instant::now() + within;
+    let names: Vec<&String> = servers.iter().filter(|s| s.parse::<SocketAddr>().is_err()).collect();
+    let mut found = FOUND.lock().unwrap();
+    let f = found.get_or_insert_with(Found::new);
+    for name in &names {
+        let n = f.entry(name.to_string()).or_default();
+        // Being looked up already (by another connection): waited for too.
+        if n.fresh() || n.looking {
+            continue;
+        }
+        let name = name.to_string();
+        n.looking = std::thread::Builder::new()
+            .name("stun lookup".into())
+            .spawn(move || {
+                let addrs = lookup(&name);
+                let mut found = FOUND.lock().unwrap();
+                let n = found.get_or_insert_with(Found::new).entry(name).or_default();
+                n.found = !addrs.is_empty();
+                if n.found {
+                    n.addrs = addrs;
+                }
+                n.at = Some(Instant::now());
+                n.looking = false;
+                FOUND_NOW.notify_all();
+            })
+            .is_ok();
+    }
+    loop {
+        let f = found.get_or_insert_with(Found::new);
+        if names.iter().all(|n| f.get(n.as_str()).is_none_or(|n| !n.looking)) {
+            break;
+        }
+        let Some(left) = until.checked_duration_since(Instant::now()) else { break };
+        found = FOUND_NOW.wait_timeout(found, left).unwrap().0;
+    }
+    let f = found.get_or_insert_with(Found::new);
     servers
         .iter()
-        .filter_map(|s| s.to_socket_addrs().ok()?.find(|a| a.is_ipv4() == local.is_ipv4()))
+        .map(|s| match s.parse::<SocketAddr>() {
+            Ok(addr) => vec![addr],
+            Err(_) => f.get(s).map(|n| n.addrs.clone()).unwrap_or_default(),
+        })
         .collect()
 }
 
@@ -138,6 +225,64 @@ fn address(v: &[u8], xored: bool, id: &[u8; 12]) -> Option<SocketAddr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn slow(name: &str) -> Vec<SocketAddr> {
+        // A name server that's gone: the lookup waits out its tries.
+        std::thread::sleep(Duration::from_secs(if name.starts_with("slow") { 3 } else { 0 }));
+        vec!["198.51.100.7:3478".parse().unwrap()]
+    }
+
+    #[test]
+    fn a_slow_name_server_holds_a_connection_up_only_so_long() {
+        let servers = vec!["slow-a.example:3478".to_owned(), "203.0.113.9:3478".to_owned(), "quick-a.example:3478".to_owned()];
+        let began = Instant::now();
+        let found = find(&servers, Duration::from_millis(300), slow);
+        let took = began.elapsed();
+        assert!(took >= Duration::from_millis(250) && took < Duration::from_millis(1500), "took {took:?}");
+        // The slow name left out; an address as it is, and the quick name.
+        assert_eq!(found, vec![vec![], vec!["203.0.113.9:3478".parse().unwrap()], vec!["198.51.100.7:3478".parse().unwrap()]]);
+        // The lookup went on meanwhile: the next connection has it at once.
+        std::thread::sleep(Duration::from_millis(3200));
+        let began = Instant::now();
+        assert_eq!(find(&servers[..1], Duration::from_secs(5), slow), vec![vec!["198.51.100.7:3478".parse::<SocketAddr>().unwrap()]]);
+        assert!(began.elapsed() < Duration::from_millis(100), "took {:?}", began.elapsed());
+    }
+
+    #[test]
+    fn a_name_found_before_is_used_while_it_cant_be_found_again() {
+        let name = "kept-d.example:3478".to_owned();
+        FOUND.lock().unwrap().get_or_insert_with(Found::new).insert(
+            name.clone(),
+            Name { addrs: vec!["198.51.100.8:3478".parse().unwrap()], at: Some(Instant::now() - KEEP_FOUND), found: true, looking: false },
+        );
+        // Its name server has gone: looked up again, finding nothing.
+        fn gone(_: &str) -> Vec<SocketAddr> {
+            std::thread::sleep(Duration::from_millis(400));
+            Vec::new()
+        }
+        let began = Instant::now();
+        let kept = vec![vec!["198.51.100.8:3478".parse::<SocketAddr>().unwrap()]];
+        assert_eq!(find(std::slice::from_ref(&name), Duration::from_millis(100), gone), kept);
+        assert!(began.elapsed() < Duration::from_millis(350), "took {:?}", began.elapsed());
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(find(std::slice::from_ref(&name), Duration::from_millis(100), gone), kept);
+    }
+
+    #[test]
+    fn names_found_in_time_wait_for_nothing_more() {
+        let servers = vec!["quick-b.example:3478".to_owned(), "quick-c.example:3478".to_owned()];
+        let began = Instant::now();
+        let found = find(&servers, Duration::from_secs(5), slow);
+        assert!(began.elapsed() < Duration::from_millis(500), "took {:?}", began.elapsed());
+        assert_eq!(found.iter().map(Vec::len).collect::<Vec<_>>(), [1, 1]);
+    }
+
+    #[test]
+    fn targets_are_in_the_sockets_family() {
+        let servers = vec!["203.0.113.9:3478".to_owned(), "[2001:db8::9]:3478".to_owned()];
+        assert_eq!(targets(&servers, "192.0.2.10:5000".parse().unwrap()), vec!["203.0.113.9:3478".parse::<SocketAddr>().unwrap()]);
+        assert_eq!(targets(&servers, "[2001:db8::10]:5000".parse().unwrap()), vec!["[2001:db8::9]:3478".parse::<SocketAddr>().unwrap()]);
+    }
 
     #[test]
     fn a_response_gives_the_mapped_address() {

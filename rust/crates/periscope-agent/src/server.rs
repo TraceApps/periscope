@@ -239,7 +239,7 @@ pub fn runs_as(help: bool) -> &'static str {
     "person"
 }
 
-fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, help: bool) -> Result<()> {
+fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Door>, help: bool) -> Result<()> {
     let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
     let mut request = ws_url.into_client_request()?;
     request
@@ -275,7 +275,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // Wake and Connect, a viewer trying again) is answered now, not once
     // the hello can say which build this is.
     read_timeout(&mut ws, Duration::from_millis(100));
-    let Some(build) = until_known(&mut ws, crate::update::build_known, |text| handle(text, door, e, status, about, help))? else {
+    let Some(build) = until_known(&mut ws, crate::update::build_known, take_answers, |text| handle(text, door, e, status, about, help))? else {
         return Ok(());
     };
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": build, "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
@@ -407,8 +407,13 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         // queue), and while one is asked for or under way the loop turns
         // quickly.
         let browsing = files_active() || (FILES.lock().unwrap().is_some() && !crate::files::on_its_way().is_empty());
-        // A command running: what it prints goes up soon.
-        read_timeout(&mut ws, if browsing { Duration::from_millis(15) } else if crate::command::running() { Duration::from_millis(200) } else { Duration::from_secs(1) });
+        // A command running: what it prints goes up soon. An offer being
+        // answered: its answer goes the moment it's ready.
+        let answering = ANSWERING.load(std::sync::atomic::Ordering::SeqCst) > 0;
+        read_timeout(&mut ws, if browsing || answering { Duration::from_millis(15) } else if crate::command::running() { Duration::from_millis(200) } else { Duration::from_secs(1) });
+        for answer in take_answers() {
+            ws.send(Message::text(answer.to_string()))?;
+        }
         {
             while let Some(out) = next_files_out() {
                 use base64::Engine as _;
@@ -460,17 +465,21 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
 
 /// Until [known] says (this program's checksum, see update::check_build),
 /// what the server sends is read and answered by [answer] as the
-/// connection's loop does: an offer waits for nothing. Looked at again
-/// after each read, which waits as long as the connection's read timeout
-/// (set short for this). The checksum; none once the server closed the
-/// connection.
+/// connection's loop does, and what's [ready] since (offers' answers) sent:
+/// an offer waits for nothing. Looked at again after each read, which waits
+/// as long as the connection's read timeout (set short for this). The
+/// checksum; none once the server closed the connection.
 fn until_known<S: std::io::Read + std::io::Write>(
     ws: &mut WebSocket<S>,
     known: impl Fn() -> Option<&'static str>,
+    ready: impl Fn() -> Vec<serde_json::Value>,
     mut answer: impl FnMut(&str) -> Option<serde_json::Value>,
 ) -> Result<Option<&'static str>> {
     let mut heard = std::time::Instant::now();
     loop {
+        for said in ready() {
+            ws.send(Message::text(said.to_string()))?;
+        }
         if let Some(build) = known() {
             return Ok(Some(build));
         }
@@ -565,6 +574,85 @@ fn next_files_out() -> Option<crate::files::Out> {
     FILES.lock().unwrap().as_ref().and_then(crate::files::Files::next)
 }
 
+/// Answers to the server's offers, worked out on threads of their own
+/// ([offer]), waiting to be sent; and how many are still being worked out.
+static ANSWERS: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+static ANSWERING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn take_answers() -> Vec<serde_json::Value> {
+    std::mem::take(&mut *ANSWERS.lock().unwrap())
+}
+
+/// Answers the server's offer [id] on a thread of its own: making the
+/// connection's end can wait on the network (looking up the public address
+/// services, asking them: up to about 2 s, longer on a slow computer), and
+/// meanwhile this connection keeps reading what the server sends, another
+/// viewer's offer and its pings too. [answer] works the answer out; offers
+/// from the same device (by its certificate, [key]) are answered in the
+/// order they came, so its later try never overtakes an earlier one.
+fn offer(id: serde_json::Value, key: String, answer: impl FnOnce() -> serde_json::Value + Send + 'static) {
+    /// Counted in [ANSWERING] while it lives, however the answer goes.
+    struct Answering;
+    impl Drop for Answering {
+        fn drop(&mut self) {
+            ANSWERING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    ANSWERING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (turn, answering) = (Turn::take(key), Answering);
+    let started = std::thread::Builder::new().name("offer".into()).spawn(move || {
+        turn.wait();
+        let said = answer();
+        ANSWERS.lock().unwrap().push(said);
+        drop((turn, answering));
+    });
+    if let Err(e) = started {
+        ANSWERS.lock().unwrap().push(json!({ "type": "refused", "id": id, "error": format!("couldn't start answering: {e}") }));
+    }
+}
+
+/// One offer's place in its device's queue (see [offer]): taken as it
+/// comes, its turn once those before it are answered. Given up when
+/// dropped, however the answer went.
+struct Turn {
+    key: String,
+    n: u64,
+}
+
+/// Each device's next place to give out, and the place answered now.
+static TURNS: Mutex<std::collections::BTreeMap<String, (u64, u64)>> = Mutex::new(std::collections::BTreeMap::new());
+static TURN_NOW: std::sync::Condvar = std::sync::Condvar::new();
+
+impl Turn {
+    fn take(key: String) -> Self {
+        let mut turns = TURNS.lock().unwrap();
+        let places = turns.entry(key.clone()).or_insert((0, 0));
+        let n = places.0;
+        places.0 += 1;
+        Self { key, n }
+    }
+
+    fn wait(&self) {
+        let mut turns = TURNS.lock().unwrap();
+        while turns.get(&self.key).is_some_and(|&(_, now)| now != self.n) {
+            turns = TURN_NOW.wait(turns).unwrap();
+        }
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut turns = TURNS.lock().unwrap();
+        if let Some(places) = turns.get_mut(&self.key) {
+            places.1 += 1;
+            if places.1 == places.0 {
+                turns.remove(&self.key);
+            }
+        }
+        TURN_NOW.notify_all();
+    }
+}
+
 /// The connection to the server is gone: its file worker goes with it, so
 /// files half written are removed, reads stop, and nothing stays in the
 /// tray's Files on Their Way.
@@ -576,7 +664,7 @@ fn end_files() {
 /// What the server asks, and the answer to send back.
 fn handle(
     text: &str,
-    door: &Door,
+    door: &Arc<Door>,
     e: &Enrollment,
     status: &Arc<Mutex<Status>>,
     about: &About,
@@ -616,10 +704,15 @@ fn handle(
             logln!("{by} connecting through the server");
             // The relay over a WebSocket, at the server this is joined to.
             let tunnel = relay.and_then(|_| periscope_stream::tunnel::url_for(&e.url));
-            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay, tunnel, &stun) {
+            let relay = relay.map(|(addr, token)| (addr, token.to_owned()));
+            let sdp = m["offer"].as_str()?.to_owned();
+            let key = periscope_stream::identity::sdp_fingerprint(&sdp).unwrap_or_default();
+            let door = door.clone();
+            offer(id.clone(), key, move || match door.open(&sdp, Some(vouched), relay.as_ref().map(|(a, t)| (*a, t.as_str())), tunnel, &stun) {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
-            })
+            });
+            None
         }
         // Removed there by an admin, uninstalling it too.
         "uninstall" if !help => {
@@ -969,6 +1062,7 @@ mod connect_tests {
         let build = until_known(
             &mut ws,
             || known.load(std::sync::atomic::Ordering::Relaxed).then_some("abc123"),
+            Vec::new,
             |text| {
                 let m: serde_json::Value = serde_json::from_str(text).unwrap();
                 known.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -988,8 +1082,31 @@ mod connect_tests {
             let _ = server.read();
         });
         let began = Instant::now();
-        assert_eq!(until_known(&mut ws, || Some("abc123"), |_| panic!("nothing was sent")).unwrap(), Some("abc123"));
+        assert_eq!(until_known(&mut ws, || Some("abc123"), Vec::new, |_| panic!("nothing was sent")).unwrap(), Some("abc123"));
         assert!(began.elapsed() < Duration::from_millis(50), "took {:?}", began.elapsed());
+    }
+
+    #[test]
+    fn an_answer_worked_out_meanwhile_goes_before_the_build_is_known() {
+        // An offer's answer worked out on its own thread (offer) goes while
+        // the hello still waits.
+        let (said, heard) = std::sync::mpsc::channel();
+        let mut ws = connected(move |mut server| {
+            let _ = said.send(server.read().unwrap().into_text().unwrap().to_string());
+            let _ = server.read();
+        });
+        let ready = std::sync::Mutex::new(vec![json!({ "type": "answer", "id": 9 })]);
+        let turns = std::sync::atomic::AtomicU32::new(0);
+        let build = until_known(
+            &mut ws,
+            || (turns.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 2).then_some("abc123"),
+            || std::mem::take(&mut *ready.lock().unwrap()),
+            |_| None,
+        )
+        .unwrap();
+        assert_eq!(build, Some("abc123"));
+        let reply: serde_json::Value = serde_json::from_str(&heard.recv_timeout(Duration::from_secs(5)).unwrap()).unwrap();
+        assert_eq!(reply, json!({ "type": "answer", "id": 9 }));
     }
 
     #[test]
@@ -998,7 +1115,7 @@ mod connect_tests {
             server.close(None).unwrap();
             while server.read().is_ok() {}
         });
-        assert_eq!(until_known(&mut ws, || None, |_| None).unwrap(), None);
+        assert_eq!(until_known(&mut ws, || None, Vec::new, |_| None).unwrap(), None);
     }
 
     #[test]
@@ -1085,5 +1202,89 @@ mod sleep_tests {
         }
         // ... then longer again.
         assert_eq!([r.next(s(1031)), r.next(s(1032)), r.next(s(1034))], [s(1), s(2), s(4)]);
+    }
+}
+
+#[cfg(test)]
+mod offer_tests {
+    use super::*;
+    use std::time::Instant;
+
+    /// What [take_answers] gives within [within], by id, with when each came.
+    fn answers_within(ids: &[i64], within: Duration) -> Vec<(i64, Duration, serde_json::Value)> {
+        let began = Instant::now();
+        let mut got = Vec::new();
+        while got.len() < ids.len() && began.elapsed() < within {
+            for a in take_answers() {
+                if let Some(id) = a["id"].as_i64().filter(|id| ids.contains(id)) {
+                    got.push((id, began.elapsed(), a));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        got
+    }
+
+    /// A viewer's offer, as the app makes one (its own certificate).
+    fn viewer_offer() -> String {
+        let identity = periscope_stream::identity::Identity::generate().unwrap();
+        let mut peer = periscope_stream::peer::Peer::viewer("127.0.0.1", Some(&identity), false).unwrap();
+        let mut api = peer.rtc.sdp_api();
+        api.add_media(str0m::media::MediaKind::Video, str0m::media::Direction::RecvOnly, None, None, None);
+        api.add_channel("input".into());
+        api.apply().unwrap().0.to_sdp_string()
+    }
+
+    #[test]
+    fn an_offer_waiting_on_the_network_holds_up_neither_the_connection_nor_another_viewer() {
+        // Both in one test: the answers waiting to be sent are one queue.
+        let (door, _arrivals) = Door::for_tests("127.0.0.1");
+        let door = Arc::new(door);
+        let e = Enrollment { url: "http://127.0.0.1:9".into(), device: 1, secret: String::new(), helper: None };
+        let status = Arc::new(Mutex::new(Status::default()));
+        let about = About::default();
+        // A public address service that never answers (UDP dropped on the
+        // way): the first offer's end waits it out.
+        let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let stun = silent.local_addr().unwrap().to_string();
+        let connect = |id: i64, offer: &str, stun: &[&str]| json!({ "type": "connect", "id": id, "offer": offer, "by": "Sam Rivera", "stun": stun }).to_string();
+        let (a, b) = (viewer_offer(), viewer_offer());
+
+        let began = Instant::now();
+        assert_eq!(handle(&connect(101, &a, &[&stun]), &door, &e, &status, &about, false), None);
+        assert_eq!(handle(&connect(102, &b, &[]), &door, &e, &status, &about, false), None);
+        // The connection was free again at once, for the server's pings and
+        // anything else it sends.
+        assert!(began.elapsed() < Duration::from_millis(300), "handled in {:?}", began.elapsed());
+        let got = answers_within(&[101, 102], Duration::from_secs(10));
+        assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), [102, 101], "{got:?}");
+        assert!(got.iter().all(|g| g.2["type"] == "answer"), "{got:?}");
+        // The other viewer's answer didn't wait for the service; the first
+        // waited about its 0.8 s, no more.
+        assert!(got[0].1 < Duration::from_millis(500), "{got:?}");
+        assert!(got[1].1 >= Duration::from_millis(700) && got[1].1 < Duration::from_secs(3), "{got:?}");
+
+        // The same device trying again while its first try waits: answered
+        // after it, in the order they came.
+        let order = Arc::new(Mutex::new(Vec::new()));
+        for (id, wait) in [(201, 400), (202, 0), (203, 0)] {
+            let order = order.clone();
+            offer(json!(id), "the same certificate".into(), move || {
+                std::thread::sleep(Duration::from_millis(wait));
+                order.lock().unwrap().push(id);
+                json!({ "type": "answer", "id": id })
+            });
+        }
+        // Another device's offer meanwhile isn't kept waiting.
+        offer(json!(204), "another certificate".into(), || json!({ "type": "answer", "id": 204 }));
+        let got = answers_within(&[201, 202, 203, 204], Duration::from_secs(5));
+        assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), [204, 201, 202, 203], "{got:?}");
+        assert_eq!(*order.lock().unwrap(), [201, 202, 203]);
+        // Each thread gives its place up just after its answer is queued.
+        let by = Instant::now() + Duration::from_secs(5);
+        while !TURNS.lock().unwrap().is_empty() || ANSWERING.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+            assert!(Instant::now() < by, "places or answers left over");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }

@@ -369,6 +369,13 @@ pub struct Door {
 }
 
 impl Door {
+    /// A door for tests, at [ip], and where its viewers go.
+    #[cfg(test)]
+    pub(crate) fn for_tests(ip: &str) -> (Self, std::sync::mpsc::Receiver<impl Sized>) {
+        let (tx, rx) = std::sync::mpsc::channel::<Arrival>();
+        (Self { ip: ip.to_owned(), identity: Identity::generate().unwrap(), viewers: Mutex::new(tx) }, rx)
+    }
+
     /// Answers a viewer's [offer]; through the server's relay at [relay]
     /// (its address and the session's token) when there is one, and
     /// reachable straight across the internet too, with this computer's
@@ -386,7 +393,10 @@ impl Door {
         let offer_sdp = offer;
         // What the viewer says it can be reached at: the first thing to look at
         // when a connection never forms.
-        logln!("viewer offered {}", offered_addresses(offer_sdp));
+        // Who, when it's known: offers through the server are answered side
+        // by side, so their lines can come between each other's.
+        let who = vouched.as_ref().map(|v| format!("{}: ", v.by)).unwrap_or_default();
+        logln!("{who}viewer offered {}", offered_addresses(offer_sdp));
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
         // Known by the certificate the encryption will hold it to, never
         // only by what its offer's text seems to say.
@@ -407,15 +417,15 @@ impl Door {
         }
         if !stun.is_empty() {
             match peer.learn_public_address(stun) {
-                Some(public) => logln!("public address {public}"),
-                None => logln!("no public address learned"),
+                Some(public) => logln!("{who}public address {public}"),
+                None => logln!("{who}no public address learned"),
             }
         }
         let answer = peer.rtc.sdp_api().accept_offer(offer)?.to_sdp_string();
         // Where this computer said it can be reached, and the relay it said
         // hello to: what the viewer's checks have to get through to.
         logln!(
-            "answered with {}{}",
+            "{who}answered with {}{}",
             answered_addresses(&answer),
             relay.map(|(addr, _)| format!("; relay at {addr}")).unwrap_or_default()
         );
