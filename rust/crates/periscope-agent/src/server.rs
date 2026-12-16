@@ -116,6 +116,9 @@ pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollme
 /// A help session's ([help]) always has whoever connects asked about at
 /// the computer, and ends the program when the server ends the session.
 pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, door: Arc<Door>, help: bool) {
+    // Which build this is, for the hello: worked out beside the connection,
+    // never in its way (see until_known).
+    crate::update::check_build();
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut retry = Retry::default();
         loop {
@@ -266,10 +269,16 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         }
     }
     let _end_files = EndFiles;
-    read_timeout(&mut ws, Duration::from_secs(1));
     // A write held up as long as the server may stay silent: the connection is gone.
     write_timeout(&mut ws, SILENT_FOR);
-    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
+    // Someone connecting the moment this is back (Restart and Reconnect,
+    // Wake and Connect, a viewer trying again) is answered now, not once
+    // the hello can say which build this is.
+    read_timeout(&mut ws, Duration::from_millis(100));
+    let Some(build) = until_known(&mut ws, crate::update::build_known, |text| handle(text, door, e, status, about, help))? else {
+        return Ok(());
+    };
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": build, "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
         // A help session sends its part of the Session Report as it ends.
         "report": help,
         // Which start of the computer this is (Restart and Reconnect waits
@@ -444,6 +453,44 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             Ok(_) => {}
             Err(tungstenite::Error::Io(io))
                 if matches!(io.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+            Err(err) => return Err(err.into()),
+        }
+    }
+}
+
+/// Until [known] says (this program's checksum, see update::check_build),
+/// what the server sends is read and answered by [answer] as the
+/// connection's loop does: an offer waits for nothing. Looked at again
+/// after each read, which waits as long as the connection's read timeout
+/// (set short for this). The checksum; none once the server closed the
+/// connection.
+fn until_known<S: std::io::Read + std::io::Write>(
+    ws: &mut WebSocket<S>,
+    known: impl Fn() -> Option<&'static str>,
+    mut answer: impl FnMut(&str) -> Option<serde_json::Value>,
+) -> Result<Option<&'static str>> {
+    let mut heard = std::time::Instant::now();
+    loop {
+        if let Some(build) = known() {
+            return Ok(Some(build));
+        }
+        let read = ws.read();
+        if read.is_ok() {
+            heard = std::time::Instant::now();
+        }
+        match read {
+            Ok(Message::Close(_)) => return Ok(None),
+            Ok(Message::Text(text)) => {
+                if let Some(reply) = answer(&text) {
+                    ws.send(Message::text(reply.to_string()))?;
+                }
+            }
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(io)) if matches!(io.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                if heard.elapsed() > SILENT_FOR {
+                    anyhow::bail!("nothing from the server for {} s: connecting again", heard.elapsed().as_secs());
+                }
+            }
             Err(err) => return Err(err.into()),
         }
     }
@@ -893,6 +940,65 @@ mod connect_tests {
 
     fn request(port: u16) -> tungstenite::handshake::client::Request {
         format!("ws://127.0.0.1:{port}/api/agent").into_client_request().unwrap()
+    }
+
+    /// A server (on its own thread, doing [server]) and this side's end of
+    /// its WebSocket, reads waiting 100 ms as the connection's do.
+    fn connected(server: impl FnOnce(WebSocket<TcpStream>) + Send + 'static) -> WebSocket<TcpStream> {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || server(tungstenite::accept(listener.accept().unwrap().0).unwrap()));
+        let (ws, _) = tungstenite::client(request(port), TcpStream::connect(("127.0.0.1", port)).unwrap()).unwrap();
+        ws.get_ref().set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+        ws
+    }
+
+    #[test]
+    fn an_offer_is_answered_while_the_build_is_still_being_worked_out() {
+        // The server sends an offer the moment the computer is back; the
+        // answer comes back before the hello could say which build it is.
+        let (said, heard) = std::sync::mpsc::channel();
+        let mut ws = connected(move |mut server| {
+            server.send(Message::text(r#"{"type":"connect","id":7}"#)).unwrap();
+            let _ = said.send(server.read().unwrap().into_text().unwrap().to_string());
+            // And then nothing: only the checksum ends the wait.
+            let _ = server.read();
+        });
+        let known = std::sync::atomic::AtomicBool::new(false);
+        let began = Instant::now();
+        let build = until_known(
+            &mut ws,
+            || known.load(std::sync::atomic::Ordering::Relaxed).then_some("abc123"),
+            |text| {
+                let m: serde_json::Value = serde_json::from_str(text).unwrap();
+                known.store(true, std::sync::atomic::Ordering::Relaxed);
+                Some(json!({ "type": "answer", "id": m["id"] }))
+            },
+        )
+        .unwrap();
+        assert_eq!(build, Some("abc123"));
+        let reply: serde_json::Value = serde_json::from_str(&heard.recv_timeout(Duration::from_secs(5)).unwrap()).unwrap();
+        assert_eq!(reply, json!({ "type": "answer", "id": 7 }));
+        assert!(began.elapsed() < Duration::from_secs(2), "took {:?}", began.elapsed());
+    }
+
+    #[test]
+    fn a_build_already_known_waits_for_nothing() {
+        let mut ws = connected(|mut server| {
+            let _ = server.read();
+        });
+        let began = Instant::now();
+        assert_eq!(until_known(&mut ws, || Some("abc123"), |_| panic!("nothing was sent")).unwrap(), Some("abc123"));
+        assert!(began.elapsed() < Duration::from_millis(50), "took {:?}", began.elapsed());
+    }
+
+    #[test]
+    fn the_server_closing_before_the_build_is_known_ends_the_wait() {
+        let mut ws = connected(|mut server| {
+            server.close(None).unwrap();
+            while server.read().is_ok() {}
+        });
+        assert_eq!(until_known(&mut ws, || None, |_| None).unwrap(), None);
     }
 
     #[test]

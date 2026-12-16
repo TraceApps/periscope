@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Connecting the moment a computer comes back is answered at once.** An agent that had just started (after a restart, a crash, waking, an update, or Get Help just opened) worked out which build it is before it took any connection, by reading its whole program, and anyone connecting in that time waited: in the app, the browser viewer and the web console, Restart and Reconnect, Wake and Connect and Reconnect alike. The agent now answers right away and works its build out beside the connection. Restart and Reconnect also says the computer is back sooner, since that waits for the agent's first word. With a release agent this took under a tenth of a second on a fast computer and longer on a slow one. Proven in a rig with debug-built agents, which showed it most, from agent start to picture: the browser viewer at once went from no picture in 60 s ("Couldn't Connect: didn't answer") to a picture in 0.65 s; the app's way through the server from the server's "didn't answer" after 20 s to the first frame in 0.3 s; a Get Help agent from 28 s to under a second; Restart and Reconnect said back after 1.0 s instead of 28.7 s; an agent killed while someone was connected and started again, from 28 s to 0.65 s. An agent made to take 30 s over its build still answered in 0.08 s.
+
 ## [1.0.0-dev23] - 2026-12-16
 
 ### Added

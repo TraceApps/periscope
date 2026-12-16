@@ -14,15 +14,56 @@ use sha2::{Digest, Sha256};
 
 use crate::settings::Status;
 
-/// This program's own checksum, which says which build it is.
+static BUILD: OnceLock<String> = OnceLock::new();
+
+/// This program's own checksum, which says which build it is (worked out
+/// the first time it's asked, unless [check_build] has started on it).
 pub fn build() -> &'static str {
-    static BUILD: OnceLock<String> = OnceLock::new();
     BUILD.get_or_init(|| {
-        std::env::current_exe()
-            .and_then(std::fs::read)
-            .map(|bytes| hex(&Sha256::digest(bytes)))
-            .unwrap_or_default()
+        let began = Instant::now();
+        // AGENT_TEST_SLOW_BUILD=30: as a slow computer, 30 s more (test
+        // builds only).
+        #[cfg(debug_assertions)]
+        if let Some(secs) = std::env::var("AGENT_TEST_SLOW_BUILD").ok().and_then(|s| s.parse().ok()) {
+            std::thread::sleep(Duration::from_secs(secs));
+        }
+        let sum = std::env::current_exe()
+            .and_then(|exe| checksum(std::fs::File::open(exe)?))
+            .unwrap_or_default();
+        logln!("this build is {} (checked in {} ms)", &sum[..sum.len().min(8)], began.elapsed().as_millis());
+        sum
     })
+}
+
+/// Starts working out [build] on a thread of its own, at once: the whole
+/// program is read for it, which takes a moment (half a minute for a debug
+/// build), and nothing that has to answer straight away (the connection to
+/// the server, see server.rs) waits on it. Before an update can move the
+/// program aside, too.
+pub fn check_build() {
+    if BUILD.get().is_none() {
+        let started = std::thread::Builder::new().name("build".into()).spawn(|| {
+            build();
+        });
+        // No thread for it: worked out here, then, rather than never (the
+        // hello waits for it).
+        if started.is_err() {
+            build();
+        }
+    }
+}
+
+/// [build], once it's known.
+pub fn build_known() -> Option<&'static str> {
+    BUILD.get().map(String::as_str)
+}
+
+/// The SHA-256 of what [from] reads, a piece at a time (never the whole
+/// program in memory at once).
+fn checksum(mut from: impl std::io::Read) -> std::io::Result<String> {
+    let mut sha = Sha256::new();
+    std::io::copy(&mut from, &mut sha)?;
+    Ok(hex(&sha.finalize()))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -494,6 +535,15 @@ mod tests {
         assert_eq!(judge(4, true), Trial::GoBack);
         // Nothing to go back to: carry on.
         assert_eq!(judge(9, false), Trial::Continue);
+    }
+
+    #[test]
+    fn the_build_checksum_read_a_piece_at_a_time_is_the_whole_files() {
+        // The SHA-256 of "abc" (FIPS 180-2's own example).
+        assert_eq!(checksum(&b"abc"[..]).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        // Far past one read's worth, as a program is.
+        let big: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+        assert_eq!(checksum(&big[..]).unwrap(), hex(&Sha256::digest(&big)));
     }
 
     /// A folder of its own with a program in it ("one"), and the paths an

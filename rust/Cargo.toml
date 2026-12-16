@@ -22,6 +22,13 @@ license = "AGPL-3.0-only"
 anyhow = "1"
 tracing = "0.1"
 
+# The agent's checksum of itself (which build it is, in its hello): a debug
+# agent is over a gigabyte, which unoptimized SHA-256 takes half a minute
+# over. Optimized, a test agent says hello in a second or two, as a real
+# one does.
+[profile.dev.package.sha2]
+opt-level = 3
+
 [profile.release]
 # Rust can bloat a mobile binary quickly, and the decode loop is hot enough to
 # care about codegen quality. With these settings the arm64 release library is
