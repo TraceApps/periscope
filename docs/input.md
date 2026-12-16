@@ -128,6 +128,49 @@ leaves free: **/** or Ctrl+K for the command bar, **N** to add a host,
 Ctrl+, for Settings, Ctrl+B for the sidebar and Ctrl+Shift+F to find in a
 terminal.
 
+## Pens and drawing tablets
+
+A pen at your device goes to the computer as a pen, not a mouse: its
+**pressure**, **tilt**, the **eraser** end and the **barrel button** reach
+drawing programs there (Krita, GIMP, Xournal++, Photoshop, OneNote,
+Windows Ink), as if a drawing tablet were plugged into it. Hovering moves
+the pointer without drawing; touching draws, harder for a thicker or darker
+line where the program does that; the eraser end erases where the program
+supports it; and the barrel button is the pen's own button (a right click
+in most programs).
+
+It works from the app with a stylus (an Android tablet's S Pen or USI pen, a
+Windows pen, a Linux tablet) and from a browser that reports a pen (Chrome,
+Edge, Firefox and Safari on a tablet or a pen computer), in the browser
+viewer and so the web console, on a computer with Periscope Agent:
+
+- **Windows** 10 (version 1809) or later, as the service or for one user: a
+  pen, as Windows' own pen input (Windows Ink).
+- **Linux**, X11 and Wayland: a virtual drawing tablet called "Periscope
+  Pen", which the desktop maps over all its monitors (Periscope places the
+  pen there, so it lands where you point on any monitor). The agent needs
+  write access to `/dev/uinput`: the system service has it; for the agent
+  installed for one user, Steam's and KDE Connect's device rules give it,
+  or add this rule as root and sign in again:
+
+    ```
+    echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' > /etc/udev/rules.d/60-periscope-uinput.rules
+    udevadm control --reload && udevadm trigger
+    ```
+
+- **macOS** isn't supported yet: the pen is the mouse there.
+
+**Pen Pressure** in a session's More menu (shown once you've used a pen in
+the session) turns it off and on; off, the pen works as the mouse (its tip
+the left button), as it did before. Where the computer can't take a pen,
+the row says why: an agent from before this (**Update the agent**), a Linux
+agent without `/dev/uinput`, or Windows before 1809. The choice is kept on
+this device (in a browser, in that browser).
+
+A pen goes to the computer only while you're in control, not in View Only,
+**Draw** or with the mouse captured. RDP and VNC hosts get the pen as the
+mouse.
+
 ## Drawing on the screen
 
 **Draw** (the scribble on a session's toolbar, before Chat) lets you show

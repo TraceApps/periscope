@@ -239,6 +239,7 @@ abstract final class PsIcons {
   static const IconData path = IconData(0xe39c, fontFamily: 'PhosphorRegular');
   static const IconData pauseCircle = IconData(0xe3a0, fontFamily: 'PhosphorRegular');
   static const IconData pen = IconData(0xe3aa, fontFamily: 'PhosphorRegular');
+  static const IconData penNib = IconData(0xe3ac, fontFamily: 'PhosphorRegular');
   static const IconData pencilSimple = IconData(0xe3b4, fontFamily: 'PhosphorRegular');
   static const IconData person = IconData(0xe3a8, fontFamily: 'PhosphorRegular');
   static const IconData phoneDisconnect = IconData(0xe3bc, fontFamily: 'PhosphorRegular');

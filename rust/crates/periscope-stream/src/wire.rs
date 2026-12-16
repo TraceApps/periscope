@@ -8,7 +8,8 @@
 //! `e n 1|0` (a key by Linux's evdev code, for native clients), `y n 1|0`
 //! (a character by its X11 keysym, for what a phone's keyboard types), `o n`
 //! (show monitor n, from 0; `o -1` for every monitor at once), `t …` (the
-//! viewer's own numbers once a second, for the agent's log).
+//! viewer's own numbers once a second, for the agent's log), `i x y p tx ty
+//! r f` (a pen, see [InputEvent::Pen]).
 //!
 //! The pointer isn't in the picture: a viewer draws its own where it
 //! points, with no wait for a frame, as it does for RDP and VNC. Its image
@@ -46,6 +47,16 @@ pub enum InputEvent {
     Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
     /// A controller unplugged at the viewer.
     GamepadGone(u8),
+    /// A pen at the viewer, as a pen here (drawing programs take its
+    /// pressure and tilt), where About::pen says so: `i x y p tx ty r f`.
+    /// Where it is (fractions of the screen, as a move), its pressure from
+    /// 0 to [pen::PRESSURE_MOST] (0 unless it touches), its tilt each way in
+    /// degrees (-90 to 90, right and toward the person positive), its turn
+    /// about its own axis in degrees (0 to 359), and [pen] flags: in range
+    /// (touching or hovering), touching, the barrel button, the eraser end.
+    /// No flags is the pen gone out of range. A viewer sends each sample in
+    /// order on the input channel, a frame's worth in one message.
+    Pen { x: f64, y: f64, pressure: u16, tilt_x: i8, tilt_y: i8, twist: u16, flags: u8 },
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
     /// How it's going at the viewer's end, for the agent's log.
@@ -199,6 +210,26 @@ impl Nav {
 /// The line a viewer sends for [nav].
 pub fn nav_message(nav: Nav) -> String {
     format!("n {}", nav.word())
+}
+
+/// A pen's flags and range (see [InputEvent::Pen]).
+pub mod pen {
+    /// Touching or hovering over the screen.
+    pub const IN_RANGE: u8 = 1;
+    /// The tip (or the eraser) touching.
+    pub const CONTACT: u8 = 2;
+    /// The barrel (side) button held.
+    pub const BARREL: u8 = 4;
+    /// The eraser end, not the tip.
+    pub const ERASER: u8 = 8;
+    /// The most pressure: Windows' own range (0 to 1024).
+    pub const PRESSURE_MOST: u16 = 1024;
+}
+
+/// The line a viewer sends for a pen sample (see [InputEvent::Pen]); the
+/// viewers' pen.js and pen.dart make the same.
+pub fn pen_message(x: f64, y: f64, pressure: u16, tilt_x: i8, tilt_y: i8, twist: u16, flags: u8) -> String {
+    format!("i {:.5} {:.5} {pressure} {tilt_x} {tilt_y} {twist} {flags}", x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
 /// The line a viewer sends to point at [x], [y] (fractions of the picture).
@@ -437,6 +468,33 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         let height = parts.next()?.parse().ok().filter(|v| (240..=16384).contains(v))?;
         let scale = parts.next()?.parse::<f64>().ok().filter(|s| s.is_finite())?.clamp(1.0, 4.0);
         return Some(InputEvent::VirtualDisplay(Some((width, height, scale))));
+    }
+    if kind == "i" {
+        let x: f64 = a.parse().ok().filter(|v: &f64| v.is_finite())?;
+        let mut n = parts.map(str::parse::<f64>);
+        let mut next = || n.next()?.ok().filter(|v| v.is_finite());
+        let y = next()?;
+        let pressure = next()?.clamp(0.0, f64::from(pen::PRESSURE_MOST)) as u16;
+        let tilt_x = next()?.clamp(-90.0, 90.0) as i8;
+        let tilt_y = next()?.clamp(-90.0, 90.0) as i8;
+        let twist = next()?.rem_euclid(360.0) as u16 % 360;
+        let mut flags = (next()?.clamp(0.0, 15.0) as u8) & 15;
+        // Touching is in range; out of range is nothing held.
+        if flags & pen::CONTACT != 0 {
+            flags |= pen::IN_RANGE;
+        }
+        if flags & pen::IN_RANGE == 0 {
+            flags = 0;
+        }
+        return Some(InputEvent::Pen {
+            x: x.clamp(0.0, 1.0),
+            y: y.clamp(0.0, 1.0),
+            pressure: if flags & pen::CONTACT != 0 { pressure } else { 0 },
+            tilt_x,
+            tilt_y,
+            twist,
+            flags,
+        });
     }
     if kind == "G" {
         return Some(InputEvent::GamepadGone(a.parse().ok().filter(|n| *n < 16)?));
@@ -1013,6 +1071,16 @@ pub struct About {
     /// from before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follows_focus: Option<bool>,
+    /// A pen at the viewer goes as a pen here ("i"): its pressure, tilt,
+    /// eraser and barrel button reach drawing programs. None from an agent
+    /// from before it (a viewer's pen is its mouse there, as it always was).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pen: Option<bool>,
+    /// Why it can't, where it can't: "uinput" (Linux, the agent can't open
+    /// /dev/uinput: not the system service, and no rule gives the user it),
+    /// "windows" (before Windows 10 version 1809), "other" (another system).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pen_why: Option<String>,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -1223,8 +1291,8 @@ pub fn xt_to_evdev(keycode: u32) -> Option<i32> {
     }
 }
 
-const BTN_LEFT: i32 = 0x110;
-const BTN_RIGHT: i32 = 0x111;
+pub const BTN_LEFT: i32 = 0x110;
+pub const BTN_RIGHT: i32 = 0x111;
 const BTN_MIDDLE: i32 = 0x112;
 const BTN_SIDE: i32 = 0x113;
 const BTN_EXTRA: i32 = 0x114;
@@ -1404,6 +1472,44 @@ mod tests {
         assert_eq!(parse(r#"c {"reaction":"x"}"#), None);
         assert_eq!(parse("V 2400"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
+    }
+
+    #[test]
+    fn pens_parse() {
+        let pen = |x, y, pressure, tilt_x, tilt_y, twist, flags| Some(InputEvent::Pen { x, y, pressure, tilt_x, tilt_y, twist, flags });
+        assert_eq!(parse(&pen_message(0.25, 0.75, 512, -30, 45, 90, 3)), pen(0.25, 0.75, 512, -30, 45, 90, 3));
+        // Hovering: no pressure, whatever was sent; touching is in range.
+        assert_eq!(parse("i 0.5 0.5 800 0 0 0 1"), pen(0.5, 0.5, 0, 0, 0, 0, 1));
+        assert_eq!(parse("i 0.5 0.5 800 0 0 0 2"), pen(0.5, 0.5, 800, 0, 0, 0, 3));
+        // The eraser touching, with the barrel button.
+        assert_eq!(parse("i 0.1 0.2 1024 0 0 0 15"), pen(0.1, 0.2, 1024, 0, 0, 0, 15));
+        // Out of range: nothing held.
+        assert_eq!(parse("i 0.5 0.5 0 0 0 0 0"), pen(0.5, 0.5, 0, 0, 0, 0, 0));
+        assert_eq!(parse("i 0.5 0.5 0 0 0 0 12"), pen(0.5, 0.5, 0, 0, 0, 0, 0));
+        // Kept in range.
+        assert_eq!(parse("i 1.5 -1 5000 -120 120 725 3"), pen(1.0, 0.0, 1024, -90, 90, 5, 3));
+        assert_eq!(parse("i 0.5 0.5 10 0 0 -90 3"), pen(0.5, 0.5, 10, 0, 0, 270, 3));
+        // Short, or not numbers: nothing.
+        assert_eq!(parse("i 0.5 0.5 10 0 0 0"), None);
+        assert_eq!(parse("i 0.5 NaN 10 0 0 0 3"), None);
+        assert_eq!(parse("i x 0.5 10 0 0 0 3"), None);
+    }
+
+    /// Every line the viewers make (design/pen-cases.json, as the app's
+    /// pen_logic.dart and the viewer's <pen-logic> make them) reads back
+    /// as the same pen, and says the same again.
+    #[test]
+    fn pen_cases_parse() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("../../../../design/pen-cases.json")).unwrap();
+        let mut lines: Vec<String> = cases["line"].as_array().unwrap().iter().map(|c| c[1].as_str().unwrap().to_owned()).collect();
+        for c in cases["batch"].as_array().unwrap() {
+            lines.extend(c[2].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_owned()));
+        }
+        assert!(lines.len() > 20);
+        for line in lines {
+            let Some(InputEvent::Pen { x, y, pressure, tilt_x, tilt_y, twist, flags }) = parse(&line) else { panic!("{line}") };
+            assert_eq!(pen_message(x, y, pressure, tilt_x, tilt_y, twist, flags), line);
+        }
     }
 
     #[test]

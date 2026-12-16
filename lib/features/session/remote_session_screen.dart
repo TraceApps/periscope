@@ -11,6 +11,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
@@ -49,6 +50,7 @@ import '../sessions/session_manager.dart';
 import 'clipboard_sync.dart';
 import 'follow_logic.dart';
 import 'input/modifier_latch.dart';
+import 'input/pen_logic.dart';
 import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
 import 'keysym.dart';
@@ -711,6 +713,104 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       ..showSnackBar(
         SnackBar(
           content: Text(on ? l.sessionGameModeOn : l.sessionGameModeOff),
+        ),
+      );
+  }
+
+  /// Pen Pressure (pen_logic.dart, as the viewer's `<pen-logic>`): a pen
+  /// goes as a pen where the agent can take one (About.pen), with its
+  /// pressure, tilt, eraser and barrel button; otherwise, or with it off,
+  /// as the mouse (touch's stylus path) as before. [_agentPen] is null
+  /// from an agent from before it.
+  bool? _agentPen;
+  String? _penWhy;
+
+  /// A pen has been used in this session: More offers Pen Pressure.
+  bool _penSeen = false;
+
+  /// A frame's pen samples, sent together on the next frame.
+  final List<PenSample> _penHeld = <PenSample>[];
+  bool _penScheduled = false;
+
+  /// The pen was last sent in range, and where.
+  bool _penNear = false;
+  Offset _penLast = Offset.zero;
+
+  /// Whether [e] is a pen's that goes as a pen (taken here) rather than
+  /// the mouse; [gone] for the pen leaving the picture or the screen.
+  bool _penTakes(PointerEvent e, {bool gone = false}) {
+    if (!penKind(e.kind)) {
+      // The mouse or a finger used: the pen's gone.
+      if (_penNear) _penQueue(PenSample(x: _penLast.dx, y: _penLast.dy, inRange: false));
+      return false;
+    }
+    if (!_penSeen) setState(() => _penSeen = true);
+    final id = _textureId;
+    final on =
+        _isAgent &&
+        id != null &&
+        _agentPen == true &&
+        !_viewOnly &&
+        !_mouseCaptured &&
+        AppScope.of(context).settings.penPressure;
+    if (!on) {
+      // Turned off mid-stroke: out of range there first.
+      if (_penNear) _penQueue(PenSample(x: _penLast.dx, y: _penLast.dy, inRange: false));
+      return false;
+    }
+    final r = _viewport.remote;
+    if (r.width < 1 || r.height < 1) return true;
+    final at = _viewport.toRemote(e.localPosition);
+    final x = (at.dx / r.width).clamp(0.0, 1.0);
+    final y = (at.dy / r.height).clamp(0.0, 1.0);
+    _penQueue(
+      penFromPointer(
+        x: x,
+        y: y,
+        inverted: eraserKind(e.kind),
+        down: e.down && e is! PointerUpEvent && !gone,
+        buttons: e.buttons,
+        pressure: e.pressure,
+        pressureMin: e.pressureMin,
+        pressureMax: e.pressureMax,
+        tilt: e.tilt,
+        orientation: e.orientation,
+        inRange: !gone,
+      ),
+    );
+    // The drawn pointer follows it, as a pen pointing (the viewer's too).
+    if (!gone) _mouseAt.value = e.localPosition;
+    return true;
+  }
+
+  void _penQueue(PenSample s) {
+    _penHeld.add(s);
+    _penNear = penFlags(s) != 0;
+    _penLast = Offset(s.x, s.y);
+    if (_penScheduled) return;
+    _penScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _penScheduled = false;
+      final id = _textureId;
+      final lines = penBatch(_penHeld);
+      _penHeld.clear();
+      if (id == null || lines.isEmpty) return;
+      try {
+        agent.agentPen(textureId: id, lines: lines.join('\n'));
+      } catch (_) {}
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  void _setPenPressure(bool on) {
+    unawaited(AppScope.of(context).settings.setPenPressure(on));
+    setState(() {});
+    final l = context.l10n;
+    _notices
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(on ? l.sessionPenPressureOn : l.sessionPenPressureOff),
         ),
       );
   }
@@ -2780,8 +2880,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final notes,
         :final followsCursor,
         :final followsFocus,
+        :final pen,
+        :final penWhy,
       ):
         setState(() {
+          _agentPen = pen;
+          _penWhy = penWhy;
           _agentNotes = notes;
           _followsCursor = followsCursor;
           _followsFocus = followsFocus;
@@ -4546,6 +4650,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _setViewOnly(!_viewOnly);
       case _SessionAction.gameMode:
         _setGameMode(!_gameMode);
+      case _SessionAction.penPressure:
+        _setPenPressure(!AppScope.of(context).settings.penPressure);
       case _SessionAction.blockInput:
         _blockInput(!_inputBlocked);
       case _SessionAction.privacy:
@@ -5662,6 +5768,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         );
         // Watching (Together): what needs control is shown off, with why.
         final watchingWhy = togetherWatchingText(l, _together);
+        final pen = penMenu(
+          agent: _isAgent,
+          phone: _isPhone,
+          seen: _penSeen,
+          // Until About is heard, nothing's known: not offered off.
+          pen: _aboutHeard ? _agentPen : true,
+          why: _penWhy,
+        );
         final needsControl = watchingWhy != null;
         _MoreRow control(_SessionAction a, IconData icon, String label) =>
             _MoreRow(a, icon, label, enabled: !needsControl, note: watchingWhy);
@@ -5853,6 +5967,18 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               ),
           ],
           <_MoreRow>[
+            // Pen Pressure, once a pen's been used here (pen_logic.dart).
+            if (pen.show && (!_viewOnly || needsControl))
+              _MoreRow(
+                _SessionAction.penPressure,
+                PsIcons.penNib,
+                l.sessionPenPressure,
+                checked: pen.enabled && settings.penPressure,
+                enabled: pen.enabled && !needsControl,
+                note: !pen.enabled
+                    ? penWhyText(l, pen.why, _host.label)
+                    : watchingWhy,
+              ),
             if (_isAgent && _agentGameMode && (!_viewOnly || needsControl))
               // An icon like every other item, and a check while it's on.
               _MoreRow(
@@ -6769,6 +6895,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               // Captured or only watching, the pointer's drawn where the
               // computer has it.
               onExit: (e) {
+                // A pen leaving the picture (or the screen): out of range.
+                if (penKind(e.kind) && _penNear) _penTakes(e, gone: true);
                 // Past the edge, [_edgeBeyond] keeps it going.
                 if (!_overBar(e.position) && !_beyondDesktop(e.position)) {
                   _edgeAt = null;
@@ -6784,6 +6912,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
                 if (_drawPointerEvent(e)) return;
+                if (_penTakes(e)) {
+                  if (!_imeFocus.hasFocus) _focus.requestFocus();
+                  return;
+                }
                 // Captured on a computer, the mouse speaks through its raw
                 // input alone (Android's never reaches here).
                 if (_mouseCaptured && !_isTouch(e)) return;
@@ -6805,6 +6937,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                 if (_overlayPointers.contains(e.pointer)) return;
                 _togetherPoint(e.localPosition);
                 if (_drawPointerEvent(e)) return;
+                if (_penTakes(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 if (_isTouch(e)) {
                   _touch.move(e.pointer, e.localPosition);
@@ -6816,6 +6949,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerUp: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
                 if (_drawPointerEvent(e)) return;
+                if (_penTakes(e)) return;
                 if (_mouseCaptured && !_isTouch(e)) return;
                 _pointIfTapped(e);
                 if (_isTouch(e)) {
@@ -6828,6 +6962,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerCancel: (e) {
                 if (_overlayPointers.remove(e.pointer)) return;
                 if (_drawPointerEvent(e)) return;
+                if (_penTakes(e, gone: true)) return;
                 if (_isTouch(e)) {
                   _touch.cancel(e.pointer);
                   _loupeUp(e);
@@ -6836,6 +6971,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               onPointerHover: (e) {
                 _togetherPoint(e.localPosition);
                 if (_drawPointerEvent(e)) return;
+                if (_penTakes(e)) return;
                 if (!_mouseCaptured) {
                   _mouseMove(
                     e.localPosition,
@@ -7320,6 +7456,7 @@ enum _SessionAction {
   phoneNotifications,
   phoneQuickSettings,
   captureMouse,
+  penPressure,
   gameMode,
   blockInput,
   privacy,

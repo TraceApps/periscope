@@ -247,6 +247,7 @@ the agent and server are newer, working daily, and changing fast.
 | The web console learns what a host runs and its MAC over SSH, as the app does | New; tested against OpenSSH |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
+| A pen as a pen at the computer: pressure, tilt, eraser and barrel button, for drawing programs (app and browser viewer; Windows 10 1809 or later, Linux X11 and Wayland through uinput) | New; proven on a Linux rig (read back with libinput) and a Windows 11 VM (read back as a program's pen messages) |
 | Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |

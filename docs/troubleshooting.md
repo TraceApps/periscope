@@ -112,6 +112,18 @@ then **Get Logs** and open the session it happened in. The log says what reached
 seconds: how much input, and where the pointer went) and how the picture
 and the network were doing.
 
+**A pen draws without pressure, or works as a mouse.** Open the session's
+More menu: **Pen Pressure** says why when the computer can't take a pen (an
+agent from before it, a Linux agent without `/dev/uinput`, Windows before
+1809), and turns it back on if it was turned off. The agent's log says at
+start whether a pen goes as a pen ("pen: ready") or why not. On Linux, the
+program has to take a drawing tablet's pressure (Krita and GIMP do; in GIMP,
+set the "Periscope Pen" device to Screen in **Edit > Input Devices** if it
+draws without it). If the pen lands on the wrong monitor, the desktop's
+tablet settings map "Periscope Pen" to one screen: map it to the whole
+desktop (all screens) instead. On a phone or tablet, a browser that reports
+the pen as a finger sends it as touch: the app sends it as a pen.
+
 **There's no Draw on the session's toolbar.** The computer can't show
 strokes right now, so it isn't offered: an agent from before Draw (update it:
 **Deploy > Update All**), or a Linux agent installed as the system service

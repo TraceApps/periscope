@@ -544,6 +544,10 @@
    "glyph": "joystick"
   },
   {
+   "meaning": "Pen pressure",
+   "glyph": "pen-nib"
+  },
+  {
    "meaning": "Frame pacing",
    "glyph": "gauge"
   },

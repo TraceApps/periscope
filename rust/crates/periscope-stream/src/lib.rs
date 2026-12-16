@@ -266,6 +266,9 @@ pub enum Control {
     Together(wire::Together),
     /// The pointer left the picture ("u -"): its named pointer goes.
     PointGone,
+    /// A frame's pen samples (wire::InputEvent::Pen), its "i" lines in
+    /// order, sent as one message on the input channel.
+    Pen(String),
 }
 
 /// This device, as the agent knows it: its identity (kept by the app, so
@@ -1350,7 +1353,8 @@ fn session(
                 Control::Paused(_) => continue,
                 // Out of sight, the mouse and controllers are someone else's
                 // business.
-                Control::MoveBy(..) if paused => continue,
+                Control::MoveBy(..) | Control::Pen(_) if paused => continue,
+                Control::Pen(lines) => lines,
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
                 Control::Nav(nav) => wire::nav_message(nav),
                 Control::Point { x, y } => wire::point_message(x, y),

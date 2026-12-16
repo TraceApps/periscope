@@ -401,6 +401,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setPrivacyConfirmed(bool v) =>
       _set('privacyConfirmed', v, privacyConfirmed);
 
+  /// A pen goes as a pen at a computer whose agent can take one (Pen
+  /// Pressure in a session's More), else as the mouse; the browser viewer
+  /// keeps the same in its browser.
+  bool get penPressure => _get('penPressure', true);
+  Future<void> setPenPressure(bool v) => _set('penPressure', v, penPressure);
+
   /// Draw's color picked on this device (one of the six), or null for the
   /// person's own (by their name), as the viewer keeps it in its browser.
   String? get drawColor => _get<String?>('drawColor', null);

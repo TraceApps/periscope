@@ -485,6 +485,12 @@ pub enum BridgeEvent {
         /// It says which monitor the window in use is on (Follow Remote
         /// Window Focus; not on Wayland); None from an agent from before it.
         follows_focus: Option<bool>,
+        /// A pen here goes as a pen there ("i", see agent_pen): Some(true);
+        /// Some(false) where it can't (pen_why says why); None from an
+        /// agent from before it.
+        pen: Option<bool>,
+        /// Why not: "uinput", "windows" or "other".
+        pen_why: Option<String>,
     },
 }
 

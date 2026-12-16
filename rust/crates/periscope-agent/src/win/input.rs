@@ -35,6 +35,11 @@ pub fn start(
         let mut desktop_checked = std::time::Instant::now() - std::time::Duration::from_secs(1);
         let mut held = None;
         let mut blocked = Blocked::default();
+        // The viewer's pen (see crate::pen): made as it first comes near;
+        // the mouse where it can't be.
+        let mut pen: Option<super::pen::Pen> = None;
+        let mut pen_refused = false;
+        let mut pen_mouse = crate::pen::AsMouse::default();
         while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
             let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
             if !alive.load(Ordering::Relaxed) {
@@ -88,6 +93,61 @@ pub fn start(
                     keys.key(code as u32, down);
                 }
                 InputEvent::Keysym { sym, down } => keysym(sym as u32, down),
+                InputEvent::Pen { x, y, pressure, tilt_x, tilt_y, twist, flags } => {
+                    let v = *view.lock().unwrap();
+                    let place = (!point_virtual_check(monitors.len(), v))
+                        .then(|| locate(&monitors, v, x, y))
+                        .flatten()
+                        .and_then(|(node, px, py)| monitors.iter().find(|m| m.node == node).map(|m| (f64::from(m.x) + px, f64::from(m.y) + py)));
+                    if pen.is_none() && !pen_refused && flags != 0 {
+                        match super::pen::Pen::make() {
+                            Ok(p) => {
+                                logln!("pen: a synthetic pen for the viewer's pen");
+                                pen = Some(p);
+                            }
+                            Err(e) => {
+                                logln!("pen: no synthetic pen ({e}), so the pen is the mouse");
+                                pen_refused = true;
+                            }
+                        }
+                    }
+                    match (&mut pen, place) {
+                        // A pen, on a monitor shown (a virtual display's
+                        // pointer is its own), and no mouse stroke going.
+                        (Some(p), Some((px, py))) if pen_mouse_free(&pen_mouse) => {
+                            if let Err(e) = p.sample(px.round() as i32, py.round() as i32, pressure, tilt_x, tilt_y, twist, flags)
+                                && let Some(skipped) = crate::logs::now_and_then("pen lost", std::time::Duration::from_secs(10))
+                            {
+                                logln!("pen: Windows took nothing: {e}{}", crate::logs::more(skipped));
+                            }
+                            heard.moves += 1;
+                        }
+                        _ => {
+                            // Out of the pen's reach: lifted there, the mouse here.
+                            if let Some(p) = &mut pen
+                                && p.was() != 0
+                            {
+                                let _ = p.sample(0, 0, 0, 0, 0, 0, 0);
+                            }
+                            for m in pen_mouse.events(x, y, flags) {
+                                match m {
+                                    InputEvent::Move { x, y } => {
+                                        if point_virtual(&virtual_display, monitors.len(), v, x, y) {
+                                            continue;
+                                        }
+                                        if let Some((node, px, py)) = locate(&monitors, v, x, y)
+                                            && let Some(m) = monitors.iter().find(|m| m.node == node)
+                                        {
+                                            move_to(f64::from(m.x) + px, f64::from(m.y) + py);
+                                        }
+                                    }
+                                    InputEvent::Button { code, down } => button(code as u32, down),
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                }
                 InputEvent::BlockInput(on) => {
                     blocked.set(false, on);
                     continue;
@@ -103,9 +163,26 @@ pub fn start(
         // Nothing left held down when the viewer goes, nor blocked (the
         // capture's ending takes the block with it: said so).
         keys.release_all();
+        if let Some(up) = pen_mouse.release()
+            && let InputEvent::Button { code, down } = up
+        {
+            button(code as u32, down);
+        }
+        drop(pen);
         blocked.end();
     });
     tx
+}
+
+/// Whether the virtual display (after the [monitors] monitors) is what's
+/// shown: its pointer is its own, and the pen is the mouse there.
+fn point_virtual_check(monitors: usize, view: View) -> bool {
+    view == View::One(monitors)
+}
+
+/// No pen stroke going as the mouse (one finishes as it started).
+fn pen_mouse_free(m: &crate::pen::AsMouse) -> bool {
+    !m.holding()
 }
 
 /// The keyboard and mouse here blocked, by the input thread: Windows lets

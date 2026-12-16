@@ -351,6 +351,10 @@ computer's own monitors are all you need.
   the view with it. The pointer is drawn where the computer has it, and
   hidden when a game hides it. **Esc**, or **Release Mouse** in More, lets it go. In full screen, shortcuts such as
   Alt+Tab go to the computer too.
+- **A pen** (a tablet's stylus, a pen computer's pen) is a pen at the
+  computer, with its pressure, tilt, eraser and barrel button, for drawing
+  programs, as in the app; **Pen Pressure** in More turns it off. See
+  [Pens and drawing tablets](input.md#pens-and-drawing-tablets).
 - **Game controllers** plugged into your device (USB or Bluetooth) play as
   Xbox controllers plugged into the computer: press a button on one and
   it's there, for games, Steam and the desktop. The viewer says so, or why

@@ -504,6 +504,14 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// It says which monitor the window in use is on (Follow Remote
     /// Window Focus; not on Wayland); None from an agent from before it.
     bool? followsFocus,
+
+    /// A pen here goes as a pen there ("i", see agent_pen): Some(true);
+    /// Some(false) where it can't (pen_why says why); None from an
+    /// agent from before it.
+    bool? pen,
+
+    /// Why not: "uinput", "windows" or "other".
+    String? penWhy,
   }) = BridgeEvent_AgentAbout;
 }
 

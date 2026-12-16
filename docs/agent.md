@@ -202,6 +202,10 @@ an internal failure rather than staying offline.
 - **Game controllers** need write access to `/dev/uinput`, which Steam
   and KDE Connect's device rules give the signed-in user. Without it,
   everything else works and controllers are left out.
+- **Pens** (pressure, tilt, eraser) need the same `/dev/uinput` access:
+  the system service has it; without it a pen at the viewer is the mouse.
+  See [Pens and drawing tablets](input.md#pens-and-drawing-tablets) for a
+  rule that gives it.
 
 !!! note "One remote desktop at a time"
     KDE Plasma lets one program control the desktop remotely at a time. If
@@ -411,6 +415,10 @@ In a session:
   works, to point things out (see
   [Drawing on the screen](input.md#drawing-on-the-screen)). The same in the
   browser viewer.
+- **A pen** at your device (a stylus on a tablet, a Windows pen, a Linux
+  drawing tablet) is a pen at the computer, with its pressure, tilt,
+  eraser and barrel button, for drawing programs; **Pen Pressure** in More
+  turns it off. See [Pens and drawing tablets](input.md#pens-and-drawing-tablets).
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop: on the session in front only, and not in View Only. A
