@@ -276,6 +276,8 @@ class _AskPasswordState extends State<_AskPassword> {
 }
 
 /// Asks before doing something that can't be undone; true to go ahead.
+/// [quote]: what it's about, quoted under the body (a note to delete), as
+/// the web console's blockquote.
 Future<bool> confirmAction(
   BuildContext context, {
   required String title,
@@ -283,12 +285,23 @@ Future<bool> confirmAction(
   required String action,
   bool danger = true,
   bool focusAction = false,
+  String? quote,
 }) async {
   final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: DialogTitle(title),
-      content: Text(body),
+      content: quote == null
+          ? Text(body)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(body),
+                const SizedBox(height: Tk.s4),
+                ConfirmQuote(quote),
+              ],
+            ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
@@ -306,6 +319,36 @@ Future<bool> confirmAction(
     ),
   );
   return go ?? false;
+}
+
+/// [text] quoted in a confirm: a rule down its side, scrolling past a
+/// third of the screen's height (the web console's blockquote).
+class ConfirmQuote extends StatelessWidget {
+  const ConfirmQuote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.3,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: c.borderStrong, width: 3)),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Tk.s3,
+            vertical: Tk.s2,
+          ),
+          child: Text(text, style: TypeRoles.body.style(c.textSecondary)),
+        ),
+      ),
+    );
+  }
 }
 
 /// Puts [text] on the clipboard and says so.

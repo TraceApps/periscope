@@ -3830,8 +3830,9 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     }
     // Draw: where a layer can be shown here (see crate::stage).
     mine.draws = crate::stage::possible();
-    // Leave a Note: where one can be shown here, to anyone but a guest.
-    mine.notes = Some(!no_chat && crate::notes::possible());
+    // Leave a Note: where one can be shown here, to anyone but a guest,
+    // never in a help session (its notes would go with it).
+    mine.notes = Some(!no_chat && !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && crate::notes::possible());
     mine.draws_in_picture = crate::stage::in_picture();
     // Privacy Mode: offered to one with control outside a help session, on
     // or with why not (see crate::privacy); to one watching, why not.

@@ -864,8 +864,12 @@ class _ComputerScreenState extends State<ComputerScreen>
                   label: Text(l.navFiles),
                 ),
               // Not for a phone being helped or a browser sharing its
-              // screen, where a note would never arrive (the web's too).
-              if (about['notes'] != false && about['id'] != 'android')
+              // screen, where a note would never arrive, nor a help
+              // session's computer, where it would go with the session (the
+              // web's too).
+              if (!temporary &&
+                  about['notes'] != false &&
+                  about['id'] != 'android')
                 OutlinedButton.icon(
                   onPressed: () => unawaited(_leaveNote()),
                   icon: const Icon(PsIcons.notePencil, size: 18),
@@ -881,17 +885,19 @@ class _ComputerScreenState extends State<ComputerScreen>
           ),
         ),
       ),
-      // The notes left here, and how each is doing (only once there's one).
-      KeyedSubtree(
-        key: const ValueKey<String>('about:notes'),
-        child: NotesLeft(
-          server: _server,
-          id: widget.id,
-          host: d['name'] as String,
-          bump: _notesBump,
-          onAgent: (a) => _notesAgent = a,
+      // The notes left here, and how each is doing (only once there's one;
+      // never on a help session's computer).
+      if (!temporary)
+        KeyedSubtree(
+          key: const ValueKey<String>('about:notes'),
+          child: NotesLeft(
+            server: _server,
+            id: widget.id,
+            host: d['name'] as String,
+            bump: _notesBump,
+            onAgent: (a) => _notesAgent = a,
+          ),
         ),
-      ),
       // What it is, in titled groups, two columns where there's room, as
       // the web's page (about_facts.dart and web/src/lib/facts.js).
       SettingsGroup(

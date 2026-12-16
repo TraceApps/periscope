@@ -1894,6 +1894,7 @@ void main() {
     // Linux: upgraded at the computer, so the command, not a button.
     expect(find.text('periscope-agent install-service'), findsOneWidget);
     expect(find.text('Upgrade to Full Access'), findsNothing);
+    expect(find.text('Leave a Note'), findsOneWidget);
     expect(find.text('Vic'), findsOneWidget);
     // Typed in place, Enter adds it (no dialog).
     final tagField = find.widgetWithText(TextField, 'Add');
@@ -1931,6 +1932,9 @@ void main() {
     expect(find.text('Access'), findsNothing);
     expect(find.text('Owner'), findsNothing);
     expect(find.text('Shared With'), findsNothing);
+    // Nor Leave a Note: its notes would go with the help session (the
+    // web's DeviceDetail the same).
+    expect(find.text('Leave a Note'), findsNothing);
   });
 
   testWidgets("a computer's page keeps itself current, and says when that "

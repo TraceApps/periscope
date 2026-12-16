@@ -757,7 +757,8 @@ fn fresh(about: &About, help: bool) -> About {
     about.run_command = (!help).then(crate::command::allowed);
     about.virtual_display = crate::virtual_display::available();
     about.video_encoder = crate::encode::used();
-    about.notes = Some(crate::notes::possible());
+    // Leave a Note: never in a help session (its notes would go with it).
+    about.notes = Some(!help && crate::notes::possible());
     about
 }
 

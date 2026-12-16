@@ -38,7 +38,7 @@
     {#if gap}<p class="gap" role="note">{noteGapText(gap, host)}</p>{/if}
     <div class="field">
     <!-- svelte-ignore a11y_autofocus -->
-    <textarea aria-label={t('noteLeave')} rows="5" placeholder={t('noteHint')} bind:value={text} autofocus class:over={state === 'long'} aria-invalid={state === 'long'}
+    <textarea aria-label={t('noteLeave')} rows="5" placeholder={t('noteHint')} bind:value={text} oninput={() => (error = '')} autofocus class:over={state === 'long'} aria-invalid={state === 'long'}
       onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); document.getElementById('note-go')?.click(); } }}></textarea>
     </div>
     <div class="under">

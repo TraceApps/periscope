@@ -27,6 +27,9 @@ Future<bool> showLeaveNote(
 }) async =>
     await showPsDialog<bool>(
       context: context,
+      // Not closed by a tap beside it: the note would go (the web's and the
+      // viewer's don't either).
+      barrierDismissible: false,
       builder: (_) =>
           LeaveNoteDialog(host: host, leave: leave, gapKey: gapKey),
     ) ??

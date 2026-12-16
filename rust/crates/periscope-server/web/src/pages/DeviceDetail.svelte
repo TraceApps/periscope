@@ -72,8 +72,9 @@
   let notesBump = $state(0);
   let notesAgent = $state('ok');
   // Not for a phone being helped or a browser sharing its screen, where a
-  // note would never arrive (as the app's).
-  const mayNote = $derived(d && d.about?.notes !== false && d.about?.id !== 'android');
+  // note would never arrive, nor a help session's computer, where it would
+  // go with the session (as the app's).
+  const mayNote = $derived(d && !d.temporary && d.about?.notes !== false && d.about?.id !== 'android');
   // Export Activity, kept to this computer (for a member, its History).
   let exporting = $state(false);
 
@@ -484,7 +485,7 @@
   <div class="cols">
   <div class="col about-col">
   <!-- The notes left here, and how each is doing (only once there's one). -->
-  <NotesLeft id={d.id} host={d.name} bump={notesBump} onAgent={(a) => (notesAgent = a)} />
+  {#if !d.temporary}<NotesLeft id={d.id} host={d.name} bump={notesBump} onAgent={(a) => (notesAgent = a)} />{/if}
   <!-- What it is, in titled groups, two columns where there's room (the
        app's the same: lib/facts.js). A bar turns brass when it's nearly
        full. -->

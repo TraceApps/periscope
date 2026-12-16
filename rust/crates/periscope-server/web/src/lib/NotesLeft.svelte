@@ -32,7 +32,10 @@
     void bump;
     load();
     const every = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10000);
-    return () => clearInterval(every);
+    // Back in sight (another tab, a minimized window): current at once.
+    const seen = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', seen);
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', seen); };
   });
 
   function status(n) {
@@ -43,17 +46,21 @@
     }
   }
 
+  // As the app's: the confirm closes either way, what happened is said,
+  // and the list is read again (a note read meanwhile can't be deleted).
   async function remove(close) {
     busy = true;
     try {
       await api('DELETE', `/devices/${id}/notes/${deleting.id}`);
       close(true);
       toast(t('noteDeleted'));
-      await load();
     } catch (e) {
+      close(true);
       toast(e.message || t('noteDeleteFailed'), { error: true });
+    } finally {
+      busy = false;
+      await load();
     }
-    busy = false;
   }
 </script>
 

@@ -3532,6 +3532,9 @@ function signIn(dc, code, name, giveUp) {
 // Frame Pacing and Video; Disconnect.
 let viewOnly = false;
 let about = {};
+// Whether the agent's About has come (the app's _aboutHeard): until it
+// has, what it can do isn't known, so nothing that hangs on it is offered.
+let aboutHeard = false;
 // Lock on Disconnect as chosen in this session's menu (null: not chosen,
 // the computer's default).
 let lockChoice = null;
@@ -4312,7 +4315,7 @@ const NOTE_WORDS = {
 };
 // More's Leave a Note row (<note-logic>): beside Invite, with the people.
 function noteRow(send) {
-  const m = noteMenu({ agent: true, phone: about.id === 'android', guest: GUEST, notes: about.notes ?? null });
+  const m = noteMenu({ agent: aboutHeard, phone: about.id === 'android', guest: GUEST, notes: about.notes ?? null });
   if (!m.show) return [];
   return [{ label: NOTE_WORDS.noteLeave(), icon: 'note-pencil', disabled: !m.enabled, hint: m.why ? NOTE_WORDS.noteUpdateAgent() : '',
     act: () => leaveNote(send) }];
@@ -8159,7 +8162,7 @@ async function open(ready, bridge = useBridge) {
       // What the computer is, for Session Info.
       else if (line.startsWith('i ')) {
         const wasLock = about.lock_on_disconnect;
-        try { about = JSON.parse(line.slice(2)); } catch {}
+        try { about = JSON.parse(line.slice(2)); aboutHeard = true; } catch {}
         // Lock on Disconnect: this session's choice is kept across a
         // reconnect (the agent starts each connection at the computer's
         // default), and a change is said, as the app does.

@@ -126,6 +126,11 @@ pub async fn leave(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(i
     }
     let note = {
         let db = app.db.lock().unwrap();
+        // A help session's computer: its notes would go with the session.
+        let temporary: bool = db.query_row("SELECT temporary FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or(false);
+        if temporary {
+            return Err(ApiError::new(StatusCode::CONFLICT, "A help session never takes notes."));
+        }
         db.execute(
             "INSERT INTO notes (device_id, from_id, from_name, text, created) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, user.id, user.name, text, now()],
@@ -232,7 +237,10 @@ mod tests {
         assert_eq!(m["type"], "notes");
         assert_eq!((m["notes"][0]["from"].as_str(), m["notes"][0]["text"].as_str().map(str::len)), (Some("P3"), Some(MOST)));
         let kinds: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM events WHERE kind = 'note_left' AND device_id = 7", [], |r| r.get(0)).unwrap();
-        assert_eq!(kinds, 1);
+        assert_eq!(kinds, 1);        // Never on a help session's computer: its notes would go with it.
+        app.db.lock().unwrap().execute("UPDATE devices SET temporary = 1 WHERE id = 7", []).unwrap();
+        let helped = leave_as(&app, person(2, "member"), "hi").await.err().unwrap();
+        assert_eq!((helped.0, helped.1.as_str()), (StatusCode::CONFLICT, "A help session never takes notes."));
     }
 
     /// Kept for a computer that's offline (and one whose agent can't take

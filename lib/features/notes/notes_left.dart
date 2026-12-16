@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/ps_icons.g.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/route_front.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../core/widgets/toast.dart';
 import '../../l10n/l10n.dart';
@@ -64,12 +65,32 @@ class _NotesLeftState extends State<NotesLeft> {
   List<Map<String, Object?>> _notes = const <Map<String, Object?>>[];
   bool _failed = false;
   Timer? _every;
+  int _ticks = 0;
+
+  /// A reading skipped while out of sight: read at once when back.
+  bool _missed = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
-    _every = Timer.periodic(const Duration(seconds: 10), (_) => unawaited(_load()));
+    // Every 10 s while in sight, as the web's (which waits in a hidden tab
+    // and reads again when shown): not while the app is in the background
+    // nor under another page, and at once when back.
+    _every = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      _ticks++;
+      final state = WidgetsBinding.instance.lifecycleState;
+      final shown =
+          (state == null || state == AppLifecycleState.resumed) &&
+          routeInFront(context);
+      if (!shown) {
+        if (_ticks % 10 == 0) _missed = true;
+      } else if (_missed || _ticks % 10 == 0) {
+        _missed = false;
+        unawaited(_load());
+      }
+    });
   }
 
   @override
@@ -110,6 +131,7 @@ class _NotesLeftState extends State<NotesLeft> {
       title: l.noteDeleteTitle,
       body: l.noteDeleteBody(widget.host),
       action: l.commonDelete,
+      quote: '${note['text'] ?? ''}',
     );
     if (!go || !mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
