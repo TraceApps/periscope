@@ -290,6 +290,18 @@ EventLine _describeEvent(
           _ => l.evPrivacyEnded(s('viewer'), pc),
         },
       );
+    // A port forward started or stopped by whoever was connected (the
+    // agent's forward.rs).
+    case 'forward_started':
+      return EventLine(
+        PsIcons.arrowsLeftRight,
+        l.evForwardStarted(s('viewer'), s('local'), s('target'), pc),
+      );
+    case 'forward_stopped':
+      return EventLine(
+        PsIcons.arrowsLeftRight,
+        l.evForwardStopped(s('viewer'), s('local'), s('target'), pc),
+      );
     case 'privacy_mode_on':
       return EventLine(PsIcons.detective, l.evPrivacyModeOn(who));
     case 'privacy_mode_off':

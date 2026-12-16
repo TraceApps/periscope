@@ -52,6 +52,13 @@ pub struct Access {
     /// Allow Run Command off: the server's Run Command is refused here (it's
     /// on by default; see crate::command).
     pub run_command_off: bool,
+    /// Allow Port Forwarding off: viewers' forwards are refused here (on by
+    /// default; see crate::forward).
+    pub forward_off: bool,
+    /// Allow Forwarding to Other Computers: forwards may reach other
+    /// computers on this one's network, not only this computer itself
+    /// (off by default).
+    pub forward_others: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.

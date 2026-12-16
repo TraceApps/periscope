@@ -367,6 +367,18 @@ impl Settings {
                 logln!("Allow Run Command turned {} at this computer", if access.run_command_off { "off" } else { "on" });
                 true
             }
+            // Allow Port Forwarding, and to other computers: forwards open
+            // now that are no longer allowed stop within seconds.
+            (tiny_http::Method::Post, "/api/forwarding") => {
+                access.forward_off = body.trim() != "on";
+                logln!("Allow Port Forwarding turned {} at this computer", if access.forward_off { "off" } else { "on" });
+                true
+            }
+            (tiny_http::Method::Post, "/api/forwarding-others") => {
+                access.forward_others = body.trim() == "on";
+                logln!("Allow Forwarding to Other Computers turned {} at this computer", if access.forward_others { "on" } else { "off" });
+                true
+            }
             (tiny_http::Method::Post, "/api/chat-sound") => {
                 access.chat_sound_off = body.trim() != "on";
                 true
@@ -565,6 +577,8 @@ impl Settings {
             "diagnosticsKept": crate::diagnostics::kept(),
             "chatSound": !access.chat_sound_off,
             "runCommand": !access.run_command_off,
+            "forwarding": !access.forward_off,
+            "forwardingOthers": access.forward_others,
             "runsAs": crate::server::runs_as(false),
             "upgradeState": crate::upgrade::progress().state,
             "upgradeDetail": crate::upgrade::progress().detail,

@@ -105,6 +105,12 @@ void main() {
   });
 
   // The web console's events.test.mjs expects the same lines.
+  test('Port Forwarding: a forward started and stopped, with its target', () {
+    expect(line('forward_started', {'viewer': 'Sam (App on Linux)', 'local': 8080, 'target': 'localhost:8080'}), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on WIN-DESKTOP');
+    expect(line('forward_stopped', {'viewer': 'Sam', 'local': 15432, 'target': '192.0.2.20:5432'}), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on WIN-DESKTOP');
+  });
+
+  // The web console's events.test.mjs expects the same lines.
   test('Together: joining, control and removing read as the web console words them', () {
     expect(line('session_joined', {'viewer': 'Jodie (Chrome on Linux)'}), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
     expect(line('control_asked', {'viewer': 'Jodie'}), 'Jodie asked for control of WIN-DESKTOP');

@@ -34,6 +34,7 @@ pub fn chat_chime() {
 }
 pub mod adapt;
 pub mod files;
+pub mod forward;
 pub mod host;
 pub mod host_files;
 pub mod identity;
@@ -281,6 +282,9 @@ pub struct Me {
     /// Where the app's file requests come from and their answers go (see
     /// [files]); none, and the session offers no files.
     pub files: Option<Arc<files::FilesLink>>,
+    /// The app's port forwards (see [forward]); none, and the session
+    /// offers none.
+    pub forwards: Option<Arc<forward::ForwardLink>>,
     /// Rung by whatever hands the session input (a tap, a key, a
     /// controller), so it goes out at once rather than on the loop's next turn.
     pub bell: Arc<peer::Bell>,
@@ -331,6 +335,9 @@ mod label_tests {
 
 /// File data queued on its channel at most.
 const FILES_BUFFER: usize = 2 << 20;
+
+/// Port forwards' data queued on their channel at most.
+const FORWARD_BUFFER: usize = 2 << 20;
 
 /// How long the server has to bring the agent's answer back.
 const SERVER_ANSWER: Duration = Duration::from_secs(30);
@@ -442,10 +449,16 @@ pub fn run_session(
         if let Some(link) = &me.files {
             link.interrupted();
         }
+        if let Some(link) = &me.forwards {
+            link.interrupted();
+        }
         on_update(StreamUpdate::Reconnecting);
         std::thread::sleep(Duration::from_millis(if live { 200 } else { 1000 }));
     };
     if let Some(link) = &me.files {
+        link.closed();
+    }
+    if let Some(link) = &me.forwards {
         link.closed();
     }
     match result {
@@ -543,6 +556,10 @@ fn session(
     let mut peer = peer::Peer::viewer(&local_ip, me.identity.as_ref(), offer_h265(hardware_decode, &*sink))?;
     // Input the app hands over wakes this connection's loop (see Me::bell).
     me.bell.set(peer.waker().ok());
+    if let Some(link) = &me.forwards {
+        let bell = me.bell.clone();
+        link.set_bell(Arc::new(move || bell.ring()));
+    }
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
     let servers = stun::default_servers();
@@ -677,6 +694,10 @@ fn session(
     let mut unsettled: Option<(String, Instant)> = None;
     // A message for the files channel it had no room for yet.
     let mut files_held: Option<(bool, Vec<u8>)> = None;
+    // Port forwards' channel, opened once the agent says it carries them,
+    // and a message for it with no room yet.
+    let mut forward_channel: Option<ChannelId> = None;
+    let mut forward_held: Option<(bool, Vec<u8>)> = None;
     let mut connected = false;
     let mut pointer = Pointer::default();
     let started = Instant::now();
@@ -808,6 +829,17 @@ fn session(
             match e {
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, label) if label == "files" => files_channel = Some(id),
+                Event::ChannelOpen(id, label) if label == "forward" => {
+                    forward_channel = Some(id);
+                    if let Some(link) = &me.forwards {
+                        link.opened();
+                    }
+                }
+                Event::ChannelData(d) if forward_channel.is_some() && Some(d.id) == forward_channel => {
+                    if let Some(link) = &me.forwards {
+                        link.incoming(d.binary, &d.data);
+                    }
+                }
                 Event::ChannelOpen(id, _) if Some(id) == moves_channel => moves_open = true,
                 Event::ChannelData(d) if Some(d.id) == files_channel => {
                     match me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
@@ -947,6 +979,17 @@ fn session(
                                     // Told of files copied there, to paste or save here.
                                     if let Some(link) = &me.files {
                                         link.watch_copied();
+                                    }
+                                }
+                                // Port forwards: what it carries, and their
+                                // channel once it carries any.
+                                if let Some(link) = &me.forwards {
+                                    link.about(about.forwards.clone());
+                                    if matches!(about.forwards.as_deref(), Some("local" | "lan")) && forward_channel.is_none() {
+                                        forward_channel = Some(peer.rtc.direct_api().create_data_channel(str0m::channel::ChannelConfig {
+                                            label: "forward".to_owned(),
+                                            ..Default::default()
+                                        }));
                                     }
                                 }
                                 on_update(StreamUpdate::About(about));
@@ -1417,6 +1460,18 @@ fn session(
                 let Some((binary, data)) = files_held.take().or_else(|| link.next_out()) else { break };
                 if !matches!(ch.write(binary, &data), Ok(true)) {
                     files_held = Some((binary, data));
+                    break;
+                }
+            }
+        }
+        // Port forwards' bytes and words, as fast as the channel takes them.
+        if let (Some(link), Some(id)) = (&me.forwards, forward_channel)
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            while ch.buffered_amount() < FORWARD_BUFFER {
+                let Some((binary, data)) = forward_held.take().or_else(|| link.next_out()) else { break };
+                if !matches!(ch.write(binary, &data), Ok(true)) {
+                    forward_held = Some((binary, data));
                     break;
                 }
             }

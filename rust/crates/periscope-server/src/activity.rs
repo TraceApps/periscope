@@ -223,6 +223,8 @@ pub const KINDS: &[&str] = &[
     "run_command_on",
     "privacy_started",
     "privacy_ended",
+    "forward_started",
+    "forward_stopped",
 ];
 
 pub fn record(
@@ -300,6 +302,8 @@ pub const HISTORY_KINDS: &[&str] = &[
     "command_run",
     "note_left",
     "note_read",
+    "forward_started",
+    "forward_stopped",
 ];
 
 /// The most a page can hold when asked for more than [PAGE] (an export

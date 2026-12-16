@@ -9,6 +9,7 @@
 import 'api/agent.dart';
 import 'api/chat_notice.dart';
 import 'api/diagnostics.dart';
+import 'api/forward.dart';
 import 'api/help.dart';
 import 'api/rdp.dart';
 import 'api/recording.dart';
@@ -59,6 +60,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AgentFileRead dco_decode_agent_file_read(dynamic raw);
+
+  @protected
+  AgentForward dco_decode_agent_forward(dynamic raw);
 
   @protected
   BackendSupport dco_decode_backend_support(dynamic raw);
@@ -155,6 +159,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AgentCopiedFile> dco_decode_list_agent_copied_file(dynamic raw);
+
+  @protected
+  List<AgentForward> dco_decode_list_agent_forward(dynamic raw);
 
   @protected
   List<BridgeClientMonitor> dco_decode_list_bridge_client_monitor(dynamic raw);
@@ -270,6 +277,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AgentFileRead sse_decode_agent_file_read(SseDeserializer deserializer);
 
   @protected
+  AgentForward sse_decode_agent_forward(SseDeserializer deserializer);
+
+  @protected
   BackendSupport sse_decode_backend_support(SseDeserializer deserializer);
 
   @protected
@@ -372,6 +382,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AgentCopiedFile> sse_decode_list_agent_copied_file(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AgentForward> sse_decode_list_agent_forward(
     SseDeserializer deserializer,
   );
 
@@ -509,6 +524,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_agent_file_read(AgentFileRead self, SseSerializer serializer);
 
   @protected
+  void sse_encode_agent_forward(AgentForward self, SseSerializer serializer);
+
+  @protected
   void sse_encode_backend_support(
     BackendSupport self,
     SseSerializer serializer,
@@ -640,6 +658,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_agent_copied_file(
     List<AgentCopiedFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_agent_forward(
+    List<AgentForward> self,
     SseSerializer serializer,
   );
 

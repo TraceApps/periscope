@@ -325,7 +325,9 @@ The settings page has, in order:
   **Allow Run Command** (on unless turned off: whether the computer's owner
   and admins may run commands on it from the server, see
   [Run Command](server.md#run-command); off, a command sent to it isn't run
-  and its result says **Not Allowed**), the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
+  and its result says **Not Allowed**), **Allow Port Forwarding** (on unless
+  turned off) and **Allow Forwarding to Other Computers** (off unless turned
+  on; see [Port Forwarding](#port-forwarding)), the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
   (**Make a Code**, then **Cancel Code** while it's good).
 - **Diagnostics:** **Detailed Logging** (Off, For an Hour, Keep On) and the
   **Logs** (see [Logs](#logs)).
@@ -668,6 +670,59 @@ by itself surprises anyone who picked a monitor on purpose.
   the graphics card (the Linux service at a Wayland sign-in screen). An
   agent from before this version shows the switches with "Update the agent
   on (computer) to follow its monitors."
+
+### Port Forwarding
+
+**More > Port Forwarding** in an agent session (the app, on Windows, Linux
+and Android) reaches a service on the computer from your own device, the way
+AnyDesk's TCP tunnels and MeshCentral's port mappings do, with no SSH: its web
+admin page on its own `localhost:8080`, a database, or, where the computer
+allows it, a service on another computer near it (a router's page, a NAS,
+another computer's remote desktop).
+
+- **Add Forward:** **Remote Host** (**This Computer**, its own localhost, or
+  **Another Computer** by name or address, as the computer reaches it),
+  **Remote Port**, and **Local Port** (empty: the same as the remote port, or
+  the next free one; a port below 1024 is tried from 8000 up, so 80 becomes
+  8080). **Start Forwarding** opens the port on this device, on 127.0.0.1
+  only, never the network around it.
+- Each forward shows where it listens and where it goes, **Listening** or
+  its connections and bytes as they go, **Open in Browser** for the ports
+  web pages are usually on (80, 443, 3000, 8000, 8080, 8443, 9000 and a few
+  more; an action offered, not a guess that changes anything), **Copy
+  Address** and **Stop**.
+- **Recent** remembers the last six forwards made on each computer, on this
+  device only; tapping one fills the form, it never starts by itself.
+- A browser can open many connections at once; each is its own connection
+  at the computer, all carried on the session (direct, or through the
+  server's relay), each held back on its own when one end reads slower so a
+  big download never fills memory or holds up the others.
+- Forwards last as long as the session: ending it closes every port here;
+  a connection that drops and comes back starts the forwards again (the
+  connections open at that moment end).
+
+Who may: the computer's owner and the server's admins, as the server says
+when they connect. Someone it's shared with, a share link's guest, a helper
+in a help session and anyone connecting straight to the agent (paired, the
+password, a code) are told why it isn't offered. At the computer, **Allow
+Port Forwarding** in the agent's settings turns it off (forwards already
+open stop within seconds), and forwarding to other computers needs **Allow
+Forwarding to Other Computers** on as well (it's off by default; then only
+the computer itself is reachable). The agent checks every target itself,
+whatever the viewer asks: a name is looked up at the computer and judged by
+the addresses it has there (a name that points back home is home; one that
+points elsewhere is another computer), the connection goes to those
+addresses, and some are never reached: every address (`0.0.0.0`, `::`),
+broadcast and multicast, link-local (`169.254.0.0/16`, `fe80::/10`, where a
+cloud's metadata service lives) and the agent's own port (its settings page
+trusts the computer's own connections). Activity records each forward started
+and stopped ("Sam forwarded port 8080 to localhost:8080 on DESK-OFFICE"), and
+the computer's History shows them to its owner.
+
+The browser viewer and the web console list **Port Forwarding** in More too,
+shown off: a browser can't open a port on the device it runs on, so it's in
+the app. An agent from before this version: "Update the agent on (computer)
+for port forwarding."
 
 ## At the computer
 

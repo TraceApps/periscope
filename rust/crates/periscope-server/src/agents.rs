@@ -1132,6 +1132,17 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
             activity::record(&db, Actor::Nobody, kind, Some((id, &name)), serde_json::json!({ "viewer": by, "how": how }), &ClientIp::default());
         }
+        // A port forward started or stopped by the one connected (the
+        // agent's forward.rs): where to, and the port on their device.
+        Some("forward") => {
+            let clip = |v: &serde_json::Value, most: usize| v.as_str().unwrap_or("").chars().take(most).collect::<String>();
+            let by = message["by"].as_str().filter(|b| !b.is_empty()).unwrap_or("A viewer").chars().take(120).collect::<String>();
+            let kind = if message["on"].as_bool() == Some(true) { "forward_started" } else { "forward_stopped" };
+            let detail = serde_json::json!({ "viewer": by, "target": clip(&message["target"], 270), "local": message["local"].as_u64().unwrap_or(0).min(65535) });
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
+        }
         // Lock on Disconnect locked the computer as its viewer left ("how":
         // "left", "dropped" past the wait to come back, "ended" by End
         // Session), or couldn't ("error").

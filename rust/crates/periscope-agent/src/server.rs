@@ -351,6 +351,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         for g in crate::together::for_server() {
             ws.send(Message::text(json!({ "type": "together", "e": g.e, "who": g.who, "by": g.by }).to_string()))?;
         }
+        // Port forwards started and stopped, for Activity.
+        for t in crate::forward::for_server() {
+            ws.send(Message::text(json!({ "type": "forward", "on": t.on, "by": t.by, "target": t.target, "local": t.local }).to_string()))?;
+        }
         // Who's on (whoever's in control first, and everyone, Together),
         // whenever that changes. A server from before reads "viewer" alone.
         let now = {
@@ -599,8 +603,8 @@ fn handle(
                 ask: help || m["ask"].as_bool().unwrap_or(true),
                 // A server from before says nothing, which is everything.
                 rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| {
-                    use crate::joining::rights::{ALL, BLOCK, MANAGE, PRIVACY, PRIVACY_OFF};
-                    r as u8 & (ALL | BLOCK | PRIVACY | PRIVACY_OFF | MANAGE)
+                    use crate::joining::rights::{ALL, BLOCK, FORWARD, MANAGE, PRIVACY, PRIVACY_OFF};
+                    r as u8 & (ALL | BLOCK | PRIVACY | PRIVACY_OFF | MANAGE | FORWARD)
                 }),
                 // Let in watching beside those on, without asking again
                 // there (a helper invited by the person being helped).

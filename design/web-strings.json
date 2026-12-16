@@ -1343,6 +1343,8 @@
   "evInputUnblockedEnded",
   "evBlockInputOn",
   "evBlockInputOff",
+  "evForwardStarted",
+  "evForwardStopped",
   "evPrivacyStarted",
   "evPrivacyEnded",
   "evPrivacyEndedThere",

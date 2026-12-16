@@ -301,6 +301,11 @@ pub mod rights {
     /// say it, and someone come in straight (paired, the password) is the
     /// computer's own person.
     pub const MANAGE: u8 = 64;
+    /// Port Forwarding (see crate::forward): the computer's owner or an
+    /// admin, never on a computer someone is being helped on, as the server
+    /// decides. Never part of ALL, nor of [manages]: a server from before
+    /// it never says it, so its viewers aren't offered it.
+    pub const FORWARD: u8 = 128;
 
     /// Whether [have] is its owner's or an admin's (see [MANAGE]).
     pub fn manages(have: u8) -> bool {

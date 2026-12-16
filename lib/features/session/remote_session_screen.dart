@@ -74,6 +74,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../server/periscope_server.dart';
 import '../../l10n/l10n.dart';
 import '../files/agent_files.dart';
+import '../forward/forward_logic.dart';
+import '../forward/forward_sheet.dart';
 import '../files/transfer_cancel.dart';
 import '../files/transfer_notice.dart';
 import '../files/downloads.dart';
@@ -511,6 +513,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// Leave a Note there (About.notes): true, false (it can't show one), or
   /// null from an agent from before notes.
   bool? _agentNotes;
+
+  /// Port Forwarding there (About.forwards): "local", "lan", or why not;
+  /// null from an agent from before it.
+  String? _agentForwards;
 
   /// What the agent can follow (About.follows_cursor, follows_focus): true,
   /// false (it can't say, Wayland's windows say), or null from an agent from
@@ -2780,9 +2786,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final notes,
         :final followsCursor,
         :final followsFocus,
+        :final forwards,
       ):
         setState(() {
           _agentNotes = notes;
+          _agentForwards = forwards;
           _followsCursor = followsCursor;
           _followsFocus = followsFocus;
           _agentSystem = agentSystemText(osName, osVersion);
@@ -4602,6 +4610,16 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         await _sendFiles();
       case _SessionAction.browseFiles:
         _browseFiles();
+      case _SessionAction.portForwarding:
+        final id = _textureId;
+        if (id == null) return;
+        await showPortForwarding(
+          context,
+          backend: AgentForwards(id),
+          host: _host.label,
+          computer: _host.id,
+          verdict: _agentForwards,
+        );
       case _SessionAction.info:
         await _showSessionInfo();
       case _SessionAction.invite:
@@ -5840,6 +5858,19 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               PsIcons.folderOpen,
               l.hostCardBrowseFiles,
             ),
+            // Port Forwarding (forward_logic.dart), as the browser viewer's
+            // More (which can't open a port, and says so): offered, or shown
+            // off with why; never in a help session.
+            if (_isAgent && _aboutHeard && forwardShown(_agentForwards))
+              _MoreRow(
+                _SessionAction.portForwarding,
+                PsIcons.arrowsLeftRight,
+                l.sessionPortForwarding,
+                enabled: forwardOffered(_agentForwards),
+                note: forwardOffered(_agentForwards)
+                    ? null
+                    : forwardWhyText(l, _agentForwards ?? 'update', _host.label),
+              ),
             // RDP's drive on the computer; an agent session sends and
             // fetches files instead (Send Files, Browse Files).
             if (!_isVnc &&
@@ -7334,6 +7365,7 @@ enum _SessionAction {
   video,
   sendFiles,
   browseFiles,
+  portForwarding,
   sharedFiles,
   info,
   invite,

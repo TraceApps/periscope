@@ -623,6 +623,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             notes: a.notes,
             follows_cursor: a.follows_cursor,
             follows_focus: a.follows_focus,
+            forwards: a.forwards,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -655,11 +656,14 @@ pub fn open_agent_session(
 ) -> Result<(), String> {
     let files = periscope_stream::files::link();
     links().lock().unwrap().insert(texture_id, files.clone());
+    let forwards = periscope_stream::forward::link();
+    super::forward::register(texture_id, forwards.clone());
     let me = Me {
         identity: Identity::from_text(&identity),
         name: device_name,
         via_server,
         files: Some(files),
+        forwards: Some(forwards),
         bell: Default::default(),
         instance,
         take,
@@ -726,6 +730,8 @@ fn start(
             #[cfg(not(target_os = "android"))]
             pads_on().lock().unwrap().remove(&texture_id);
             links().lock().unwrap().remove(&texture_id);
+            // Its listeners close, even after a panic.
+            super::forward::unregister(texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
     Ok(())

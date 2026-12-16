@@ -66,6 +66,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'privacy_started',
     'privacy_ended',
     'computer_locked',
+    'forward_started',
+    'forward_stopped',
   ],
   'sign-ins': <String>[
     'sign_in',

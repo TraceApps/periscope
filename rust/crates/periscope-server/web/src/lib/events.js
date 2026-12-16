@@ -307,6 +307,12 @@ export function describe(e) {
           : d.how === 'ended' ? t('evPrivacyEndedStopped', { pc })
           : t('evPrivacyEnded', { viewer: s('viewer'), pc }),
       };
+    // A port forward started or stopped by whoever was connected (the
+    // agent's forward.rs).
+    case 'forward_started':
+      return { icon: 'arrows-left-right', text: t('evForwardStarted', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
+    case 'forward_stopped':
+      return { icon: 'arrows-left-right', text: t('evForwardStopped', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
     case 'privacy_mode_on':
       return { icon: 'detective', text: t('evPrivacyModeOn', { who }) };
     case 'privacy_mode_off':

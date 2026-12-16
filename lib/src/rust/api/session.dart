@@ -504,6 +504,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// It says which monitor the window in use is on (Follow Remote
     /// Window Focus; not on Wayland); None from an agent from before it.
     bool? followsFocus,
+
+    /// Port Forwarding for this viewer: "local" (to the computer
+    /// itself), "lan" (to others near it too), or why not ("off",
+    /// "rights", "help"); None from an agent from before it.
+    String? forwards,
   }) = BridgeEvent_AgentAbout;
 }
 
