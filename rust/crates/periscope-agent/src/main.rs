@@ -92,8 +92,9 @@ fn main() -> Result<()> {
     ffmpeg_next::init()?;
     str0m::crypto::from_feature_flags().install_process_default();
     // TLS to a Periscope Server: one crypto provider for the process, as
-    // more than one is linked in.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // more than one is linked in. aws-lc-rs (already linked for WebRTC) has
+    // the post-quantum key exchange (X25519MLKEM768) that ring lacks.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let mut args: Vec<String> = std::env::args().collect();
     // Opened from the help page's download (a help link at the end of this
     // file): help, and a window that stays to say why if it can't.

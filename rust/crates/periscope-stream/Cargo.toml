@@ -40,9 +40,10 @@ tokio = { version = "1", features = ["sync"] }
 # The relay over a WebSocket, where UDP doesn't get through (src/tunnel.rs),
 # with the TLS the agent's server connection has.
 tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
-# Trusted roots and a provider named outright: the app also links aws-lc-rs
-# (via periscope-core), so rustls's implicit builder would panic with two
-# providers and no default (tunnel.rs picks ring itself).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
+# Trusted roots and a provider named outright: the app links both aws-lc-rs
+# and ring, so rustls's implicit builder would panic with two providers and
+# no default (tunnel.rs picks aws-lc-rs itself, for its post-quantum key
+# exchange).
 webpki-roots = "0.26"
 url = "2"
