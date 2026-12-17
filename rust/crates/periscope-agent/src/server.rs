@@ -166,6 +166,8 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
                         "{} doesn't know this computer any more (removed there?); not connecting again",
                         enrollment.url
                     );
+                    // Nothing would send what it recorded (recording.rs).
+                    crate::recording::left();
                     return;
                 }
                 Err(e) => logln!("server: {e:#}"),

@@ -228,6 +228,7 @@ pub const KINDS: &[&str] = &[
     "recording_on",
     "recording_off",
     "recordings_kept",
+    "recordings_pruned",
     "recording_saved",
     "recording_viewed",
     "recording_downloaded",

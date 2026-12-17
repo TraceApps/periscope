@@ -58,6 +58,8 @@ pub fn uninstall(forget: bool, by: By) -> String {
         }
         left = Some(e.url);
         let _ = std::fs::remove_file(crate::server::path());
+        // Nothing recorded for a server it has left (recording.rs).
+        crate::recording::left();
     }
     if forget {
         let _ = std::fs::remove_dir_all(access::dir());

@@ -59,8 +59,19 @@ const PIECE: usize = 4 << 20;
 static ON: AtomicBool = AtomicBool::new(false);
 static LOADED: std::sync::Once = std::sync::Once::new();
 
-/// Whether a session is on (uploads wait for it to end).
-static LIVE: AtomicBool = AtomicBool::new(false);
+/// Whether this computer is joined to a server: one that has left (or was
+/// removed there) records nothing, whatever it was last told, as nothing
+/// would send or trim what it kept.
+static JOINED: AtomicBool = AtomicBool::new(false);
+
+/// How many sessions are being recorded now, their writers not yet done
+/// (uploads wait for none; a count, so one ending as the next starts
+/// can't let uploads run during it).
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+fn live() -> bool {
+    LIVE.load(Ordering::SeqCst) > 0
+}
 
 /// The uploader's bell: a part finished, or the session ended.
 static BELL: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
@@ -74,19 +85,34 @@ pub fn spool() -> PathBuf {
     crate::access::dir().join("recordings")
 }
 
-/// Whether sessions here are recorded: the server said so, and this isn't
-/// a help session.
+/// Whether sessions here are recorded: the server said so, this computer
+/// is still joined to it, and this isn't a help session.
 pub fn on() -> bool {
+    load();
+    ON.load(Ordering::SeqCst) && JOINED.load(Ordering::SeqCst) && !crate::lock_leave::HELP.load(Ordering::Relaxed)
+}
+
+fn load() {
     LOADED.call_once(|| {
         let kept = std::fs::read_to_string(policy_path()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
         ON.store(kept.is_some_and(|v| v["on"] == true), Ordering::SeqCst);
+        JOINED.fetch_or(crate::server::path().exists(), Ordering::SeqCst);
     });
-    ON.load(Ordering::SeqCst) && !crate::lock_leave::HELP.load(Ordering::Relaxed)
+}
+
+/// This computer left its server, or the server doesn't know it any more:
+/// nothing more is recorded, and what it was told is forgotten.
+pub fn left() {
+    load();
+    JOINED.store(false, Ordering::SeqCst);
+    ON.store(false, Ordering::SeqCst);
+    let _ = std::fs::remove_file(policy_path());
 }
 
 /// The server's word (`{"type":"recording","on":…}`), kept.
 pub fn set(on_now: bool) {
-    let was = on();
+    load();
+    let was = ON.load(Ordering::SeqCst);
     ON.store(on_now, Ordering::SeqCst);
     if was != on_now {
         logln!("the server {} this computer's sessions", if on_now { "records" } else { "no longer records" });
@@ -124,7 +150,7 @@ pub struct Recording {
 impl Recording {
     fn start(people: Vec<String>) -> Option<Self> {
         let dir = spool();
-        if let Err(e) = std::fs::create_dir_all(&dir) {
+        if let Err(e) = private_dir(&dir) {
             logln!("can't record this session: {} can't be made ({e})", dir.display());
             return None;
         }
@@ -144,12 +170,14 @@ impl Recording {
             wants_key: wants_key.clone(),
             dead: false,
         };
+        // Counted until its writer is done (Writer::run).
+        LIVE.fetch_add(1, Ordering::SeqCst);
         if let Err(e) = std::thread::Builder::new().name("recording".into()).spawn(move || w.run(rx)) {
+            let _ = LIVE.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
             logln!("can't record this session: {e}");
             return None;
         }
         logln!("recording this session for the server ({session})");
-        LIVE.store(true, Ordering::SeqCst);
         Some(Self { tx, queued, skipped, wants_key, asked: None, base: Instant::now(), people, empty_since: None })
     }
 
@@ -192,7 +220,6 @@ impl Recording {
 impl Drop for Recording {
     fn drop(&mut self) {
         let _ = self.tx.send(Msg::End(self.empty_since));
-        LIVE.store(false, Ordering::SeqCst);
     }
 }
 
@@ -206,8 +233,11 @@ pub fn follow(rec: &mut Option<Recording>, names: &[String], approvals: Option<&
             *rec = Recording::start(names.to_vec());
             if rec.is_some() {
                 status.lock().unwrap().recorded = true;
-                if let Some(a) = approvals {
-                    a.tell("Session Recorded".to_owned(), NOTICE.to_owned());
+                match approvals {
+                    Some(a) => a.tell("Session Recorded".to_owned(), NOTICE.to_owned()),
+                    // The sign-in screen, or no desktop at all: nobody there
+                    // to tell. The log keeps that they weren't.
+                    None => logln!("this session is recorded; nobody at the computer could be told (no desktop to show it on)"),
                 }
             }
         }
@@ -292,7 +322,7 @@ impl Writer {
             }
         }
         self.finish_at(None, end);
-        LIVE.store(false, Ordering::SeqCst);
+        let _ = LIVE.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
         ring();
     }
 
@@ -343,6 +373,9 @@ impl Writer {
         self.part += 1;
         let key = format!("{}-{}", self.session, self.part);
         let made = Recorder::create(self.dir.join(format!("{key}.mp4"))).and_then(|r| r.resizing().indexed(self.dir.join(format!("{key}.idx"))));
+        for ext in ["mp4", "idx"] {
+            private_file(&self.dir.join(format!("{key}.{ext}")));
+        }
         let rec = match made {
             Ok(r) => r,
             Err(e) => {
@@ -391,7 +424,8 @@ fn close(dir: &Path, key: &str, meta: &mut Value, summary: Result<periscope_stre
         }
         periscope_stream::record::recover(&mp4, &idx).map_err(|_| e)
     });
-    let _ = std::fs::remove_file(&idx);
+    // The index goes only once what the part is has been written (below):
+    // a crash in between still leaves what makes it whole.
     meta["ended"] = json!(crate::access::now());
     meta["state"] = json!("done");
     // Ended as its pictures do (not when the recording was let go, up to
@@ -419,6 +453,7 @@ fn close(dir: &Path, key: &str, meta: &mut Value, summary: Result<periscope_stre
             // picture): nothing to send. A failure is said to the server.
             if cut.is_none() && failed.is_none() {
                 let _ = std::fs::remove_file(dir.join(format!("{key}.json")));
+                let _ = std::fs::remove_file(&idx);
                 logln!("recording part {key}: nothing to keep ({e})");
                 return;
             }
@@ -428,14 +463,37 @@ fn close(dir: &Path, key: &str, meta: &mut Value, summary: Result<periscope_stre
         }
     }
     write_meta(dir, key, meta);
+    let _ = std::fs::remove_file(&idx);
 }
 
 fn write_meta(dir: &Path, key: &str, meta: &Value) {
-    let path = dir.join(format!("{key}.json"));
-    let tmp = dir.join(format!("{key}.json.tmp"));
-    if let Err(e) = std::fs::write(&tmp, meta.to_string()).and_then(|()| std::fs::rename(&tmp, &path)) {
-        logln!("couldn't keep what recording {key} is: {e}");
+    if let Err(e) = crate::os::write_private(&dir.join(format!("{key}.json")), meta.to_string().as_bytes()) {
+        logln!("couldn't keep what recording {key} is: {e:#}");
     }
+}
+
+/// The spool folder, made so only this user (or the service) reads it: a
+/// person's agent keeps it in their home, which others may see into.
+fn private_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+/// A file in it, readable by this user only (Windows: the folder's own
+/// permissions keep it).
+fn private_file(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }
 
 fn ring() {
@@ -469,39 +527,74 @@ pub fn recover_unfinished(dir: &Path) {
             continue;
         }
         logln!("recording part {key} wasn't finished: making it whole");
-        let summary = periscope_stream::record::recover(&dir.join(format!("{key}.mp4")), &dir.join(format!("{key}.idx")));
+        // Each part on its own: one that can't be made whole (its index
+        // spoiled) is said as cut short, and the rest still go.
+        let (mp4, idx) = (dir.join(format!("{key}.mp4")), dir.join(format!("{key}.idx")));
+        let summary = std::panic::catch_unwind(|| periscope_stream::record::recover(&mp4, &idx)).unwrap_or_else(|_| Err("its index couldn't be read".to_owned()));
         close(dir, &key, &mut meta, summary, Some("restarted"), Some("unfinished"));
     }
 }
 
+/// How many times the server may refuse a part (its own answer, in its
+/// words) before it's given up: an answer from something in between (a
+/// sign-in proxy, a gateway) is never taken for the server's.
+const REFUSED_MOST: u32 = 3;
+
+/// What's left free on the spool's disk, whatever waits: past it, the
+/// oldest parts go unsent.
+const KEEP_FREE: u64 = 1 << 30;
+
 /// Starts sending the parts here to the server, from now until the agent
 /// ends: what was left unfinished first made whole.
 pub fn start_uploads(e: crate::server::Enrollment) {
+    load();
+    JOINED.store(true, Ordering::SeqCst);
     let dir = spool();
     let _ = std::thread::Builder::new().name("recordings".into()).spawn(move || {
+        // Kept from before this was private: made so now.
+        if dir.exists() {
+            let _ = private_dir(&dir);
+            for f in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                private_file(&f.path());
+            }
+        }
         recover_unfinished(&dir);
         let mut backoff = Duration::from_secs(10);
+        let mut refused: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
         loop {
-            let parts: Vec<(String, Value)> = waiting(&dir).into_iter().filter(|(_, m)| m["state"] == "done").collect();
-            trim(&dir, &parts);
+            let done = |dir: &Path| -> Vec<(String, Value)> { waiting(dir).into_iter().filter(|(_, m)| m["state"] == "done").collect() };
+            trim(&dir, &done(&dir), free_space(&dir));
+            let parts = done(&dir);
             let mut wait = Duration::from_secs(300);
-            if !parts.is_empty() && !LIVE.load(Ordering::SeqCst) {
+            if !parts.is_empty() && !live() {
                 for (key, meta) in &parts {
-                    if LIVE.load(Ordering::SeqCst) {
+                    if live() {
                         break;
                     }
-                    match upload(&e, &dir, key, meta) {
+                    let gone = || {
+                        for ext in ["mp4", "json", "idx"] {
+                            let _ = std::fs::remove_file(dir.join(format!("{key}.{ext}")));
+                        }
+                    };
+                    let result = match upload(&e, &dir, key, meta) {
+                        // Refused: given up only once it's been said a few times.
+                        Err(Sent::Never(why)) => {
+                            let n = refused.entry(key.clone()).or_default();
+                            *n += 1;
+                            if *n >= REFUSED_MOST { Err(Sent::Never(why)) } else { Err(Sent::Later(format!("{why}; refused {n} of {REFUSED_MOST} times"))) }
+                        }
+                        other => other,
+                    };
+                    match result {
                         Ok(()) => {
-                            for ext in ["mp4", "json"] {
-                                let _ = std::fs::remove_file(dir.join(format!("{key}.{ext}")));
-                            }
+                            gone();
+                            refused.remove(key);
                             backoff = Duration::from_secs(10);
                         }
                         Err(Sent::Never(why)) => {
                             logln!("recording part {key} can't go to the server ({why}): removed");
-                            for ext in ["mp4", "json"] {
-                                let _ = std::fs::remove_file(dir.join(format!("{key}.{ext}")));
-                            }
+                            gone();
+                            refused.remove(key);
                         }
                         Err(Sent::Later(why)) => {
                             logln!("recording part {key} didn't go yet ({why}): trying again in {} s", backoff.as_secs());
@@ -520,25 +613,73 @@ pub fn start_uploads(e: crate::server::Enrollment) {
     });
 }
 
-/// Past [SPOOL_MOST] waiting, the oldest parts go.
-fn trim(dir: &Path, parts: &[(String, Value)]) {
+/// The most that may wait here: [SPOOL_MOST], and on a disk running out
+/// of room, what leaves [KEEP_FREE] free ([waiting] is on it already).
+fn most_waiting(waiting: u64, free: Option<u64>) -> u64 {
+    free.map_or(SPOOL_MOST, |f| SPOOL_MOST.min((waiting + f).saturating_sub(KEEP_FREE)))
+}
+
+/// Past [most_waiting], the oldest parts go unsent. Each is still said to
+/// the server (as a recording that was dropped: nothing of it kept), so
+/// whoever looks there knows a session went unrecorded.
+fn trim(dir: &Path, parts: &[(String, Value)], free: Option<u64>) {
     let mut total: u64 = parts.iter().map(|(_, m)| m["size"].as_u64().unwrap_or(0)).sum();
+    let most = most_waiting(total, free);
     for (key, meta) in parts {
-        if total <= SPOOL_MOST {
+        if total <= most {
             break;
         }
-        logln!("recording part {key} removed unsent: more than {} GB is waiting for the server", SPOOL_MOST >> 30);
-        for ext in ["mp4", "json"] {
+        let size = meta["size"].as_u64().unwrap_or(0);
+        if size == 0 {
+            continue;
+        }
+        logln!("recording part {key} removed unsent: more is waiting for the server than this computer may keep ({} GB)", most >> 30);
+        for ext in ["mp4", "idx"] {
             let _ = std::fs::remove_file(dir.join(format!("{key}.{ext}")));
         }
-        total = total.saturating_sub(meta["size"].as_u64().unwrap_or(0));
+        let mut dropped = meta.clone();
+        dropped["size"] = json!(0);
+        dropped["cut"] = json!("dropped");
+        write_meta(dir, key, &dropped);
+        total = total.saturating_sub(size);
+    }
+}
+
+/// Room left on the disk [dir] is on, where the system says.
+fn free_space(dir: &Path) -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+        // SAFETY: statvfs fills in plain data for a valid path.
+        let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(path.as_ptr(), &mut s) } != 0 {
+            return None;
+        }
+        Some(s.f_bavail as u64 * s.f_frsize as u64)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt as _;
+        let w: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut free = 0u64;
+        // SAFETY: a plain path, and a number filled in.
+        unsafe { windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(windows::core::PCWSTR(w.as_ptr()), Some(&mut free), None, None) }.ok()?;
+        Some(free)
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        let _ = dir;
+        None
     }
 }
 
 enum Sent {
-    /// It may go later (no network, the server busy or restarting).
+    /// It may go later (no network, the server busy or restarting, or an
+    /// answer that isn't the server's own).
     Later(String),
-    /// The server won't take it (too big, not this computer's).
+    /// The server won't take it (too big, not this computer's), in its
+    /// own words.
     Never(String),
 }
 
@@ -555,11 +696,10 @@ fn upload(e: &crate::server::Enrollment, dir: &Path, key: &str, meta: &Value) ->
         Ok((status, v))
     };
     let (status, v) = answer(agent().post(&format!("{}/api/agent/recordings", e.url)).header("Authorization", &auth).send_json(&body))?;
-    let why = |v: &Value, status: u16| v["error"].as_str().map_or_else(|| format!("the server answered {status}"), str::to_owned);
-    match status {
-        200 => {}
-        401 | 409 | 413 | 400 => return Err(Sent::Never(why(&v, status))),
-        _ => return Err(Sent::Later(why(&v, status))),
+    match verdict(status, &v, &[400, 401, 403, 409, 413]) {
+        Some(Ok(())) => {}
+        Some(Err(why)) => return Err(why),
+        None => return Err(Sent::Later(why(&v, status))),
     }
     if v["done"] == true {
         return Ok(());
@@ -577,15 +717,33 @@ fn upload(e: &crate::server::Enrollment, dir: &Path, key: &str, meta: &Value) ->
         match status {
             200 if v["done"] == true => return Ok(()),
             200 | 409 if v["received"].is_u64() => at = v["received"].as_u64().unwrap_or(at),
-            400 | 401 | 404 => return Err(Sent::Never(why(&v, status))),
-            _ => return Err(Sent::Later(why(&v, status))),
+            _ => match verdict(status, &v, &[400, 401, 404]) {
+                Some(Err(why)) => return Err(why),
+                _ => return Err(Sent::Later(why(&v, status))),
+            },
         }
         // A session started meanwhile: the rest waits for it to end.
-        if LIVE.load(Ordering::SeqCst) {
+        if live() {
             return Err(Sent::Later("a session started".to_owned()));
         }
     }
     Ok(())
+}
+
+/// What the server said, in its words or as its status.
+fn why(v: &Value, status: u16) -> String {
+    v["error"].as_str().map_or_else(|| format!("the server answered {status}"), str::to_owned)
+}
+
+/// An answer: taken (200), refused by the server itself ([never], with its
+/// own JSON error: anything else in between, a sign-in proxy's 401 page or
+/// a gateway's 400, may pass), or neither (None: try again later).
+fn verdict(status: u16, v: &Value, never: &[u16]) -> Option<Result<(), Sent>> {
+    match status {
+        200 => Some(Ok(())),
+        s if never.contains(&s) && v["error"].is_string() => Some(Err(Sent::Never(why(v, s)))),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -684,18 +842,115 @@ mod tests {
     }
 
     #[test]
-    fn past_the_most_waiting_the_oldest_parts_go() {
+    fn past_the_most_waiting_the_oldest_parts_go_and_the_server_is_told() {
         let d = dir("trim");
         let parts: Vec<(String, Value)> = (1..=3)
             .map(|i| {
                 let key = format!("k-{i}");
-                std::fs::write(d.join(format!("{key}.json")), "{}").unwrap();
-                (key, json!({ "size": SPOOL_MOST / 2 }))
+                let meta = json!({ "key": key, "state": "done", "size": SPOOL_MOST / 2, "seconds": 7200.0, "people": ["Sam"] });
+                std::fs::write(d.join(format!("{key}.json")), meta.to_string()).unwrap();
+                std::fs::write(d.join(format!("{key}.mp4")), "mp4").unwrap();
+                (key, meta)
             })
             .collect();
-        trim(&d, &parts);
-        assert!(!d.join("k-1.json").exists());
-        assert!(d.join("k-2.json").exists() && d.join("k-3.json").exists());
+        trim(&d, &parts, None);
+        // The oldest's picture goes; what it was stays, to be said to the
+        // server as dropped (nothing of it kept).
+        assert!(!d.join("k-1.mp4").exists());
+        let told: Value = serde_json::from_str(&std::fs::read_to_string(d.join("k-1.json")).unwrap()).unwrap();
+        assert_eq!((told["size"].as_u64(), told["cut"].as_str(), told["people"].clone()), (Some(0), Some("dropped"), json!(["Sam"])));
+        assert!(d.join("k-2.mp4").exists() && d.join("k-3.mp4").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_disk_running_out_of_room_keeps_less_waiting() {
+        // Plenty of room: the most there is.
+        assert_eq!(most_waiting(0, Some(500 << 30)), SPOOL_MOST);
+        assert_eq!(most_waiting(0, None), SPOOL_MOST);
+        // 3 GB waiting and 1.5 GB free: what leaves 1 GB free, 3.5 GB.
+        assert_eq!(most_waiting(3 << 30, Some(3 << 29)), 7 << 29);
+        // Nothing free at all: nothing past what keeps it free.
+        assert_eq!(most_waiting(1 << 29, Some(0)), 0);
+        assert!(free_space(&std::env::temp_dir()).is_some_and(|f| f > 0) || cfg!(not(any(target_os = "linux", windows))));
+    }
+
+    #[test]
+    fn only_the_servers_own_refusal_gives_a_part_up() {
+        let theirs = json!({ "error": "That isn't this computer's recording." });
+        assert!(matches!(verdict(409, &theirs, &[409]), Some(Err(Sent::Never(_)))));
+        // A sign-in proxy's page, or a gateway's: not the server's words.
+        assert!(verdict(401, &Value::Null, &[401]).is_none());
+        assert!(verdict(400, &json!({ "message": "Bad Gateway" }), &[400]).is_none());
+        // Busy (still arriving), or broken: later.
+        assert!(verdict(429, &json!({ "error": "wait" }), &[400]).is_none());
+        assert!(matches!(verdict(200, &Value::Null, &[]), Some(Ok(()))));
+    }
+
+    #[test]
+    fn a_session_ending_as_the_next_starts_still_holds_the_uploads() {
+        // Two writers at once (one finishing, one started): uploads wait
+        // until both are done.
+        let d = dir("live");
+        let (tx1, rx1) = channel();
+        let (tx2, rx2) = channel();
+        LIVE.fetch_add(2, Ordering::SeqCst);
+        let first = std::thread::spawn({
+            let w = writer(&d);
+            move || w.run(rx1)
+        });
+        let _ = tx1.send(Msg::End(None));
+        first.join().unwrap();
+        assert!(live(), "the second still counts");
+        let second = std::thread::spawn({
+            let w = writer(&d);
+            move || w.run(rx2)
+        });
+        drop(tx2);
+        second.join().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_spool_is_this_users_alone() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let d = dir("private").join("recordings");
+        private_dir(&d).unwrap();
+        let mut w = writer(&d);
+        w.video(&annexb(&[&SPS, &PPS, &[0x65, 1]]), Codec::H264, 0, (640, 480), Instant::now());
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&d), 0o700);
+        for f in std::fs::read_dir(&d).unwrap().flatten() {
+            assert_eq!(mode(&f.path()), 0o600, "{}", f.path().display());
+        }
+        w.finish(None);
+        let _ = std::fs::remove_dir_all(d.parent().unwrap());
+    }
+
+    #[test]
+    fn a_crash_as_a_part_closes_still_leaves_it_whole() {
+        // What it is is written before its index goes: the index is still
+        // there once the description says done.
+        let d = dir("close-order");
+        let mut w = writer(&d);
+        let t = Instant::now();
+        w.video(&annexb(&[&SPS, &PPS, &[0x65, 1]]), Codec::H264, 0, (640, 480), t);
+        w.video(&annexb(&[&[0x41, 2]]), Codec::H264, 33_333, (640, 480), t);
+        let p = w.current.take().unwrap();
+        let key = p.meta["key"].as_str().unwrap().to_owned();
+        drop(p.rec);
+        // A spoiled index (as from a disk that lost its last write): the
+        // part is said cut short and the uploader goes on.
+        let idx = d.join(format!("{key}.idx"));
+        let mut bytes = std::fs::read(&idx).unwrap();
+        bytes.extend_from_slice(&[b'V', 1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf0]);
+        std::fs::write(&idx, bytes).unwrap();
+        recover_unfinished(&d);
+        let parts = waiting(&d);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].1["state"], "done");
+        assert!(!idx.exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }

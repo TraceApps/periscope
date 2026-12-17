@@ -477,7 +477,7 @@ fn removal_in(db: &Connection, id: i64) -> rusqlite::Result<Value> {
 /// yet (the database would let them go with the account, but said here so
 /// nobody moves them again). How many computers moved.
 pub(crate) fn take_over(db: &Connection, from: i64, to: i64) -> rusqlite::Result<usize> {
-    let moved = db.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
+    let moved = db.execute("UPDATE devices SET owner_id = ?1, owner_since = ?3 WHERE owner_id = ?2", params![to, from, now()])?;
     db.execute("DELETE FROM join_links WHERE owner_id = ?1 AND device_id IS NULL AND from_device IS NULL", params![from])?;
     db.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![to, from])?;
     db.execute("DELETE FROM deploy_keys WHERE owner_id = ?1", params![from])?;

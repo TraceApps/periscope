@@ -192,6 +192,11 @@ fn ftyp() -> Vec<u8> {
 /// keyframe, its size, time and place in the file.
 const INDEX_RECORD: usize = 1 + 1 + 4 + 8 + 8;
 
+/// The most one sample's time may be past the one before it (or the
+/// first past the start) in an index being made whole: more is a spoiled
+/// record, not a recording (a part is two hours at most).
+const MOST_GAP: u64 = 4 * 3600 * TIMESCALE;
+
 impl Mp4Writer {
     fn create(path: &Path) -> std::io::Result<Self> {
         let mut out = BufWriter::with_capacity(1 << 20, File::create(path)?);
@@ -932,9 +937,13 @@ pub fn recover(path: &Path, index: &Path) -> Result<Summary, String> {
         Some(Config { codec, width, height, vps, sps, pps, resizes: true })
     })()
     .ok_or_else(|| "nothing was recorded".to_owned())?;
-    let mut samples = Vec::new();
-    let mut sound = Vec::new();
-    let mut end = mdat_at + 16;
+    let mut samples: Vec<Sample> = Vec::new();
+    let mut sound: Vec<Sample> = Vec::new();
+    let first = mdat_at + 16;
+    let mut end = first;
+    // The index is trusted only as far as it makes sense: each sample in
+    // the media data, whole in the file, and its time on from the last
+    // one's (a spoiled record ends it there, keeping what came before).
     while let Some(r) = take(&mut at, INDEX_RECORD) {
         let s = Sample {
             key: r[1] == 1,
@@ -942,16 +951,17 @@ pub fn recover(path: &Path, index: &Path) -> Result<Summary, String> {
             time: u64::from_be_bytes(r[6..14].try_into().unwrap()),
             offset: u64::from_be_bytes(r[14..22].try_into().unwrap()),
         };
-        // Only what's in the file whole.
-        if s.offset + u64::from(s.size) > len {
+        let Some(last) = s.offset.checked_add(u64::from(s.size)).filter(|l| *l <= len && s.offset >= first) else { break };
+        let track = match r[0] {
+            b'V' => &mut samples,
+            b'S' => &mut sound,
+            _ => break,
+        };
+        if track.last().is_some_and(|p| s.time < p.time || s.time - p.time > MOST_GAP) || (track.is_empty() && s.time > MOST_GAP) {
             break;
         }
-        end = end.max(s.offset + u64::from(s.size));
-        match r[0] {
-            b'V' => samples.push(s),
-            b'S' => sound.push(s),
-            _ => break,
-        }
+        end = end.max(last);
+        track.push(s);
     }
     if samples.is_empty() {
         return Err("nothing was recorded".to_owned());
@@ -1307,6 +1317,51 @@ mod tests {
         assert!(recover(&path, &index).is_err());
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&index);
+    }
+
+    #[test]
+    fn a_spoiled_index_is_trusted_only_as_far_as_it_makes_sense() {
+        let rec = |v: u8, size: u32, time: u64, offset: u64| -> Vec<u8> {
+            let mut r = vec![v, 0];
+            r.extend_from_slice(&size.to_be_bytes());
+            r.extend_from_slice(&time.to_be_bytes());
+            r.extend_from_slice(&offset.to_be_bytes());
+            r
+        };
+        for (tag, bad) in [
+            // Past the end of numbers (unchecked, it panicked or wrapped).
+            ("overflow", rec(b'V', 9, 6000, u64::MAX - 4)),
+            // Before the media data.
+            ("before", rec(b'V', 4, 6000, 4)),
+            // Back in time, and far past it.
+            ("backwards", rec(b'V', 4, 1, 0)),
+            ("far", rec(b'V', 4, 3000 + MOST_GAP + 1, 0)),
+        ] {
+            let (path, index) = (temp(&format!("spoiled-{tag}.mp4")), temp(&format!("spoiled-{tag}.idx")));
+            let mut r = Recorder::create(&path).unwrap().resizing().indexed(&index).unwrap();
+            r.push(&annexb(&[&SPS, &PPS, &[0x65, 1, 2, 3]]), Codec::H264, 0, Some((640, 480)));
+            r.push(&annexb(&[&[0x41, 2]]), Codec::H264, 33_333, Some((640, 480)));
+            if let Some(w) = r.writer.as_mut() {
+                w.out.flush().unwrap();
+                w.index.as_mut().unwrap().flush().unwrap();
+            }
+            std::mem::forget(r);
+            // A record that points at a real place in the file, for those
+            // that are wrong only in time.
+            let mut bad = bad;
+            if tag == "backwards" || tag == "far" {
+                bad[14..22].copy_from_slice(&(ftyp().len() as u64 + 16).to_be_bytes());
+            }
+            let mut f = std::fs::OpenOptions::new().append(true).open(&index).unwrap();
+            f.write_all(&bad).unwrap();
+            f.write_all(&rec(b'V', 1, 9000, ftyp().len() as u64 + 16)).unwrap();
+            drop(f);
+            let summary = recover(&path, &index).unwrap();
+            assert_eq!(summary.frames, 2, "{tag}: what came before the spoiled record, no more");
+            assert!(summary.seconds < 1.0, "{tag}: {}", summary.seconds);
+            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(&index);
+        }
     }
 
     /// Two real streams of different sizes, as an agent's encoder makes

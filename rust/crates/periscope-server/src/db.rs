@@ -420,6 +420,11 @@ const STEPS: &[&str] = &[
         created INTEGER NOT NULL
     );
     CREATE INDEX recordings_device ON recordings (device_id, started);",
+    // Since when a computer's owner has it (a take-over moves it; a
+    // recording from before then isn't theirs), and of the people in a
+    // recording, those the server itself let in (recordings.rs).
+    "ALTER TABLE devices ADD COLUMN owner_since INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE recordings ADD COLUMN vouched TEXT;",
 ];
 
 /// How many steps there are: the newest layout this server knows.

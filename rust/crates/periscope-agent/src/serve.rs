@@ -2576,6 +2576,15 @@ fn stream(
             let names: Vec<String> = viewers.iter().map(|v| v.name.clone()).collect();
             crate::recording::follow(&mut recorded, &names, approvals.as_ref(), &status);
         }
+        // Each viewer is told whether this session is recorded as it is
+        // (not the setting: one that couldn't start isn't), and told again
+        // as that changes (Record Sessions turned on partway, say).
+        if about.recorded != Some(recorded.is_some()) {
+            about.recorded = Some(recorded.is_some());
+            for v in viewers.iter_mut() {
+                v.about_sent = false;
+            }
+        }
         if viewers.is_empty() {
             // Told to end a session while nobody's on (between a drop and
             // its reconnect): nobody comes straight back, and the next
@@ -4012,8 +4021,8 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     }
     // Draw: where a layer can be shown here (see crate::stage).
     mine.draws = crate::stage::possible();
-    // Whether this session is recorded for the server (crate::recording).
-    mine.recorded = Some(crate::recording::on());
+    // Whether this session is recorded for the server (crate::recording):
+    // as the session has it, in [about].
     // Leave a Note: where one can be shown here, to anyone but a guest,
     // never in a help session (its notes would go with it).
     mine.notes = Some(!no_chat && !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && crate::notes::possible());
