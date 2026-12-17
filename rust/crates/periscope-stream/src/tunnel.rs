@@ -124,9 +124,10 @@ fn run(
 }
 
 /// The TLS to the relay's WebSocket, or none for a plain one (ws://, tests).
-/// A provider is named outright (ring, in this crate): rustls's implicit
-/// builder panics in a process that also links aws-lc-rs (the app does) with
-/// no default installed.
+/// A provider is named outright (aws-lc-rs, for the post-quantum key
+/// exchange X25519MLKEM768): rustls's implicit builder panics in a process
+/// that links both aws-lc-rs and ring (the app does) with no default
+/// installed.
 fn connector(secure: bool) -> tungstenite::Connector {
     use std::sync::{Arc, OnceLock};
     if !secure {
@@ -137,9 +138,9 @@ fn connector(secure: bool) -> tungstenite::Connector {
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         Arc::new(
-            rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
                 .with_safe_default_protocol_versions()
-                .expect("ring supports the default TLS versions")
+                .expect("aws-lc-rs supports the default TLS versions")
                 .with_root_certificates(roots)
                 .with_no_client_auth(),
         )
@@ -178,9 +179,27 @@ mod tests {
     fn the_secure_connector_builds_without_a_process_default_provider() {
         // What panicked before the fix: in a build that also links aws-lc-rs
         // (the app's), rustls's implicit builder needs an installed default.
-        // builder_with_provider(ring) doesn't, so this never panics.
-        assert!(matches!(connector(true), tungstenite::Connector::Rustls(_)));
+        // builder_with_provider(aws-lc-rs) doesn't, so this never panics.
+        let tungstenite::Connector::Rustls(config) = connector(true) else { panic!("not TLS") };
         assert!(matches!(connector(false), tungstenite::Connector::Plain));
+        // Post-quantum first, as rustls prefers it (ring had none).
+        assert_eq!(config.crypto_provider().kx_groups[0].name(), rustls::NamedGroup::X25519MLKEM768);
+    }
+
+    // Live, on purpose only: the TLS handshake to a relay at
+    // PERISCOPE_TLS_PROBE (wss://127.0.0.1:port/ in front of `openssl
+    // s_server -trace`, whose log shows the key exchange used). A test
+    // certificate isn't trusted, so this ends at the certificate check.
+    #[test]
+    #[ignore]
+    fn reaches_a_tls_relay() {
+        let url = std::env::var("PERISCOPE_TLS_PROBE").expect("PERISCOPE_TLS_PROBE=wss://127.0.0.1:port/");
+        // As run() opens it: the same connector over a plain TCP connection.
+        let parsed = url::Url::parse(&url).unwrap();
+        let tcp = TcpStream::connect((parsed.host_str().unwrap(), parsed.port().unwrap())).unwrap();
+        let err = tungstenite::client_tls_with_config(url.as_str(), tcp, None, Some(connector(true))).unwrap_err();
+        eprintln!("tunnel TLS ended: {err}");
+        assert!(err.to_string().contains("certificate"), "{err}");
     }
 
     #[test]
