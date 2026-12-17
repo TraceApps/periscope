@@ -113,6 +113,13 @@ void main() {
   });
 
   // The web console's events.test.mjs expects the same lines.
+  test('Remote Printing: a printout sent, with its pages when counted', () {
+    expect(line('printed', {'viewer': 'Sam (App on Linux)', 'name': 'Report.pdf', 'pages': 3}), 'Sam (App on Linux) printed Report.pdf (3 pages) from WIN-DESKTOP');
+    expect(line('printed', {'viewer': 'Sam', 'name': 'Receipt.pdf', 'pages': 1}), 'Sam printed Receipt.pdf (1 page) from WIN-DESKTOP');
+    expect(line('printed', {'viewer': 'Sam', 'name': 'Notes.pdf'}), 'Sam printed Notes.pdf from WIN-DESKTOP');
+  });
+
+  // The web console's events.test.mjs expects the same lines.
   test('Together: joining, control and removing read as the web console words them', () {
     expect(line('session_joined', {'viewer': 'Jodie (Chrome on Linux)'}), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
     expect(line('control_asked', {'viewer': 'Jodie'}), 'Jodie asked for control of WIN-DESKTOP');

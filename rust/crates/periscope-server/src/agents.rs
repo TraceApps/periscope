@@ -1148,6 +1148,19 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
             activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
         }
+        // A printout sent to the one connected (Remote Printing, the
+        // agent's print.rs): its file's name, and its pages when counted.
+        Some("printed") => {
+            let by = message["by"].as_str().filter(|b| !b.is_empty()).unwrap_or("A viewer").chars().take(120).collect::<String>();
+            let name = message["name"].as_str().unwrap_or("").chars().take(130).collect::<String>();
+            let mut detail = serde_json::json!({ "viewer": by, "name": name });
+            if let Some(pages) = message["pages"].as_u64().filter(|&p| p > 0) {
+                detail["pages"] = pages.min(1_000_000).into();
+            }
+            let db = app.db.lock().unwrap();
+            let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+            activity::record(&db, Actor::Nobody, "printed", Some((id, &name)), detail, &ClientIp::default());
+        }
         // Lock on Disconnect locked the computer as its viewer left ("how":
         // "left", "dropped" past the wait to come back, "ended" by End
         // Session), or couldn't ("error").

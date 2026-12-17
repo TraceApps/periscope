@@ -316,6 +316,12 @@ export function describe(e) {
         : t('evForwardStarted', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
     case 'forward_stopped':
       return { icon: 'arrows-left-right', text: t('evForwardStopped', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
+    // A printout sent to whoever was in control (Remote Printing, the
+    // agent's print.rs), with its pages when the agent counted them.
+    case 'printed':
+      return { icon: 'printer', text: Number(d.pages) > 0
+        ? t('evPrintedPages', { viewer: s('viewer'), name: s('name'), count: Number(d.pages), pc })
+        : t('evPrinted', { viewer: s('viewer'), name: s('name'), pc }) };
     case 'privacy_mode_on':
       return { icon: 'detective', text: t('evPrivacyModeOn', { who }) };
     case 'privacy_mode_off':

@@ -890,6 +890,8 @@ export const STRINGS = {
   "evPowerShutDownAsked": "{who} asked {pc} to shut down; it went offline before answering",
   "evPowerSleep": "{who} put {pc} to sleep",
   "evPowerSleepAsked": "{who} asked {pc} to go to sleep; it went offline before answering",
+  "evPrinted": "{viewer} printed {name} from {pc}",
+  "evPrintedPages": "{viewer} printed {name} ({count, plural, =1{1 page} other{{count} pages}}) from {pc}",
   "evPrivacyEnded": "{viewer} turned off Privacy Mode at {pc}",
   "evPrivacyEndedDropped": "Privacy Mode ended as {viewer}'s connection to {pc} dropped and didn't come back; it locked first",
   "evPrivacyEndedLeft": "Privacy Mode ended as {viewer} left {pc}, which locked first",

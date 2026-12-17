@@ -305,6 +305,16 @@ EventLine _describeEvent(
         PsIcons.arrowsLeftRight,
         l.evForwardStopped(s('viewer'), s('local'), s('target'), pc),
       );
+    // A printout sent to whoever was in control (Remote Printing, the
+    // agent's print.rs), with its pages when the agent counted them.
+    case 'printed':
+      final pages = d['pages'] is num ? (d['pages'] as num).toInt() : 0;
+      return EventLine(
+        PsIcons.printer,
+        pages > 0
+            ? l.evPrintedPages(s('viewer'), s('name'), pages, pc)
+            : l.evPrinted(s('viewer'), s('name'), pc),
+      );
     case 'privacy_mode_on':
       return EventLine(PsIcons.detective, l.evPrivacyModeOn(who));
     case 'privacy_mode_off':

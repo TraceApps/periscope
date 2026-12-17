@@ -225,6 +225,7 @@ pub const KINDS: &[&str] = &[
     "privacy_ended",
     "forward_started",
     "forward_stopped",
+    "printed",
 ];
 
 pub fn record(
@@ -304,6 +305,7 @@ pub const HISTORY_KINDS: &[&str] = &[
     "note_read",
     "forward_started",
     "forward_stopped",
+    "printed",
 ];
 
 /// The most a page can hold when asked for more than [PAGE] (an export
