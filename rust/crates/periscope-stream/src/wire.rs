@@ -1100,6 +1100,11 @@ pub struct About {
     /// "windows" (before Windows 10 version 1809), "other" (another system).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pen_why: Option<String>,
+    /// The session is recorded, and the recording kept on the computer's
+    /// Periscope Server (Record Sessions): Some(true); None from an agent
+    /// from before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recorded: Option<bool>,
 }
 
 pub fn about_message(about: &About) -> String {

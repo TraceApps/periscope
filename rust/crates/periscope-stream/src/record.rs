@@ -172,19 +172,71 @@ struct Mp4Writer {
     at: u64,
     samples: Vec<Sample>,
     sound: Vec<Sample>,
+    /// The index kept beside the file as it's written ([Recorder::indexed]),
+    /// so a recording whose program ended without finishing it can still be
+    /// made whole ([recover]); and when both were last written out.
+    index: Option<BufWriter<File>>,
+    flushed: Instant,
 }
+
+/// How often an indexed recording is written out to disk: what a crash
+/// loses at most.
+const FLUSH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The `ftyp` every recording starts with.
+fn ftyp() -> Vec<u8> {
+    boxed(b"ftyp", &[b"isom".as_slice(), &0x200u32.to_be_bytes(), b"isom", b"iso2", b"mp41"].concat())
+}
+
+/// An index record: its kind (b'V' a picture, b'S' sound), whether it's a
+/// keyframe, its size, time and place in the file.
+const INDEX_RECORD: usize = 1 + 1 + 4 + 8 + 8;
 
 impl Mp4Writer {
     fn create(path: &Path) -> std::io::Result<Self> {
         let mut out = BufWriter::with_capacity(1 << 20, File::create(path)?);
-        let ftyp = boxed(b"ftyp", &[b"isom".as_slice(), &0x200u32.to_be_bytes(), b"isom", b"iso2", b"mp41"].concat());
+        let ftyp = ftyp();
         out.write_all(&ftyp)?;
         let mdat_at = ftyp.len() as u64;
         // A 64-bit size, filled in at the end.
         out.write_all(&1u32.to_be_bytes())?;
         out.write_all(b"mdat")?;
         out.write_all(&0u64.to_be_bytes())?;
-        Ok(Self { out, mdat_at, at: mdat_at + 16, samples: Vec::new(), sound: Vec::new() })
+        Ok(Self { out, mdat_at, at: mdat_at + 16, samples: Vec::new(), sound: Vec::new(), index: None, flushed: Instant::now() })
+    }
+
+    /// The picture's codec, size and parameter sets, first in the index.
+    fn index_config(&mut self, c: &Config) -> std::io::Result<()> {
+        let Some(index) = self.index.as_mut() else { return Ok(()) };
+        let mut b = vec![b'C', u8::from(c.codec == Codec::H265)];
+        b.extend_from_slice(&c.width.to_be_bytes());
+        b.extend_from_slice(&c.height.to_be_bytes());
+        for set in [&c.vps, &c.sps, &c.pps] {
+            b.extend_from_slice(&(set.len() as u16).to_be_bytes());
+            b.extend_from_slice(set);
+        }
+        index.write_all(&b)
+    }
+
+    fn index_sample(&mut self, kind: u8, s: &Sample) -> std::io::Result<()> {
+        let Some(index) = self.index.as_mut() else { return Ok(()) };
+        let mut b = [0u8; INDEX_RECORD];
+        b[0] = kind;
+        b[1] = u8::from(s.key);
+        b[2..6].copy_from_slice(&s.size.to_be_bytes());
+        b[6..14].copy_from_slice(&s.time.to_be_bytes());
+        b[14..22].copy_from_slice(&s.offset.to_be_bytes());
+        index.write_all(&b)?;
+        // Written out every so often: the pictures first, then what
+        // indexes them (an index ahead of the file is cut back to it).
+        if self.flushed.elapsed() >= FLUSH_EVERY {
+            self.flushed = Instant::now();
+            self.out.flush()?;
+            if let Some(index) = self.index.as_mut() {
+                index.flush()?;
+            }
+        }
+        Ok(())
     }
 
     /// One picture: its NAL units, each with a four-byte length.
@@ -195,7 +247,9 @@ impl Mp4Writer {
             self.out.write_all(nal)?;
             size += 4 + nal.len() as u32;
         }
-        self.samples.push(Sample { size, time, key, offset: self.at });
+        let sample = Sample { size, time, key, offset: self.at };
+        self.index_sample(b'V', &sample)?;
+        self.samples.push(sample);
         self.at += u64::from(size);
         Ok(())
     }
@@ -217,7 +271,9 @@ impl Mp4Writer {
 
     fn write_sound(&mut self, packet: &[u8], time: u64) -> std::io::Result<()> {
         self.out.write_all(packet)?;
-        self.sound.push(Sample { size: packet.len() as u32, time, key: true, offset: self.at });
+        let sample = Sample { size: packet.len() as u32, time, key: true, offset: self.at };
+        self.index_sample(b'S', &sample)?;
+        self.sound.push(sample);
         self.at += packet.len() as u64;
         Ok(())
     }
@@ -227,6 +283,8 @@ impl Mp4Writer {
     fn finish(mut self, config: &Config, last: u64) -> std::io::Result<()> {
         let data = self.at - (self.mdat_at + 16);
         let moov = moov(config, &self.samples, &self.sound, last);
+        // Finished, the index isn't needed (and isn't kept open).
+        self.index = None;
         self.out.write_all(&moov)?;
         self.out.flush()?;
         let mut file = self.out.into_inner().map_err(|e| e.into_error())?;
@@ -245,6 +303,10 @@ struct Config {
     vps: Vec<u8>,
     sps: Vec<u8>,
     pps: Vec<u8>,
+    /// The size may change partway, each new one starting at a keyframe
+    /// with its own parameter sets: H.264 as avc3 (parameter sets in the
+    /// pictures too), which decoders follow; H.265 is hev1 either way.
+    resizes: bool,
 }
 
 fn boxed(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
@@ -515,7 +577,7 @@ fn sample_entry(c: &Config) -> Vec<u8> {
     match c.codec {
         Codec::H264 => {
             b.extend_from_slice(&boxed(b"avcC", &avcc(&c.sps, &c.pps)));
-            boxed(b"avc1", &b)
+            boxed(if c.resizes { b"avc3" } else { b"avc1" }, &b)
         }
         Codec::H265 => {
             b.extend_from_slice(&boxed(b"hvcC", &hvcc(&c.vps, &c.sps, &c.pps)));
@@ -570,12 +632,18 @@ fn hvcc(vps: &[u8], sps: &[u8], pps: &[u8]) -> Vec<u8> {
 pub struct Summary {
     pub frames: u64,
     pub seconds: f64,
+    /// The pictures' codec and (first) size.
+    pub codec: Codec,
+    pub width: u32,
+    pub height: u32,
+    /// Whether the computer's sound is in it.
+    pub sound: bool,
 }
 
 /// A recording in progress: pictures in, an MP4 file out. It starts with a
 /// keyframe that carries its parameter sets; pictures before one are left
 /// out, and it ends where the codec or the size changes (the file has one of
-/// each).
+/// each), unless it was made to follow a new size ([Recorder::resizing]).
 pub struct Recorder {
     path: PathBuf,
     writer: Option<Mp4Writer>,
@@ -588,6 +656,8 @@ pub struct Recorder {
     started: Option<Instant>,
     frames: u64,
     error: Option<String>,
+    /// What kind of error stopped it ("the disk is full" is said apart).
+    error_kind: Option<std::io::ErrorKind>,
     /// The picture changed codec or size partway (the H.265 fallback, a
     /// remote desktop resized): the file, which has one of each, ends there.
     cut: bool,
@@ -597,6 +667,13 @@ pub struct Recorder {
     /// first picture (both in [SOUND_RATE] units); and the last one's time.
     sound_base: Option<(u64, u64)>,
     sound_last: Option<u64>,
+    /// A new size goes on in the same file ([Recorder::resizing]); the size
+    /// the pictures are at now.
+    resizes: bool,
+    size: Option<(u32, u32)>,
+    /// Pictures were left out ([Recorder::skipped]): nothing until the next
+    /// keyframe, which decodes without them.
+    gap: bool,
 }
 
 impl Recorder {
@@ -613,21 +690,79 @@ impl Recorder {
             started: None,
             frames: 0,
             error: None,
+            error_kind: None,
             cut: false,
             first_arrived: None,
             sound_base: None,
             sound_last: None,
+            resizes: false,
+            size: None,
+            gap: false,
         })
     }
 
-    /// Whether a keyframe is still needed to start from.
+    /// The pictures may change size partway (an agent's own recording: its
+    /// encoder starts again at a new size as the network changes), each new
+    /// size from a keyframe that carries its parameter sets.
+    pub fn resizing(mut self) -> Self {
+        self.resizes = true;
+        self
+    }
+
+    /// Keeps an index beside the file at [index] as it's written, so that
+    /// what was recorded can be made whole ([recover]) if this program
+    /// ends without finishing it.
+    pub fn indexed(mut self, index: impl AsRef<Path>) -> Result<Self, String> {
+        let index = index.as_ref();
+        let f = File::create(index).map_err(|e| format!("couldn't create {}: {e}", index.display()))?;
+        if let Some(w) = self.writer.as_mut() {
+            w.index = Some(BufWriter::with_capacity(64 << 10, f));
+        }
+        Ok(self)
+    }
+
+    /// Whether a keyframe is still needed to start from, or to go on from
+    /// after pictures were left out.
     pub fn waiting(&self) -> bool {
-        self.config.is_none()
+        self.config.is_none() || self.gap
+    }
+
+    /// Whether it has stopped taking pictures: the codec changed (or the
+    /// size, unless [resizing]), or it couldn't write.
+    pub fn ended(&self) -> bool {
+        self.cut || self.error.is_some()
+    }
+
+    /// Why it couldn't write, if it couldn't, and whether that's a full disk.
+    pub fn failed(&self) -> Option<(&str, bool)> {
+        self.error.as_deref().map(|e| (e, self.error_kind == Some(std::io::ErrorKind::StorageFull)))
+    }
+
+    /// Pictures meant for it were left out (it couldn't keep up): it goes
+    /// on from the next keyframe.
+    pub fn skipped(&mut self) {
+        if self.config.is_some() {
+            self.gap = true;
+        }
+    }
+
+    /// How long it covers so far, in seconds (pictures).
+    pub fn seconds(&self) -> f64 {
+        self.first.map_or(0.0, |f| (self.last - f) as f64 / 1e6)
+    }
+
+    /// How far into the file it's written.
+    pub fn bytes(&self) -> u64 {
+        self.writer.as_ref().map_or(0, |w| w.at)
+    }
+
+    fn fail(&mut self, e: std::io::Error) {
+        self.error_kind = Some(e.kind());
+        self.error = Some(format!("couldn't write the recording: {e}"));
     }
 
     /// One access unit (Annex B) at [micros] on the caller's clock, shown
     /// at [size] when known, arriving now.
-    #[cfg(test)]
     pub fn push(&mut self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>) {
         self.push_arrived(data, codec, micros, size, Instant::now());
     }
@@ -640,16 +775,47 @@ impl Recorder {
         }
         let nals = nal_units(data);
         let key = nals.iter().any(|n| kind(n, codec) == Nal::Key);
+        let has_sets = |nals: &[&[u8]]| {
+            let has = |want: Nal| nals.iter().any(|n| kind(n, codec) == want);
+            has(Nal::Sps) && has(Nal::Pps) && (codec == Codec::H264 || has(Nal::Vps))
+        };
         if self.config.is_none() {
             let find = |want: Nal| nals.iter().find(|n| kind(n, codec) == want).map(|n| n.to_vec()).unwrap_or_default();
             let (vps, sps, pps) = (find(Nal::Vps), find(Nal::Sps), find(Nal::Pps));
             let complete = !sps.is_empty() && !pps.is_empty() && (codec == Codec::H264 || !vps.is_empty());
             let Some((width, height)) = size.filter(|_| key && complete) else { return };
-            self.config = Some(Config { codec, width, height, vps, sps, pps });
+            let config = Config { codec, width, height, vps, sps, pps, resizes: self.resizes };
+            if let Some(w) = self.writer.as_mut()
+                && let Err(e) = w.index_config(&config)
+            {
+                self.fail(e);
+                return;
+            }
+            self.config = Some(config);
+            self.size = Some((width, height));
         }
-        if self.config.as_ref().is_some_and(|c| c.codec != codec || size.is_some_and(|s| s != (c.width, c.height))) {
+        if self.config.as_ref().is_some_and(|c| c.codec != codec) {
             self.cut = true;
             return;
+        }
+        if let Some(s) = size.filter(|s| Some(*s) != self.size) {
+            if !self.resizes {
+                self.cut = true;
+                return;
+            }
+            // A new size starts from a keyframe that says it; until one
+            // comes, nothing.
+            if !(key && has_sets(&nals)) {
+                return;
+            }
+            self.size = Some(s);
+        }
+        // After a gap, from a keyframe on.
+        if self.gap {
+            if !key {
+                return;
+            }
+            self.gap = false;
         }
         let first = *self.first.get_or_insert(micros);
         // Always forward, if only by a tick.
@@ -662,7 +828,7 @@ impl Recorder {
         if let Some(w) = self.writer.as_mut()
             && let Err(e) = w.push(&kept, time, key)
         {
-            self.error = Some(format!("couldn't write the recording: {e}"));
+            self.fail(e);
             return;
         }
         self.frames += 1;
@@ -693,7 +859,7 @@ impl Recorder {
         if let Some(w) = self.writer.as_mut()
             && let Err(e) = w.push_sound(packet, time)
         {
-            self.error = Some(format!("couldn't write the recording: {e}"));
+            self.fail(e);
         }
     }
 
@@ -718,12 +884,88 @@ impl Recorder {
         let last_us = if self.cut { 1_000_000 / 30 } else { wall.saturating_sub(covered).max(1_000_000 / 30) };
         let seconds = (covered + last_us) as f64 / 1e6;
         let last = last_us * TIMESCALE / 1_000_000;
-        writer
-            .ok_or_else(|| "the recording was already finished".to_owned())?
-            .finish(&config, last)
-            .map_err(|e| format!("couldn't finish the recording: {e}"))?;
-        Ok(Summary { frames: self.frames, seconds })
+        let writer = writer.ok_or_else(|| "the recording was already finished".to_owned())?;
+        let sound = !writer.sound.is_empty();
+        writer.finish(&config, last).map_err(|e| format!("couldn't finish the recording: {e}"))?;
+        Ok(Summary { frames: self.frames, seconds, codec: config.codec, width: config.width, height: config.height, sound })
     }
+}
+
+/// Makes whole a recording whose program ended before it was finished
+/// (the computer restarted, the agent crashed): from the index kept beside
+/// it ([Recorder::indexed]), what was written is indexed and the file
+/// closed, cut back to the last picture or sound written out whole. Errs
+/// when nothing in it can be played.
+pub fn recover(path: &Path, index: &Path) -> Result<Summary, String> {
+    let bytes = std::fs::read(index).map_err(|e| format!("couldn't read {}: {e}", index.display()))?;
+    let len = std::fs::metadata(path).map_err(|e| format!("couldn't read {}: {e}", path.display()))?.len();
+    let mdat_at = ftyp().len() as u64;
+    // The picture's codec, size and parameter sets, first.
+    let mut at = 0usize;
+    let take = |at: &mut usize, n: usize| -> Option<&[u8]> {
+        let s = bytes.get(*at..*at + n)?;
+        *at += n;
+        Some(s)
+    };
+    let config = (|| {
+        if take(&mut at, 1)? != b"C" {
+            return None;
+        }
+        let codec = if take(&mut at, 1)?[0] == 1 { Codec::H265 } else { Codec::H264 };
+        let width = u32::from_be_bytes(take(&mut at, 4)?.try_into().ok()?);
+        let height = u32::from_be_bytes(take(&mut at, 4)?.try_into().ok()?);
+        let mut sets = Vec::new();
+        for _ in 0..3 {
+            let n = u16::from_be_bytes(take(&mut at, 2)?.try_into().ok()?) as usize;
+            sets.push(take(&mut at, n)?.to_vec());
+        }
+        let pps = sets.pop()?;
+        let sps = sets.pop()?;
+        let vps = sets.pop()?;
+        Some(Config { codec, width, height, vps, sps, pps, resizes: true })
+    })()
+    .ok_or_else(|| "nothing was recorded".to_owned())?;
+    let mut samples = Vec::new();
+    let mut sound = Vec::new();
+    let mut end = mdat_at + 16;
+    while let Some(r) = take(&mut at, INDEX_RECORD) {
+        let s = Sample {
+            key: r[1] == 1,
+            size: u32::from_be_bytes(r[2..6].try_into().unwrap()),
+            time: u64::from_be_bytes(r[6..14].try_into().unwrap()),
+            offset: u64::from_be_bytes(r[14..22].try_into().unwrap()),
+        };
+        // Only what's in the file whole.
+        if s.offset + u64::from(s.size) > len {
+            break;
+        }
+        end = end.max(s.offset + u64::from(s.size));
+        match r[0] {
+            b'V' => samples.push(s),
+            b'S' => sound.push(s),
+            _ => break,
+        }
+    }
+    if samples.is_empty() {
+        return Err("nothing was recorded".to_owned());
+    }
+    let frames = samples.len() as u64;
+    let covered = samples.last().map_or(0, |s| s.time);
+    let last = TIMESCALE / 30;
+    let file = std::fs::OpenOptions::new().write(true).open(path).map_err(|e| format!("couldn't open {}: {e}", path.display()))?;
+    file.set_len(end).map_err(|e| format!("couldn't cut {}: {e}", path.display()))?;
+    let mut out = BufWriter::new(file);
+    let has_sound = !sound.is_empty();
+    let mut write = || -> std::io::Result<()> {
+        out.seek(SeekFrom::End(0))?;
+        out.write_all(&moov(&config, &samples, &sound, last))?;
+        out.seek(SeekFrom::Start(mdat_at + 8))?;
+        out.write_all(&(end - mdat_at).to_be_bytes())?;
+        out.flush()?;
+        out.get_ref().sync_all()
+    };
+    write().map_err(|e| format!("couldn't finish {}: {e}", path.display()))?;
+    Ok(Summary { frames, seconds: (covered + last) as f64 / TIMESCALE as f64, codec: config.codec, width: config.width, height: config.height, sound: has_sound })
 }
 
 /// A recording a session feeds with what it receives: shared between the
@@ -969,6 +1211,136 @@ mod tests {
     #[test]
     fn a_real_h265_stream_makes_a_playable_mp4() {
         real_stream_round_trip(Codec::H265);
+    }
+
+    #[test]
+    fn a_resizing_recording_goes_on_at_a_new_size_from_its_keyframe() {
+        let path = temp("resize.mp4");
+        let mut r = Recorder::create(&path).unwrap().resizing();
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 1, 2, 3]]), Codec::H264, 0, Some((640, 480)));
+        r.push(&annexb(&[&[0x41, 4, 5]]), Codec::H264, 33_333, Some((640, 480)));
+        // A picture at the new size before its keyframe: left out.
+        r.push(&annexb(&[&[0x41, 6]]), Codec::H264, 50_000, Some((800, 600)));
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 7]]), Codec::H264, 66_666, Some((800, 600)));
+        r.push(&annexb(&[&[0x41, 8]]), Codec::H264, 99_999, Some((800, 600)));
+        assert!(!r.ended());
+        // Another codec still ends it.
+        r.push(&annexb(&[&[0x26, 1]]), Codec::H265, 120_000, Some((800, 600)));
+        assert!(r.ended());
+        let summary = r.finish().unwrap();
+        assert_eq!(summary.frames, 4);
+        assert_eq!((summary.width, summary.height), (640, 480));
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.windows(4).any(|w| w == b"avc3"), "a resizing recording says avc3");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn after_pictures_are_skipped_it_goes_on_from_a_keyframe() {
+        let path = temp("gap.mp4");
+        let mut r = Recorder::create(&path).unwrap();
+        // Nothing to skip before it's started.
+        r.skipped();
+        assert!(r.waiting());
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 1]]), Codec::H264, 0, Some((64, 64)));
+        r.skipped();
+        assert!(r.waiting());
+        r.push(&annexb(&[&[0x41, 2]]), Codec::H264, 33_333, Some((64, 64)));
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 3]]), Codec::H264, 66_666, Some((64, 64)));
+        assert!(!r.waiting());
+        r.push(&annexb(&[&[0x41, 4]]), Codec::H264, 99_999, Some((64, 64)));
+        assert_eq!(r.finish().unwrap().frames, 3);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_recording_left_unfinished_is_made_whole_from_its_index() {
+        let (path, index) = (temp("crash.mp4"), temp("crash.idx"));
+        let mut r = Recorder::create(&path).unwrap().resizing().indexed(&index).unwrap();
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 1, 2, 3]]), Codec::H264, 0, Some((640, 480)));
+        for i in 1..30u64 {
+            r.push(&annexb(&[&[0x41, i as u8]]), Codec::H264, i * 33_333, Some((640, 480)));
+        }
+        r.push_sound(&[0xfc, 1, 2], 0, Instant::now());
+        // The program ends here: what's buffered is written out (as the
+        // periodic flush does), nothing is finished.
+        if let Some(w) = r.writer.as_mut() {
+            w.out.flush().unwrap();
+            w.index.as_mut().unwrap().flush().unwrap();
+        }
+        std::mem::forget(r);
+        // A torn last record and a half-written picture: left out.
+        let mut f = std::fs::OpenOptions::new().append(true).open(&index).unwrap();
+        f.write_all(&[b'V', 0, 0, 0]).unwrap();
+        let summary = recover(&path, &index).unwrap();
+        assert_eq!(summary.frames, 30);
+        assert!(summary.sound);
+        assert!((summary.seconds - 1.0).abs() < 0.01, "{}", summary.seconds);
+        let bytes = std::fs::read(&path).unwrap();
+        let kinds: Vec<String> = top_boxes(&bytes).into_iter().map(|(k, _)| k).collect();
+        assert_eq!(kinds, vec!["ftyp", "mdat", "moov"]);
+        // An index with nothing in it: nothing to make whole.
+        std::fs::write(&index, b"").unwrap();
+        assert!(recover(&path, &index).is_err());
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&index);
+    }
+
+    /// Two real streams of different sizes, as an agent's encoder makes
+    /// them when it starts again at a new size, in one resizing recording
+    /// (and then made whole from its index instead): ffprobe reads every
+    /// picture. Skipped where ffmpeg isn't installed.
+    #[test]
+    fn a_real_stream_that_changes_size_plays_through() {
+        let mut units: Vec<(Vec<u8>, (u32, u32))> = Vec::new();
+        for (w, h) in [(320u32, 240u32), (480, 270)] {
+            let raw = temp(&format!("size-{w}.h264"));
+            let made = std::process::Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-f", "lavfi", "-i", &format!("testsrc=size={w}x{h}:rate=30"), "-frames:v", "30", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-g", "15", "-x264-params", "aud=1", "-f", "h264"])
+                .arg(&raw)
+                .status();
+            if !made.is_ok_and(|s| s.success()) {
+                return;
+            }
+            let data = std::fs::read(&raw).unwrap();
+            let _ = std::fs::remove_file(&raw);
+            for nal in nal_units(&data) {
+                if nal[0] & 0x1f == 9 || units.is_empty() || units.last().unwrap().1 != (w, h) {
+                    units.push((Vec::new(), (w, h)));
+                }
+                let unit = &mut units.last_mut().unwrap().0;
+                unit.extend_from_slice(&[0, 0, 0, 1]);
+                unit.extend_from_slice(nal);
+            }
+        }
+        units.retain(|(u, _)| nal_units(u).iter().any(|n| !matches!(n[0] & 0x1f, 9)));
+        for crash in [false, true] {
+            let (path, index) = (temp(&format!("sizes-{crash}.mp4")), temp(&format!("sizes-{crash}.idx")));
+            let mut r = Recorder::create(&path).unwrap().resizing().indexed(&index).unwrap();
+            for (i, (unit, size)) in units.iter().enumerate() {
+                r.push(unit, Codec::H264, i as u64 * 33_333, Some(*size));
+            }
+            let frames = if crash {
+                if let Some(w) = r.writer.as_mut() {
+                    w.out.flush().unwrap();
+                    w.index.as_mut().unwrap().flush().unwrap();
+                }
+                std::mem::forget(r);
+                recover(&path, &index).unwrap().frames
+            } else {
+                r.finish().unwrap().frames
+            };
+            assert_eq!(frames, 60);
+            let out = std::process::Command::new("ffprobe")
+                .args(["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0"])
+                .arg(&path)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "60");
+            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(&index);
+        }
     }
 
     #[test]
