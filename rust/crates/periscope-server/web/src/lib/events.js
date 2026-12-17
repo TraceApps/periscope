@@ -4,7 +4,7 @@
 import { t } from './i18n.js';
 import { deviceName } from './signed-in.js';
 import { bytes } from './health.js';
-import { peopleLine, savedLine } from './recordings.js';
+import { savedLine, prunedLine } from './recordings.js';
 
 export const duration = (s) => {
   if (s < 60) return t('evSeconds', { n: s });
@@ -326,11 +326,15 @@ export function describe(e) {
     case 'recording_off':
       return { icon: 'video-camera-slash', text: t('evRecordingOff', { who }) };
     case 'recordings_kept':
-      return { icon: 'video-camera', text: t('evRecordingsKept', { who, days: String(d.days ?? ''), gb: String(d.gb ?? '') }) };
+      return { icon: 'video-camera', text: t('evRecordingsKept', { who, days: d.days ?? 0, gb: String(d.gb ?? '') }) };
+    // Recordings that went: past how long they're kept, never all there,
+    // or past the space they may take, from which computers.
+    case 'recordings_pruned':
+      return { icon: 'trash', text: prunedLine(d) };
     case 'recording_saved': {
       const kept = !!d.size;
       return { icon: kept ? 'video-camera' : 'video-camera-slash', warn: !kept,
-        text: savedLine(d, pc, { length: duration(d.seconds ?? 0), size: bytes(d.size ?? 0), people: peopleLine(d.people) }) };
+        text: savedLine(d, pc, { length: duration(d.seconds ?? 0), size: bytes(d.size ?? 0) }) };
     }
     case 'recording_viewed':
       return { icon: 'video-camera', text: t('evRecordingViewed', { who, pc }) };

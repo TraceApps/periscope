@@ -2,7 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
-import 'recordings.dart' show recordingWhy, savedArgs;
+import 'recordings.dart' show prunedArgs, recordingWhy, savedArgs;
 import 'signed_in.dart';
 
 /// What an activity entry says, its icon, and whether it's a warning.
@@ -312,12 +312,23 @@ EventLine _describeEvent(
     case 'recording_off':
       return EventLine(PsIcons.videoCameraSlash, l.evRecordingOff(who));
     case 'recordings_kept':
-      return EventLine(PsIcons.videoCamera, l.evRecordingsKept(who, s('days'), s('gb')));
+      return EventLine(PsIcons.videoCamera, l.evRecordingsKept(who, (d['days'] as num?)?.toInt() ?? 0, s('gb')));
+    // Recordings that went: past how long they're kept, never all there,
+    // or past the space they may take, from which computers.
+    case 'recordings_pruned':
+      final p = prunedArgs(d);
+      return EventLine(PsIcons.trash, switch (p.key) {
+        'evRecordingsPrunedAge' => l.evRecordingsPrunedAge(p.count, p.computers, p.days),
+        'evRecordingsPrunedUnfinished' => l.evRecordingsPrunedUnfinished(p.count, p.computers),
+        _ => l.evRecordingsPrunedSpace(p.count, p.computers, p.gb),
+      });
     case 'recording_saved':
       final a = savedArgs(l, d);
       return switch (a.key) {
         'evRecordingNotKept' => EventLine(PsIcons.videoCameraSlash, l.evRecordingNotKept(pc, recordingWhy(l, d['cut'])), warn: true),
         'evRecordingSavedCut' => EventLine(PsIcons.videoCamera, l.evRecordingSavedCut(pc, a.length, a.size, a.people)),
+        'evRecordingSavedCutNoPeople' => EventLine(PsIcons.videoCamera, l.evRecordingSavedCutNoPeople(pc, a.length, a.size)),
+        'evRecordingSavedNoPeople' => EventLine(PsIcons.videoCamera, l.evRecordingSavedNoPeople(pc, a.length, a.size)),
         _ => EventLine(PsIcons.videoCamera, l.evRecordingSaved(pc, a.length, a.size, a.people)),
       };
     case 'recording_viewed':

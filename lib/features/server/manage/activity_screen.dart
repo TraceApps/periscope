@@ -165,6 +165,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'recording_on',
     'recording_off',
     'recordings_kept',
+    'recordings_pruned',
     'terminal_opened',
     'files_opened',
     'remote_desktop_opened',
@@ -389,15 +390,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
               // Export: what the page shows now (its filter, search and
               // person), all of it, not only what's loaded.
               actions: <PageAction>[
-                // The sessions recorded on the server, as the web's.
-                PageAction(
-                  icon: PsIcons.videoCamera,
-                  label: l.recordingsTitle,
-                  tooltip: l.recordingsTitle,
-                  onPressed: () => unawaited(
-                    openRecordings(context, backLabel: l.manageActivity),
-                  ),
-                ),
                 // Every help session's report, as the web's.
                 PageAction(
                   icon: PsIcons.notebook,
@@ -405,6 +397,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   tooltip: l.reportsTitle,
                   onPressed: () => unawaited(
                     openHelpReports(context, backLabel: l.manageActivity),
+                  ),
+                ),
+                // The sessions recorded on the server, as the web's (after Session
+                // Reports, as there).
+                PageAction(
+                  icon: PsIcons.videoCamera,
+                  label: l.recordingsTitle,
+                  tooltip: l.recordingsTitle,
+                  onPressed: () => unawaited(
+                    openRecordings(context, backLabel: l.manageActivity),
                   ),
                 ),
                 PageAction(

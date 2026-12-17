@@ -1,5 +1,5 @@
 {
- "_doc": "Recordings worded the same on both sides: web src/lib/recordings.js (tests/recordings.test.mjs) and the app lib/features/server/manage/recordings.dart (test/recordings_test.dart). notes: the string keys (lib/l10n/app_en.arb) said under a recording, in order. people: who was in it, each person once, without what they connected with. codec: the label. playable: whether the browser's player is offered (H.265 only where the browser says it plays it). activity: the evRecordingSaved / evRecordingSavedCut / evRecordingNotKept arguments from a recording_saved entry's detail (length as the shared duration words, size in powers of 1024).",
+ "_doc": "Recordings worded the same on both sides: web src/lib/recordings.js (tests/recordings.test.mjs) and the app lib/features/server/manage/recordings.dart (test/recordings_test.dart). notes: the string keys (lib/l10n/app_en.arb) said under a recording, in order. people: who was in it, each person once, without what they connected with; with vouched (those the server itself let in), the rest worded as recordingPersonUnconfirmed (a person counts as confirmed if any of the ways they connected was vouched; no vouched at all, from an older server, is everyone confirmed). facts: the fact keys a recording's page shows, in order (none that would say nothing: no 0 B, no 0 x 0, no sound for one nothing was kept of). codec: the label. playable: whether the browser's player is offered (H.265 only where the browser says it plays it). activity: the evRecordingSaved / evRecordingSavedCut / evRecordingNotKept arguments from a recording_saved entry's detail (length as the shared duration words, size in powers of 1024; a cut reason this side doesn't know is not said to be cut short; nobody named, nobody said). pruned: recordings_pruned's key (by why) and parts (computers as the shared andList).",
  "notes": [
   { "recording": { "state": "kept", "cut": null }, "keys": [] },
   { "recording": { "state": "kept", "cut": "restarted" }, "keys": ["recordingCutRestarted"] },
@@ -7,13 +7,23 @@
   { "recording": { "state": "kept", "cut": "failed" }, "keys": ["recordingCutFailed"] },
   { "recording": { "state": "empty", "cut": "disk_full" }, "keys": ["recordingNotKept", "recordingCutDiskFull"] },
   { "recording": { "state": "empty", "cut": null }, "keys": ["recordingNotKept"] },
-  { "recording": { "state": "kept", "cut": "something new" }, "keys": [] }
+  { "recording": { "state": "kept", "cut": "something new" }, "keys": [] },
+  { "recording": { "state": "empty", "cut": "dropped" }, "keys": ["recordingNotKept", "recordingCutDropped"] }
  ],
  "people": [
   { "in": ["Sam Rivera (Chrome on Linux)", "Kim Lee (Periscope for Android)", "Sam Rivera (Periscope for Linux)"], "out": "Sam Rivera, Kim Lee" },
   { "in": ["Pat"], "out": "Pat" },
   { "in": ["(odd)"], "out": "(odd)" },
-  { "in": [], "out": "" }
+  { "in": [], "out": "" },
+  { "in": ["Sam Rivera (Chrome on Linux)", "Pat"], "vouched": ["Sam Rivera (Chrome on Linux)"], "out": "Sam Rivera, Pat (unconfirmed)" },
+  { "in": ["Sam Rivera (Periscope for Linux)", "Sam Rivera (Chrome on Linux)"], "vouched": ["Sam Rivera (Chrome on Linux)"], "out": "Sam Rivera" },
+  { "in": ["Pat"], "vouched": [], "out": "Pat (unconfirmed)" }
+ ],
+ "facts": [
+  { "recording": { "state": "kept", "people": ["Sam"], "seconds": 754, "size": 146800640, "width": 1920, "height": 1080 }, "keys": ["recordingPeople", "recordingStarted", "recordingLength", "recordingSize", "recordingPicture", "recordingSound"] },
+  { "recording": { "state": "empty", "people": [], "seconds": 0, "size": 0, "width": 0, "height": 0 }, "keys": ["recordingStarted"] },
+  { "recording": { "state": "empty", "people": ["Pat"], "seconds": 7200, "size": 0, "width": 0, "height": 0, "cut": "dropped" }, "keys": ["recordingPeople", "recordingStarted", "recordingLength"] },
+  { "recording": { "state": "arriving", "people": ["Sam"], "seconds": 60, "size": 1000, "width": 0, "height": 0 }, "keys": ["recordingPeople", "recordingStarted", "recordingLength", "recordingSize", "recordingSound"] }
  ],
  "codec": [
   { "in": "h264", "out": "H.264" },
@@ -29,6 +39,17 @@
   { "detail": { "recording": 3, "seconds": 754, "size": 146800640, "people": ["Sam Rivera (Chrome on Linux)", "Kim Lee (Periscope for Android)"], "cut": null }, "key": "evRecordingSaved", "length": "13 min", "size": "140 MB", "people": "Sam Rivera, Kim Lee" },
   { "detail": { "recording": 4, "seconds": 45, "size": 5242880, "people": ["Pat"], "cut": "restarted" }, "key": "evRecordingSavedCut", "length": "45 s", "size": "5.0 MB", "people": "Pat" },
   { "detail": { "recording": 5, "seconds": 0, "size": 0, "people": ["Pat"], "cut": "disk_full" }, "key": "evRecordingNotKept", "why": "recordingWhyDiskFull" },
-  { "detail": { "recording": 6, "seconds": 0, "size": 0, "people": [], "cut": null }, "key": "evRecordingNotKept", "why": "recordingWhyFailed" }
+  { "detail": { "recording": 6, "seconds": 0, "size": 0, "people": [], "cut": null }, "key": "evRecordingNotKept", "why": "recordingWhyFailed" },
+  { "detail": { "recording": 7, "seconds": 7200, "size": 0, "people": ["Pat"], "cut": "dropped" }, "key": "evRecordingNotKept", "why": "recordingWhyDropped" },
+  { "detail": { "recording": 8, "seconds": 60, "size": 1048576, "people": ["Pat"], "cut": "something new" }, "key": "evRecordingSaved", "length": "1 min", "size": "1.0 MB", "people": "Pat" },
+  { "detail": { "recording": 9, "seconds": 60, "size": 1048576, "people": [], "cut": null }, "key": "evRecordingSavedNoPeople", "length": "1 min", "size": "1.0 MB", "people": "" },
+  { "detail": { "recording": 10, "seconds": 60, "size": 1048576, "people": [], "cut": "failed" }, "key": "evRecordingSavedCutNoPeople", "length": "1 min", "size": "1.0 MB", "people": "" },
+  { "detail": { "recording": 11, "seconds": 60, "size": 1048576, "people": ["Sam Rivera (Chrome on Linux)", "Pat"], "vouched": ["Sam Rivera (Chrome on Linux)"], "cut": null }, "key": "evRecordingSaved", "length": "1 min", "size": "1.0 MB", "people": "Sam Rivera, Pat (unconfirmed)" }
+ ],
+ "pruned": [
+  { "detail": { "why": "space", "count": 3, "computers": ["Desk", "Lab"], "days": 30, "gb": 10 }, "key": "evRecordingsPrunedSpace", "line": "3 recordings of Desk and Lab removed to keep recordings within 10 GB" },
+  { "detail": { "why": "age", "count": 1, "computers": ["Desk"], "days": 1, "gb": 10 }, "key": "evRecordingsPrunedAge", "line": "A recording of Desk removed after 1 day" },
+  { "detail": { "why": "age", "count": 2, "computers": ["Desk"], "days": 30, "gb": 10 }, "key": "evRecordingsPrunedAge", "line": "2 recordings of Desk removed after 30 days" },
+  { "detail": { "why": "unfinished", "count": 1, "computers": ["Lab"], "days": 30, "gb": 10 }, "key": "evRecordingsPrunedUnfinished", "line": "A recording of Lab removed: still not all there after a week" }
  ]
 }

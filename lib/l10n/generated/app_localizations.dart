@@ -21184,8 +21184,8 @@ abstract class AppLocalizations {
   /// No description provided for @recordingsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Sessions recorded by their computers, kept {days} days and within {space}.'**
-  String recordingsIntro(String days, String space);
+  /// **'Sessions recorded by their computers, kept {days, plural, =1{1 day} other{{days} days}} and within {space}.'**
+  String recordingsIntro(int days, String space);
 
   /// No description provided for @recordingsOff.
   ///
@@ -21271,6 +21271,12 @@ abstract class AppLocalizations {
   /// **'Cut short: the computer couldn\'t write it.'**
   String get recordingCutFailed;
 
+  /// No description provided for @recordingCutDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed unsent: more was waiting on the computer than it may keep.'**
+  String get recordingCutDropped;
+
   /// No description provided for @recordingNotKept.
   ///
   /// In en, this message translates to:
@@ -21295,11 +21301,29 @@ abstract class AppLocalizations {
   /// **'the computer couldn\'t write it'**
   String get recordingWhyFailed;
 
+  /// No description provided for @recordingWhyDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'the computer removed it unsent, with more waiting than it may keep'**
+  String get recordingWhyDropped;
+
   /// No description provided for @recordingPeople.
   ///
   /// In en, this message translates to:
   /// **'People'**
   String get recordingPeople;
+
+  /// No description provided for @recordingPersonUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (unconfirmed)'**
+  String recordingPersonUnconfirmed(String name);
+
+  /// No description provided for @recordingPeopleUnconfirmedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed: they connected straight to the computer, not through this server, so only the computer says who they were.'**
+  String get recordingPeopleUnconfirmedHint;
 
   /// No description provided for @recordingStarted.
   ///
@@ -21403,6 +21427,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t open the recording: {why}'**
   String recordingPlayFailed(String why);
 
+  /// No description provided for @recordingGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording Not Found'**
+  String get recordingGoneTitle;
+
+  /// No description provided for @recordingGoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted, or it\'s older than recordings are kept.'**
+  String get recordingGoneBody;
+
   /// No description provided for @sessionRecordedBadge.
   ///
   /// In en, this message translates to:
@@ -21442,8 +21478,26 @@ abstract class AppLocalizations {
   /// No description provided for @evRecordingsKept.
   ///
   /// In en, this message translates to:
-  /// **'{who} set recordings to be kept {days} days, within {gb} GB'**
-  String evRecordingsKept(String who, String days, String gb);
+  /// **'{who} set recordings to be kept {days, plural, =1{1 day} other{{days} days}}, within {gb} GB'**
+  String evRecordingsKept(String who, int days, String gb);
+
+  /// No description provided for @evRecordingsPrunedSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A recording} other{{count} recordings}} of {computers} removed to keep recordings within {gb} GB'**
+  String evRecordingsPrunedSpace(int count, String computers, String gb);
+
+  /// No description provided for @evRecordingsPrunedAge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A recording} other{{count} recordings}} of {computers} removed after {days, plural, =1{1 day} other{{days} days}}'**
+  String evRecordingsPrunedAge(int count, String computers, int days);
+
+  /// No description provided for @evRecordingsPrunedUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A recording} other{{count} recordings}} of {computers} removed: still not all there after a week'**
+  String evRecordingsPrunedUnfinished(int count, String computers);
 
   /// No description provided for @evRecordingSaved.
   ///
@@ -21461,6 +21515,18 @@ abstract class AppLocalizations {
     String size,
     String people,
   );
+
+  /// No description provided for @evRecordingSavedNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'A recording of {pc} was kept: {length}, {size}'**
+  String evRecordingSavedNoPeople(String pc, String length, String size);
+
+  /// No description provided for @evRecordingSavedCutNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'A recording of {pc} was kept, cut short: {length}, {size}'**
+  String evRecordingSavedCutNoPeople(String pc, String length, String size);
 
   /// No description provided for @evRecordingNotKept.
   ///

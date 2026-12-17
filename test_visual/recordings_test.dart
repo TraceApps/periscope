@@ -1,6 +1,7 @@
 // Recordings, for design review: the list (full, filtered to nothing,
-// empty, failed) and a recording (kept, cut short as part 2, arriving), on
-// a phone and a desktop, light and dark (see harness.dart).
+// empty, failed) and a recording (kept, cut short as part 2, arriving,
+// nothing kept, gone), on a phone and a desktop, light and dark (see
+// harness.dart).
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:convert';
 import 'dart:io';
@@ -32,7 +33,8 @@ void main() {
     'width': 1920,
     'height': 1080,
     'sound': true,
-    'people': <String>['Sam Rivera (Chrome on Linux)', 'Kim Lee (Periscope for Android)'],
+    'people': <String>['Sam Rivera (Chrome on Linux)', 'Kim Lee (Periscope for Android)', 'Pat Moss (Firefox on Windows)'],
+    'vouched': <String>['Sam Rivera (Chrome on Linux)', 'Kim Lee (Periscope for Android)'],
     'cut': null,
     'part': 1,
     'state': 'kept',
@@ -68,6 +70,7 @@ void main() {
             if (r.url.path == '/api/me') return http.Response('{"username":"rig","name":"Sam Rivera","role":"admin"}', 200);
             if (r.url.path == '/api/devices') return http.Response('{"devices":[]}', 200);
             if (fail && r.url.path.startsWith('/api/recordings')) return http.Response('{"error":"Couldn\'t reach the server."}', 502);
+            if (r.url.path == '/api/recordings/99') return http.Response('{"error":"That recording isn\'t there."}', 404);
             if (r.url.path == '/api/recordings') {
               final filtered = r.url.queryParameters.containsKey('person');
               return http.Response(
@@ -146,6 +149,16 @@ void main() {
         final scope = (await tester.runAsync(() => seededScope(empty: true)))!;
         final s = await server(tester);
         await shot(tester, 'recording_arriving', RecordingScreen(id: 5, recording: arriving, mayDelete: true, server: s), scope: scope, device: device, brightness: b);
+      });
+      testWidgets('recording empty ${device.name} ${b.name}', (tester) async {
+        final scope = (await tester.runAsync(() => seededScope(empty: true)))!;
+        final s = await server(tester);
+        await shot(tester, 'recording_empty', RecordingScreen(id: 2, recording: empty, mayDelete: true, server: s), scope: scope, device: device, brightness: b);
+      });
+      testWidgets('recording gone ${device.name} ${b.name}', (tester) async {
+        final scope = (await tester.runAsync(() => seededScope(empty: true)))!;
+        final s = await server(tester);
+        await shot(tester, 'recording_gone', RecordingScreen(id: 99, server: s), scope: scope, device: device, brightness: b);
       });
     }
   }

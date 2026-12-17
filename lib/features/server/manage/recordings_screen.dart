@@ -34,12 +34,17 @@ Future<bool> Function(Uri) recordingOpener = (uri) => launchUrl(uri, mode: Launc
 Future<String?> Function(BuildContext, File, String) recordingKeeper = (context, temp, name) =>
     keepDownload(temp, name, settings: AppScope.of(context).settings);
 
+/// How often a page with recordings still arriving looks again (as the
+/// web's). A test makes it short.
+@visibleForTesting
+Duration recordingsRefresh = const Duration(seconds: 10);
+
 /// How far a recording on its way from the computer has come, 0 to 100.
 int arrivingPercent(Recording r) {
   final size = (r['size'] as num?)?.toInt() ?? 0;
   final got = (r['received'] as num?)?.toInt() ?? 0;
   if (size <= 0) return 0;
-  return (got * 100 ~/ size).clamp(0, 100);
+  return (got * 100 ~/ size).clamp(0, 99);
 }
 
 /// Recordings: every session recorded by its computer and kept on the
@@ -68,9 +73,14 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   bool _loading = false;
   String? _error;
   bool _started = false;
-  int _keepDays = 30;
-  int _mostGb = 100;
+
+  /// How they're kept, as the server says: said once it has.
+  int? _keepDays;
+  int? _mostGb;
   bool _on = true;
+
+  /// Some still on their way: looked at again now and then (as the web's).
+  Timer? _again;
   bool _mayDelete = false;
   List<(int, String)> _computers = const <(int, String)>[];
   List<String> _people = const <String>[];
@@ -85,6 +95,26 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     if (_started) return;
     _started = true;
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  /// While any is still arriving, the list is looked at again every 10
+  /// seconds, while it's the page in view, for how far along they are.
+  void _watch() {
+    final arriving = _list?.any((r) => r['state'] == 'arriving') ?? false;
+    if (!arriving) {
+      _again?.cancel();
+      _again = null;
+    } else {
+      _again ??= Timer.periodic(recordingsRefresh, (_) {
+        if (mounted && !_loading && (ModalRoute.of(context)?.isCurrent ?? true)) unawaited(_load());
+      });
+    }
   }
 
   Future<void> _load({bool append = false}) async {
@@ -117,6 +147,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
         _error = null;
         _loading = false;
       });
+      _watch();
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
@@ -165,7 +196,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
               ? null
               : BackLink(label: widget.backLabel!, onTap: () => Navigator.of(context).maybePop()),
           title: l.recordingsTitle,
-          intro: l.recordingsIntro('$_keepDays', '$_mostGb GB'),
+          intro: _keepDays == null || _mostGb == null ? null : l.recordingsIntro(_keepDays!, '$_mostGb GB'),
         ),
         children: <Widget>[
           if (list == null)
@@ -280,11 +311,16 @@ class _RecordingRow extends StatelessWidget {
     final arriving = r['state'] == 'arriving';
     final part = (r['part'] as num?)?.toInt() ?? 1;
     final when = reportWhen(context, (r['started'] as num?)?.toInt() ?? 0);
-    final long = eventDuration(l, (r['seconds'] as num?)?.toInt() ?? 0);
-    final size = formatBytes((r['size'] as num?)?.toInt() ?? 0);
+    // How long and how big, where there's something to say (no "0 B").
+    final seconds = (r['seconds'] as num?)?.toInt() ?? 0;
+    final bytes = (r['size'] as num?)?.toInt() ?? 0;
+    final facts = <String>[
+      if (seconds > 0) eventDuration(l, seconds),
+      if (bytes > 0) formatBytes(bytes),
+    ].join(', ');
     final meta = TypeRoles.meta.style(c.textSecondary);
     final os = r['os'] is String ? r['os']! as String : null;
-    final people = peopleLine(r['people'] is List ? r['people']! as List : null);
+    final people = recordingPeople(l, r);
     return InkWell(
       onTap: onTap,
       child: LayoutBuilder(
@@ -333,7 +369,7 @@ class _RecordingRow extends StatelessWidget {
                         if (people.isNotEmpty) Text(people, style: meta),
                         if (arriving) Text(l.recordingArriving('${arrivingPercent(r)}'), style: TypeRoles.meta.style(c.accent)),
                         for (final n in recordingNotes(l, r)) Text(n, style: TypeRoles.meta.style(c.danger)),
-                        if (!wide) Text('$when, $long, $size', style: meta),
+                        if (!wide) Text(<String>[when, if (facts.isNotEmpty) facts].join(', '), style: meta),
                       ],
                     ),
                   ),
@@ -343,7 +379,7 @@ class _RecordingRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
                         Text(when, style: meta.copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()])),
-                        Text('$long, $size', style: meta),
+                        if (facts.isNotEmpty) Text(facts, style: meta),
                       ],
                     ),
                   ],
@@ -359,9 +395,11 @@ class _RecordingRow extends StatelessWidget {
   }
 }
 
-/// One recording, as the web console's shows it: what's said about it,
-/// its facts, then Play (the device's own player), Download and, for an
-/// admin, Delete. Pops true once it's deleted.
+/// One recording, as the web console's Recording.svelte shows it: Download
+/// and (an admin) Delete at the top, what's said about it, Play (the
+/// device's own player), then its facts. Gone (deleted, or past how long
+/// they're kept): said so, with nothing to try again. Pops true once it's
+/// deleted.
 class RecordingScreen extends StatefulWidget {
   const RecordingScreen({required this.id, this.recording, this.mayDelete, this.server, super.key});
 
@@ -385,7 +423,11 @@ class _RecordingScreenState extends State<RecordingScreen> {
   bool _started = false;
   bool _notFound = false;
   bool _playing = false;
+  String? _playError;
   bool _deleting = false;
+
+  /// Still on its way: looked at again now and then (as the web's).
+  Timer? _again;
 
   /// A download going: how far (0 to 1, null before its size is known).
   bool _downloading = false;
@@ -401,19 +443,36 @@ class _RecordingScreenState extends State<RecordingScreen> {
     _started = true;
     _r = widget.recording;
     if (_r == null) unawaited(_find());
+    _watch();
   }
 
   @override
   void dispose() {
     _cancel = true;
+    _again?.cancel();
     super.dispose();
   }
 
-  Future<void> _find() async {
-    setState(() {
-      _error = null;
-      _notFound = false;
-    });
+  /// While it's arriving, it's looked at again every 10 seconds while it's
+  /// the page in view, for how far along it is.
+  void _watch() {
+    if (_r?['state'] != 'arriving') {
+      _again?.cancel();
+      _again = null;
+    } else {
+      _again ??= Timer.periodic(recordingsRefresh, (_) {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) unawaited(_find(quiet: true));
+      });
+    }
+  }
+
+  Future<void> _find({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _error = null;
+        _notFound = false;
+      });
+    }
     try {
       final hit = await _server.recording(widget.id);
       if (!mounted) return;
@@ -427,27 +486,39 @@ class _RecordingScreenState extends State<RecordingScreen> {
       setState(() {
         if (e.status == 404) {
           _notFound = true;
-        } else {
+          _r = null;
+        } else if (!quiet) {
           _error = e.message;
         }
       });
     }
+    _watch();
   }
 
+  /// Play: the server says in Activity who watched it, and gives a link
+  /// the device's player opens (it works while the player keeps asking
+  /// for it). Why it couldn't is said under the player, as the web's.
   Future<void> _play() async {
     final l = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _playing = true);
+    setState(() {
+      _playing = true;
+      _playError = null;
+    });
+    String? why;
     try {
       final link = await _server.recordingLink(widget.id);
       final opened = await recordingOpener(Uri.parse(link));
-      if (!opened) messenger.toast(l.recordingPlayFailed(l.recordingPlayApp), error: true);
+      if (!opened) why = l.recordingPlayFailed(l.recordingPlayApp);
     } on ServerException catch (e) {
-      messenger.toast(l.recordingPlayFailed(e.message), error: true);
+      why = l.recordingPlayFailed(e.message);
     } on Object catch (e) {
-      messenger.toast(l.recordingPlayFailed('$e'), error: true);
-    } finally {
-      if (mounted) setState(() => _playing = false);
+      why = l.recordingPlayFailed('$e');
+    }
+    if (mounted) {
+      setState(() {
+        _playing = false;
+        _playError = why;
+      });
     }
   }
 
@@ -533,7 +604,7 @@ class _RecordingScreenState extends State<RecordingScreen> {
           children: <Widget>[
             FullWidth(
               child: _notFound
-                  ? EmptyCard(icon: PsIcons.videoCameraSlash, title: l.recordingTitle, body: l.recordingsNoMatch)
+                  ? EmptyCard(icon: PsIcons.videoCameraSlash, title: l.recordingGoneTitle, body: l.recordingGoneBody)
                   : LoadState(error: _error, padded: false, onRetry: () => unawaited(_find())),
             ),
           ],
@@ -544,14 +615,19 @@ class _RecordingScreenState extends State<RecordingScreen> {
     final kept = r['state'] == 'kept';
     final arriving = r['state'] == 'arriving';
     final part = (r['part'] as num?)?.toInt() ?? 1;
-    final people = peopleLine(r['people'] is List ? r['people']! as List : null);
-    final facts = <(String, String)>[
-      if (people.isNotEmpty) (l.recordingPeople, people),
-      (l.recordingStarted, reportWhen(context, started)),
-      (l.recordingLength, eventDuration(l, (r['seconds'] as num?)?.toInt() ?? 0)),
-      (l.recordingSize, formatBytes((r['size'] as num?)?.toInt() ?? 0)),
-      if ((r['width'] as num? ?? 0) > 0) (l.recordingPicture, pictureLine(l, r)),
-      (l.recordingSound, r['sound'] == true ? l.recordingSoundYes : l.recordingSoundNo),
+    final people = r['people'] is List ? r['people']! as List : null;
+    final unconfirmed = anyUnconfirmed(people, r['vouched'] is List ? r['vouched']! as List : null);
+    // Only the facts it has (factKeys, as the web's).
+    final facts = <(String, String, String?)>[
+      for (final k in factKeys(r))
+        switch (k) {
+          'recordingPeople' => (l.recordingPeople, recordingPeople(l, r), unconfirmed ? l.recordingPeopleUnconfirmedHint : null),
+          'recordingStarted' => (l.recordingStarted, reportWhen(context, started), null),
+          'recordingLength' => (l.recordingLength, eventDuration(l, (r['seconds'] as num?)?.toInt() ?? 0), null),
+          'recordingSize' => (l.recordingSize, formatBytes((r['size'] as num?)?.toInt() ?? 0), null),
+          'recordingPicture' => (l.recordingPicture, pictureLine(l, r), null),
+          _ => (l.recordingSound, r['sound'] == true ? l.recordingSoundYes : l.recordingSoundNo, null),
+        },
     ];
     final busy = _playing || _downloading || _deleting;
     return Scaffold(
@@ -563,78 +639,134 @@ class _RecordingScreenState extends State<RecordingScreen> {
             '${l.recordingTitle}, ${reportWhen(context, started)}',
             if (part > 1) l.recordingPart('$part'),
           ].join(', '),
+          // As the web's: Download, then Delete (danger last).
+          actions: <PageAction>[
+            if (kept)
+              PageAction(
+                icon: PsIcons.downloadSimple,
+                label: l.recordingDownload,
+                busy: _downloading,
+                onPressed: busy ? null : () => unawaited(_download()),
+              ),
+            if (_mayDelete && !arriving)
+              PageAction(
+                icon: PsIcons.trash,
+                label: l.recordingDelete,
+                danger: true,
+                busy: _deleting,
+                onPressed: busy ? null : () => unawaited(_delete()),
+              ),
+          ],
         ),
         children: <Widget>[
           if (arriving) FullWidth(child: _Note(l.recordingArriving('${arrivingPercent(r)}'))),
           for (final n in recordingNotes(l, r)) FullWidth(child: _Note(n, warn: true)),
-          FullWidth(
-            child: SettingsGroup(
-              children: <Widget>[for (final (label, value) in facts) _Fact(label, value)],
+          if (_downloading)
+            FullWidth(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: Tk.s4),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(value: _progress, minHeight: 6),
+                      ),
+                    ),
+                    const SizedBox(width: Tk.s3),
+                    if (_progress != null)
+                      Text('${((_progress ?? 0) * 100).floor()}%', style: TypeRoles.meta.style(c.textSecondary)),
+                    const SizedBox(width: Tk.s2),
+                    TextButton(
+                      onPressed: () => setState(() => _cancel = true),
+                      child: Text(l.commonCancel),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+          if (kept)
+            FullWidth(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: Tk.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _PlayBox(playing: _playing, onPlay: busy ? null : () => unawaited(_play())),
+                    const SizedBox(height: Tk.s2),
+                    Text(l.recordingPlayApp, style: TypeRoles.meta.style(c.textSecondary)),
+                    if (_playError != null) ...<Widget>[
+                      const SizedBox(height: Tk.s2),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(_playError!, style: TypeRoles.body.style(c.danger)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           FullWidth(
             child: Padding(
               padding: const EdgeInsets.only(bottom: Tk.s5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Wrap(
-                    spacing: Tk.s2,
-                    runSpacing: Tk.s2,
-                    children: <Widget>[
-                      if (kept)
-                        FilledButton.icon(
-                          onPressed: busy ? null : () => unawaited(_play()),
-                          icon: _playing
-                              ? const SizedBox.square(dimension: 16, child: PsSpinner(strokeWidth: 2))
-                              : const Icon(PsIcons.play, size: 18),
-                          label: Text(l.recordingPlay),
-                        ),
-                      if (kept)
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : () => unawaited(_download()),
-                          icon: const Icon(PsIcons.downloadSimple, size: 18),
-                          label: Text(l.recordingDownload),
-                        ),
-                      if (_mayDelete && !arriving)
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(foregroundColor: c.danger),
-                          onPressed: busy ? null : () => unawaited(_delete()),
-                          icon: const Icon(PsIcons.trash, size: 18),
-                          label: Text(l.recordingDelete),
-                        ),
-                    ],
-                  ),
-                  if (kept) ...<Widget>[
-                    const SizedBox(height: Tk.s2),
-                    Text(l.recordingPlayApp, style: TypeRoles.meta.style(c.textSecondary)),
-                  ],
-                  if (_downloading) ...<Widget>[
-                    const SizedBox(height: Tk.s3),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: LinearProgressIndicator(value: _progress, minHeight: 6),
-                          ),
-                        ),
-                        const SizedBox(width: Tk.s3),
-                        if (_progress != null)
-                          Text('${((_progress ?? 0) * 100).floor()}%', style: TypeRoles.meta.style(c.textSecondary)),
-                        const SizedBox(width: Tk.s2),
-                        TextButton(
-                          onPressed: () => setState(() => _cancel = true),
-                          child: Text(l.commonCancel),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+              child: SettingsGroup(
+                children: <Widget>[for (final (label, value, hint) in facts) _Fact(label, value, hint: hint)],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Play, as the web's player before it starts: a dark 16:9 box with the
+/// play disc in the accent (a spinner while the link is asked for).
+class _PlayBox extends StatelessWidget {
+  const _PlayBox({required this.playing, required this.onPlay});
+
+  final bool playing;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Tk.radius),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Material(
+          color: Colors.black,
+          child: InkWell(
+            key: const ValueKey<String>('recording-play'),
+            onTap: onPlay,
+            child: Semantics(
+              button: true,
+              label: l.recordingPlay,
+              excludeSemantics: true,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(color: c.accentFill, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: playing
+                        ? SizedBox.square(dimension: 26, child: PsSpinner(strokeWidth: 2.5, color: c.onAccent))
+                        : Icon(PsIcons.play, size: 28, color: c.onAccent),
+                  ),
+                  const SizedBox(height: Tk.s2),
+                  Text(
+                    l.recordingPlay,
+                    style: TypeRoles.body.style(Colors.white).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -682,10 +814,11 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    // Neutral, as the web's chip: which part it is, not a call to look.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: c.accentMuted, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TypeRoles.meta.style(c.accent).copyWith(fontWeight: FontWeight.w600)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration: BoxDecoration(color: c.surfaceHigh, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: TypeRoles.meta.style(c.textSecondary).copyWith(fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -693,16 +826,29 @@ class _Pill extends StatelessWidget {
 /// A fact: its label, then its value (beside it on a wide page, under it
 /// on a phone), as Session Reports' and the web's list.
 class _Fact extends StatelessWidget {
-  const _Fact(this.label, this.value);
+  const _Fact(this.label, this.value, {this.hint});
 
   final String label;
   final String value;
+
+  /// Said under the value (who's only the computer's word).
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final l = Text(label, style: TypeRoles.body.style(c.textSecondary));
-    final v = SelectableText(value, style: TypeRoles.body.style(c.textPrimary));
+    final said = SelectableText(value, style: TypeRoles.body.style(c.textPrimary));
+    final v = hint == null
+        ? said
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              said,
+              const SizedBox(height: 2),
+              Text(hint!, style: TypeRoles.meta.style(c.textSecondary)),
+            ],
+          );
     return LayoutBuilder(
       builder: (context, box) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),

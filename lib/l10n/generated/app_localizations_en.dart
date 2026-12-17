@@ -13604,8 +13604,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingsTitle => 'Recordings';
 
   @override
-  String recordingsIntro(String days, String space) {
-    return 'Sessions recorded by their computers, kept $days days and within $space.';
+  String recordingsIntro(int days, String space) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return 'Sessions recorded by their computers, kept $_temp0 and within $space.';
   }
 
   @override
@@ -13660,6 +13666,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cut short: the computer couldn\'t write it.';
 
   @override
+  String get recordingCutDropped =>
+      'Removed unsent: more was waiting on the computer than it may keep.';
+
+  @override
   String get recordingNotKept => 'Nothing of this session could be kept.';
 
   @override
@@ -13673,7 +13683,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordingWhyFailed => 'the computer couldn\'t write it';
 
   @override
+  String get recordingWhyDropped =>
+      'the computer removed it unsent, with more waiting than it may keep';
+
+  @override
   String get recordingPeople => 'People';
+
+  @override
+  String recordingPersonUnconfirmed(String name) {
+    return '$name (unconfirmed)';
+  }
+
+  @override
+  String get recordingPeopleUnconfirmedHint =>
+      'Unconfirmed: they connected straight to the computer, not through this server, so only the computer says who they were.';
 
   @override
   String get recordingStarted => 'Started';
@@ -13734,6 +13757,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get recordingGoneTitle => 'Recording Not Found';
+
+  @override
+  String get recordingGoneBody =>
+      'It was deleted, or it\'s older than recordings are kept.';
+
+  @override
   String get sessionRecordedBadge => 'Recorded';
 
   @override
@@ -13759,8 +13789,53 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String evRecordingsKept(String who, String days, String gb) {
-    return '$who set recordings to be kept $days days, within $gb GB';
+  String evRecordingsKept(String who, int days, String gb) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$who set recordings to be kept $_temp0, within $gb GB';
+  }
+
+  @override
+  String evRecordingsPrunedSpace(int count, String computers, String gb) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings',
+      one: 'A recording',
+    );
+    return '$_temp0 of $computers removed to keep recordings within $gb GB';
+  }
+
+  @override
+  String evRecordingsPrunedAge(int count, String computers, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings',
+      one: 'A recording',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 of $computers removed after $_temp1';
+  }
+
+  @override
+  String evRecordingsPrunedUnfinished(int count, String computers) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings',
+      one: 'A recording',
+    );
+    return '$_temp0 of $computers removed: still not all there after a week';
   }
 
   @override
@@ -13781,6 +13856,16 @@ class AppLocalizationsEn extends AppLocalizations {
     String people,
   ) {
     return 'A recording of $pc was kept, cut short: $length, $size, with $people';
+  }
+
+  @override
+  String evRecordingSavedNoPeople(String pc, String length, String size) {
+    return 'A recording of $pc was kept: $length, $size';
+  }
+
+  @override
+  String evRecordingSavedCutNoPeople(String pc, String length, String size) {
+    return 'A recording of $pc was kept, cut short: $length, $size';
   }
 
   @override

@@ -47,8 +47,29 @@ void main() {
     });
     test('people', () {
       for (final c in casesOf('people')) {
-        expect(peopleLine(c['in']! as List), c['out'], reason: '${c['in']}');
+        expect(peopleLine(c['in']! as List, c['vouched'] as List?, l.recordingPersonUnconfirmed), c['out'], reason: '${c['in']}');
       }
+      expect(anyUnconfirmed(<String>['Pat'], <String>[]), isTrue);
+      expect(anyUnconfirmed(<String>['Pat'], null), isFalse);
+    });
+    test('facts', () {
+      for (final c in casesOf('facts')) {
+        expect(factKeys((c['recording']! as Map).cast<String, Object?>()), c['keys'], reason: '${c['recording']}');
+      }
+    });
+    test('pruned', () {
+      for (final c in casesOf('pruned')) {
+        final d = (c['detail']! as Map).cast<String, Object?>();
+        expect(prunedArgs(d).key, c['key']);
+        final e = describeEvent(l, <String, Object?>{'kind': 'recordings_pruned', 'detail': d});
+        expect(e.text, c['line']);
+      }
+    });
+    test('plurals and the other recording entries read as the web console\'s', () {
+      String line(String kind, Map<String, Object?> d) => describeEvent(l, <String, Object?>{'kind': kind, 'actor': 'Ada', 'device': 'Desk', 'detail': d}).text;
+      expect(line('recordings_kept', <String, Object?>{'days': 14, 'gb': 50}), 'Ada set recordings to be kept 14 days, within 50 GB');
+      expect(line('recordings_kept', <String, Object?>{'days': 1, 'gb': 50}), 'Ada set recordings to be kept 1 day, within 50 GB');
+      expect(l.recordingsIntro(1, '10 GB'), 'Sessions recorded by their computers, kept 1 day and within 10 GB.');
     });
     test('codec', () {
       for (final c in casesOf('codec')) {
@@ -76,6 +97,8 @@ void main() {
         final said = describeEvent(l, <String, Object?>{'kind': 'recording_saved', 'detail': d, 'device': 'Desk'}).text;
         expect(said, contains('Desk'));
         if (a.key != 'evRecordingNotKept') expect(said, contains(a.size));
+        // Nobody named: no dangling "with".
+        expect(said.trimRight().endsWith('with'), isFalse, reason: said);
       }
     });
   });
@@ -120,6 +143,7 @@ void main() {
     bool empty = false,
     bool fail = false,
     bool admin = true,
+    Map<String, Object?>? extra,
   }) async {
     final hits = <http.BaseRequest>[];
     final s = (await tester.runAsync(() async {
@@ -139,7 +163,7 @@ void main() {
           }
           if (r.method == 'GET' && r.url.path == '/api/recordings') {
             final q = r.url.queryParameters;
-            final all = empty ? <Object?>[] : <Object?>[arriving, desk, laptop];
+            final all = empty ? <Object?>[] : <Object?>[arriving, desk, laptop, ?extra];
             final list = <Object?>[
               for (final x in all)
                 if ((q['device'] == null || '${(x! as Map)['device_id']}' == q['device']) &&
@@ -367,7 +391,84 @@ void main() {
     final (s, _) = await server(tester);
     await pump(tester, RecordingScreen(id: 99, server: s));
     expect(find.text('Try Again'), findsNothing);
-    expect(find.text(l.recordingsNoMatch), findsOneWidget);
+    expect(find.text(l.recordingGoneTitle), findsOneWidget);
+    expect(find.text(l.recordingGoneBody), findsOneWidget);
+    expect(find.text(l.recordingsNoMatch), findsNothing);
+  });
+
+  testWidgets('one nothing could be kept of: only the facts it has, no 0 B, '
+      'no 0 x 0, no sound', (tester) async {
+    final (s, _) = await server(tester);
+    final none = <String, Object?>{...desk, 'id': 6, 'state': 'empty', 'size': 0, 'seconds': 0, 'width': 0, 'height': 0, 'people': <String>[], 'cut': 'disk_full', 'sound': false};
+    await pump(tester, RecordingScreen(id: 6, recording: none, mayDelete: true, server: s));
+    expect(find.text('Started'), findsOneWidget);
+    for (final f in <String>['People', 'Length', 'Size', 'Picture', 'Sound']) {
+      expect(find.text(f), findsNothing, reason: f);
+    }
+    expect(find.textContaining('0 B'), findsNothing);
+    expect(find.text(l.recordingNotKept), findsOneWidget);
+    expect(find.text('Play'), findsNothing);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('the list says no 0 B for one nothing could be kept of', (tester) async {
+    final (s, _) = await server(tester, extra: <String, Object?>{...desk, 'id': 6, 'state': 'empty', 'size': 0, 'seconds': 0, 'computer': 'Den', 'cut': 'disk_full'});
+    await pump(tester, RecordingsScreen(server: s));
+    expect(find.textContaining(RegExp(r'\b0 B\b')), findsNothing);
+    expect(find.textContaining(RegExp(r'\b0 s\b')), findsNothing);
+  });
+
+  testWidgets('people the server didn\'t let in are said to be unconfirmed, '
+      'and why', (tester) async {
+    final (s, _) = await server(tester);
+    final mixed = <String, Object?>{...desk, 'people': <String>['Sam Rivera (Chrome on Linux)', 'Pat'], 'vouched': <String>['Sam Rivera (Chrome on Linux)']};
+    await pump(tester, RecordingScreen(id: 3, recording: mixed, server: s));
+    expect(find.text('Sam Rivera, Pat (unconfirmed)'), findsOneWidget);
+    expect(find.text(l.recordingPeopleUnconfirmedHint), findsOneWidget);
+    // All let in: nothing more said.
+    await pump(tester, RecordingScreen(key: UniqueKey(), id: 3, recording: <String, Object?>{...mixed, 'vouched': <String>['Sam Rivera (Chrome on Linux)', 'Pat']}, server: s));
+    expect(find.text(l.recordingPeopleUnconfirmedHint), findsNothing);
+  });
+
+  testWidgets('Play that fails says why under the player, as the web\'s', (tester) async {
+    final (s, _) = await server(tester);
+    recordingOpener = (u) async => false;
+    addTearDown(() => recordingOpener = (_) async => false);
+    await pump(tester, RecordingScreen(id: 3, recording: desk, server: s));
+    await tester.tap(find.byKey(const ValueKey<String>('recording-play')));
+    await settle(tester);
+    expect(find.text(l.recordingPlayFailed(l.recordingPlayApp)), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('arriving: the list and the recording are looked at again '
+      'while they\'re in view', (tester) async {
+    recordingsRefresh = const Duration(milliseconds: 200);
+    addTearDown(() => recordingsRefresh = const Duration(seconds: 10));
+    final (s, hits) = await server(tester);
+    await pump(tester, RecordingsScreen(server: s));
+    int lists() => hits.where((r) => r.method == 'GET' && r.url.path == '/api/recordings').length;
+    final before = lists();
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(lists(), greaterThan(before));
+    await pump(tester, RecordingScreen(id: 5, recording: arriving, server: s));
+    int ones() => hits.where((r) => r.method == 'GET' && r.url.path == '/api/recordings/5').length;
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(ones(), greaterThan(0));
+    // Nothing arriving: nothing asked again.
+    await pump(tester, RecordingScreen(id: 3, recording: desk, server: s));
+    final steady = hits.length;
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(hits.length, steady);
   });
 
   testWidgets('Download saves it, named for the computer and when', (tester) async {

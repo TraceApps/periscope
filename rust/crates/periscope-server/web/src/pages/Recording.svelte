@@ -1,12 +1,15 @@
-<!-- One recording, as the app's recording_screen.dart shows it: the player
-     (Play asks the server for a link, which says in Activity who watched
-     it), what it is, Download, and Delete for admins. H.265 plays only
-     where the browser says it can; elsewhere it's Download. -->
+<!-- One recording, as the app's recordings_screen.dart shows it: Download
+     and (an admin) Delete at the top, the player (Play tells the server,
+     which says in Activity who watched it; played with this browser's
+     sign-in, no link), then what it is. H.265 plays only where the browser
+     says it can; elsewhere it's Download. Gone (deleted, or past how long
+     they're kept): said so, with nothing to try again. -->
 <script>
   import PageHead from '../lib/PageHead.svelte';
   import Icon from '../lib/Icon.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
+  import Empty from '../lib/Empty.svelte';
   import Modal from '../lib/Modal.svelte';
   import { api } from '../lib/api.js';
   import { t } from '../lib/i18n.js';
@@ -14,13 +17,14 @@
   import { duration } from '../lib/events.js';
   import { bytes } from '../lib/health.js';
   import { reportWhen } from '../lib/help-report.js';
-  import { notes, peopleLine, codecLabel, playable, playsH265, recordingFileName } from '../lib/recordings.js';
+  import { notes, recordingPeople, anyUnconfirmed, factKeys, codecLabel, playable, playsH265, recordingFileName } from '../lib/recordings.js';
 
   let { id, onBack, backLabel } = $props();
 
   let r = $state(null);
   let mayDelete = $state(false);
   let loadError = $state('');
+  let notFound = $state(false);
   let busy = $state(false);
   let url = $state('');
   let playing = $state(false);
@@ -36,7 +40,10 @@
       r = found;
       loadError = '';
     } catch (e) {
-      loadError = e.message;
+      if (e.status === 404) {
+        notFound = true;
+        r = null;
+      } else loadError = e.message;
     }
     busy = false;
   }
@@ -58,7 +65,7 @@
     playing = true;
     playError = '';
     try {
-      url = (await api('POST', `/recordings/${id}/play`)).url;
+      url = (await api('POST', `/recordings/${id}/play?link=0`)).url;
     } catch (e) {
       playError = t('recordingPlayFailed', { why: e.message });
     }
@@ -78,19 +85,26 @@
     deleting = false;
   }
 
-  const facts = $derived(r ? [
-    [t('recordingPeople'), peopleLine(r.people) || '-'],
-    [t('recordingStarted'), reportWhen(r.started)],
-    [t('recordingLength'), duration(r.seconds ?? 0)],
-    [t('recordingSize'), bytes(r.size ?? 0)],
-    [t('recordingPicture'), t('recordingPictureValue', { codec: codecLabel(r.codec), width: r.width, height: r.height })],
-    [t('recordingSound'), r.sound ? t('recordingSoundYes') : t('recordingSoundNo')],
-  ] : []);
+  // Only the facts it has (recordings.js factKeys, as the app's).
+  const fact = (key) => {
+    switch (key) {
+      case 'recordingPeople': return [t('recordingPeople'), recordingPeople(r)];
+      case 'recordingStarted': return [t('recordingStarted'), reportWhen(r.started)];
+      case 'recordingLength': return [t('recordingLength'), duration(r.seconds ?? 0)];
+      case 'recordingSize': return [t('recordingSize'), bytes(r.size ?? 0)];
+      case 'recordingPicture': return [t('recordingPicture'), t('recordingPictureValue', { codec: codecLabel(r.codec), width: r.width, height: r.height })];
+      default: return [t('recordingSound'), r.sound ? t('recordingSoundYes') : t('recordingSoundNo')];
+    }
+  };
+  const facts = $derived(r ? factKeys(r).map(fact) : []);
+  const unconfirmed = $derived(!!r && anyUnconfirmed(r.people, Array.isArray(r.vouched) ? r.vouched : null));
 </script>
 
 {#if !r}
   <PageHead back={backLabel} backHref="/recordings" {onBack} title={t('recordingTitle')} />
-  {#if loadError}<LoadError error={loadError} onRetry={load} {busy} />{:else}<Spinner />{/if}
+  {#if notFound}
+    <Empty icon="video-camera-slash" title={t('recordingGoneTitle')}>{t('recordingGoneBody')}</Empty>
+  {:else if loadError}<LoadError error={loadError} onRetry={load} {busy} />{:else}<Spinner />{/if}
 {:else}
   <PageHead back={backLabel} backHref="/recordings" {onBack} title={r.computer} intro={r.part > 1 ? `${t('recordingTitle')}, ${reportWhen(r.started)}, ${t('recordingPart', { n: r.part })}` : `${t('recordingTitle')}, ${reportWhen(r.started)}`}>
     {#snippet actions()}
@@ -130,7 +144,7 @@
   {/if}
 
   <dl class="facts">
-    {#each facts as [label, value] (label)}<dt>{label}</dt><dd>{value}</dd>{/each}
+    {#each facts as [label, value] (label)}<dt>{label}</dt><dd>{value}{#if label === t('recordingPeople') && unconfirmed}<span class="hint">{t('recordingPeopleUnconfirmedHint')}</span>{/if}</dd>{/each}
   </dl>
 {/if}
 
@@ -165,6 +179,7 @@
   .facts dt, .facts dd { margin: 0; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
   .facts dt { color: var(--text-2); }
   .facts dd { overflow-wrap: anywhere; }
+  .facts .hint { display: block; margin-top: 2px; color: var(--text-2); font-size: var(--fs-meta); }
   .facts dt:last-of-type, .facts dd:last-of-type { border-bottom: 0; }
   @media (max-width: 560px) {
     .facts { grid-template-columns: 1fr; }

@@ -14,7 +14,7 @@
   import { t } from '../lib/i18n.js';
   import { duration } from '../lib/events.js';
   import { bytes } from '../lib/health.js';
-  import { notes, peopleLine, listFilters } from '../lib/recordings.js';
+  import { notes, recordingPeople, listFilters } from '../lib/recordings.js';
   import { reportWhen } from '../lib/help-report.js';
 
   let { onOpen, onBack = null, backLabel = '' } = $props();
@@ -23,8 +23,9 @@
   let more = $state(false);
   let computers = $state([]);
   let people = $state([]);
-  let keepDays = $state(30);
-  let mostGb = $state(50);
+  // How they're kept, as the server says: said once it has.
+  let keepDays = $state(null);
+  let mostGb = $state(null);
   let on = $state(true);
   // The filters start as the address has them (a computer's page opens
   // this kept to that computer) and stay in it, for reload and Back.
@@ -49,8 +50,8 @@
       more = r.more;
       computers = r.computers ?? [];
       people = r.people ?? [];
-      keepDays = r.keep_days ?? 30;
-      mostGb = r.most_gb ?? 50;
+      keepDays = r.keep_days ?? null;
+      mostGb = r.most_gb ?? null;
       on = r.on !== false;
       loadError = '';
     } catch (e) {
@@ -79,9 +80,11 @@
   const filtered = $derived(!!device || !!person);
   const percent = (r) => (r.size ? Math.min(99, Math.floor(((r.received ?? 0) / r.size) * 100)) : 0);
   const icon = (r) => (r.state === 'empty' ? 'video-camera-slash' : 'video-camera');
+  // How long and how big, where there's something to say (no "0 B").
+  const facts = (r) => [r.seconds > 0 ? duration(r.seconds) : null, r.size > 0 ? bytes(r.size) : null].filter(Boolean);
 </script>
 
-<PageHead title={t('recordingsTitle')} intro={t('recordingsIntro', { days: keepDays, space: `${mostGb} GB` })} back={onBack ? backLabel : null} backHref="/activity" {onBack} />
+<PageHead title={t('recordingsTitle')} intro={keepDays != null && mostGb != null ? t('recordingsIntro', { days: keepDays, space: `${mostGb} GB` }) : null} back={onBack ? backLabel : null} backHref="/activity" {onBack} />
 
 {#if !on}<p class="note" role="note"><Icon name="info" size={18} /><span>{t('recordingsOff')}</span></p>{/if}
 
@@ -116,14 +119,14 @@
           <span class="tile" class:warn={r.state === 'empty' || !!r.cut} aria-hidden="true"><Icon name={icon(r)} size={17} /></span>
           <span class="text">
             <span class="name">{r.computer}{#if r.os}<span class="os">{r.os}</span>{/if}{#if r.part > 1}<span class="chip">{t('recordingPart', { n: r.part })}</span>{/if}</span>
-            {#if r.people?.length}<span class="meta">{peopleLine(r.people)}</span>{/if}
+            {#if r.people?.length}<span class="meta">{recordingPeople(r)}</span>{/if}
             {#if r.state === 'arriving'}<span class="meta accent">{t('recordingArriving', { percent: percent(r) })}</span>{/if}
             {#each notes(r) as n (n)}<span class="meta warn">{n}</span>{/each}
-            <span class="meta phone">{reportWhen(r.started)}, {duration(r.seconds ?? 0)}{#if r.size}, {bytes(r.size)}{/if}</span>
+            <span class="meta phone">{[reportWhen(r.started), ...facts(r)].join(', ')}</span>
           </span>
           <span class="when">
             <time datetime={new Date(r.started * 1000).toISOString()}>{reportWhen(r.started)}</time>
-            <span>{duration(r.seconds ?? 0)}{#if r.size}, {bytes(r.size)}{/if}</span>
+            {#if facts(r).length}<span>{facts(r).join(', ')}</span>{/if}
           </span>
           <Icon name="caret-right" size={18} />
         </a>

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../app/place_back.dart';
 import '../../l10n/l10n.dart';
 import '../theme/ps_icons.g.dart';
+import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import 'spinner.dart';
 import 'dialog_motion.dart';
@@ -28,6 +29,7 @@ class PageAction {
     required this.onPressed,
     this.primary = false,
     this.busy = false,
+    this.danger = false,
     this.tooltip,
   });
 
@@ -44,6 +46,10 @@ class PageAction {
 
   /// A spinner in place of its icon while it works.
   final bool busy;
+
+  /// It destroys something (Delete): filled in the danger color, as the
+  /// web's `button danger`.
+  final bool danger;
 }
 
 /// The way back from a sub-page, above its title: "← People".
@@ -253,18 +259,18 @@ class PageHeader extends StatelessWidget {
             height: 18,
             child: PsSpinner(
               strokeWidth: 2,
-              color: a.primary ? c.onAccent : c.textSecondary,
+              color: a.danger ? c.onDanger : a.primary ? c.onAccent : c.textSecondary,
             ),
           )
         : Icon(a.icon, size: compact ? 22 : 18);
     if (compact) {
-      return a.primary
+      return a.primary || a.danger
           ? IconButton.filled(
               tooltip: a.tooltip ?? a.label,
               onPressed: a.onPressed,
               style: IconButton.styleFrom(
-                backgroundColor: c.accentFill,
-                foregroundColor: c.onAccent,
+                backgroundColor: a.danger ? c.danger : c.accentFill,
+                foregroundColor: a.danger ? c.onDanger : c.onAccent,
               ),
               icon: icon,
             )
@@ -274,8 +280,9 @@ class PageHeader extends StatelessWidget {
               icon: icon,
             );
     }
-    final button = a.primary
+    final button = a.primary || a.danger
         ? FilledButton.icon(
+            style: a.danger ? dangerButtonStyle(context) : null,
             onPressed: a.onPressed,
             icon: icon,
             label: Text(a.label),

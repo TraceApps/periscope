@@ -45,7 +45,7 @@
   let runCommand = $state(true);
   let recordSessions = $state(false);
   let keepDays = $state(30);
-  let mostGb = $state(50);
+  let mostGb = $state(10);
   let terminal = $state(false);
 
   // The page is a few short tabs rather than one long stack; the choice is
@@ -129,7 +129,7 @@
         runCommand = s.run_command !== false;
         recordSessions = s.record_sessions === true;
         keepDays = s.recordings?.keep_days ?? 30;
-        mostGb = s.recordings?.most_gb ?? 50;
+        mostGb = s.recordings?.most_gb ?? 10;
         terminal = s.web_terminal === true;
       })
       .catch((e) => (loadError = e.message));
@@ -223,7 +223,7 @@
     error = '';
     if (!(days >= 1 && days <= 3650) || !(gb >= 1 && gb <= 100000)) {
       keepDays = was.keep_days ?? 30;
-      mostGb = was.most_gb ?? 50;
+      mostGb = was.most_gb ?? 10;
       return;
     }
     try {
@@ -235,7 +235,7 @@
     } catch (err) {
       error = err.message;
       keepDays = was.keep_days ?? 30;
-      mostGb = was.most_gb ?? 50;
+      mostGb = was.most_gb ?? 10;
     }
   }
 
@@ -412,7 +412,7 @@
             </div>
           </div>
           <p class="muted small" id="rec-limits">{t('adminRecordingsLimitsBody')}</p>
-          {#if info.recordings}
+          {#if info.recordings?.folder}
             <p class="muted small">{t('adminRecordingsUsed', { used: bytes(info.recordings.used ?? 0), most: bytes((info.recordings.most_gb ?? mostGb) * 2 ** 30), folder: info.recordings.folder ?? '' })}</p>
           {/if}
           <div><button class="button small" type="button" onclick={() => openRecordings(null, '/server')}><Icon name="video-camera" size={16} />{t('recordingsTitle')}</button></div>

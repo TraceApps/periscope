@@ -2062,7 +2062,7 @@ class _RecordingLimitsState extends State<RecordingLimits> {
   late final TextEditingController _gb = TextEditingController(text: _savedGb);
 
   String get _savedDays => '${widget.settings['keep_days'] ?? 30}';
-  String get _savedGb => '${widget.settings['most_gb'] ?? 50}';
+  String get _savedGb => '${widget.settings['most_gb'] ?? 10}';
 
   @override
   void didUpdateWidget(RecordingLimits old) {
@@ -2125,7 +2125,7 @@ class _RecordingLimitsState extends State<RecordingLimits> {
       ),
     );
     final used = (s['used'] as num?)?.toInt() ?? 0;
-    final most = ((s['most_gb'] as num?)?.toInt() ?? 50) * 1024 * 1024 * 1024;
+    final most = ((s['most_gb'] as num?)?.toInt() ?? 10) * 1024 * 1024 * 1024;
     return SettingsGroup(
       children: <Widget>[
         Padding(
