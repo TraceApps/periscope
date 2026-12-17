@@ -15,7 +15,7 @@ members = [
 # One version for the whole product (tool/set_version.sh).
 version = "1.0.0-dev25"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 license = "AGPL-3.0-only"
 
 [workspace.dependencies]
