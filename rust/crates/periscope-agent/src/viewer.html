@@ -183,6 +183,15 @@
   #rec { display: inline-flex; align-items: center; gap: 6px; }
   #rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
   #rec[hidden] { display: none; }
+  /* Recorded on the server (Record Sessions): a badge of its own in the
+     same corner, under this page's own recording badge while that shows,
+     as the app's and the web console's. */
+  #recorded { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px); left: 12px; z-index: 30; display: inline-flex; align-items: center; gap: 6px;
+    padding: var(--s1) var(--s3); border-radius: 999px; background: color-mix(in srgb, var(--raised) 94%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); color: var(--text); font: 600 13px var(--font); cursor: default; }
+  #recorded i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  #recorded[hidden] { display: none; }
+  body.recording #recorded { top: calc(env(safe-area-inset-top, 0px) + 104px); }
   /* Performance, as the app's card: FPS with its half-minute trace, then
      the numbers in pairs, each with a dot for whether it's fine (green,
      gold, red) and its word; what's slow, in words; the codec and size.
@@ -315,7 +324,8 @@
   #keybar button.kb svg { width: 20px; height: 20px; fill: currentColor; }
   /* The special keys take the bottom of the window, as the app's key bar
      does, rather than covering the picture there. */
-  body.recording #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }
+  body.recording #stats, body.recorded #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }
+  body.recording.recorded #stats { top: calc(env(safe-area-inset-top, 0px) + 140px); }
   /* Until the computer says how the connection is and which monitors it has,
      the buttons are there dimmed instead of a gap. */
   .icon.pending { opacity: 0.4; cursor: default; }
@@ -1021,6 +1031,7 @@ function motionCurve(name) {
 <div id="stats" hidden></div>
 <div id="minimap" hidden role="img" aria-label="Desktop overview; drag to move around"><canvas aria-hidden="true"></canvas><i></i></div>
 <div id="rec" hidden role="status"></div>
+<div id="recorded" hidden title="This session is recorded, and the recording is kept on the Periscope Server."><i aria-hidden="true"></i><span>Recorded</span></div>
 <div id="status" role="status">Connecting…</div>
 <div id="keybar" role="toolbar" aria-label="Special Keys" hidden></div>
 <div id="retry" role="status" hidden><p><span class="spin" aria-hidden="true"></span><span id="retryText"></span></p>
@@ -1581,6 +1592,26 @@ function noticeHide() {
   if (!ms || n.hidden) { n.hidden = true; return; }
   const a = noticeOut = n.animate({ opacity: [1, 0], transform: [noticeAt(0), noticeAt(-8)] }, { duration: ms, easing: motionCurve('exit'), fill: 'forwards' });
   a.finished.then(() => { if (noticeOut === a) { noticeOut = null; n.hidden = true; a.cancel(); } }).catch(() => {});
+}
+// Recorded on the server (About.recorded, Record Sessions): the badge
+// while it is, and said once, as the app's and the web console's.
+let recordedSaid = false;
+function sayRecorded() {
+  const on = about.recorded === true;
+  document.getElementById('recorded').hidden = !on;
+  document.body.classList.toggle('recorded', on);
+  if (on && !recordedSaid) {
+    recordedSaid = true;
+    notice('This session is recorded, and the recording is kept on the Periscope Server.');
+  }
+}
+// Meant to be recorded, but the computer's agent is too old to (the
+// server's X-Periscope-Recording: older, to whoever manages it): said once.
+let olderSaid = false;
+function sayRecording(how) {
+  if (how !== 'older' || olderSaid) return;
+  olderSaid = true;
+  notice(`Update the agent on ${COMPUTER} to record its sessions.`);
 }
 function notice(text) {
   noticeShow(n => { n.textContent = text; n.classList.remove('acts'); });
@@ -8122,6 +8153,8 @@ class BridgePeer extends EventTarget {
         try { m = JSON.parse(e.data); } catch { return; }
         if (m.t === 'sdp') {
           this.localDescription = { type: 'offer', sdp: m.offer };
+          // Recorded, as the offer's X-Periscope-Recording says it.
+          if (m.recording) sayRecording(m.recording);
           resolve({ offer: m.offer, answer: m.answer });
         } else if (m.t === 'error') {
           const err = new Error(m.message);
@@ -8502,6 +8535,7 @@ async function open(ready, bridge = useBridge) {
       else if (line.startsWith('i ')) {
         const wasLock = about.lock_on_disconnect;
         try { about = JSON.parse(line.slice(2)); aboutHeard = true; } catch {}
+        sayRecorded();
         // Lock on Disconnect: this session's choice is kept across a
         // reconnect (the agent starts each connection at the computer's
         // default), and a change is said, as the app does.
@@ -8606,6 +8640,7 @@ async function open(ready, bridge = useBridge) {
       throw err;
     }
     answer = await res.text();
+    sayRecording(res.headers.get('X-Periscope-Recording'));
     offerSdp = pc.localDescription.sdp;
   }
   lastAnswer = answer;
