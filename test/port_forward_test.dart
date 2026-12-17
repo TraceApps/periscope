@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -129,40 +130,127 @@ void main() {
     expect(forward.connections, 1);
   }, skip: skip);
 
+  /// Opens a SOCKS5 connection through [forward] to [host]:[port] on the
+  /// server's side. Returns the socket's reader, positioned after the reply,
+  /// and whatever data came in with the reply.
+  Future<(Socket, StreamIterator<List<int>>, List<int>)> socks(
+    ActiveForward forward,
+    String host,
+    int port,
+  ) async {
+    final socket = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      forward.boundPort,
+    );
+    final replies = StreamIterator<List<int>>(socket);
+    final pending = <int>[];
+
+    Future<List<int>> read(int n) async {
+      while (pending.length < n && await replies.moveNext()) {
+        pending.addAll(replies.current);
+      }
+      final out = pending.sublist(0, n.clamp(0, pending.length));
+      pending.removeRange(0, out.length);
+      return out;
+    }
+
+    socket.add(<int>[5, 1, 0]); // SOCKS5, one method: no authentication
+    expect(await read(2), <int>[5, 0]);
+    final name = ascii.encode(host);
+    socket.add(<int>[5, 1, 0, 3, name.length, ...name, port >> 8, port & 255]);
+    final reply = await read(10);
+    expect(reply[1], 0, reason: 'SOCKS reply $reply');
+    return (socket, replies, List<int>.of(pending));
+  }
+
+  Future<String> banner(StreamIterator<List<int>> replies, List<int> rest) async {
+    final text = StringBuffer(latin1.decode(rest));
+    while (!text.toString().contains('OpenSSH') && await replies.moveNext()) {
+      text.write(latin1.decode(replies.current));
+    }
+    return text.toString();
+  }
+
   test('SOCKS: connections go out through the server', () async {
     final forward = await ActiveForward.start(
       client,
       const PortForward(kind: ForwardKind.dynamic, listenPort: 0),
     );
     addTearDown(forward.close);
-    final socket = await Socket.connect(
-      InternetAddress.loopbackIPv4,
-      forward.boundPort,
-    );
+    final (socket, replies, rest) = await socks(forward, 'localhost', 22);
     addTearDown(socket.destroy);
-    final replies = StreamIterator<List<int>>(socket);
-
-    Future<List<int>> read(int n) async {
-      final out = <int>[];
-      while (out.length < n && await replies.moveNext()) {
-        out.addAll(replies.current);
-      }
-      return out;
-    }
-
-    socket.add(<int>[5, 1, 0]); // SOCKS5, one method: no authentication
-    expect(await read(2), <int>[5, 0]);
-    final host = ascii.encode('localhost');
-    socket.add(<int>[5, 1, 0, 3, host.length, ...host, 0, 22]);
-    final reply = await read(10);
-    expect(reply[1], 0, reason: 'SOCKS reply $reply');
-    final rest = reply.length > 10 ? reply.sublist(10) : <int>[];
-    final banner = StringBuffer(latin1.decode(rest));
-    while (!banner.toString().contains('OpenSSH') && await replies.moveNext()) {
-      banner.write(latin1.decode(replies.current));
-    }
-    expect(banner.toString(), startsWith('SSH-2.0-OpenSSH'));
+    expect(await banner(replies, rest), startsWith('SSH-2.0-OpenSSH'));
   }, skip: skip);
+
+  // dartssh2 before 4.4.1 counted every SOCKS connection ever opened against
+  // maxConnections (128) and refused all of them after that. The target is
+  // a plain service in the fixture: OpenSSH 10 turns away a source that
+  // keeps opening connections to sshd without signing in.
+  test('SOCKS: keeps working after more connections than its limit', () async {
+    await Process.run('docker', <String>[
+      'exec',
+      '-d',
+      'periscope-sshd',
+      'sh',
+      '-c',
+      'nc -lk -p 7001 -e echo hello',
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final forward = await ActiveForward.start(
+      client,
+      const PortForward(kind: ForwardKind.dynamic, listenPort: 0),
+    );
+    addTearDown(forward.close);
+    for (var i = 0; i < 140; i++) {
+      final (socket, replies, rest) = await socks(forward, '127.0.0.1', 7001);
+      final text = StringBuffer(latin1.decode(rest));
+      while (!text.toString().contains('hello') && await replies.moveNext()) {
+        text.write(latin1.decode(replies.current));
+      }
+      expect(text.toString(), startsWith('hello'), reason: 'connection ${i + 1}');
+      socket.destroy();
+    }
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
+
+  // dartssh2 before 4.4.1 could cut a large SOCKS download short.
+  test('SOCKS: a large download arrives whole', () async {
+    const size = 32 * 1024 * 1024;
+    final made = await Process.run('docker', <String>[
+      'exec',
+      'periscope-sshd',
+      'sh',
+      '-c',
+      'head -c $size /dev/urandom > /tmp/big && sha256sum /tmp/big',
+    ]);
+    final expected = (made.stdout as String).split(' ').first;
+    await Process.run('docker', <String>[
+      'exec',
+      '-d',
+      'periscope-sshd',
+      'sh',
+      '-c',
+      'nc -l -p 7000 < /tmp/big',
+    ]);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    final forward = await ActiveForward.start(
+      client,
+      const PortForward(kind: ForwardKind.dynamic, listenPort: 0),
+    );
+    addTearDown(forward.close);
+    final (socket, replies, rest) = await socks(forward, '127.0.0.1', 7000);
+    addTearDown(socket.destroy);
+    final sink = _DigestSink();
+    final hash = sha256.startChunkedConversion(sink)..add(rest);
+    var received = rest.length;
+    while (await replies.moveNext().timeout(const Duration(seconds: 30))) {
+      hash.add(replies.current);
+      received += replies.current.length;
+    }
+    hash.close();
+    expect(received, size);
+    expect(sink.value.toString(), expected);
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 2)));
 
   // The Connect Through case: a VNC server only the SSH host can reach.
   // PERISCOPE_TUNNEL_TARGET names it as the SSH host resolves it.
@@ -194,4 +282,14 @@ void main() {
               ? 'set PERISCOPE_TUNNEL_TARGET=host:port to run'
               : false),
   );
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
 }

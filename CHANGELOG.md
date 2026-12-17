@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Updated dartssh2, the app's SSH, to 4.5.0,** which fixes the host key check accepting a server's signature made with another algorithm than the one agreed, and SOCKS tunnels (Tunnels, `ssh -D`) cutting large downloads short, holding whole transfers in memory and refusing every connection once 128 had been opened, even finished ones. The app now signs in to OpenSSH 10 with its post-quantum key exchange (mlkem768x25519). Proven against OpenSSH 9.7 and 10.0 in Docker: the terminal (connect, reconnect after a drop, exit), SFTP, key sign-in, jump hosts and agent forwarding, local, remote and SOCKS tunnels, a 32 MB download through SOCKS arriving whole with a matching SHA-256 (4.2.0 stopped at 6.6 MB) and 140 SOCKS connections in a row (4.2.0 refused them after 128).
+
 ## [1.0.0-dev25] - 2026-12-17
 
 ### Added
