@@ -21,9 +21,9 @@ helps most, whether it worked or not.
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Android phone and foldable | Proven on real hardware | A Pixel Fold, folded and unfolded. Hardware video decoding (MediaCodec). |
+| Android phone and foldable | Proven on real hardware | An Android foldable phone, folded and unfolded. Hardware video decoding (MediaCodec). |
 | Android tablet with a keyboard cover | Proven in test setups only | The emulator with a touchpad and mouse; a cover's touchpad on a real tablet is unchecked. |
-| Linux (AppImage) | Proven on real hardware | KDE Plasma on Wayland, AMD graphics (hardware decoding with VA-API). Intel and NVIDIA decoding, X11, GNOME and a touchscreen are unchecked. |
+| Linux (AppImage) | Proven on real hardware | A Linux desktop (KDE Plasma, Wayland, AMD graphics), hardware decoding with VA-API. Intel and NVIDIA decoding, X11, GNOME and a touchscreen are unchecked. |
 | Windows (installer and zip) | Proven in test setups only | Built and checked by CI and unit tests. Not run on a real PC: hardware decoding (Direct3D 11), mouse capture, system keys and the update that swaps folders are unchecked there. |
 | macOS, iPhone and iPad | Not available | No app; [In a Browser](browser.md) works from Safari, unchecked on real devices. |
 
@@ -31,19 +31,19 @@ helps most, whether it worked or not.
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Linux, KDE Plasma on Wayland | Proven on real hardware | AMD graphics with VA-API: 60 fps at 1080p, 120 Hz tested. Virtual displays. |
+| Linux, KDE Plasma on Wayland | Proven on real hardware | A Linux desktop (KDE Plasma, Wayland, AMD graphics), encoding with VA-API. Virtual displays and more than 60 frames a second are proven in test setups only. |
 | Linux, GNOME | Proven in test setups only | GNOME in a container, chat and Draw through Xwayland. Clipboard isn't available on GNOME. |
 | Linux, X11 | Proven in test setups only | Xvfb and X11 in containers: Block Keyboard and Mouse, Draw, Follow Remote Window Focus. |
 | Linux, NVIDIA's own driver | Proven in test setups only | Software H.264 (OpenH264), as in a virtual machine. |
 | Linux as the system service (root) | Proven in test setups only | Unit tests; the rigs ran the agent as a person. |
-| Windows, the agent as the service | Proven on real hardware | One PC with an NVIDIA card (NVENC), the lock screen included. AMD (AMF) is unchecked on a real card. |
+| Windows, the agent as the service | Proven on real hardware | A Windows PC with an NVIDIA card (NVENC), the lock screen included. AMD (AMF) is unchecked on a real card. |
 | Windows, newer features | Proven in test setups only | A Windows 11 virtual machine (Media Foundation and OpenH264, one monitor): see the features below. |
 
 ## Periscope Server
 
 | Setup | Status | Notes |
 | --- | --- | --- |
-| Docker on an x86_64 machine, behind a Cloudflare Tunnel | Proven on real hardware | A mini PC. Other reverse proxies are set up the same way ([Behind a reverse proxy](server.md#behind-a-reverse-proxy)). |
+| Docker on an x86_64 machine, behind a tunnel | Proven on real hardware | A small home server behind a tunnel. Reverse proxies are set up the same way ([Behind a reverse proxy](server.md#behind-a-reverse-proxy)). |
 | ARM (aarch64) | Not available | The image is built for x86_64 only. |
 | Single sign-on | Proven in test setups only | Against Dex; Authentik, Authelia, Keycloak, Pocket ID and Google are set up the same way, unchecked. |
 
@@ -51,7 +51,7 @@ helps most, whether it worked or not.
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| SSH and SFTP | Proven on real hardware | OpenSSH on Linux machines; agent forwarding, jump hosts and keyboard-interactive sign-in against OpenSSH. |
+| SSH and SFTP | Proven on real hardware | OpenSSH on Linux machines. Agent forwarding, jump hosts and keyboard-interactive sign-in are proven against OpenSSH in test setups. |
 | RDP to a Linux desktop (KDE's krdp) | Proven on real hardware | krdp keeps its own size and sends no sound. |
 | RDP to Windows | Proven in test setups only | A Windows 11 virtual machine: clipboard files both ways, drag and drop. Folder sharing, the microphone and Remote Desktop Gateway are unchecked against Windows. |
 | VNC | Proven in test setups only | TigerVNC and libvncserver in containers. |
@@ -66,7 +66,7 @@ helps most, whether it worked or not.
 | Connecting across the internet (direct, the relay, HTTPS only) | Proven on real hardware | Direct depends on the routers on both ends. |
 | Browser viewer and web console | Proven on real hardware | Chromium-based browsers. Firefox and Safari are unchecked. |
 | Help Someone from a browser (Share My Screen) | Proven in test setups only | Chromium's stand-in screen on Linux; real Windows, macOS and ChromeOS screens are unchecked. |
-| Get Help on an Android phone | Proven on real hardware | A real phone; its notifications, chat replies from them and control turning itself off afterward are proven by tests only. |
+| Get Help on an Android phone | Proven in test setups only | A stand-in for the phone on a Linux desktop, against a real server and the browser viewer. Nothing has run on a real phone: the capture prompt, gestures, typing, rotation, files, sound, the pointing ring and notifications are unchecked there. |
 | Periscope Help for Windows | Proven in test setups only | A Windows 11 virtual machine; unsigned. |
 | Together, Invite a Helper, Hand Over | Proven in test setups only | Three browsers on Linux and on a Windows 11 virtual machine; the app's invite on Linux. |
 | Draw | Proven in test setups only | KDE Plasma, GNOME through Xwayland and X11 in test setups, the Android emulator, a Windows 11 virtual machine. |
