@@ -19,7 +19,9 @@ class Printout {
 
 /// A card over the desktop for the oldest printout from the computer, as
 /// the browser viewer's: "Desk printed Report.pdf", its pages and size and
-/// how many more wait, with Print, Open and Save.
+/// how many more wait, with Save and Print (and Open on Android, where
+/// Print is the system's print dialog; elsewhere Print opens the PDF app,
+/// as the browser viewer's opens the browser's PDF viewer, and says so).
 class PrintedCard extends StatelessWidget {
   const PrintedCard({
     required this.hostLabel,
@@ -29,6 +31,7 @@ class PrintedCard extends StatelessWidget {
     required this.onOpen,
     required this.onSave,
     required this.onDismiss,
+    this.printTooltip,
     super.key,
   });
 
@@ -44,11 +47,18 @@ class PrintedCard extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback onDismiss;
 
+  /// What Print does, where it opens the PDF app rather than printing.
+  final String? printTooltip;
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
+    final print = FilledButton.tonal(
+      onPressed: onPrint,
+      child: Text(l.printedPrint),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: Material(
@@ -105,10 +115,10 @@ class PrintedCard extends StatelessWidget {
                   TextButton(onPressed: onSave, child: Text(l.printedSave)),
                   if (onOpen != null)
                     TextButton(onPressed: onOpen, child: Text(l.printedOpen)),
-                  FilledButton.tonal(
-                    onPressed: onPrint,
-                    child: Text(l.printedPrint),
-                  ),
+                  if (printTooltip case final tip?)
+                    Tooltip(message: tip, child: print)
+                  else
+                    print,
                 ],
               ),
             ],

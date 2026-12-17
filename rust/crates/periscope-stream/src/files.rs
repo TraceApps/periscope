@@ -99,12 +99,84 @@ pub enum Pushed {
 /// The most a printout may be, as the agent sends them (its print.rs).
 pub const PRINT_MOST: usize = 100 << 20;
 
+/// Printouts on or off, said to the agent: with acknowledgments (each
+/// printout taken whole is said, by its id; see [FilesLink::acknowledge]).
+fn printing_message(on: bool) -> Vec<u8> {
+    json!({ "op": "printing", "on": on, "acks": true }).to_string().into_bytes()
+}
+
 /// A printout as it comes.
 struct Printing {
+    id: u32,
     name: String,
     pages: Option<u32>,
     size: usize,
     pdf: Vec<u8>,
+    /// The agent's key for it, the same each time it's sent (an agent from
+    /// before acknowledgments sends none).
+    key: Option<String>,
+}
+
+/// How many printouts' keys are kept, so one sent again (its
+/// acknowledgment lost) is acknowledged but not shown twice.
+const KEYS_KEPT: usize = 32;
+
+/// A printout's name as this device keeps it, whatever the computer said:
+/// the name alone (no folders), without characters that hide or reorder
+/// text (U+202E and the like) or that a file system refuses, never a name
+/// Windows keeps for a device (CON, NUL, COM1...), at most 120 characters,
+/// and always ending ".pdf" in place of any kind it claimed ("Invoice.exe"
+/// is "Invoice.pdf"). The browser viewer's printoutName is the same
+/// (design/print-cases.json).
+pub fn printout_name(said: &str) -> String {
+    let last = said.rsplit(['/', '\\']).next().unwrap_or("");
+    let cleaned: String = last
+        .chars()
+        .filter(|&c| !hides_text(c))
+        .map(|c| if c.is_control() || "<>:\"|?*".contains(c) { ' ' } else { c })
+        .collect();
+    let mut name = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trim = |n: &str| n.trim_matches(|c: char| c == '.' || c == ' ').to_owned();
+    name = trim(&name);
+    // Whatever kind it said it was: a run without spaces after the last dot.
+    if let Some(dot) = name.rfind('.')
+        && dot > 0
+        && !name[dot + 1..].contains(' ')
+    {
+        name.truncate(dot);
+    }
+    name = trim(&name);
+    name = trim(&name.chars().take(120).collect::<String>());
+    if name.is_empty() {
+        return "Printout.pdf".into();
+    }
+    if windows_device(&name) {
+        name.insert(0, '_');
+    }
+    format!("{name}.pdf")
+}
+
+/// Characters that hide or reorder text (Unicode's format characters:
+/// bidirectional overrides and isolates, zero-width marks, soft hyphens).
+pub fn hides_text(c: char) -> bool {
+    matches!(c as u32,
+        0x00AD | 0x0600..=0x0605 | 0x061C | 0x06DD | 0x070F | 0x0890..=0x0891 | 0x08E2 | 0x180E | 0x200B..=0x200F | 0x202A..=0x202E
+        | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF | 0xFFF9..=0xFFFB | 0x110BD | 0x110CD | 0x13430..=0x1343F | 0x1BCA0..=0x1BCA3
+        | 0x1D173..=0x1D17A | 0xE0001 | 0xE0020..=0xE007F)
+}
+
+/// Whether Windows keeps [name] (up to its first dot) for a device.
+pub fn windows_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.chars().count() == 4
+            && stem.chars().nth(3).is_some_and(|d| d.is_ascii_digit() || "¹²³".contains(d)))
+}
+
+/// Whether [data] is a PDF from its first byte, as this device takes one.
+pub fn starts_pdf(data: &[u8]) -> bool {
+    data.starts_with(b"%PDF-")
 }
 
 /// A file being fetched, as it comes.
@@ -127,8 +199,8 @@ struct Waiting {
     writes: HashSet<u32>,
     /// Pictures copied there, as they come.
     images: HashMap<u32, Vec<u8>>,
-    /// Printouts, as they come.
-    printouts: HashMap<u32, Printing>,
+    /// The printout coming (one at a time: another starting lets it go).
+    printout: Option<Printing>,
     /// What of each fetch has come and not been taken yet, and whether the
     /// agent was asked to hold on.
     held: HashMap<u32, Held>,
@@ -158,6 +230,9 @@ pub struct FilesLink {
     /// Printouts are taken (Remote Printing), told to each connection's
     /// agent as its files channel opens.
     printing: AtomicBool,
+    /// The keys of the last printouts taken (see [KEYS_KEPT]), across
+    /// connections.
+    printed_keys: Mutex<VecDeque<String>>,
 }
 
 impl Default for FilesLink {
@@ -175,6 +250,7 @@ impl Default for FilesLink {
             can_pause: Mutex::new(None),
             limits: (HOLD, GO, MOST),
             printing: AtomicBool::new(false),
+            printed_keys: Mutex::default(),
         }
     }
 }
@@ -196,7 +272,7 @@ impl FilesLink {
         let _ = self.out.try_send((false, br#"{"op":"clipboard-files"}"#.to_vec()));
         let _ = self.out.try_send((false, br#"{"op":"clipboard-images"}"#.to_vec()));
         if self.printing.load(Ordering::Relaxed) {
-            let _ = self.out.try_send((false, br#"{"op":"printing","on":true}"#.to_vec()));
+            let _ = self.out.try_send((false, printing_message(true)));
         }
     }
 
@@ -204,8 +280,42 @@ impl FilesLink {
     /// Printing in More): said now, and to each connection from here on.
     pub fn set_printing(&self, on: bool) {
         if self.printing.swap(on, Ordering::Relaxed) != on {
-            let _ = self.out.try_send((false, json!({ "op": "printing", "on": on }).to_string().into_bytes()));
+            let _ = self.out.try_send((false, printing_message(on)));
         }
+    }
+
+    /// A printout taken whole ([ok]), or refused, said to the agent ahead of
+    /// anything queued: it keeps each until then, and sends it again to a
+    /// viewer that doesn't say (see the agent's files.rs).
+    fn acknowledge(&self, id: u32, ok: bool) {
+        self.urgent.lock().unwrap().push_back(json!({ "op": "printed", "id": id, "ok": ok }).to_string().into_bytes());
+    }
+
+    /// A printout that came whole: given on, unless it isn't a PDF, or it's
+    /// one taken before (sent again because its acknowledgment was lost).
+    fn printed(&self, p: Printing) -> Option<Pushed> {
+        if p.pdf.len() != p.size {
+            // Cut short or overlong: never acknowledged, so it comes again.
+            return None;
+        }
+        let pdf_ok = starts_pdf(&p.pdf);
+        if p.key.is_some() {
+            self.acknowledge(p.id, pdf_ok);
+        }
+        if !pdf_ok {
+            return None;
+        }
+        if let Some(key) = p.key {
+            let mut keys = self.printed_keys.lock().unwrap();
+            if keys.contains(&key) {
+                return None;
+            }
+            if keys.len() >= KEYS_KEPT {
+                keys.pop_front();
+            }
+            keys.push_back(key);
+        }
+        Some(Pushed::Printed { name: p.name, pages: p.pages, pdf: p.pdf })
     }
 
     /// A message from the agent; what was copied on the computer, when
@@ -239,10 +349,10 @@ impl FilesLink {
                 }
             } else if let Some(image) = w.images.get_mut(&id) {
                 image.extend_from_slice(&data[4..]);
-            } else if let Some(p) = w.printouts.get_mut(&id) {
+            } else if let Some(p) = w.printout.as_mut().filter(|p| p.id == id) {
                 // Never more than it said it was.
                 if p.pdf.len() + data.len() - 4 > p.size {
-                    w.printouts.remove(&id);
+                    w.printout = None;
                 } else {
                     p.pdf.extend_from_slice(&data[4..]);
                 }
@@ -250,19 +360,25 @@ impl FilesLink {
             return None;
         }
         let v = serde_json::from_slice::<Value>(data).ok()?;
-        // A printout: its parts follow, then its end.
+        // A printout: its parts follow, then its end. One at a time (the
+        // agent sends them so), and nothing set aside for it up front.
         if v["op"] == "printed" {
+            w.printout = None;
             let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
             let size = v["size"].as_u64().and_then(|s| usize::try_from(s).ok()).filter(|&s| s <= PRINT_MOST)?;
-            let name = v["name"].as_str().unwrap_or("Printout.pdf").to_owned();
+            let name = printout_name(v["name"].as_str().unwrap_or(""));
             let pages = v["pages"].as_u64().and_then(|p| u32::try_from(p).ok());
-            w.printouts.insert(id, Printing { name, pages, size, pdf: Vec::with_capacity(size.min(16 << 20)) });
+            let key = v["key"].as_str().filter(|k| !k.is_empty() && k.len() <= 64).map(str::to_owned);
+            w.printout = Some(Printing { id, name, pages, size, pdf: Vec::new(), key });
             return None;
         }
         if v["done"].as_bool() == Some(true)
-            && let Some(p) = v["id"].as_u64().and_then(|i| u32::try_from(i).ok()).and_then(|id| w.printouts.remove(&id))
+            && let Some(id) = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())
+            && w.printout.as_ref().is_some_and(|p| p.id == id)
         {
-            return (p.pdf.len() == p.size).then_some(Pushed::Printed { name: p.name, pages: p.pages, pdf: p.pdf });
+            let p = w.printout.take()?;
+            drop(w);
+            return self.printed(p);
         }
         // A picture copied there: its parts follow, then its end.
         if v["op"] == "clipboard" && v["type"] == "image/png" {
@@ -343,8 +459,10 @@ impl FilesLink {
 
     fn fail_all(&self, why: &str) {
         let mut w = self.waiting.lock().unwrap();
-        // A printout cut short comes again, whole, on the next connection.
-        w.printouts.clear();
+        // A printout cut short: never acknowledged, so the agent sends it
+        // again, whole, on the next connection (an agent from before
+        // acknowledgments doesn't).
+        w.printout = None;
         w.answers.clear();
         w.partial.clear();
         w.held.clear();
@@ -583,26 +701,41 @@ mod tests {
         assert!(answer.get("more").is_none() || answer["more"] != true);
     }
 
-    #[test]
-    fn a_printout_comes_whole_and_printing_is_said_each_connection() {
-        let link = FilesLink::default();
-        link.set_printing(true);
-        let said: Value = serde_json::from_slice(&link.next_out().unwrap().1).unwrap();
-        assert_eq!(said, json!({ "op": "printing", "on": true }));
-        // Said again as the next connection's files channel opens.
-        link.watch_copied();
-        let outs: Vec<String> = std::iter::from_fn(|| link.next_out()).map(|(_, d)| String::from_utf8(d).unwrap()).collect();
-        assert!(outs.iter().any(|o| o.contains(r#""op":"printing","on":true"#)), "{outs:?}");
-        let id = 0x8000_0002u32;
-        let pdf = b"%PDF-1.7 a printout".to_vec();
-        assert!(link.incoming(false, json!({ "op": "printed", "id": id, "name": "Report.pdf", "pages": 3, "size": pdf.len() }).to_string().as_bytes()).is_none());
+    /// A printout from the agent: its head, its PDF in parts, its end;
+    /// what came of it.
+    fn print_to(link: &FilesLink, id: u32, name: &str, key: Option<&str>, pdf: &[u8]) -> Option<Pushed> {
+        let mut head = json!({ "op": "printed", "id": id, "name": name, "pages": 3, "size": pdf.len() });
+        if let Some(k) = key {
+            head["key"] = json!(k);
+        }
+        assert!(link.incoming(false, head.to_string().as_bytes()).is_none());
         for part in pdf.chunks(7) {
             let mut msg = id.to_be_bytes().to_vec();
             msg.extend_from_slice(part);
             assert!(link.incoming(true, &msg).is_none());
         }
-        let got = link.incoming(false, json!({ "id": id, "done": true }).to_string().as_bytes());
+        link.incoming(false, json!({ "id": id, "done": true }).to_string().as_bytes())
+    }
+
+    fn outs(link: &FilesLink) -> Vec<Value> {
+        std::iter::from_fn(|| link.next_out()).map(|(_, d)| serde_json::from_slice(&d).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_printout_comes_whole_and_printing_is_said_each_connection() {
+        let link = FilesLink::default();
+        link.set_printing(true);
+        let said: Value = serde_json::from_slice(&link.next_out().unwrap().1).unwrap();
+        assert_eq!(said, json!({ "op": "printing", "on": true, "acks": true }));
+        // Said again as the next connection's files channel opens.
+        link.watch_copied();
+        assert!(outs(&link).contains(&json!({ "op": "printing", "on": true, "acks": true })));
+        let id = 0x8000_0002u32;
+        let pdf = b"%PDF-1.7 a printout".to_vec();
+        let got = print_to(&link, id, "Report.pdf", None, &pdf);
         assert_eq!(got, Some(Pushed::Printed { name: "Report.pdf".into(), pages: Some(3), pdf: pdf.clone() }));
+        // From an agent without keys: nothing acknowledged.
+        assert!(outs(&link).is_empty());
         // One that comes short of its size, or past it, is never given.
         link.incoming(false, json!({ "op": "printed", "id": id + 1, "name": "A.pdf", "size": 100 }).to_string().as_bytes());
         link.incoming(true, &[(id + 1).to_be_bytes().to_vec(), b"%PDF-".to_vec()].concat());
@@ -613,8 +746,75 @@ mod tests {
         // Off: said once.
         link.set_printing(false);
         link.set_printing(false);
-        let outs: Vec<Value> = std::iter::from_fn(|| link.next_out()).map(|(_, d)| serde_json::from_slice(&d).unwrap()).collect();
-        assert_eq!(outs, vec![json!({ "op": "printing", "on": false })]);
+        assert_eq!(outs(&link), vec![json!({ "op": "printing", "on": false, "acks": true })]);
+    }
+
+    #[test]
+    fn a_printouts_name_is_always_a_pdfs() {
+        let cases: Value = serde_json::from_str(include_str!("../../../../design/print-cases.json")).unwrap();
+        for case in cases["names"].as_array().unwrap() {
+            let (said, want) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
+            assert_eq!(printout_name(said), want, "{said:?}");
+        }
+        let long = format!("{}.exe", "x".repeat(300));
+        assert_eq!(printout_name(&long), format!("{}.pdf", "x".repeat(120)));
+        // Whatever the name, the app gets it as cleaned.
+        let link = FilesLink::default();
+        let got = print_to(&link, 0x8000_0010, "Invoice\u{202e}fdp.exe", None, b"%PDF-1.7");
+        assert_eq!(got, Some(Pushed::Printed { name: "Invoicefdp.pdf".into(), pages: Some(3), pdf: b"%PDF-1.7".to_vec() }));
+        assert!(!windows_device("CONSOLE") && windows_device("con") && windows_device("LPT3.txt"));
+    }
+
+    #[test]
+    fn what_isnt_a_pdf_from_its_first_byte_is_refused() {
+        let link = FilesLink::default();
+        assert_eq!(print_to(&link, 0x8000_0020, "a.pdf", Some("k1"), b"MZ\x90\x00 not a pdf %PDF-"), None);
+        // Said to the agent, so it stops sending it.
+        assert_eq!(outs(&link), vec![json!({ "op": "printed", "id": 0x8000_0020u32, "ok": false })]);
+        assert_eq!(print_to(&link, 0x8000_0021, "a.pdf", None, b" %PDF-1.7"), None);
+        assert!(starts_pdf(b"%PDF-1.4") && !starts_pdf(b"%PDF") && !starts_pdf(b""));
+    }
+
+    #[test]
+    fn each_printout_is_acknowledged_and_one_sent_again_shown_once() {
+        let link = FilesLink::default();
+        let pdf = b"%PDF-1.7 once".to_vec();
+        assert!(print_to(&link, 0x8000_0030, "Once.pdf", Some("abc"), &pdf).is_some());
+        assert_eq!(outs(&link), vec![json!({ "op": "printed", "id": 0x8000_0030u32, "ok": true })]);
+        // The acknowledgment was lost (the connection dropped): sent again
+        // on the next with the same key, acknowledged, not shown twice.
+        link.interrupted();
+        assert_eq!(print_to(&link, 0x8000_0001, "Once.pdf", Some("abc"), &pdf), None);
+        assert_eq!(outs(&link), vec![json!({ "op": "printed", "id": 0x8000_0001u32, "ok": true })]);
+        // Cut short by a drop: nothing acknowledged, so it comes again.
+        link.incoming(false, json!({ "op": "printed", "id": 0x8000_0002u32, "name": "Cut.pdf", "size": 100, "key": "cut" }).to_string().as_bytes());
+        link.incoming(true, &[0x8000_0002u32.to_be_bytes().to_vec(), b"%PDF-".to_vec()].concat());
+        link.interrupted();
+        assert_eq!(link.incoming(false, json!({ "id": 0x8000_0002u32, "done": true }).to_string().as_bytes()), None);
+        assert!(outs(&link).is_empty());
+        assert!(print_to(&link, 0x8000_0003, "Cut.pdf", Some("cut"), &pdf).is_some());
+        // Only the last few keys are kept.
+        for k in 0..KEYS_KEPT {
+            assert!(print_to(&link, 0x8000_0100 + k as u32, "N.pdf", Some(&format!("n{k}")), &pdf).is_some());
+        }
+        assert_eq!(link.printed_keys.lock().unwrap().len(), KEYS_KEPT);
+    }
+
+    #[test]
+    fn one_printout_comes_at_a_time() {
+        let link = FilesLink::default();
+        let (a, b) = (0x8000_0040u32, 0x8000_0041u32);
+        link.incoming(false, json!({ "op": "printed", "id": a, "name": "A.pdf", "size": 8 }).to_string().as_bytes());
+        link.incoming(true, &[a.to_be_bytes().to_vec(), b"%PDF".to_vec()].concat());
+        // Another starting lets the first go: its parts and end are ignored.
+        link.incoming(false, json!({ "op": "printed", "id": b, "name": "B.pdf", "size": 8 }).to_string().as_bytes());
+        link.incoming(true, &[a.to_be_bytes().to_vec(), b"-1.7".to_vec()].concat());
+        assert_eq!(link.incoming(false, json!({ "id": a, "done": true }).to_string().as_bytes()), None);
+        link.incoming(true, &[b.to_be_bytes().to_vec(), b"%PDF-1.7".to_vec()].concat());
+        assert!(matches!(link.incoming(false, json!({ "id": b, "done": true }).to_string().as_bytes()), Some(Pushed::Printed { .. })));
+        // Nothing set aside for one up front, whatever it says it is.
+        link.incoming(false, json!({ "op": "printed", "id": a, "name": "Big.pdf", "size": PRINT_MOST }).to_string().as_bytes());
+        assert_eq!(link.waiting.lock().unwrap().printout.as_ref().unwrap().pdf.capacity(), 0);
     }
 
     /// A write started, as the agent would answer it.

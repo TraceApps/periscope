@@ -714,6 +714,10 @@ fn supervise() {
                 crate::privacy::recover(true);
             }
             if worker.is_none() || exited {
+                // Remote Printing's printer paused while no worker listens
+                // on its port: its jobs wait in the spooler for the next,
+                // which lets them go on once it listens (print.rs).
+                crate::print::windows::hold(true);
                 if exited && worker.is_some() {
                     logln!("service: the worker ended; starting another");
                     // Privacy Mode on as it ended: put back and locked now.
@@ -757,6 +761,8 @@ fn supervise() {
         }
     }
     drop(worker);
+    // Nothing listens for the printer now: its jobs wait (print.rs).
+    crate::print::windows::hold(true);
     // Stopped with Privacy Mode on: the sound back and locked before going.
     crate::privacy::recover(true);
 }

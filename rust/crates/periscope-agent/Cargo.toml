@@ -151,6 +151,8 @@ zip = { version = "8.6", default-features = false, features = ["deflate"] }
 winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
 raw-window-handle = "0.6"
+# Remote Printing's port, listened on alone (SO_EXCLUSIVEADDRUSE; print.rs).
+socket2 = "0.6"
 
 [build-dependencies]
 bindgen = "0.72"

@@ -102,6 +102,7 @@ const List<String> sharedPhrases = <String>[
   'printWhyOther',
   'printedTitle',
   'printedCouldntSave',
+  'printedTooMany',
   'filesConflictBody',
   'filesConflictBodyFolder',
   'sessionInUseTitle',

@@ -749,27 +749,38 @@ Print from a program on the computer and get it on your side, as TeamViewer
 and AnyDesk do. The computer has a printer named **Periscope**; whatever is
 printed to it goes, as a PDF, to whoever's in control of the computer with
 Periscope, and a card comes up there: "Desk printed Report.pdf", its pages
-and size, with **Print** (the device's own print dialog, to any printer it
-has), **Open** (its PDF app) and **Save** (where downloads go). In the
-browser viewer and the web console the card has **Print** (the PDF opens in
-the browser's own viewer, which prints it) and **Save**. Several printouts
-queue: the card shows the oldest, and how many more wait behind it.
+and size, with **Save** (where downloads go) and **Print**. On Android,
+**Print** is Android's own print dialog, to any printer it has, and
+**Open** opens it in the phone's PDF app. In the Windows and Linux app,
+**Print** opens it in the computer's own PDF app, where you print it. In
+the browser viewer and the web console, **Print** opens it in the
+browser's own PDF viewer, which prints it. Periscope never reads a
+printout itself (see [Security](security.md)). Several printouts queue:
+the card shows the oldest, and how many more wait behind it (at most 10
+at once).
 
 - **More > Remote Printing** turns it on or off for your sessions on this
   device (it's on unless turned off; the browser keeps its own choice).
   Off, printouts on the computer don't come to you.
 - Who gets them: whoever's in control and may use files there (as for
   Send Files and Browse Files), not someone only watching (Together), not a
-  share link's guest without files. A helper in a help session gets them
-  too, as they could fetch the same files, and the person being helped is
-  told of each one.
+  share link's guest without files, and only printouts from the account
+  whose session they're viewing: on a computer several people use at once,
+  one person's printouts never go to whoever is viewing another's session
+  (whoever printed is told "nobody connected with Periscope is viewing your
+  session"). A helper in a help session gets them too, as they could fetch
+  the same files: the person being helped prints to Periscope on purpose,
+  and is told of each one.
 - At the computer, each printout that went says so ("Report.pdf went to
-  Sam's device."). One printed while nobody can take it waits 30 seconds
-  (for a viewer coming back after a dropped connection), then goes, with
-  "Nobody to Print For" at the computer.
+  Sam's device.") once the viewer says it has it. One printed while nobody
+  can take it waits 30 seconds (for a viewer coming back after a dropped
+  connection), then goes, with "Nobody to Print For" at the computer. One
+  cut short by a dropped connection is sent again whole when the viewer
+  comes back, and shown once.
 - A printout is at most 100 MB; its name is the document's, without its
   folder or anything a file system refuses, as a PDF ("Report.docx" is
-  "Report.pdf").
+  "Report.pdf"). The viewer cleans the name again itself, so whatever a
+  computer sends, a printout is always kept as a `.pdf`.
 - Activity records each one sent ("Sam printed Report.pdf (3 pages) from
   DESK-OFFICE"), and the computer's History shows them to its owner.
 
@@ -780,7 +791,9 @@ How the printer gets there:
   with Windows (nothing else is installed), on a port that sends each job
   to the agent on the computer itself (`PeriscopePrint`, raw to
   127.0.0.1:46810, which the agent takes only from Windows' print
-  spooler), so a program in anyone's session prints to it. **Allow Remote Printing** off takes the printer away; on puts
+  spooler, and holds alone), so a program in anyone's session prints to
+  it. While the agent isn't listening (the service stopped or updating)
+  the printer is paused and jobs wait in its queue. **Allow Remote Printing** off takes the printer away; on puts
   it back. `uninstall-service` removes it. An agent installed for one person
   (no administrator) can't add a printer: More says "Remote Printing needs
   the agent on (computer) installed as a service."
@@ -792,7 +805,8 @@ How the printer gets there:
   agent installed for one person sets it up once, as an administrator:
   `sudo periscope-agent printer install` (`printer remove` takes it away,
   `printer status` says how it is); then each printout goes to the agent
-  of the person who printed it. Without CUPS, More says "Remote Printing
+  of the person who printed it, or to the service's while that person's
+  session is the one on the screen. Without CUPS, More says "Remote Printing
   needs CUPS, the printing system, on (computer)."
 - **macOS:** not yet.
 

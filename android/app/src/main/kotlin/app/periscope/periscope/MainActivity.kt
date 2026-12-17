@@ -32,8 +32,18 @@ import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 
 // A FragmentActivity because the app lock's fingerprint prompt (local_auth)
@@ -514,8 +524,28 @@ class MainActivity : FlutterFragmentActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
+                // A printout (Remote Printing) printed with Android's own
+                // print system: its bytes handed over as they are, never
+                // drawn here (PdfPrintAdapter). From the cache's printed
+                // folder alone.
+                if (call.method == "printPdf") {
+                    try {
+                        val file = File(call.argument<String>("path") ?: "").canonicalFile
+                        val printed = File(cacheDir, "printed").canonicalFile
+                        if (!file.path.startsWith(printed.path + File.separator) || !file.isFile) {
+                            throw IOException("not a printout")
+                        }
+                        val name = call.argument<String>("name") ?: file.name
+                        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                        manager.print(name, PdfPrintAdapter(file, name), PrintAttributes.Builder().build())
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("print_failed", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 // A printout (Remote Printing) opened in the phone's PDF
-                // app, from the cache's printed folder alone (file_paths.xml).
+                // app, from the cache's printed folder alone (update_paths.xml).
                 if (call.method == "openPdf") {
                     try {
                         val file = File(call.argument<String>("path") ?: "")
@@ -1537,5 +1567,52 @@ class MainActivity : FlutterFragmentActivity() {
             .setIcon(IconCompat.createWithResource(this, icon))
             .setIntent(shortcutIntent(action, host))
             .build()
+    }
+}
+
+/**
+ * A printout (Remote Printing) for Android's print system: the PDF's bytes
+ * copied to the print spooler as they are. Periscope never draws or reads
+ * the PDF itself; the system's print service does, in its own process.
+ */
+private class PdfPrintAdapter(private val file: File, private val name: String) : PrintDocumentAdapter() {
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: Bundle?,
+    ) {
+        if (cancellationSignal?.isCanceled == true) {
+            callback.onLayoutCancelled()
+            return
+        }
+        val info = PrintDocumentInfo.Builder(name)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .build()
+        callback.onLayoutFinished(info, oldAttributes != newAttributes)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback,
+    ) {
+        // Up to 100 MB: copied off the main thread.
+        Thread {
+            try {
+                FileInputStream(file).use { input ->
+                    FileOutputStream(destination.fileDescriptor).use { output -> input.copyTo(output) }
+                }
+                if (cancellationSignal?.isCanceled == true) {
+                    callback.onWriteCancelled()
+                } else {
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                }
+            } catch (e: Exception) {
+                callback.onWriteFailed(e.message)
+            }
+        }.start()
     }
 }

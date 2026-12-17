@@ -34,8 +34,15 @@
 //!
 //! Printouts (Remote Printing, crate::print), to a viewer that asked
 //! ({"op":"printing","on":true}; false stops them): {"op":"printed","id",
-//! "name","pages","size"} from the agent (an id from [PUSHED] on), the PDF
-//! in binary messages, then {"id","done":true}.
+//! "name","pages","size","key"} from the agent (an id from [PUSHED] on),
+//! the PDF in binary messages, then {"id","done":true}. A viewer that asked
+//! with "acks": true answers each {"op":"printed","id","ok":true} once it
+//! has it whole ("ok": false: it isn't a PDF); one it doesn't answer within
+//! [ACK_WITHIN], or that the viewer went before answering, waits for a
+//! viewer again (crate::print::again) and is sent again with the same
+//! "key", which a viewer that has it already answers without showing it
+//! twice. A viewer from before acknowledgments has it counted as delivered
+//! once it's sent.
 //!
 //! Anything that fails is answered {"error"}. Files are read and written as
 //! the agent's user, as someone at the keyboard would.
@@ -52,7 +59,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TryRecvError, channel, sync_channel};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde::Deserialize;
 
@@ -65,6 +72,21 @@ pub const CHUNK: usize = 60 * 1024;
 
 /// The first id of what the agent sends unasked.
 const PUSHED: u32 = 0x8000_0000;
+
+/// How long a viewer that acknowledges printouts has to say it has one
+/// whole, once it's sent; then it's sent again.
+const ACK_WITHIN: Duration = Duration::from_secs(60);
+
+/// Printouts sent to a viewer that acknowledges them, by id, with who it is
+/// (for Activity) and when the send ended; and acknowledgments that came
+/// before their send was seen to end (a quick viewer), by id.
+type Unacked = Arc<Mutex<Acks>>;
+
+#[derive(Default)]
+struct Acks {
+    sent: HashMap<u32, (crate::print::Job, String, Instant)>,
+    early: HashMap<u32, bool>,
+}
 
 /// What goes out to the viewer.
 pub enum Out {
@@ -81,8 +103,12 @@ pub struct Files {
     /// The viewer takes pictures copied here, and hears of files copied.
     images: Arc<AtomicBool>,
     copied: Arc<AtomicBool>,
-    /// The viewer takes printouts (Remote Printing, see crate::print).
+    /// The viewer takes printouts (Remote Printing, see crate::print), and
+    /// says it has each ("acks").
     printing: Arc<AtomicBool>,
+    acks: Arc<AtomicBool>,
+    /// Printouts sent and not yet said to have come (see [ACK_WITHIN]).
+    unacked: Unacked,
     /// Printouts on their way to it, one after another, on a thread of
     /// their own (made with the first), sent beside the answers.
     prints: Option<Sender<(crate::print::Job, u32, String)>>,
@@ -297,6 +323,8 @@ struct Request {
     kind: Option<String>,
     paths: Option<Vec<String>>,
     on: Option<bool>,
+    acks: Option<bool>,
+    ok: Option<bool>,
 }
 
 /// A file being written: where it goes, and the part written so far.
@@ -323,14 +351,16 @@ impl Files {
         let images = Arc::new(AtomicBool::new(false));
         let copied = Arc::new(AtomicBool::new(false));
         let printing = Arc::new(AtomicBool::new(false));
-        let wants = (images.clone(), copied.clone(), printing.clone());
+        let acks = Arc::new(AtomicBool::new(false));
+        let unacked = Unacked::default();
+        let wants = (images.clone(), copied.clone(), printing.clone(), acks.clone(), unacked.clone());
         let me = Arc::downgrade(&requests);
         let print_out = out.clone();
         std::thread::Builder::new()
             .name("files".into())
-            .spawn(move || work(rx, &me, out, clip, &wants.0, &wants.1, &wants.2))
+            .spawn(move || work(rx, &me, out, clip, &wants.0, &wants.1, (&wants.2, &wants.3, &wants.4)))
             .expect("a thread for files");
-        Self { requests, pushed: PUSHED, images, copied, printing, prints: None, print_out, out: out_rx }
+        Self { requests, pushed: PUSHED, images, copied, printing, acks, unacked, prints: None, print_out, out: out_rx }
     }
 
     /// Whether the viewer takes printouts.
@@ -339,29 +369,18 @@ impl Files {
     }
 
     /// A printout for the viewer ([by]: who it is, for Activity): sent
-    /// after any before it; one that can't be (the viewer went) waits for
-    /// another (crate::print::again).
+    /// after any before it; one that can't be (the viewer went), or that a
+    /// viewer which acknowledges them doesn't say came (see [ACK_WITHIN]),
+    /// waits for another (crate::print::again).
     pub fn push_print(&mut self, job: crate::print::Job, by: String) {
         self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
         let prints = self.prints.get_or_insert_with(|| {
             let (tx, rx) = channel::<(crate::print::Job, u32, String)>();
             let out = self.print_out.clone();
+            let (acks, unacked) = (self.acks.clone(), self.unacked.clone());
             std::thread::Builder::new()
                 .name("printouts".into())
-                .spawn(move || {
-                    while let Ok((job, id, by)) = rx.recv() {
-                        if send_print(&out, id, &job) {
-                            crate::print::delivered(&job, &by);
-                        } else {
-                            crate::print::again(job);
-                            // What's left goes back too, in order.
-                            for (job, _, _) in rx.try_iter() {
-                                crate::print::again(job);
-                            }
-                            return;
-                        }
-                    }
-                })
+                .spawn(move || send_prints(&rx, &out, &acks, &unacked, ACK_WITHIN))
                 .expect("a thread for printouts");
             tx
         });
@@ -411,10 +430,93 @@ impl Files {
     }
 }
 
+/// The printouts thread: each sent in turn; counted as delivered once the
+/// viewer says it came (or, from a viewer from before acknowledgments, once
+/// sent); put back for a viewer again when the viewer goes, or doesn't say
+/// within [within].
+fn send_prints(rx: &Receiver<(crate::print::Job, u32, String)>, out: &SyncSender<Out>, acks: &AtomicBool, unacked: &Unacked, within: Duration) {
+    use std::sync::mpsc::RecvTimeoutError;
+    loop {
+        // Not said to have come in time: sent again.
+        let late: Vec<u32> = unacked.lock().unwrap().sent.iter().filter(|(_, (_, _, at))| at.elapsed() >= within).map(|(id, _)| *id).collect();
+        for id in late {
+            if let Some((job, _, _)) = unacked.lock().unwrap().sent.remove(&id) {
+                logln!("printing: the viewer didn't say {} came", job.name);
+                crate::print::again(job);
+            }
+        }
+        match rx.recv_timeout(Duration::from_secs(1)) {
+            Ok((job, id, by)) => {
+                // Turned off at the computer since it was taken.
+                if !crate::print::allowed() {
+                    crate::print::refused_off(job);
+                    continue;
+                }
+                if !send_print(out, id, &job) {
+                    crate::print::again(job);
+                    // What's left goes back too, in order.
+                    for (job, _, _) in rx.try_iter() {
+                        crate::print::again(job);
+                    }
+                    break;
+                }
+                if !acks.load(Ordering::Relaxed) {
+                    crate::print::delivered(&job, &by);
+                    continue;
+                }
+                let mut a = unacked.lock().unwrap();
+                match a.early.remove(&id) {
+                    Some(ok) => {
+                        drop(a);
+                        settled(job, &by, ok);
+                    }
+                    None => {
+                        a.sent.insert(id, (job, by, Instant::now()));
+                    }
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    // The viewer went: what it didn't say came waits for another.
+    let left: Vec<u32> = unacked.lock().unwrap().sent.keys().copied().collect();
+    for id in left {
+        if let Some((job, _, _)) = unacked.lock().unwrap().sent.remove(&id) {
+            crate::print::again(job);
+        }
+    }
+}
+
+/// The viewer says printout [id] came whole ([ok]), or that it isn't one
+/// it takes (not a PDF).
+fn acknowledged(unacked: &Unacked, id: u32, ok: bool) {
+    let mut a = unacked.lock().unwrap();
+    let Some((job, by, _)) = a.sent.remove(&id) else {
+        // Before its send was seen to end: kept for when it is (a few, for
+        // printouts this viewer was sent).
+        if id >= PUSHED && a.early.len() < 64 {
+            a.early.insert(id, ok);
+        }
+        return;
+    };
+    drop(a);
+    settled(job, &by, ok);
+}
+
+/// A printout the viewer said came ([ok]) or refused.
+fn settled(job: crate::print::Job, by: &str, ok: bool) {
+    if ok {
+        crate::print::delivered(&job, by);
+    } else {
+        crate::print::refused_by_viewer(job);
+    }
+}
+
 /// A printout to the viewer as [id]: what it is, the PDF, its end. False
 /// if the viewer went.
 fn send_print(out: &SyncSender<Out>, id: u32, job: &crate::print::Job) -> bool {
-    let head = json!({ "op": "printed", "id": id, "name": job.name, "pages": job.pages, "size": job.pdf.len() });
+    let head = json!({ "op": "printed", "id": id, "name": job.name, "pages": job.pages, "size": job.pdf.len(), "key": job.key });
     give(out, Out::Text(head.to_string())).is_ok()
         && job.pdf.chunks(CHUNK).all(|part| {
             let mut msg = Vec::with_capacity(4 + part.len());
@@ -432,7 +534,7 @@ fn work(
     clip: Option<Sender<Clip>>,
     images: &AtomicBool,
     copied: &AtomicBool,
-    printing: &AtomicBool,
+    (printing, acks, unacked): (&AtomicBool, &AtomicBool, &Unacked),
 ) {
     // Files are the person's at the computer, never SYSTEM's (see os.rs).
     let person = crate::os::act_as_person();
@@ -600,6 +702,12 @@ fn work(
                     // it says "on": false); never answered, as the above.
                     "printing" => {
                         printing.store(r.on != Some(false), Ordering::Relaxed);
+                        acks.store(r.acks == Some(true), Ordering::Relaxed);
+                        continue;
+                    }
+                    // A printout came (or isn't taken): never answered.
+                    "printed" => {
+                        acknowledged(unacked, id, r.ok == Some(true));
                         continue;
                     }
                     "temp" => temp_folder().map(|p| json!({ "path": p.display().to_string() })),
@@ -862,6 +970,108 @@ fn finish(w: Writing) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_printout_waits_until_the_viewer_says_it_came() {
+        use crate::print::{Job, Told};
+        let _one = crate::print::TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _ = crate::print::drain_waiting();
+        let _ = crate::print::told();
+        let (tx, rx) = channel();
+        let (out, out_rx) = sync_channel(64);
+        let acks = Arc::new(AtomicBool::new(true));
+        let unacked = Unacked::default();
+        let thread = {
+            let (acks, unacked) = (acks.clone(), unacked.clone());
+            std::thread::spawn(move || send_prints(&rx, &out, &acks, &unacked, Duration::from_millis(300)))
+        };
+        // What the viewer gets of one: its head (with its key), the PDF, its end.
+        let got = |want: u32| -> String {
+            let Ok(Out::Text(head)) = out_rx.recv_timeout(Duration::from_secs(5)) else { panic!("no head") };
+            let head: Value = serde_json::from_str(&head).unwrap();
+            assert_eq!((head["op"].as_str(), head["id"].as_u64()), (Some("printed"), Some(u64::from(want))));
+            assert!(matches!(out_rx.recv_timeout(Duration::from_secs(5)), Ok(Out::Binary(_))));
+            let Ok(Out::Text(end)) = out_rx.recv_timeout(Duration::from_secs(5)) else { panic!("no end") };
+            assert!(end.contains(r#""done":true"#));
+            head["key"].as_str().unwrap().to_owned()
+        };
+        // Kept for its acknowledgment once the send has ended.
+        let kept = |id: u32| {
+            let until = Instant::now() + Duration::from_secs(5);
+            while !unacked.lock().unwrap().sent.contains_key(&id) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let waited_for = || {
+            let until = Instant::now() + Duration::from_secs(5);
+            while !crate::print::any_waiting() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            crate::print::drain_waiting()
+        };
+        let job = Job::new("Report.pdf".into(), "sam".into(), b"%PDF-1.7 report".to_vec()).unwrap();
+        let key = job.key.clone();
+        tx.send((job, PUSHED + 1, "Sam Rivera (Periscope app)".into())).unwrap();
+        assert_eq!(got(PUSHED + 1), key);
+        // Not said to have come in time: it waits for a viewer again, the same key.
+        let back = waited_for();
+        assert_eq!(back.iter().map(|j| j.key.clone()).collect::<Vec<_>>(), [key.clone()]);
+        assert!(crate::print::told().is_empty(), "not said to have gone anywhere");
+        // Sent again and said to have come: delivered, once.
+        tx.send((back.into_iter().next().unwrap(), PUSHED + 2, "Sam Rivera (Periscope app)".into())).unwrap();
+        assert_eq!(got(PUSHED + 2), key);
+        kept(PUSHED + 2);
+        acknowledged(&unacked, PUSHED + 2, true);
+        acknowledged(&unacked, PUSHED + 2, true);
+        assert_eq!(crate::print::told(), vec![Told::Sent { name: "Report.pdf".into(), by: "Sam Rivera".into() }]);
+        // Refused by the viewer (not a PDF to it): let go, and said.
+        tx.send((Job::new("Odd.pdf".into(), "sam".into(), b"%PDF-1.7".to_vec()).unwrap(), PUSHED + 3, "Sam Rivera (Periscope app)".into())).unwrap();
+        got(PUSHED + 3);
+        kept(PUSHED + 3);
+        acknowledged(&unacked, PUSHED + 3, false);
+        assert_eq!(crate::print::told(), vec![Told::Nobody { name: "Odd.pdf".into() }]);
+        // The viewer goes before saying: it waits for another.
+        tx.send((Job::new("Late.pdf".into(), "sam".into(), b"%PDF-1.7".to_vec()).unwrap(), PUSHED + 4, "Sam Rivera (Periscope app)".into())).unwrap();
+        got(PUSHED + 4);
+        kept(PUSHED + 4);
+        drop(tx);
+        thread.join().unwrap();
+        assert_eq!(crate::print::drain_waiting().iter().map(|j| j.name.clone()).collect::<Vec<_>>(), ["Late.pdf"]);
+        // A viewer from before acknowledgments: delivered once sent.
+        let (tx, rx) = channel();
+        let (out, out_rx) = sync_channel(64);
+        acks.store(false, Ordering::Relaxed);
+        let thread = {
+            let (acks, unacked) = (acks.clone(), unacked.clone());
+            std::thread::spawn(move || send_prints(&rx, &out, &acks, &unacked, Duration::from_millis(300)))
+        };
+        tx.send((Job::new("Old.pdf".into(), "sam".into(), b"%PDF-1.7".to_vec()).unwrap(), PUSHED + 5, "Mia Chen (Chrome on Linux)".into())).unwrap();
+        for _ in 0..3 {
+            out_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        drop(tx);
+        thread.join().unwrap();
+        assert_eq!(crate::print::told(), vec![Told::Sent { name: "Old.pdf".into(), by: "Mia Chen".into() }]);
+        assert!(unacked.lock().unwrap().sent.is_empty());
+        // Said to have come before its send was seen to end: delivered
+        // all the same, once it is.
+        let (tx, rx) = channel();
+        let (out, out_rx) = sync_channel(64);
+        acks.store(true, Ordering::Relaxed);
+        acknowledged(&unacked, PUSHED + 6, true);
+        let thread = {
+            let (acks, unacked) = (acks.clone(), unacked.clone());
+            std::thread::spawn(move || send_prints(&rx, &out, &acks, &unacked, Duration::from_secs(60)))
+        };
+        tx.send((Job::new("Quick.pdf".into(), "sam".into(), b"%PDF-1.7".to_vec()).unwrap(), PUSHED + 6, "Sam Rivera (Periscope app)".into())).unwrap();
+        for _ in 0..3 {
+            out_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        drop(tx);
+        thread.join().unwrap();
+        assert_eq!(crate::print::told(), vec![Told::Sent { name: "Quick.pdf".into(), by: "Sam Rivera".into() }]);
+        assert!(unacked.lock().unwrap().sent.is_empty() && !unacked.lock().unwrap().early.contains_key(&(PUSHED + 6)));
+    }
     use super::*;
     use std::time::{Duration, Instant};
 

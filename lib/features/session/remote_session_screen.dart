@@ -65,6 +65,7 @@ import 'widgets/cursor_arrow.g.dart';
 import 'widgets/file_clip_card.dart';
 import 'widgets/printed_card.dart';
 import 'print_logic.dart';
+import 'printouts.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
 import 'widgets/soft_keyboard.dart';
@@ -73,7 +74,6 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../server/periscope_server.dart';
@@ -531,6 +531,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// card shows it).
   final List<Printout> _printouts = <Printout>[];
 
+  /// Where this session's printouts are written to print, open or save
+  /// (a folder of its own; see printouts.dart).
+  final PrintoutFolder _printoutFolder = PrintoutFolder();
+
   /// What the agent can follow (About.follows_cursor, follows_focus): true,
   /// false (it can't say, Wayland's windows say), or null from an agent from
   /// before following.
@@ -861,25 +865,26 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     setState(() => _printouts.removeAt(0));
   }
 
-  /// The oldest printout, written where it can be opened or kept.
-  Future<File> _printoutFile(Printout p) async {
-    final dir = Directory('${(await getTemporaryDirectory()).path}/printed');
-    await dir.create(recursive: true);
-    final file = File('${dir.path}/${safeFileName(p.name)}');
-    await file.writeAsBytes(p.pdf, flush: true);
-    return file;
-  }
-
-  /// Print: the system's own print dialog, with the PDF.
+  /// Print. On Android, the system's print dialog, with the PDF handed
+  /// over as it is; elsewhere (Windows, Linux) the system's own PDF app
+  /// opens it, to print from there, as the browser viewer's Print opens the
+  /// browser's PDF viewer. Periscope never reads the PDF itself: it's from
+  /// another computer, and the system's viewers are built for that.
   Future<void> _printPrintout() async {
+    if (!Platform.isAndroid) return _openPrintout();
     if (_printouts.isEmpty) return;
     final p = _printouts.first;
     final l = context.l10n;
     _printoutDone();
     try {
-      await leavingBriefly(
-        () => Printing.layoutPdf(onLayout: (_) async => p.pdf, name: p.name),
-      );
+      final file = await _printoutFolder.write(p);
+      final printed =
+          await const MethodChannel('app.periscope/downloads').invokeMethod<bool>(
+            'printPdf',
+            <String, String>{'path': file.path, 'name': p.name},
+          ) ??
+          false;
+      if (!printed) throw const FileSystemException('no printing here');
     } catch (e) {
       if (!mounted) return;
       _notices.showSnackBar(
@@ -895,7 +900,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final l = context.l10n;
     _printoutDone();
     try {
-      final file = await _printoutFile(p);
+      final file = await _printoutFolder.write(p);
       final opened = Platform.isAndroid
           ? await const MethodChannel('app.periscope/downloads')
                     .invokeMethod<bool>('openPdf', <String, String>{
@@ -921,10 +926,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     final messenger = _notices;
     _printoutDone();
     try {
-      final temp = File(
-        '${(await getTemporaryDirectory()).path}/printed-${DateTime.now().microsecondsSinceEpoch}.pdf',
-      );
-      await temp.writeAsBytes(p.pdf, flush: true);
+      final temp = await _printoutFolder.write(p);
       final where = await keepDownload(temp, p.name, settings: settings);
       if (where == null) return;
       messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(where))));
@@ -1921,6 +1923,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   @override
   void dispose() {
     _disposed = true;
+    _printoutFolder.forget();
     _followTimer?.cancel();
     _restartWatch?.dispose();
     _notices.dispose();
@@ -3438,6 +3441,13 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         }
       case rust.BridgeEvent_AgentPrinted(:final name, :final pages, :final pdf):
         debugPrint('PRINTED $name, ${pages ?? '?'} pages, ${pdf.length} bytes');
+        // Never more than a few held here, nor more than so much.
+        if (!printoutFits(_printouts, pdf.length)) {
+          _notices.showSnackBar(
+            SnackBar(content: Text(context.l10n.printedTooMany(name))),
+          );
+          return;
+        }
         setState(
           () => _printouts.add(Printout(name: name, pages: pages, pdf: pdf)),
         );
@@ -6935,7 +6945,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                           printout: _printouts.first,
                           waiting: _printouts.length - 1,
                           onPrint: () => unawaited(_printPrintout()),
-                          onOpen: () => unawaited(_openPrintout()),
+                          // Print opens the PDF app off Android: no
+                          // second button for the same thing.
+                          onOpen: Platform.isAndroid
+                              ? () => unawaited(_openPrintout())
+                              : null,
+                          printTooltip: Platform.isAndroid
+                              ? null
+                              : context.l10n.printedPrintOpensTip,
                           onSave: () => unawaited(_savePrintout()),
                           onDismiss: _printoutDone,
                         ),

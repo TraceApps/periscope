@@ -347,6 +347,7 @@ impl Settings {
         let mut body = String::new();
         let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
         let mut access = Access::load();
+        let mut printing = None;
         // One log, to copy or save as a file.
         if *req.method() == tiny_http::Method::Get
             && let Some(id) = url.strip_prefix("/api/log?id=")
@@ -394,7 +395,9 @@ impl Settings {
             (tiny_http::Method::Post, "/api/printing") => {
                 access.print_off = body.trim() != "on";
                 logln!("Allow Remote Printing turned {} at this computer", if access.print_off { "off" } else { "on" });
-                crate::print::setting_changed(!access.print_off);
+                // The printer follows once the setting is kept (below):
+                // viewers told before that would read the old one.
+                printing = Some(!access.print_off);
                 true
             }
             (tiny_http::Method::Post, "/api/chat-sound") => {
@@ -491,6 +494,9 @@ impl Settings {
         };
         if changed && access.save().is_err() {
             return Some(text(500, "The settings couldn't be kept."));
+        }
+        if let Some(on) = printing {
+            crate::print::setting_changed(on);
         }
         Some(self.state(&access))
     }
