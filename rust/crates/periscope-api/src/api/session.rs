@@ -495,6 +495,10 @@ pub enum BridgeEvent {
         pen: Option<bool>,
         /// Why not: "uinput", "windows" or "other".
         pen_why: Option<String>,
+        /// The session is recorded and kept on the computer's Periscope
+        /// Server (Record Sessions): Some(true); None from an agent from
+        /// before it.
+        recorded: Option<bool>,
     },
 }
 

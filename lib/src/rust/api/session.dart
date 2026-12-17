@@ -517,6 +517,11 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Why not: "uinput", "windows" or "other".
     String? penWhy,
+
+    /// The session is recorded and kept on the computer's Periscope
+    /// Server (Record Sessions): Some(true); None from an agent from
+    /// before it.
+    bool? recorded,
   }) = BridgeEvent_AgentAbout;
 }
 

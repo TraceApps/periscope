@@ -4328,6 +4328,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_forwards = <Option<String>>::sse_decode(deserializer);
                 let mut var_pen = <Option<bool>>::sse_decode(deserializer);
                 let mut var_penWhy = <Option<String>>::sse_decode(deserializer);
+                let mut var_recorded = <Option<bool>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentAbout {
                     os_id: var_osId,
                     os_name: var_osName,
@@ -4361,6 +4362,7 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     forwards: var_forwards,
                     pen: var_pen,
                     pen_why: var_penWhy,
+                    recorded: var_recorded,
                 };
             }
             _ => {
@@ -5669,6 +5671,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 forwards,
                 pen,
                 pen_why,
+                recorded,
             } => [
                 50.into_dart(),
                 os_id.into_into_dart().into_dart(),
@@ -5703,6 +5706,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 forwards.into_into_dart().into_dart(),
                 pen.into_into_dart().into_dart(),
                 pen_why.into_into_dart().into_dart(),
+                recorded.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -6602,6 +6606,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 forwards,
                 pen,
                 pen_why,
+                recorded,
             } => {
                 <i32>::sse_encode(50, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
@@ -6636,6 +6641,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<String>>::sse_encode(forwards, serializer);
                 <Option<bool>>::sse_encode(pen, serializer);
                 <Option<String>>::sse_encode(pen_why, serializer);
+                <Option<bool>>::sse_encode(recorded, serializer);
             }
             _ => {
                 unimplemented!("");

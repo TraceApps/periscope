@@ -4460,6 +4460,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           forwards: dco_decode_opt_String(raw[30]),
           pen: dco_decode_opt_box_autoadd_bool(raw[31]),
           penWhy: dco_decode_opt_String(raw[32]),
+          recorded: dco_decode_opt_box_autoadd_bool(raw[33]),
         );
       default:
         throw Exception("unreachable");
@@ -5411,6 +5412,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_forwards = sse_decode_opt_String(deserializer);
         var var_pen = sse_decode_opt_box_autoadd_bool(deserializer);
         var var_penWhy = sse_decode_opt_String(deserializer);
+        var var_recorded = sse_decode_opt_box_autoadd_bool(deserializer);
         return BridgeEvent_AgentAbout(
           osId: var_osId,
           osName: var_osName,
@@ -5444,6 +5446,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           forwards: var_forwards,
           pen: var_pen,
           penWhy: var_penWhy,
+          recorded: var_recorded,
         );
       default:
         throw UnimplementedError('');
@@ -6569,6 +6572,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         forwards: final forwards,
         pen: final pen,
         penWhy: final penWhy,
+        recorded: final recorded,
       ):
         sse_encode_i_32(50, serializer);
         sse_encode_opt_String(osId, serializer);
@@ -6603,6 +6607,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_String(forwards, serializer);
         sse_encode_opt_box_autoadd_bool(pen, serializer);
         sse_encode_opt_String(penWhy, serializer);
+        sse_encode_opt_box_autoadd_bool(recorded, serializer);
     }
   }
 

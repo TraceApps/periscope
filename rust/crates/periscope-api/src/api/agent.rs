@@ -638,6 +638,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             forwards: a.forwards,
             pen: a.pen,
             pen_why: a.pen_why,
+            recorded: a.recorded,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
