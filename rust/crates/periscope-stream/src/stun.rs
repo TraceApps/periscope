@@ -92,16 +92,28 @@ fn find(servers: &[String], within: Duration, lookup: fn(&str) -> Vec<SocketAddr
         n.looking = std::thread::Builder::new()
             .name("stun lookup".into())
             .spawn(move || {
-                let addrs = lookup(&name);
-                let mut found = FOUND.lock().unwrap();
-                let n = found.get_or_insert_with(Found::new).entry(name).or_default();
-                n.found = !addrs.is_empty();
-                if n.found {
-                    n.addrs = addrs;
+                /// What the lookup found, said however it ends: a lookup
+                /// that panics is one that found nothing, never one still
+                /// under way that every later connection waits out.
+                struct Looked {
+                    name: String,
+                    addrs: Vec<SocketAddr>,
                 }
-                n.at = Some(Instant::now());
-                n.looking = false;
-                FOUND_NOW.notify_all();
+                impl Drop for Looked {
+                    fn drop(&mut self) {
+                        let mut found = FOUND.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        let n = found.get_or_insert_with(Found::new).entry(std::mem::take(&mut self.name)).or_default();
+                        n.found = !self.addrs.is_empty();
+                        if n.found {
+                            n.addrs = std::mem::take(&mut self.addrs);
+                        }
+                        n.at = Some(Instant::now());
+                        n.looking = false;
+                        FOUND_NOW.notify_all();
+                    }
+                }
+                let mut looked = Looked { name, addrs: Vec::new() };
+                looked.addrs = lookup(&looked.name);
             })
             .is_ok();
     }
@@ -266,6 +278,22 @@ mod tests {
         assert!(began.elapsed() < Duration::from_millis(350), "took {:?}", began.elapsed());
         std::thread::sleep(Duration::from_millis(500));
         assert_eq!(find(std::slice::from_ref(&name), Duration::from_millis(100), gone), kept);
+    }
+
+    #[test]
+    fn a_lookup_that_panics_is_one_that_found_nothing() {
+        fn broken(_: &str) -> Vec<SocketAddr> {
+            std::thread::sleep(Duration::from_millis(50));
+            panic!("a lookup that fails badly");
+        }
+        let name = "broken-e.example:3478".to_owned();
+        let began = Instant::now();
+        // Waited for only as long as it took, not the whole while.
+        assert_eq!(find(std::slice::from_ref(&name), Duration::from_secs(5), broken), vec![Vec::<SocketAddr>::new()]);
+        assert!(began.elapsed() < Duration::from_secs(2), "took {:?}", began.elapsed());
+        let found = FOUND.lock().unwrap();
+        let n = &found.as_ref().unwrap()[&name];
+        assert!(!n.looking && !n.found && n.at.is_some());
     }
 
     #[test]

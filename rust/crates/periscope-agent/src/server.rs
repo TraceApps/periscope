@@ -247,6 +247,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Do
         .insert("Authorization", format!("Bearer {}.{}", e.device, e.secret).parse()?);
     let mut ws = open(&e.url, request, CONNECT_WITHIN)?;
     logln!("connected to {}", e.url);
+    // Answers worked out for the connection before are for offers this
+    // one never had: not sent here.
+    new_connection();
     // Small messages (pings, status, input) go out at once, not held by Nagle:
     // a round trip over this connection stays the network's own.
     no_delay(&mut ws);
@@ -579,12 +582,33 @@ fn next_files_out() -> Option<crate::files::Out> {
 }
 
 /// Answers to the server's offers, worked out on threads of their own
-/// ([offer]), waiting to be sent; and how many are still being worked out.
-static ANSWERS: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+/// ([offer]), waiting to be sent, each with the connection it's for; and
+/// how many are still being worked out.
+static ANSWERS: Mutex<Vec<(u64, serde_json::Value)>> = Mutex::new(Vec::new());
 static ANSWERING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Which connection to the server this is (one more each time it's made).
+static CONNECTION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Offers worked out at once, at most: more are refused at once (each is
+/// a thread, and a viewer waits for its answer either way).
+const MOST_ANSWERING: usize = 32;
+
+/// A connection to the server is made: what's waiting from the one before
+/// is let go (the server has forgotten those offers).
+fn new_connection() {
+    let mut answers = ANSWERS.lock().unwrap();
+    CONNECTION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    answers.clear();
+}
+
+/// The answers ready for this connection; any for one before are let go.
 fn take_answers() -> Vec<serde_json::Value> {
-    std::mem::take(&mut *ANSWERS.lock().unwrap())
+    let now = CONNECTION.load(std::sync::atomic::Ordering::SeqCst);
+    std::mem::take(&mut *ANSWERS.lock().unwrap()).into_iter().filter(|(c, _)| *c == now).map(|(_, a)| a).collect()
+}
+
+fn answer_ready(connection: u64, said: serde_json::Value) {
+    ANSWERS.lock().unwrap().push((connection, said));
 }
 
 /// Answers the server's offer [id] on a thread of its own: making the
@@ -593,8 +617,11 @@ fn take_answers() -> Vec<serde_json::Value> {
 /// meanwhile this connection keeps reading what the server sends, another
 /// viewer's offer and its pings too. [answer] works the answer out; offers
 /// from the same device (by its certificate, [key]) are answered in the
-/// order they came, so its later try never overtakes an earlier one.
-fn offer(id: serde_json::Value, key: String, answer: impl FnOnce() -> serde_json::Value + Send + 'static) {
+/// order they came, so its later try never overtakes an earlier one. The
+/// log's lines from the thread say whose offer they're for ([by], and
+/// the offer's id), and go to a session that names them.
+/// Past [MOST_ANSWERING] at once, refused straight away.
+fn offer(id: serde_json::Value, key: String, by: String, answer: impl FnOnce() -> serde_json::Value + Send + 'static) {
     /// Counted in [ANSWERING] while it lives, however the answer goes.
     struct Answering;
     impl Drop for Answering {
@@ -602,43 +629,62 @@ fn offer(id: serde_json::Value, key: String, answer: impl FnOnce() -> serde_json
             ANSWERING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         }
     }
-    ANSWERING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let connection = CONNECTION.load(std::sync::atomic::Ordering::SeqCst);
+    let named = format!("{by}, offer {id}");
+    if ANSWERING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= MOST_ANSWERING {
+        drop(Answering);
+        logln!("{named}: refused, {MOST_ANSWERING} offers are being answered already");
+        answer_ready(connection, json!({ "type": "refused", "id": id, "error": "this computer is answering too many connections at once; try again" }));
+        return;
+    }
     let (turn, answering) = (Turn::take(key), Answering);
     let started = std::thread::Builder::new().name("offer".into()).spawn(move || {
         turn.wait();
-        let said = answer();
-        ANSWERS.lock().unwrap().push(said);
+        let said = crate::logs::for_offer(&by, &named, answer);
+        answer_ready(connection, said);
         drop((turn, answering));
     });
+    // Never started: its place given up (those after it still wait for
+    // those before it, see [Turn]), and the offer refused.
     if let Err(e) = started {
-        ANSWERS.lock().unwrap().push(json!({ "type": "refused", "id": id, "error": format!("couldn't start answering: {e}") }));
+        answer_ready(connection, json!({ "type": "refused", "id": id, "error": format!("couldn't start answering: {e}") }));
     }
 }
 
 /// One offer's place in its device's queue (see [offer]): taken as it
 /// comes, its turn once those before it are answered. Given up when
-/// dropped, however the answer went.
+/// dropped, however the answer went; the turn moves on only past places
+/// given up in a row, so one given up early never lets a later one past
+/// one still being answered.
 struct Turn {
     key: String,
     n: u64,
 }
 
-/// Each device's next place to give out, and the place answered now.
-static TURNS: Mutex<std::collections::BTreeMap<String, (u64, u64)>> = Mutex::new(std::collections::BTreeMap::new());
+/// A device's places: the next to give out, the one answered now, and
+/// those after it given up already.
+#[derive(Default)]
+struct Places {
+    next: u64,
+    now: u64,
+    done: std::collections::BTreeSet<u64>,
+}
+
+static TURNS: Mutex<std::collections::BTreeMap<String, Places>> = Mutex::new(std::collections::BTreeMap::new());
 static TURN_NOW: std::sync::Condvar = std::sync::Condvar::new();
 
 impl Turn {
     fn take(key: String) -> Self {
         let mut turns = TURNS.lock().unwrap();
-        let places = turns.entry(key.clone()).or_insert((0, 0));
-        let n = places.0;
-        places.0 += 1;
+        let places = turns.entry(key.clone()).or_default();
+        let n = places.next;
+        places.next += 1;
         Self { key, n }
     }
 
     fn wait(&self) {
         let mut turns = TURNS.lock().unwrap();
-        while turns.get(&self.key).is_some_and(|&(_, now)| now != self.n) {
+        while turns.get(&self.key).is_some_and(|p| p.now != self.n) {
             turns = TURN_NOW.wait(turns).unwrap();
         }
     }
@@ -648,8 +694,11 @@ impl Drop for Turn {
     fn drop(&mut self) {
         let mut turns = TURNS.lock().unwrap();
         if let Some(places) = turns.get_mut(&self.key) {
-            places.1 += 1;
-            if places.1 == places.0 {
+            places.done.insert(self.n);
+            while places.done.remove(&places.now) {
+                places.now += 1;
+            }
+            if places.now == places.next {
                 turns.remove(&self.key);
             }
         }
@@ -712,7 +761,7 @@ fn handle(
             let sdp = m["offer"].as_str()?.to_owned();
             let key = periscope_stream::identity::sdp_fingerprint(&sdp).unwrap_or_default();
             let door = door.clone();
-            offer(id.clone(), key, move || match door.open(&sdp, Some(vouched), relay.as_ref().map(|(a, t)| (*a, t.as_str())), tunnel, &stun) {
+            offer(id.clone(), key, by.clone(), move || match door.open(&sdp, Some(vouched), relay.as_ref().map(|(a, t)| (*a, t.as_str())), tunnel, &stun) {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             });
@@ -1214,6 +1263,79 @@ mod offer_tests {
     use super::*;
     use std::time::Instant;
 
+    /// The answers waiting are one queue, and the count one count: one
+    /// test at a time.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    fn settled() {
+        let by = Instant::now() + Duration::from_secs(5);
+        while !TURNS.lock().unwrap().is_empty() || ANSWERING.load(std::sync::atomic::Ordering::SeqCst) != 0 {
+            assert!(Instant::now() < by, "places or answers left over");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn past_the_most_at_once_an_offer_is_refused_straight_away() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let wait = Arc::new(Mutex::new(wait));
+        for id in 0..MOST_ANSWERING as i64 {
+            let wait = wait.clone();
+            offer(json!(300 + id), format!("device {id}"), "Sam Rivera".into(), move || {
+                let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(10));
+                json!({ "type": "answer", "id": 300 + id })
+            });
+        }
+        let began = Instant::now();
+        offer(json!(399), "one more".into(), "Sam Rivera".into(), || -> serde_json::Value { panic!("never worked out") });
+        let got = answers_within(&[399], Duration::from_secs(1));
+        assert!(began.elapsed() < Duration::from_millis(200));
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].2["type"], "refused");
+        for _ in 0..MOST_ANSWERING {
+            go.send(()).unwrap();
+        }
+        let ids: Vec<i64> = (300..300 + MOST_ANSWERING as i64).collect();
+        assert_eq!(answers_within(&ids, Duration::from_secs(5)).len(), MOST_ANSWERING);
+        settled();
+    }
+
+    #[test]
+    fn an_answer_is_sent_only_on_the_connection_its_offer_came_on() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        offer(json!(501), "device".into(), "Sam Rivera".into(), move || {
+            let _ = wait.recv_timeout(Duration::from_secs(5));
+            json!({ "type": "answer", "id": 501 })
+        });
+        // The connection drops and is made again while it's worked out.
+        new_connection();
+        go.send(()).unwrap();
+        settled();
+        assert!(take_answers().is_empty(), "the old connection's answer is let go");
+        offer(json!(502), "device".into(), "Sam Rivera".into(), || json!({ "type": "answer", "id": 502 }));
+        assert_eq!(answers_within(&[502], Duration::from_secs(2)).len(), 1);
+        settled();
+    }
+
+    #[test]
+    fn a_place_given_up_early_lets_nobody_past_one_before_it() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let key = "a device whose third try never started".to_owned();
+        let (t0, t1, t2) = (Turn::take(key.clone()), Turn::take(key.clone()), Turn::take(key.clone()));
+        let now = || TURNS.lock().unwrap().get(&key).map(|p| p.now);
+        // The third gives up first (its thread never started): still the
+        // first's turn, not the second's.
+        drop(t2);
+        assert_eq!(now(), Some(0));
+        drop(t0);
+        assert_eq!(now(), Some(1));
+        t1.wait();
+        drop(t1);
+        assert_eq!(now(), None, "all given up: forgotten");
+    }
+
     /// What [take_answers] gives within [within], by id, with when each came.
     fn answers_within(ids: &[i64], within: Duration) -> Vec<(i64, Duration, serde_json::Value)> {
         let began = Instant::now();
@@ -1241,6 +1363,7 @@ mod offer_tests {
 
     #[test]
     fn an_offer_waiting_on_the_network_holds_up_neither_the_connection_nor_another_viewer() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         // Both in one test: the answers waiting to be sent are one queue.
         let (door, _arrivals) = Door::for_tests("127.0.0.1");
         let door = Arc::new(door);
@@ -1273,14 +1396,14 @@ mod offer_tests {
         let order = Arc::new(Mutex::new(Vec::new()));
         for (id, wait) in [(201, 400), (202, 0), (203, 0)] {
             let order = order.clone();
-            offer(json!(id), "the same certificate".into(), move || {
+            offer(json!(id), "the same certificate".into(), "Sam Rivera".into(), move || {
                 std::thread::sleep(Duration::from_millis(wait));
                 order.lock().unwrap().push(id);
                 json!({ "type": "answer", "id": id })
             });
         }
         // Another device's offer meanwhile isn't kept waiting.
-        offer(json!(204), "another certificate".into(), || json!({ "type": "answer", "id": 204 }));
+        offer(json!(204), "another certificate".into(), "Sam Rivera".into(), || json!({ "type": "answer", "id": 204 }));
         let got = answers_within(&[201, 202, 203, 204], Duration::from_secs(5));
         assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), [204, 201, 202, 203], "{got:?}");
         assert_eq!(*order.lock().unwrap(), [201, 202, 203]);

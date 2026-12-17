@@ -61,8 +61,41 @@ static VIEWERS: AtomicUsize = AtomicUsize::new(0);
 /// aren't printed as well, or they'd be kept twice.
 static OUTPUT_IS_FILE: AtomicBool = AtomicBool::new(false);
 
+thread_local! {
+    /// Whose offer this thread is answering ([for_offer]): its lines say so.
+    static OFFER: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// [f], answering [by]'s offer (named [named], "Sam, offer 12"): it goes
+/// to a session that names [by] (one is opened, if the one it came in
+/// ended while it waited its turn), and each of its lines starts with
+/// [named], so offers answered at once never read as one.
+pub fn for_offer<T>(by: &str, named: &str, f: impl FnOnce() -> T) -> T {
+    // The process-wide store is one test's alone (see its tests).
+    if !cfg!(test) {
+        session_starts();
+        viewer_named(by);
+    }
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            OFFER.with(|o| o.borrow_mut().take());
+        }
+    }
+    OFFER.with(|o| *o.borrow_mut() = Some(named.to_owned()));
+    let _done = Done;
+    f()
+}
+
+/// [text] as a line of the offer this thread is answering, if it is one.
+fn offer_line(text: &str) -> Option<String> {
+    OFFER.with(|o| o.borrow().as_ref().map(|n| format!("{n}: {text}")))
+}
+
 /// A line: to the log when there is one, and printed.
 pub fn line(text: &str) {
+    let named = offer_line(text);
+    let text = named.as_deref().unwrap_or(text);
     // A help session's own log, for its report (crate::session_report).
     crate::session_report::log_line(text);
     let now = SystemTime::now();
@@ -873,6 +906,20 @@ fn days(y: i64, m: u32, d: u32) -> i64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_offers_lines_say_whose_offer_they_are() {
+        assert_eq!(offer_line("checking the network"), None);
+        let inside = for_offer("Sam Rivera", "Sam Rivera, offer 12", || offer_line("checking the network"));
+        assert_eq!(inside.as_deref(), Some("Sam Rivera, offer 12: checking the network"));
+        // Another thread answering another offer at once says its own.
+        let other = std::thread::spawn(|| for_offer("Ann", "Ann, offer 13", || offer_line("x"))).join().unwrap();
+        assert_eq!(other.as_deref(), Some("Ann, offer 13: x"));
+        // And after, or after a panic in one, nothing.
+        assert_eq!(offer_line("after"), None);
+        let _ = std::panic::catch_unwind(|| for_offer("Sam", "Sam, offer 14", || panic!("broke")));
+        assert_eq!(offer_line("after a panic"), None);
+    }
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
