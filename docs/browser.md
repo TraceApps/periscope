@@ -108,9 +108,13 @@ inside them while they're open, and **Esc** closes them.
   [Privacy Mode](agent.md#privacy-mode); the same people, where it can, or
   grayed with why; it asks first the first time in each browser), **Lock on Disconnect** (for the
   computer's owner and admins: the computer locks when this session leaves),
-  Copy the Computer's Clipboard, Send Files, Browse Files, Game Mode, Mute,
-  Save Screenshot, Record Session, Show Performance, Session Info, Frame
-  Pacing, Video, **Power** (Sleep, Restart, Restart in Safe Mode on a
+  Copy the Computer's Clipboard, Send Files, Browse Files,
+  [**Remote Printing**](#remote-printing), **Port Forwarding** (always grayed
+  here, see [below](#port-forwarding)), **Pen Pressure** (once you've used a
+  pen, see [Games](#games)), Game Mode, Mute, Save Screenshot, Record
+  Session, Show Performance, Session Info, **Invite** (**Invite a Helper** in a help session; see
+  [Together](#together)), **Leave a Note** (see [below](#leave-a-note)),
+  Frame Pacing, Video, **Power** (Sleep, Restart, Restart in Safe Mode on a
   Windows computer with the agent installed as the service, or Shut Down,
   asking before all but Sleep; when you're signed in to the server and may
   use it; after Restart the page waits on **Restarting** and connects again
@@ -411,6 +415,27 @@ computer's own monitors are all you need.
   person at the computer stopped says **Stopped** ("They stopped this
   transfer.").
 
+## Remote Printing
+
+What a program on the computer prints to the printer named **Periscope**
+comes to the browser as a PDF while you're in control, on a card that says
+so ("Desk printed Report.pdf", with its pages, size and how many more wait
+behind it). **Save** keeps it as a file, and **Print** opens it in the
+browser's own PDF viewer in a new tab, which prints it to your printers.
+**Remote Printing** in **More** (on to start, kept in this browser) turns it
+off for your sessions from this browser, or is grayed with why the computer
+can't (its agent's setting, the printer not set up, an older agent). The
+card keeps at most 10 printouts (and 256 MB) and says so past that. How the
+printer is set up at the computer, and who gets printouts, is in
+[Remote Printing](agent.md#remote-printing).
+
+## Port Forwarding
+
+A browser can't open a port on the device it runs on, so **Port
+Forwarding** shows in **More** grayed out: "Port Forwarding is in the
+Periscope app: a browser can't open a port on this device." Use the app's
+**More > Port Forwarding** (see [Port Forwarding](agent.md#port-forwarding)).
+
 ## Clipboard
 
 The clipboard needs the page to be on **HTTPS** (your server's address is),
@@ -448,6 +473,12 @@ was recorded is offered the next time the viewer opens. WebM files from a
 browser don't show their length in some players until they are played or
 converted.
 
+That's your own copy. A computer whose server records sessions (**Server >
+Features > Record Sessions**) shows a red **Recorded** badge in the same
+corner, and a notice once: "This session is recorded, and the recording is
+kept on the Periscope Server." That recording is the server's, not this
+browser's; see [Recordings](server.md#recordings).
+
 ## Video Codec
 
 **Video** in the More menu picks the codec: **Automatic**, **H.264** or
@@ -462,7 +493,8 @@ browser decodes it in hardware or software where it knows ("H.265,
 hardware").
 
 **Settings > Remote Desktop** in the web console keeps the codec, Show
-Performance, Choose Where to Send, Choose Where to Save, Confirm Before
+Performance, Follow Remote Cursor, Follow Remote Window Focus, Choose Where
+to Send, Choose Where to Save, Confirm Before
 Disconnecting, Share Clipboard (and on a touch screen Touch Mode, Pointer Speed, Magnifier,
 Natural Scrolling and Special Keys, in the app's order) for this browser, used by every
 session from it (this viewer and the web console's own RDP, VNC and

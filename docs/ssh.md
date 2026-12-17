@@ -116,6 +116,10 @@ folder you're in.
 
 ## Port forwards
 
+To reach a port on a computer with Periscope Agent, no SSH is needed: use
+**More > Port Forwarding** in its session (see
+[Port Forwarding](agent.md#port-forwarding)).
+
 From an SSH host's menu, **Port Forwards** sets up tunnels. Each is started
 from that list and keeps running while Periscope is open, whatever screen
 it's on (on Android a notification names what's open, with **Disconnect

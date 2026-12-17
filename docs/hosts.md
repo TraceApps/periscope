@@ -207,8 +207,10 @@ on.
 - **Select** in a host's or a server computer's menu picks it; pick more
   with a tap (**Select All** takes every one shown), and a bar acts on them
   together: **Wake** (computers), **Move**, **Add Tag**, **Remove Tag**,
-  **Update Agent** (computers, for admins), and **Remove** for computers or
-  **Delete** for hosts (pick only one kind to remove them), as on the web.
+  **Update Agent** (computers, for admins), **Run Command** (computers you
+  manage, see [Run Command](server.md#run-command)), and **Remove** for
+  computers or **Delete** for hosts (pick only one kind to remove them), as
+  on the web.
 - A group's **Rename** renames it for your hosts and computers in it alike.
 - Tap a server's computer to connect; asleep, it's woken first (if you
   manage it); off, its page opens. Its menu has **Share**, **Update Agent**

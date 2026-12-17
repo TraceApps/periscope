@@ -160,8 +160,6 @@ viewer and so the web console, on a computer with Periscope Agent:
     udevadm control --reload && udevadm trigger
     ```
 
-- **macOS** isn't supported yet: the pen is the mouse there.
-
 **Pen Pressure** in a session's More menu (shown once you've used a pen in
 the session) turns it off and on; off, the pen works as the mouse (its tip
 the left button), as it did before. Where the computer can't take a pen,
@@ -240,7 +238,7 @@ What Periscope supports today, and where it stops:
   [above](#the-toolbar-from-the-keyboard)).
 - **Screen readers.** Buttons and icons have names, the status dots say
   their status in words, and notices are announced as they appear, on both
-  the app and the web console. This hasn't yet been checked end to end with
+  the app and the web console. This hasn't been checked end to end with
   each screen reader (NVDA, VoiceOver, TalkBack, Orca); if something isn't
   read or can't be reached, please open an issue. A remote computer's screen
   is a picture: a screen reader on your side can't read what's on it.
