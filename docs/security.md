@@ -195,6 +195,16 @@
   never a helper who came in through an invite. Making one, using it and
   **Hand Over** are in Activity. A phone or a browser being helped takes one
   helper at a time, and has no invites.
+- **Session Reports** of help sessions hold the chat, the files' names and
+  sizes, how often the clipboard was used (never what was in it) and the
+  agent's log for that session. Only the helpers who were in it and admins
+  see one, and it's deleted after 90 days. The person being helped is told
+  before each helper connects that a report goes to the helper's server.
+  See [Session Reports](server.md#session-reports).
+- **Export Activity** gives a file of only what that person may see in
+  Activity: an admin everything, a computer's owner that computer's
+  History. Treat the file as you would the log itself: it names people,
+  computers and addresses. See [Export Activity](server.md#export-activity).
 
 ## What the server can and can't see
 
@@ -296,7 +306,9 @@ GitHub token are never included.
 ## Reporting a vulnerability
 
 Please report it privately, not in a public issue: open the repository's
-**Security** tab on GitHub and choose **Report a vulnerability**. Say what an
+**Security** tab on GitHub and choose **Report a vulnerability**
+([SECURITY.md](https://github.com/TraceApps/periscope/blob/dev/SECURITY.md)
+says what's in scope). Say what an
 attacker can do, what they need (an account, a role, a setting), the version,
 and the steps to reproduce. The fix goes into the next release, with an
 advisory that credits you unless you'd rather not be named.

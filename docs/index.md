@@ -7,6 +7,14 @@
 **Every computer you look after, from anywhere.**
 <small>From [TraceApps](https://traceapps.github.io/docs/).</small>
 
+!!! note "Public preview"
+    Everything planned for this round is built, and it's being tested on
+    real hardware now. Some of it has only run in test setups (virtual
+    machines, emulators, simulated servers), so expect rough edges, and
+    please [report what you find](https://github.com/TraceApps/periscope/issues/new/choose),
+    what works as much as what doesn't. [Tested On](tested-on.md) says what
+    has been proven where.
+
 Periscope reaches the computers you look after from your phone, tablet or
 computer. It speaks **RDP** (Windows, and Linux desktops such as GNOME and KDE
 Plasma), **VNC** (Macs, Raspberry Pis, most Linux desktops) and **SSH**,
@@ -37,6 +45,7 @@ someone else's router or when you want more than a protocol gives you:
 - :material-shield-lock: **[Security and Backups](security.md)**: what's kept where, the app lock, sync and backups.
 - :material-update: **[Updates](updates.md)**: how the app keeps itself current.
 - :material-lifebuoy: **[Troubleshooting](troubleshooting.md)**: what to try, and how to send a log.
+- :material-check-decagram: **[Tested On](tested-on.md)**: what has been proven on real hardware, and what only in test setups.
 
 </div>
 
@@ -51,6 +60,13 @@ someone else's router or when you want more than a protocol gives you:
 - **Help someone with nothing installed**: [Help Someone](server.md#help-someone)
   gives a link and a code; they share their screen from a browser, an Android
   phone or Periscope Help for Windows, and nothing stays behind.
+- **Made for working together and for looking after many computers**:
+  several people on one computer ([Together](browser.md#together)),
+  [Draw](browser.md#draw) on the screen to show what you mean,
+  [Privacy Mode](agent.md#privacy-mode), [Run Command](server.md#run-command)
+  on many computers at once, [Port Forwarding](agent.md#port-forwarding),
+  [Remote Printing](agent.md#remote-printing) and
+  [Recordings](server.md#recordings) kept on your server.
 - **The web console is a full client**: computers, remote desktops, terminals
   and files from any browser, and it installs as an app.
 - **Sessions stay open** in tabs while you switch between them or leave the

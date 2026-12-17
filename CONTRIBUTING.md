@@ -4,7 +4,14 @@ Thanks for your interest in Periscope.
 
 ## Reporting bugs
 
-- Open an issue at [github.com/traceapps/periscope/issues](https://github.com/traceapps/periscope/issues).
+- Open an issue at [github.com/traceapps/periscope/issues](https://github.com/traceapps/periscope/issues/new/choose):
+  **Bug Report** for something broken, **Hardware Report** for what worked
+  and what didn't on your own phone, PC or graphics card (see
+  [Tested On](docs/tested-on.md)), and questions in
+  [Discussions](https://github.com/traceapps/periscope/discussions).
+- A security problem goes privately to the repository's **Security** tab,
+  **Report a vulnerability**, never in a public issue (see
+  [SECURITY.md](SECURITY.md)).
 - Include your version (Settings > About), the platform (Android, Linux,
   Windows, or a browser), what you connected to (RDP, VNC, SSH or a
   Periscope computer), what you expected, and what you saw.
@@ -39,6 +46,7 @@ Thanks for your interest in Periscope.
 - A change to the web console or the browser viewer (`viewer.html`) is
   opened in a real browser before it's done: tests alone have let a page
   that doesn't load through.
+- Fill in the pull request template's checklist.
 - Update `CHANGELOG.md` under Unreleased if your change is user-visible, and
   the user guide in `docs/` where it describes what you changed.
 - No DCO or CLA required.
@@ -47,9 +55,10 @@ Thanks for your interest in Periscope.
 
 Periscope is translated with Flutter's `gen_l10n` and ARB files.
 `lib/l10n/app_en.arb` is the English source and the only language edited in
-this repository. Other languages will arrive as `app_<code>.arb` files from
-Weblate once translation opens there (`l10n.yaml` is set up for it); until
-then, open an issue if you'd like to translate, rather than a pull request. Keys are stable names (`settingsPureBlack`), and
+this repository. Other languages would come as `app_<code>.arb` files from
+Weblate (`l10n.yaml` is set up for it), which isn't open for Periscope: open
+an issue if you'd like to translate, rather than a pull request. Keys are
+stable names (`settingsPureBlack`), and
 anything with a number uses ICU plurals, so a translation can get "1 host"
 and "5 hosts" right in its own grammar. The web console uses the same words.
 

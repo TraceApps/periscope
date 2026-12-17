@@ -12,7 +12,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
 
 <p align="center">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  <a href="https://github.com/traceapps/periscope/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/traceapps/periscope?include_prereleases&label=release&color=orange"></a>
+  <a href="https://github.com/traceapps/periscope/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/traceapps/periscope?include_prereleases&label=release&color=orange"></a>
   <a href="https://github.com/traceapps/periscope/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/traceapps/periscope/total?label=downloads&color=brightgreen"></a>
   <a href="https://github.com/traceapps/periscope/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/traceapps/periscope?style=social"></a>
   <a href="docs/install.md"><img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey"></a>
@@ -22,13 +22,21 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
 </p>
 
 <p align="center">
-  <b>Coming to Apple devices:</b> Periscope has no Mac or iPhone app yet, because building and testing them needs a Mac and an iPhone.
+  <b>Mac and iPhone:</b> Periscope has no Mac or iPhone app, because building and testing them needs a Mac and an iPhone.
   <a href="https://ko-fi.com/traceapps">Chip in on Ko-fi</a>. Periscope stays free either way.
 </p>
 
 ---
 
-**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Install](#install) · [Env vars](#env-vars) · [Docs](docs/index.md)
+> [!NOTE]
+> **Periscope is a public preview.** Everything planned for this round is
+> built, and it's being tested on real hardware now. Some of it has only
+> run in test setups (virtual machines, emulators, simulated servers), so
+> expect rough edges, and please [report what you find](https://github.com/traceapps/periscope/issues/new/choose),
+> what works as much as what doesn't. [Tested On](docs/tested-on.md) says
+> what has been proven where.
+
+**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Tested On](docs/tested-on.md) · [Install](#install) · [Env vars](#env-vars) · [Docs](docs/index.md)
 
 ---
 
@@ -134,8 +142,11 @@ between device and computer whenever they can.
 
 ## Status
 
-The app is in active development, with every protocol working end to end;
-the agent and server are newer, working daily, and changing fast.
+Periscope is a public preview: every protocol works end to end in the app,
+and the agent and server are newer. "Working" below means it works in use;
+where something has only been proven in a test setup or not at all, the
+line says so. [Tested On](docs/tested-on.md) gathers it by platform and
+feature.
 
 ### The app
 
@@ -189,11 +200,11 @@ the agent and server are newer, working daily, and changing fast.
 | Automatic MAC address lookup for Wake-on-LAN | Working: Windows (NetBIOS), Avahi, an SSH relay, or a desktop's ARP table |
 | Launcher shortcuts, a home screen widget and a Wake-on-LAN Quick Settings tile (Android) | Working |
 | SSH snippets and a terminal key bar | Working |
-| RDP folder sharing | Written; Android and Linux (not Windows yet); untested against Windows |
+| RDP folder sharing | Written; Android and Linux (not Windows); untested against Windows |
 | RDP microphone | Written; untested against Windows |
 | Remote Desktop Gateway | Written; untested against a gateway |
 | Foldable and tablet layouts | Working |
-| In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows (the Windows update that puts the old version back if the new one fails: built, not yet tried on a PC) |
+| In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows (the Windows update that puts the old version back if the new one fails: built, not tried on a PC) |
 
 ### Periscope Agent and Periscope Server
 
@@ -205,9 +216,9 @@ the agent and server are newer, working daily, and changing fast.
 | Every monitor, or one at a time, picked while connected | Working |
 | Follow Remote Cursor and Follow Remote Window Focus (the view goes to the monitor the pointer or window in use goes to) | Working (window focus: Windows and X11) |
 | Sound, with mute | Working |
-| Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
+| Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; not on GNOME |
 | Files: browse, send, fetch, drag and drop, copy and paste | Working |
-| Cancel for every transfer, and Stop for the person at the other end (the agent's tray menu, a phone being helped) | Working; Windows tray built, not yet tried on a PC |
+| Cancel for every transfer, and Stop for the person at the other end (the agent's tray menu, a phone being helped) | Working; Windows tray built, not tried on a PC |
 | Quality that follows the network (bitrate, frame rate, then size) | Working, tested on a narrowed relay |
 | Connection quality shown (green, amber, red) with round trip and path | Working |
 | Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
@@ -231,16 +242,16 @@ the agent and server are newer, working daily, and changing fast.
 | Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
 | Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; tried on Windows 11 (VM); unsigned |
 | Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
-| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; first tries on a real phone (this release's notifications, chat replies from them, and control turning itself off afterward: tested, not yet tried on a phone) |
-| Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not yet tried on a PC |
-| Privacy Mode: the computer's screens hidden behind a page saying who's working on it while you see the desktop, its keyboard, mouse and sound held, locked when you leave (owners and admins; Ctrl+Alt+Del ends it) | New; Windows 10 (2004) and later with the agent as the service, tried on a Windows 11 virtual machine, not yet on a PC; not on Linux yet |
-| Run Command on one computer or many (owners and admins; as the agent's account or the signed-in person, PowerShell or sh, live results, Stop, kept 7 days; off for the server or at a computer) | New; tested on Linux (rig, 2 agents and an older one) and Windows 11 (VM, the service: as SYSTEM and as the signed-in person); not yet on a PC |
+| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; tried on a real phone (its notifications, chat replies from them, and control turning itself off afterward: proven by tests only, not on a phone) |
+| Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not tried on a PC |
+| Privacy Mode: the computer's screens hidden behind a page saying who's working on it while you see the desktop, its keyboard, mouse and sound held, locked when you leave (owners and admins; Ctrl+Alt+Del ends it) | New; Windows 10 (2004) and later with the agent as the service, tried on a Windows 11 virtual machine, not on a PC; not on Linux |
+| Run Command on one computer or many (owners and admins; as the agent's account or the signed-in person, PowerShell or sh, live results, Stop, kept 7 days; off for the server or at a computer) | New; tested on Linux (rig, 2 agents and an older one) and Windows 11 (VM, the service: as SYSTEM and as the signed-in person); not on a PC |
 | Port Forwarding in an agent session: a port on your device (127.0.0.1 only) reaches a service on the computer, or with its permission another computer near it, with no SSH (owners and admins; off at the computer in the agent's settings; Activity records each) | New; app on Linux, Windows and Android; tested on Linux (rig, direct and through the relay); the browser viewer and web console show it as app-only |
 | Remote Printing: what a program on the computer prints to its Periscope printer comes to you as a PDF, to print (in the system's own print dialog or PDF app, never read by Periscope itself) or save; only from the account whose session you're viewing (Windows on the built-in Microsoft Print To PDF driver, Linux through CUPS; Activity records each) | New; app and browser viewer; tested on Linux (CUPS in a rig) and Windows 11 |
-| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not yet tried on a PC |
+| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not tried on a PC |
 | Restart and Reconnect: the session waits through a restart and connects again by itself, for every viewer that was on it (app, browser viewer, web console card and page) | New; tried on Linux and on a Windows 11 virtual machine |
-| Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | New; tried on a Windows 11 virtual machine, not yet on a PC |
-| Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not yet tried on a PC |
+| Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | New; tried on a Windows 11 virtual machine, not on a PC |
+| Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not tried on a PC |
 | Together: up to 6 people on one computer from one picture, one in control and the rest watching (Join from In Use, Ask, Give and Take Control, Remove, Invite), everyone's named pointer at the computer and on every viewer, the person at the computer winning, a slow watcher never slowing the others (app, browser viewer, web console) | New; tested on Linux (rig, 3 browser viewers) and Windows 11 (VM, the service: three browsers, pointers on the console and not in the picture, the person's own mouse and keyboard winning, Privacy Mode with three on); on Wayland the person's own mouse can't be told from Periscope's |
 | Get Help with more than one helper: Invite a Helper (a one-time link, asked of the person being helped, opened in a browser or pasted into the Periscope app) and Hand Over, on a Windows or Linux computer being helped (a phone or browser being helped keeps one helper) | New; tested on Linux (rig, 3 browser viewers) and Windows 11 (VM: three browsers on the service, Get Help with Invite a Helper and Hand Over); the app's invite on the Linux rig (its sign-in, its offer and session, used and run-out invites) |
 | Activity log, with undo for what changed, and export to CSV or JSON | Working |
@@ -251,28 +262,28 @@ the agent and server are newer, working daily, and changing fast.
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
 | A pen as a pen at the computer: pressure, tilt, eraser and barrel button, for drawing programs (app and browser viewer; Windows 10 1809 or later, Linux X11 and Wayland through uinput) | New; proven on a Linux rig (read back with libinput) and a Windows 11 VM (read back as a program's pen messages) |
-| Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not yet tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
+| Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer (Sent, Seen and typing; a card at the computer, a notification when Periscope isn't in front) | Working |
-| Leave a Note: a message for whoever uses the computer next, on a card there once nobody's connected (from a session, or the computer's page while it's offline; Delivered and Read on the page) | New; Linux tested; Windows built, not yet tried on a PC |
+| Leave a Note: a message for whoever uses the computer next, on a card there once nobody's connected (from a session, or the computer's page while it's offline; Delivered and Read on the page) | New; Linux tested; Windows built, not tried on a PC |
 | Draw on the computer's screen (laser, pen, highlighter, arrow, box, Keep): from the app and the browser viewer, while controlling or only watching, over everything at the computer with "(name) is drawing", clicks going through; on a phone or browser being helped too | New; Linux tested (KDE Plasma, GNOME through Xwayland, X11 with and without a compositor), Android emulator tested; Windows 11 tested (VM: the service over the signed-in desktop and over UAC's prompt, and a person's own agent; left out of the picture, clicks go through); Share My Screen shows it in the page only (a browser can't draw over other windows) |
 | H.265 (HEVC) where both ends support it | Working |
-| Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not yet tried on a PC |
-| Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off for now |
+| Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not tried on a PC |
+| Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off unless `PERISCOPE_ZERO_COPY=1` is set |
 | Recording a session (the app: MP4 with the agent's sound; the browser: WebM) | Working |
 
 ---
 
 ## Apps
 
-- **Android.** Signed APK on the [Releases page](https://github.com/traceapps/periscope/releases/latest), Android 8.0 and up. It updates itself.
+- **Android.** Signed APK on the [Releases page](https://github.com/traceapps/periscope/releases), Android 8.0 and up. It updates itself.
 - **Linux.** An AppImage on the Releases page (x86_64 and aarch64), for Linux with glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40 and newer). It updates itself.
 - **Windows.** An installer, or a zip to run without installing, on the Releases page. It updates itself.
 - **Any browser.** The server's web page is a full client: computers, remote desktops (agent, RDP and VNC), terminals and files, with nothing to install.
-- **macOS and iOS.** Not yet available (see Support).
+- **macOS and iOS.** Not available (see Support).
 
 ---
 
@@ -280,7 +291,7 @@ the agent and server are newer, working daily, and changing fast.
 
 **The app** needs nothing else: point it at an RDP, VNC or SSH host and go. See [Install](docs/install.md).
 
-**Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to `ghcr.io/traceapps/periscope-server`. Minimal `compose.yml`:
+**Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to `ghcr.io/traceapps/periscope-server` for x86_64 (amd64) machines; the `dev` tag follows the pre-releases, this preview included. Minimal `compose.yml`:
 
 ```yaml
 services:
@@ -364,7 +375,7 @@ Periscope is from **TraceApps**, the maker of [NutriTrace](https://github.com/tr
 
 ## More
 
-[ARCHITECTURE.md](ARCHITECTURE.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)
+[ARCHITECTURE.md](ARCHITECTURE.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [Tested On](docs/tested-on.md)
 
 ## Support
 

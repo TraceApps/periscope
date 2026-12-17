@@ -1,0 +1,98 @@
+name: Hardware Report
+description: Tried Periscope on your own hardware? Tell us what worked and what didn't.
+title: '[Hardware] '
+labels:
+- hardware report
+body:
+- type: markdown
+  attributes:
+    value: |
+      Periscope is a public preview, and much of it has only been proven in test setups (see [Tested On](https://github.com/TraceApps/periscope/blob/dev/docs/tested-on.md)). A report from a real phone, PC, graphics card or network helps most, and **a report that everything worked is just as useful** as one that something didn't.
+- type: dropdown
+  id: part
+  attributes:
+    label: What You Tried
+    description: Choose all that apply.
+    multiple: true
+    options:
+    - The app on Android
+    - The app on Linux
+    - The app on Windows
+    - The web console or browser viewer
+    - Periscope Agent on Linux
+    - Periscope Agent on Windows
+    - Periscope Server
+    - Get Help (being helped)
+    - RDP, VNC or SSH hosts
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Periscope Version
+    description: In the app or the web console under **Settings > About**.
+    placeholder: e.g. 1.0.0-preview.1
+  validations:
+    required: true
+- type: textarea
+  id: system
+  attributes:
+    label: Operating System and Device
+    description: For each end you used. On Linux, the desktop and whether it's Wayland or X11.
+    placeholder: |
+      Viewing from: Galaxy Tab S9 on Android 15
+      Computer: Windows 11 24H2 on a desktop PC, agent as the service
+  validations:
+    required: true
+- type: input
+  id: gpu
+  attributes:
+    label: Graphics Card and Driver
+    description: On the computer with the agent, and on a Linux or Windows device you viewed from.
+    placeholder: e.g. NVIDIA RTX 3060, driver 580 / Intel UHD 770 with intel-media-driver / AMD RX 6600 on Mesa 25
+  validations:
+    required: false
+- type: input
+  id: network
+  attributes:
+    label: How It Connected
+    description: Session Info in a session shows the path.
+    placeholder: e.g. direct on the same network, or through the relay from mobile data
+  validations:
+    required: false
+- type: textarea
+  id: worked
+  attributes:
+    label: What Worked
+    value: |
+      Mark each with a check, a cross, or n/a.
+
+      - Connecting and the picture:
+      - Sound:
+      - Keyboard and mouse (or touch):
+      - Clipboard:
+      - Files:
+      - Several monitors:
+      - Anything else you tried (Draw, Together, Privacy Mode, Run Command, Port Forwarding, Remote Printing, Recordings, Pen Pressure, game controllers):
+  validations:
+    required: false
+- type: textarea
+  id: broken
+  attributes:
+    label: What Didn't Work
+    description: What went wrong, with any message exactly as shown. Write "Everything worked" if it did.
+  validations:
+    required: true
+- type: textarea
+  id: logs
+  attributes:
+    label: Logs
+    description: |
+      **App log:** **Settings > About > Diagnostics**, turn on **Diagnostic Logging**, make the problem happen, then open that session's log under **Logs** and copy it.
+
+      **Agent log:** a computer's page in the app or the web console, **Get Logs**.
+
+      Read it before posting: logs name your computers and their addresses.
+    render: text
+  validations:
+    required: false

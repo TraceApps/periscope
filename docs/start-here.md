@@ -65,3 +65,4 @@ there, and you can add RDP, VNC and SSH hosts beside them. See
 - Help someone who has nothing installed: [Help Someone](server.md#help-someone).
 - Keep the server safe and backed up: [Security and Backups](security.md).
 - Something not working: [Troubleshooting](troubleshooting.md).
+- What's been proven on real hardware, and what only in test setups: [Tested On](tested-on.md).

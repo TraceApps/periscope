@@ -6,8 +6,8 @@ says so, with **View**; closing it hides it for that version, and a dot stays
 on Settings until it's installed.
 
 - **Update Channel**: **Stable** offers only full releases; **Dev** offers
-  the pre-release test builds too. Until you choose, a pre-release build (like
-  `1.0.0-dev17`) follows **Dev** and a full release follows **Stable**, so a
+  the pre-release builds too (previews such as `1.0.0-preview.1`, and the
+  dev test builds). Until you choose, a pre-release build follows **Dev** and a full release follows **Stable**, so a
   test build is always offered the next one. Choosing **Stable** on a test build
   waits for the next full release.
 - **Automatic Update Checks** (on by default) and **How Often**: **Every
@@ -42,10 +42,10 @@ computers' agents from the server (**Deploy**, **Update All**: see
 server is updated by pulling its new image
 (see [Backups and updates](server.md#backups-and-updates)).
 
-## Private releases
+## Private Releases
 
-While Periscope's repository is private, the updater needs a GitHub token to
-see releases. Create a fine-grained token with read access to the
-repository's contents, then add it under **Settings > About > GitHub
-Token**. It's stored in the system keychain and is never included in
-backups.
+Periscope's releases are public, so checking for and downloading updates
+needs no GitHub account or token. **GitHub Token**, under Private Releases
+in **Settings > About**, is only for releases GitHub won't show without
+one; leave it empty. A token added there is stored in the system keychain
+and never included in backups.

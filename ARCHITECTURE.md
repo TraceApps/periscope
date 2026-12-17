@@ -37,7 +37,13 @@ The important reads:
 - `rust/crates/periscope-stream/`, the agent protocol shared by the app and
   the agent: peers, messages, pairing, files, recording
 - `rust/crates/periscope-agent/src/serve.rs`, the agent's session loop, and
-  `viewer.html`, its browser viewer (served by the agent and the server)
+  `viewer.html`, its browser viewer (served by the agent and the server);
+  beside them a file per feature (`together.rs`, `privacy.rs`, `forward.rs`,
+  `print.rs`, `recording.rs`, `command.rs`, `pen.rs`, `notes.rs`), and
+  `win/` for Windows (the service, its tray program, Safe Mode, the drivers)
+- `android/app/src/main/kotlin/app/periscope/periscope/`, the Android side:
+  Get Help on a phone (`Help*.kt`, screen capture and Accessibility input)
+  and the mouse and pen handling Flutter doesn't do
 - `rust/crates/periscope-server/src/main.rs`, every route; `relay.rs` (the
   UDP relay), `bridge.rs` (sessions over HTTPS), `gateway.rs` (the web
   terminal and web desktops); and `web/src/pages/`, the web console
@@ -124,6 +130,24 @@ can reach the server only over HTTPS, the server views the computer itself
 and passes the session on over a WebSocket, so it sees that session; the
 viewer says so, and `docs/security.md` lists every such path.
 
+### The computer has the last word
+
+The server decides who may do what (owners and admins for Run Command, Port
+Forwarding, Privacy Mode and the like), but the agent checks again and
+refuses what its own settings turn off (**Allow Run Command**, **Allow Port
+Forwarding**, **Allow Remote Printing**), whatever the server says. Input
+from anyone but the person in control is dropped at the agent, not only
+hidden in the viewers, and the person at the computer's own mouse and
+keyboard win over input from afar (on Windows and X11; Wayland can't tell the
+two apart).
+
+### Recordings aren't encoded twice
+
+Recordings kept on the server are written by the agent from the very H.264
+or H.265 it sends, so recording costs no second encoder and a session looks
+the same recorded or not. They're kept on the computer's disk and sent once
+everyone has left, in pieces that resume.
+
 ### H.264 is advertised only when it can be shown
 
 RDP's graphics pipeline decodes H.264 with OpenH264, built from source.
@@ -209,4 +233,5 @@ Driver) for new releases every week and proposes the bump as a PR.
   test fixtures
 - [`CHANGELOG.md`](CHANGELOG.md), what changed in each release
 - [`BACKLOG.md`](BACKLOG.md), what's planned and what's deliberately left
+- [`SECURITY.md`](SECURITY.md), reporting a vulnerability privately
 - [User guide](docs/index.md)

@@ -1,0 +1,114 @@
+name: Bug Report
+description: Something in Periscope is broken or not working the way it should.
+title: '[Bug] '
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: |
+      Only a few fields are required, but the more you fill in, the faster it gets fixed.
+
+      **The most useful thing you can add is a log** (see Logs below). [Troubleshooting](https://github.com/TraceApps/periscope/blob/dev/docs/troubleshooting.md) may already have the answer.
+
+      A security problem goes to [Report a vulnerability](https://github.com/TraceApps/periscope/security/advisories/new), never here.
+- type: checkboxes
+  id: searched
+  attributes:
+    label: Before You Post
+    options:
+    - label: I searched the open and closed [issues](https://github.com/TraceApps/periscope/issues?q=is%3Aissue) and [pull requests](https://github.com/TraceApps/periscope/pulls?q=is%3Apr), and nobody has reported this. A closed one may already have the fix, waiting for the next release.
+      required: true
+- type: dropdown
+  id: platform
+  attributes:
+    label: Where It Happens
+    description: Choose all that apply.
+    multiple: true
+    options:
+    - Android app
+    - Linux app
+    - Windows app
+    - Web console or browser viewer
+    - Periscope Agent on Linux
+    - Periscope Agent on Windows
+    - Periscope Server (Docker)
+    - Get Help (the person being helped)
+  validations:
+    required: true
+- type: dropdown
+  id: kind
+  attributes:
+    label: Connecting To
+    options:
+    - A computer with Periscope Agent
+    - RDP
+    - VNC
+    - SSH or SFTP
+    - Nothing (no connection involved)
+  validations:
+    required: false
+- type: input
+  id: version
+  attributes:
+    label: Periscope Version
+    description: In the app or the web console under **Settings > About**. Add the agent's version if it's different.
+    placeholder: e.g. 1.0.0-preview.1
+  validations:
+    required: true
+- type: textarea
+  id: what-happened
+  attributes:
+    label: What Happened
+    description: What went wrong, and what did you expect instead? Include any message exactly as shown.
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to Reproduce
+    description: How to make it happen, if you know.
+    placeholder: |
+      1. Open Computers
+      2. Connect to ...
+      3. ...
+  validations:
+    required: false
+- type: textarea
+  id: logs
+  attributes:
+    label: Logs
+    description: |
+      **App log:** **Settings > About > Diagnostics**, turn on **Diagnostic Logging**, make the problem happen, then open that session's log under **Logs** and copy it.
+
+      **Agent log:** a computer's page in the app or the web console, **Get Logs**.
+
+      **Server log:** `docker logs periscope --tail 200`
+
+      Read it before posting: logs name your computers and their addresses. Remove your server's address, usernames and anything else private.
+    render: text
+  validations:
+    required: false
+- type: input
+  id: device
+  attributes:
+    label: Device and System
+    description: Both ends, if a connection is involved.
+    placeholder: e.g. Pixel 9 on Android 16, to Windows 11 24H2 / Firefox 146 on Fedora 43, to KDE Plasma 6.5
+  validations:
+    required: false
+- type: input
+  id: setup
+  attributes:
+    label: Server Setup
+    description: 'For server problems: how it''s deployed and what sits in front of it.'
+    placeholder: e.g. Docker Compose on a NAS behind Caddy, relay port forwarded, Authentik for sign-in
+  validations:
+    required: false
+- type: textarea
+  id: screenshots
+  attributes:
+    label: Screenshots or Video
+    description: Often the fastest way to show a visual problem. Drag files into this box.
+  validations:
+    required: false

@@ -1,0 +1,53 @@
+name: Feature Request
+description: Suggest something new for Periscope, or a change to how something works.
+title: '[Feature] '
+labels:
+- enhancement
+body:
+- type: markdown
+  attributes:
+    value: |
+      Describing the problem you want solved helps more than describing a specific button or screen, since there's often a way to solve it that fits the rest of Periscope better.
+- type: checkboxes
+  id: searched
+  attributes:
+    label: Before You Post
+    options:
+    - label: I searched the open and closed [issues](https://github.com/TraceApps/periscope/issues?q=is%3Aissue) and the [backlog](https://github.com/TraceApps/periscope/blob/dev/BACKLOG.md), and nobody has asked for this.
+      required: true
+- type: textarea
+  id: problem
+  attributes:
+    label: The Problem
+    description: What are you trying to do, and what gets in the way?
+  validations:
+    required: true
+- type: textarea
+  id: solution
+  attributes:
+    label: Your Idea
+    description: How would you like it to work?
+  validations:
+    required: true
+- type: dropdown
+  id: platforms
+  attributes:
+    label: Where
+    description: Choose all that apply.
+    multiple: true
+    options:
+    - Android app
+    - Linux app
+    - Windows app
+    - Web console or browser viewer
+    - Periscope Agent
+    - Periscope Server
+  validations:
+    required: false
+- type: textarea
+  id: alternatives
+  attributes:
+    label: Other Apps or Workarounds
+    description: Does another remote access app do this well? What do you do today instead?
+  validations:
+    required: false
