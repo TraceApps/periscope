@@ -93,15 +93,50 @@ impl AsMouse {
     }
 }
 
+/// A rectangle of the desktop, in its logical pixels: left, top, width,
+/// height.
+pub type Area = (i32, i32, i32, i32);
+
 /// Where [x], [y] (fractions of what the viewer sees) is as fractions of
-/// the whole desktop (every monitor's rectangle together), which is what a
-/// virtual tablet spans (between monitors, on the nearest, as the
-/// pointer); None with none shown.
+/// the whole desktop, which is what a virtual tablet spans (between
+/// monitors, on the nearest, as the pointer); None with none shown, or
+/// when the screen shown isn't where [layout] says the desktop is.
+/// [layout]: every output the desktop has, as it says (the virtual display
+/// and monitors the capture leaves out among them); empty where it can't
+/// say, and then the monitors captured and the virtual display are taken as
+/// the whole desktop.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn on_desktop(monitors: &[crate::capture::Monitor], view: crate::capture::View, x: f64, y: f64) -> Option<(f64, f64)> {
-    let (left, top, right, bottom) = crate::capture::bounds(monitors)?;
-    let (node, mx, my) = crate::capture::locate(monitors, view, x, y)?;
-    let m = monitors.iter().find(|m| m.node == node)?;
+pub fn on_desktop(
+    monitors: &[crate::capture::Monitor],
+    virtual_display: Option<&crate::capture::Monitor>,
+    layout: &[Area],
+    view: crate::capture::View,
+    x: f64,
+    y: f64,
+) -> Option<(f64, f64)> {
+    use crate::capture::{View, locate};
+    let (m, mx, my) = match view {
+        View::All => {
+            let (node, mx, my) = locate(monitors, view, x, y)?;
+            (monitors.iter().find(|m| m.node == node)?, mx, my)
+        }
+        View::One(i) => {
+            let m = monitors.get(i).or(virtual_display.filter(|_| i == monitors.len()))?;
+            let (_, mx, my) = locate(std::slice::from_ref(m), View::One(0), x, y)?;
+            (m, mx, my)
+        }
+    };
+    let area = |m: &crate::capture::Monitor| (m.x, m.y, m.width as i32, m.height as i32);
+    let areas: Vec<Area> = if layout.is_empty() { monitors.iter().chain(virtual_display).map(area).collect() } else { layout.to_vec() };
+    let left = areas.iter().map(|a| a.0).min()?;
+    let top = areas.iter().map(|a| a.1).min()?;
+    let right = areas.iter().map(|a| a.0 + a.2).max()?;
+    let bottom = areas.iter().map(|a| a.1 + a.3).max()?;
+    // A screen outside what the desktop says it is: the two disagree, and
+    // the pen would land elsewhere (the mouse goes instead).
+    if m.x < left || m.y < top || m.x + m.width as i32 > right || m.y + m.height as i32 > bottom {
+        return None;
+    }
     let px = f64::from(m.x) + mx;
     let py = f64::from(m.y) + my;
     Some((
@@ -109,6 +144,10 @@ pub fn on_desktop(monitors: &[crate::capture::Monitor], view: crate::capture::Vi
         ((py - f64::from(top)) / f64::from((bottom - top - 1).max(1))).clamp(0.0, 1.0),
     ))
 }
+
+/// A pen hovering with nothing new for this long has gone (a viewer that
+/// never said it left): taken out of range, on every system.
+pub const HOVER_GONE: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// One pen sample, as it reaches the device: where (fractions of the
 /// desktop), its pressure (0 to 1024), tilt (degrees), and flags.
@@ -134,6 +173,10 @@ pub struct Pen {
     /// The tablet couldn't be made: the pen is the mouse for this viewer.
     #[cfg(target_os = "linux")]
     refused: bool,
+    /// The desktop's outputs as it says ([on_desktop]'s layout), read as
+    /// the tablet's made and again when the virtual display comes or goes.
+    #[cfg(target_os = "linux")]
+    layout: Option<(Option<u32>, Vec<Area>)>,
 }
 
 impl Pen {
@@ -144,6 +187,7 @@ impl Pen {
         &mut self,
         ev: InputEvent,
         #[allow(unused_variables)] monitors: &[crate::capture::Monitor],
+        #[allow(unused_variables)] virtual_display: Option<&crate::capture::Monitor>,
         #[allow(unused_variables)] view: crate::capture::View,
         tx: &tokio::sync::mpsc::UnboundedSender<InputEvent>,
     ) {
@@ -156,11 +200,17 @@ impl Pen {
         }
         #[cfg(target_os = "linux")]
         {
-            // On a monitor shown (not a virtual display, which a tablet
-            // doesn't span): the tablet, once there is one.
+            // The desktop's outputs, as it says them: again once the
+            // virtual display has come or gone.
+            let key = virtual_display.map(|m| m.node);
+            if flags != 0 && self.layout.as_ref().is_none_or(|(k, _)| *k != key) {
+                self.layout = Some((key, crate::virtual_display::layout().unwrap_or_default()));
+            }
+            let layout = self.layout.as_ref().map_or(&[][..], |(_, l)| l.as_slice());
+            // On a screen shown: the tablet, once there is one.
             if !self.refused
                 && !self.mouse.holding()
-                && let Some((dx, dy)) = on_desktop(monitors, view, x, y)
+                && let Some((dx, dy)) = on_desktop(monitors, virtual_display, layout, view, x, y)
             {
                 if self.tablet.is_none() && flags != 0 {
                     match linux::Tablet::make() {
@@ -199,10 +249,12 @@ impl Pen {
     }
 
     /// Anything held let go and the pen taken out of range (the viewer
-    /// left, or isn't in control any more).
+    /// left, isn't in control any more, or can't be seen): Linux's tablet
+    /// goes with it (made again as the pen next comes near), so a viewer
+    /// who once had control in Together doesn't keep a device here.
     pub fn lift(&mut self, tx: Option<&tokio::sync::mpsc::UnboundedSender<InputEvent>>) {
         #[cfg(target_os = "linux")]
-        if let Some(t) = &mut self.tablet
+        if let Some(mut t) = self.tablet.take()
             && t.flags() != 0
         {
             t.feed(Sample::default());
@@ -219,6 +271,19 @@ impl Pen {
         self.flags = 0;
     }
 
+    /// Nothing near, held or made: nothing to lift.
+    pub fn idle(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.tablet.is_some() {
+            return false;
+        }
+        self.flags == 0 && !self.mouse.holding()
+    }
+
+    /// The tip (or the eraser) touching, as last said.
+    pub fn touching(&self) -> bool {
+        self.flags & CONTACT != 0
+    }
 }
 
 /// The changes from [was] (flags) to [now], as the frames a tablet sends
@@ -309,7 +374,7 @@ mod linux {
     use evdev::{AbsInfo, AbsoluteAxisCode, AttributeSet, BusType, InputEvent, InputId, KeyCode, MiscCode, PropType, UinputAbsSetup};
 
     use super::frames::{self, SPAN};
-    use super::{CONTACT, IN_RANGE, Sample};
+    use super::{CONTACT, HOVER_GONE, IN_RANGE, Sample};
 
     /// How long a new tablet's samples wait: the desktop opens a device a
     /// moment after it appears, and what's sent before then is lost (the
@@ -324,10 +389,6 @@ mod linux {
     /// pen gone (it has tablets that never say so), and a barrel button
     /// pressed after that went nowhere.
     const NEAR_EVERY: Duration = Duration::from_millis(20);
-
-    /// A pen hovering with nothing new for this long has gone (a browser
-    /// that never said it left).
-    const HOVER_GONE: Duration = Duration::from_secs(2);
 
     /// The viewer's pen as a virtual tablet: written by a thread of its
     /// own, which keeps it near while it hovers and takes it away when
@@ -420,7 +481,9 @@ mod linux {
             *was = s.flags;
         };
         loop {
-            let next = rx.recv_timeout(NEAR_EVERY / 2);
+            // Nothing near and nothing waiting: asleep until the next sample
+            // (or the viewer's gone), not waking 100 times a second.
+            let next = if was == 0 && held.is_empty() { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } else { rx.recv_timeout(NEAR_EVERY / 2) };
             if let Ok(s) = next {
                 fed = Instant::now();
                 if held.len() < MOST_HELD {
@@ -543,17 +606,48 @@ mod tests {
         // As the rig's: 1920x1080 at 0,0 and 1280x1024 to its right.
         let monitors = [monitor(1, 0, 0, 1920, 1080), monitor(2, 1920, 0, 1280, 1024)];
         // The middle of the right one, shown alone: 2560, 512 of 3200 x 1080.
-        let (x, y) = on_desktop(&monitors, View::One(1), 0.5, 0.5).unwrap();
+        let (x, y) = on_desktop(&monitors, None, &[], View::One(1), 0.5, 0.5).unwrap();
         assert!((x * 3199.0 - 2560.0).abs() < 0.01 && (y * 1079.0 - 512.0).abs() < 0.01, "{x} {y}");
         // The left one's far corner, shown alone.
-        let (x, y) = on_desktop(&monitors, View::One(0), 1.0, 1.0).unwrap();
+        let (x, y) = on_desktop(&monitors, None, &[], View::One(0), 1.0, 1.0).unwrap();
         assert!(x < 1920.0 / 3199.0 && (y - 1.0).abs() < 0.01, "{x} {y}");
         // Both shown: the same fractions.
-        let (x, y) = on_desktop(&monitors, View::All, 0.8, 0.474).unwrap();
+        let (x, y) = on_desktop(&monitors, None, &[], View::All, 0.8, 0.474).unwrap();
         assert!((x - 0.8 * 3200.0 / 3199.0).abs() < 0.001 && (y - 0.474 * 1080.0 / 1079.0).abs() < 0.001, "{x} {y}");
         // Off every monitor (below the shorter right one): on the nearest,
         // at its edge, as the pointer is.
-        let (x, y) = on_desktop(&monitors, View::All, 0.9, 0.99).unwrap();
+        let (x, y) = on_desktop(&monitors, None, &[], View::All, 0.9, 0.99).unwrap();
         assert!(x > 1920.0 / 3199.0 && (y * 1079.0 - 1023.0).abs() < 0.01, "{x} {y}");
+    }
+
+    #[test]
+    fn the_virtual_display_and_monitors_left_out_are_part_of_the_desktop() {
+        use crate::capture::{Monitor, View};
+        use std::sync::Arc;
+        let monitor = |node, x, y, width, height| Monitor { node, x, y, width, height, latest: Arc::default() };
+        let monitors = [monitor(1, 0, 0, 1920, 1080), monitor(2, 1920, 0, 1280, 1024)];
+        // A virtual display KDE put to the right of both: 1600x720 at 3200,0.
+        let virt = monitor(9, 3200, 0, 1600, 720);
+        // Shown alone, its middle: 4000, 360 of a 4800 x 1080 desktop.
+        let (x, y) = on_desktop(&monitors, Some(&virt), &[], View::One(2), 0.5, 0.5).unwrap();
+        assert!((x * 4799.0 - 4000.0).abs() < 0.01 && (y * 1079.0 - 360.0).abs() < 0.01, "{x} {y}");
+        // A monitor shown: the desktop is wider by the display, so its
+        // place across is too (2560 of 4800, not of 3200).
+        let (x, _) = on_desktop(&monitors, Some(&virt), &[], View::One(1), 0.5, 0.5).unwrap();
+        assert!((x * 4799.0 - 2560.0).abs() < 0.01, "{x}");
+        // No virtual display: View::One past the monitors is nothing.
+        assert_eq!(on_desktop(&monitors, None, &[], View::One(2), 0.5, 0.5), None);
+        // A portal share of the right monitor only, the desktop saying it
+        // has both: placed by the whole layout, not by the one shared.
+        let shared = [monitor(2, 1920, 0, 1280, 1024)];
+        let layout = [(0, 0, 1920, 1080), (1920, 0, 1280, 1024)];
+        let (x, y) = on_desktop(&shared, None, &layout, View::All, 0.5, 0.5).unwrap();
+        assert!((x * 3199.0 - 2560.0).abs() < 0.01 && (y * 1079.0 - 512.0).abs() < 0.01, "{x} {y}");
+        // Taken as the whole desktop, it'd have been the middle: wrong.
+        let (x, _) = on_desktop(&shared, None, &[], View::All, 0.5, 0.5).unwrap();
+        assert!((x - 0.5).abs() < 0.01);
+        // A screen the layout doesn't have room for (the two disagree):
+        // none, so the pen goes as the mouse.
+        assert_eq!(on_desktop(&shared, None, &[(0, 0, 1920, 1080)], View::All, 0.5, 0.5), None);
     }
 }

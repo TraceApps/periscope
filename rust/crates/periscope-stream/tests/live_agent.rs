@@ -155,7 +155,8 @@ fn connects_to_a_running_agent() {
         }
         // PEN=file: a pen's frames, as the app sends them (agent_pen): the
         // file's lines, a blank line between frames, one frame every 16 ms
-        // (a line "monitor N" shows that monitor first, "wait MS" waits),
+        // (a line "monitor N" shows that monitor first, "wait MS" waits,
+        // "pause 1" or "pause 0" says the app went out of sight or back),
         // after a couple of seconds.
         if let Ok(path) = std::env::var("PEN") {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -165,6 +166,12 @@ fn connects_to_a_running_agent() {
                     println!("-> monitor {n}");
                     let _ = control_tx.send(periscope_stream::Control::ShowMonitor(n.trim().parse::<i32>().ok().and_then(|n| u16::try_from(n).ok())));
                     std::thread::sleep(std::time::Duration::from_secs(2));
+                    continue;
+                }
+                // "pause 1" / "pause 0": the app sent to the back, and back.
+                if let Some(p) = frame.strip_prefix("pause ") {
+                    println!("-> paused {}", p.trim());
+                    let _ = control_tx.send(periscope_stream::Control::Paused(p.trim() == "1"));
                     continue;
                 }
                 if let Some(ms) = frame.strip_prefix("wait ") {

@@ -44,3 +44,59 @@ test('the viewer offers Pen Pressure in More, by its own words', () => {
   for (const key of ['sessionPenPressureOn', 'sessionPenPressureOff', 'penWhyWindows']) assert.ok(viewerSource.includes(arb[key]), key);
   for (const key of ['penWhyUpdate', 'penWhyUinput', 'penWhyOther']) assert.ok(viewerSource.includes(arb[key].replace('{host}', '${COMPUTER}')), key);
 });
+
+// The viewer's wirePen, with what it uses around it stood in for: a tab
+// that's hidden draws no frames, so nothing queued for the next one goes.
+function wiredPen() {
+  const start = viewerSource.indexOf('function wirePen(');
+  const end = viewerSource.indexOf('\nfunction wireInput(');
+  const sent = [];
+  const make = new Function('send', 'backlog', `
+    let penSeen = false, penOn = true, viewOnly = false, cursor = null, pointerShown = false;
+    const about = { pen: true }, limits = new Set();
+    const captured = () => false, unmute = () => {}, drawPointer = () => {};
+    const video = { setPointerCapture() {} };
+    const pictureRect = () => ({ left: 0, top: 0, w: 1000, h: 500 });
+    const requestAnimationFrame = () => {};
+    ${block}
+    ${viewerSource.slice(start, end)}
+    return wirePen(send, backlog);`);
+  return { pen: make((m) => sent.push(m), () => 0), sent };
+}
+const penEvent = (type, x, y, buttons, pressure = 0.5) => ({ type, pointerType: 'pen', clientX: x, clientY: y, buttons, pressure, preventDefault() {}, pointerId: 1 });
+
+test('hidden mid-stroke, the pen is lifted at once, not on a frame that never comes', () => {
+  const { pen, sent } = wiredPen();
+  assert.equal(pen.takes(penEvent('pointerdown', 500, 250, 1)), true);
+  assert.deepEqual(sent, [], 'a stroke waits for the next frame');
+  pen.lift(true);
+  // What was waiting, then out of range where it was: nothing left pressed.
+  assert.equal(sent.length, 1);
+  const lines = sent[0].split('\n');
+  assert.match(lines[0], / 3$/);
+  assert.equal(lines.at(-1), 'i 0.50000 0.50000 0 0 0 0 0');
+  // Nothing near: nothing more said.
+  pen.lift(true);
+  assert.equal(sent.length, 1);
+});
+
+test("the stroke's pointer lost lifts only a touching pen", () => {
+  const { pen, sent } = wiredPen();
+  pen.takes(penEvent('pointermove', 100, 100, 0));
+  // Hovering: a lost capture (it follows every pointerup) leaves it near.
+  pen.lift(false);
+  assert.deepEqual(sent, []);
+  pen.takes(penEvent('pointerdown', 100, 100, 1));
+  pen.lift(false);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].split('\n').at(-1), 'i 0.10000 0.20000 0 0 0 0 0');
+});
+
+test('the viewer lifts the pen as the page is hidden or left, and hides the row where only watching', () => {
+  assert.match(viewerSource, /addEventListener\('lostpointercapture', e => \{ if \(e.pointerType === 'pen'\) pen.lift\(false\); \}\)/);
+  assert.match(viewerSource, /window.addEventListener\('blur', \(\) => pen.lift\(true\)\)/);
+  assert.match(viewerSource, /visibilitychange', \(\) => \{ if \(document.hidden\) pen.lift\(true\); \}\)/);
+  // Before the page says it's out of sight ("p 1").
+  assert.ok(viewerSource.indexOf('pen.lift(true); });') < viewerSource.indexOf("send(`p ${document.hidden ? 1 : 0}`)"));
+  assert.match(viewerSource, /\|\| limits.has\('control'\)\) return \[\];/);
+});

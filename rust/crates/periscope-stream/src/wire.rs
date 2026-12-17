@@ -232,6 +232,17 @@ pub fn pen_message(x: f64, y: f64, pressure: u16, tilt_x: i8, tilt_y: i8, twist:
     format!("i {:.5} {:.5} {pressure} {tilt_x} {tilt_y} {twist} {flags}", x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
+/// Of a pen's lines ([pen_message], one a line), those that let go: none
+/// touching (a lift, or the pen leaving). What goes while the viewer can't
+/// be seen, so a stroke never stays pressed; None when there are none.
+pub fn pen_letting_go(lines: &str) -> Option<String> {
+    let kept: Vec<&str> = lines
+        .lines()
+        .filter(|l| l.split_whitespace().last().and_then(|f| f.parse::<u8>().ok()).is_some_and(|f| f & pen::CONTACT == 0))
+        .collect();
+    (!kept.is_empty()).then(|| kept.join("\n"))
+}
+
 /// The line a viewer sends to point at [x], [y] (fractions of the picture).
 pub fn point_message(x: f64, y: f64) -> String {
     format!("u {:.4} {:.4}", x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
@@ -1501,6 +1512,20 @@ mod tests {
         assert_eq!(parse("i 0.5 0.5 10 0 0 0"), None);
         assert_eq!(parse("i 0.5 NaN 10 0 0 0 3"), None);
         assert_eq!(parse("i x 0.5 10 0 0 0 3"), None);
+    }
+
+    #[test]
+    fn out_of_sight_a_pen_only_lets_go() {
+        // A stroke, then lifted and gone in one frame: the lift and the
+        // leaving go, the drawing doesn't.
+        let frame = "i 0.1 0.1 500 0 0 0 3\ni 0.2 0.1 600 0 0 0 3\ni 0.2 0.1 0 0 0 0 1\ni 0.2 0.1 0 0 0 0 0";
+        assert_eq!(pen_letting_go(frame).as_deref(), Some("i 0.2 0.1 0 0 0 0 1\ni 0.2 0.1 0 0 0 0 0"));
+        // Only drawing (the eraser too): nothing.
+        assert_eq!(pen_letting_go("i 0.1 0.1 500 0 0 0 3\ni 0.1 0.1 500 0 0 0 15"), None);
+        // Touching without saying it's near is touching.
+        assert_eq!(pen_letting_go("i 0.1 0.1 500 0 0 0 2"), None);
+        assert_eq!(pen_letting_go(""), None);
+        assert_eq!(pen_letting_go("i 0.1 0.1 0 0 0 0 x"), None);
     }
 
     /// Every line the viewers make (design/pen-cases.json, as the app's

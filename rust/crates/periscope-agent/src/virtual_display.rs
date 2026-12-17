@@ -293,6 +293,27 @@ fn primary(shown: bool) {
     }
 }
 
+/// Every output the desktop has, where it puts each (logical pixels: left,
+/// top, width, height), the monitors a capture left out and the virtual
+/// display among them: what a tablet that isn't a screen spans (see
+/// crate::pen). None where the desktop doesn't say (no Wayland, or no
+/// xdg-output).
+pub fn layout() -> Option<Vec<crate::pen::Area>> {
+    let conn = Connection::connect_to_env().ok()?;
+    let mut queue = conn.new_event_queue();
+    let qh = queue.handle();
+    let mut state = State::default();
+    conn.display().get_registry(&qh, ());
+    queue.roundtrip(&mut state).ok()?;
+    let manager = state.xdg_output.clone()?;
+    for (i, output) in state.outputs.iter().enumerate() {
+        manager.get_xdg_output(output, &qh, i);
+    }
+    queue.roundtrip(&mut state).ok()?;
+    let areas: Vec<crate::pen::Area> = state.named.iter().filter(|n| n.width > 0 && n.height > 0).map(|n| (n.x, n.y, n.width, n.height)).collect();
+    (!areas.is_empty()).then_some(areas)
+}
+
 /// Makes the display and keeps it until [commands] ends: its node and place
 /// go to [made].
 fn run(

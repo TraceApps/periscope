@@ -3021,6 +3021,12 @@ fn stream(
                             } else if let InputEvent::Paused(paused) = ev {
                                 logln!("viewer {}", if paused { "paused" } else { "back" });
                                 v.paused = paused;
+                                // Out of sight (an app sent to the back, a
+                                // tab hidden): its pen lifted, so nothing
+                                // stays pressed mid-stroke.
+                                if paused && !v.pen.idle() {
+                                    v.pen.lift(input.as_ref());
+                                }
                                 // Back: a whole picture to start from.
                                 v.keyframe |= !paused;
                             } else if let InputEvent::ShowMonitor(n) = ev {
@@ -3062,19 +3068,25 @@ fn stream(
                                     v.pointer = Some((x, y));
                                     v.pointer_moved = true;
                                 }
-                            } else if holding && !crate::physical::passes(&ev) {
+                            } else if holding && !crate::physical::passes(&ev, v.pen.touching()) {
                                 // The person at the computer is using it: theirs
                                 // for a moment (what's let go still goes).
                             } else if let Some(tx) = &input {
                                 v.active_at = Some(Instant::now());
                                 // A pen: as a pen where it can be, else the mouse.
                                 if let InputEvent::Pen { x, y, flags, .. } = ev {
+                                    // Out of sight, it was lifted: only
+                                    // leaving still goes (no stroke started
+                                    // from a viewer that can't see it).
+                                    if v.paused && flags != 0 {
+                                        continue;
+                                    }
                                     if flags != 0 {
                                         v.pointer = Some((x, y));
                                         v.pointer_moved = true;
                                     }
                                     tally.input += 1;
-                                    v.pen.take(ev, &cap.monitors, view, tx);
+                                    v.pen.take(ev, &cap.monitors, cap.virtual_monitor().as_ref(), view, tx);
                                     continue;
                                 }
                                 if let InputEvent::Move { x, y } = ev {
@@ -3300,7 +3312,7 @@ fn stream(
         for (vi, v) in viewers.iter_mut().enumerate() {
             let in_control = Some(v.person) == room.control;
             // Its pen, let go once it's no longer in control.
-            if !in_control && v.pen.flags != 0 {
+            if !in_control && !v.pen.idle() {
                 v.pen.lift(input.as_ref());
             }
             if v.mid.filter(|_| v.connected).is_none() {

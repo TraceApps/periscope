@@ -145,10 +145,12 @@ Edge, Firefox and Safari on a tablet or a pen computer), in the browser
 viewer and so the web console, on a computer with Periscope Agent:
 
 - **Windows** 10 (version 1809) or later, as the service or for one user: a
-  pen, as Windows' own pen input (Windows Ink).
+  pen, as Windows' own pen input (Windows Ink), at any display scaling. With
+  the service it keeps working on a UAC prompt and the sign-in screen.
 - **Linux**, X11 and Wayland: a virtual drawing tablet called "Periscope
   Pen", which the desktop maps over all its monitors (Periscope places the
-  pen there, so it lands where you point on any monitor). The agent needs
+  pen there, so it lands where you point on any monitor, a virtual display
+  included, as the desktop describes its layout). The agent needs
   write access to `/dev/uinput`: the system service has it; for the agent
   installed for one user, Steam's and KDE Connect's device rules give it,
   or add this rule as root and sign in again:
@@ -168,8 +170,12 @@ agent without `/dev/uinput`, or Windows before 1809. The choice is kept on
 this device (in a browser, in that browser).
 
 A pen goes to the computer only while you're in control, not in View Only,
-**Draw** or with the mouse captured. RDP and VNC hosts get the pen as the
-mouse.
+**Draw** or with the mouse captured (where you may only watch, Pen Pressure
+isn't offered). A pen held down when the app goes to the background, the
+window is minimized or the browser tab is hidden is lifted at once, so
+nothing stays pressed at the computer. While the person at the computer is
+using their mouse, a hovering pen from afar doesn't move the pointer. RDP
+and VNC hosts get the pen as the mouse.
 
 ## Drawing on the screen
 

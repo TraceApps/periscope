@@ -84,6 +84,12 @@ pub fn follow_input() -> bool {
     }
 }
 
+/// The name of the desktop the calling thread was moved to, once it has
+/// been ([follow_input]).
+pub(crate) fn current_name() -> Option<String> {
+    CURRENT.with(|c| c.borrow().as_ref().map(|(_, n)| n.clone()))
+}
+
 /// The input desktop's name ("Default", "Winlogon", "Screen-saver"), or
 /// "?" when it can't be opened.
 pub(crate) fn input_name() -> String {

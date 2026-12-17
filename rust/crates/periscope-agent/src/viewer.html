@@ -3049,7 +3049,8 @@ function setPenPressure(on) {
 // More's row (<pen-logic>), once a pen has been used here.
 function penRow() {
   const m = penMenu({ agent: true, phone: about.id === 'android', seen: penSeen, pen: aboutHeard ? about.pen ?? null : true, why: about.pen_why });
-  if (!m.show || (viewOnly && !together.watching)) return [];
+  // Only to watch there: not offered, as Type Clipboard Text isn't.
+  if (!m.show || (viewOnly && !together.watching) || limits.has('control')) return [];
   const hint = {
     update: `Update the agent on ${COMPUTER} for Pen Pressure.`,
     uinput: `Pen Pressure on ${COMPUTER} needs the agent installed for everyone, or access to /dev/uinput.`,
@@ -3062,11 +3063,11 @@ function penRow() {
 // A pen's samples, a frame's worth at a time in one message, in order on
 // the input channel; held while the channel is backed up.
 function wirePen(send, backlog) {
-  let held = [], scheduled = false, near = false;
-  const flush = () => {
+  let held = [], scheduled = false, near = false, touching = false, last = { x: 0, y: 0 };
+  const flush = (now = false) => {
     scheduled = false;
     if (!held.length) return;
-    if (backlog() > 64 * 1024) { scheduled = true; requestAnimationFrame(flush); return; }
+    if (!now && backlog() > 64 * 1024) { scheduled = true; requestAnimationFrame(() => flush()); return; }
     const lines = penBatch(held);
     held = [];
     if (lines.length) send(lines.join('\n'));
@@ -3074,7 +3075,9 @@ function wirePen(send, backlog) {
   const queue = s => {
     held.push(s);
     near = penFlags(s) !== 0;
-    if (!scheduled) { scheduled = true; requestAnimationFrame(flush); }
+    touching = !!(penFlags(s) & PEN_CONTACT);
+    if (near) last = { x: s.x, y: s.y };
+    if (!scheduled) { scheduled = true; requestAnimationFrame(() => flush()); }
   };
   const at = e => {
     const r = pictureRect();
@@ -3082,6 +3085,15 @@ function wirePen(send, backlog) {
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.w)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.h)) };
   };
   return {
+    // The pen lifted and out of range at once, not on the next frame (a
+    // hidden tab draws none), so nothing stays pressed at the computer:
+    // the page hidden or left ([always]), or the stroke's pointer lost
+    // (only while touching).
+    lift(always) {
+      if (!(touching || (always && near))) return;
+      queue({ x: last.x, y: last.y, inRange: false });
+      flush(true);
+    },
     // Whether [e] is a pen's that goes as a pen (taken here), rather than
     // the mouse.
     takes(e) {
@@ -3119,6 +3131,12 @@ function wireInput(send, backlog, files) {
   // A pen as a pen (wirePen); otherwise it's handled below, as the mouse.
   const pen = wirePen(send, backlog);
   video.addEventListener('pointerleave', e => { pen.takes(e); });
+  // A stroke's pointer taken away (the browser's own gesture, a dialog):
+  // lifted there. The page hidden or left: lifted and gone, before it says
+  // it's out of sight.
+  video.addEventListener('lostpointercapture', e => { if (e.pointerType === 'pen') pen.lift(false); });
+  window.addEventListener('blur', () => pen.lift(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pen.lift(true); });
   // The pointer's newest place, sent once a frame: a mouse reports it up
   // to a thousand times a second, which queued in order would lag behind.
   // Held while the channel is backed up; a click sends it first.

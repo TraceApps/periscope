@@ -40,7 +40,32 @@ pub fn start(
         let mut pen: Option<super::pen::Pen> = None;
         let mut pen_refused = false;
         let mut pen_mouse = crate::pen::AsMouse::default();
-        while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
+        // When the pen last said anything (a hovering pen that goes quiet
+        // has gone: crate::pen::HOVER_GONE).
+        let mut pen_fed = std::time::Instant::now();
+        // In the monitors' own pixels (physical, as DXGI's are), whatever
+        // the display scaling: the pen's place and the mouse's are those.
+        // SAFETY: this thread's own setting.
+        unsafe {
+            use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
+            let _ = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
+        loop {
+            let hovering = pen.as_ref().is_some_and(|p| pen_hovering(p.was()));
+            let ev = match held.take() {
+                Some(ev) => ev,
+                None => match next(&mut rx, hovering.then_some(pen_fed)) {
+                    Next::Event(ev) => ev,
+                    // Quiet too long while hovering: out of range.
+                    Next::Quiet => {
+                        if let Some(p) = &mut pen {
+                            let _ = p.sample(0, 0, 0, 0, 0, 0, 0);
+                        }
+                        continue;
+                    }
+                    Next::Closed => break,
+                },
+            };
             let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
             if !alive.load(Ordering::Relaxed) {
                 break;
@@ -48,7 +73,18 @@ pub fn start(
             // Input goes to the desktop that has it (UAC, the lock screen).
             if desktop_checked.elapsed() > std::time::Duration::from_millis(100) {
                 desktop_checked = std::time::Instant::now();
-                super::desktop::follow_input();
+                // The pen is lifted and let go on the desktop it was made
+                // on before the thread moves (a synthetic pointer is its
+                // desktop's), and made again there as it next comes near.
+                if pen.is_some() && super::desktop::current_name().is_some_and(|now| moving_to(&now, &super::desktop::input_name())) {
+                    logln!("pen: the desktop changes, so the pen is lifted and made again there");
+                    drop(pen.take());
+                    pen_refused = false;
+                }
+                if super::desktop::follow_input() {
+                    pen = None;
+                    pen_refused = false;
+                }
             }
             match ev {
                 InputEvent::Move { x, y } => {
@@ -94,6 +130,7 @@ pub fn start(
                 }
                 InputEvent::Keysym { sym, down } => keysym(sym as u32, down),
                 InputEvent::Pen { x, y, pressure, tilt_x, tilt_y, twist, flags } => {
+                    pen_fed = std::time::Instant::now();
                     let v = *view.lock().unwrap();
                     let place = (!point_virtual_check(monitors.len(), v))
                         .then(|| locate(&monitors, v, x, y))
@@ -111,18 +148,20 @@ pub fn start(
                             }
                         }
                     }
-                    match (&mut pen, place) {
-                        // A pen, on a monitor shown (a virtual display's
-                        // pointer is its own), and no mouse stroke going.
+                    // A pen, on a monitor shown (a virtual display's pointer
+                    // is its own), and no mouse stroke going.
+                    let took = match (&mut pen, place) {
                         (Some(p), Some((px, py))) if pen_mouse_free(&pen_mouse) => {
-                            if let Err(e) = p.sample(px.round() as i32, py.round() as i32, pressure, tilt_x, tilt_y, twist, flags)
-                                && let Some(skipped) = crate::logs::now_and_then("pen lost", std::time::Duration::from_secs(10))
-                            {
-                                logln!("pen: Windows took nothing: {e}{}", crate::logs::more(skipped));
-                            }
-                            heard.moves += 1;
+                            pen_took(p.sample(px.round() as i32, py.round() as i32, pressure, tilt_x, tilt_y, twist, flags))
                         }
-                        _ => {
+                        _ => false,
+                    };
+                    match took {
+                        true => heard.moves += 1,
+                        // Out of the pen's reach, or Windows wouldn't take
+                        // it (that sample goes as the mouse, the stroke
+                        // finishing so).
+                        false => {
                             // Out of the pen's reach: lifted there, the mouse here.
                             if let Some(p) = &mut pen
                                 && p.was() != 0
@@ -172,6 +211,56 @@ pub fn start(
         blocked.end();
     });
     tx
+}
+
+/// What the input thread waits for next.
+enum Next {
+    Event(InputEvent),
+    /// A hovering pen said nothing for [crate::pen::HOVER_GONE].
+    Quiet,
+    Closed,
+}
+
+/// The next event; while a pen hovers (last heard at [pen_fed]), waited
+/// for only until it's been quiet too long.
+fn next(rx: &mut tokio::sync::mpsc::UnboundedReceiver<InputEvent>, pen_fed: Option<std::time::Instant>) -> Next {
+    let Some(fed) = pen_fed else {
+        return rx.blocking_recv().map_or(Next::Closed, Next::Event);
+    };
+    loop {
+        match rx.try_recv() {
+            Ok(ev) => return Next::Event(ev),
+            Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => return Next::Closed,
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty) if fed.elapsed() >= crate::pen::HOVER_GONE => return Next::Quiet,
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
+}
+
+/// Whether input moves from desktop [now] to [input] (named; "?": one
+/// this agent can't open, where it stays).
+fn moving_to(now: &str, input: &str) -> bool {
+    input != "?" && input != now
+}
+
+/// A pen near the screen and not touching it.
+fn pen_hovering(flags: u8) -> bool {
+    use periscope_stream::wire::pen::{CONTACT, IN_RANGE};
+    flags & IN_RANGE != 0 && flags & CONTACT == 0
+}
+
+/// Whether Windows took a pen sample (said in the log now and then when
+/// it didn't).
+fn pen_took(r: windows::core::Result<()>) -> bool {
+    match r {
+        Ok(()) => true,
+        Err(e) => {
+            if let Some(skipped) = crate::logs::now_and_then("pen lost", std::time::Duration::from_secs(10)) {
+                logln!("pen: Windows took nothing ({e}), so that goes as the mouse{}", crate::logs::more(skipped));
+            }
+            false
+        }
+    }
 }
 
 /// Whether the virtual display (after the [monitors] monitors) is what's
@@ -563,5 +652,15 @@ mod tests {
         assert_eq!(scancode(100), Some((0x38, true)));
         assert_eq!(scancode(125), Some((0x5B, true)));
         assert_eq!(scancode(9999), None);
+    }
+
+    #[test]
+    fn the_pen_is_let_go_before_a_desktop_it_can_reach() {
+        assert!(moving_to("Default", "Winlogon"));
+        assert!(!moving_to("Default", "Default"));
+        // A UAC prompt a person's own agent can't open: it stays, pen and all.
+        assert!(!moving_to("Default", "?"));
+        use periscope_stream::wire::pen::{CONTACT, IN_RANGE};
+        assert!(pen_hovering(IN_RANGE) && !pen_hovering(IN_RANGE | CONTACT) && !pen_hovering(0));
     }
 }

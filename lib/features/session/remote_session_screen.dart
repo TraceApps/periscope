@@ -795,17 +795,28 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     _penLast = Offset(s.x, s.y);
     if (_penScheduled) return;
     _penScheduled = true;
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _penScheduled = false;
-      final id = _textureId;
-      final lines = penBatch(_penHeld);
-      _penHeld.clear();
-      if (id == null || lines.isEmpty) return;
-      try {
-        agent.agentPen(textureId: id, lines: lines.join('\n'));
-      } catch (_) {}
-    });
+    SchedulerBinding.instance.scheduleFrameCallback((_) => _penFlush());
     SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  void _penFlush() {
+    _penScheduled = false;
+    final id = _textureId;
+    final lines = penBatch(_penHeld);
+    _penHeld.clear();
+    if (id == null || lines.isEmpty) return;
+    try {
+      agent.agentPen(textureId: id, lines: lines.join('\n'));
+    } catch (_) {}
+  }
+
+  /// The pen lifted and out of range at once, not on the next frame (an
+  /// app in the background draws none): the app sent away mid-stroke.
+  void _penLift() {
+    if (!_penNear) return;
+    _penHeld.add(PenSample(x: _penLast.dx, y: _penLast.dy, inRange: false));
+    _penNear = false;
+    _penFlush();
   }
 
   void _setPenPressure(bool on) {
@@ -1615,6 +1626,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     _lifecycle = AppLifecycleListener(
       onResume: _checkClipboard,
       onStateChange: (state) {
+        // Mid-stroke: lifted now, before the agent hears the app's away, so
+        // nothing stays pressed at the computer (no frame comes to send it).
+        if (state != AppLifecycleState.resumed) _penLift();
         _updateClipboardPolling();
         _updateKeyCapture();
         _updateAgentStream();
@@ -5999,7 +6013,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           ],
           <_MoreRow>[
             // Pen Pressure, once a pen's been used here (pen_logic.dart).
-            if (pen.show && (!_viewOnly || needsControl))
+            // Only to watch there: not offered (the viewer's too).
+            if (pen.show && (!_viewOnly || needsControl) && !_controlLimited)
               _MoreRow(
                 _SessionAction.penPressure,
                 PsIcons.penNib,

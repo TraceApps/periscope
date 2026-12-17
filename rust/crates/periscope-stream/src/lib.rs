@@ -1395,8 +1395,12 @@ fn session(
                 }
                 Control::Paused(_) => continue,
                 // Out of sight, the mouse and controllers are someone else's
-                // business.
-                Control::MoveBy(..) | Control::Pen(_) if paused => continue,
+                // business; a pen still lifts and leaves (never left pressed).
+                Control::MoveBy(..) if paused => continue,
+                Control::Pen(lines) if paused => match wire::pen_letting_go(&lines) {
+                    Some(lines) => lines,
+                    None => continue,
+                },
                 Control::Pen(lines) => lines,
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
                 Control::Nav(nav) => wire::nav_message(nav),

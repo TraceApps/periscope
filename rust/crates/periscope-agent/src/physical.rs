@@ -97,11 +97,13 @@ impl Watch {
 
 /// Whether [ev] from afar still goes while the person here has the
 /// computer: only letting go (a key or button up), so nothing stays held.
-pub fn passes(ev: &periscope_stream::wire::InputEvent) -> bool {
+/// A pen: gone (out of range), or lifted off a stroke it had touching
+/// ([pen_touching]); a pen hovering would move the pointer from under the
+/// person's mouse.
+pub fn passes(ev: &periscope_stream::wire::InputEvent, pen_touching: bool) -> bool {
     use periscope_stream::wire::InputEvent;
     matches!(ev, InputEvent::Button { down: false, .. } | InputEvent::Key { down: false, .. } | InputEvent::Keysym { down: false, .. })
-        // A pen lifted (hovering, or gone): what it pressed is let go.
-        || matches!(ev, InputEvent::Pen { flags, .. } if flags & periscope_stream::wire::pen::CONTACT == 0)
+        || matches!(ev, InputEvent::Pen { flags, .. } if *flags == 0 || (pen_touching && flags & periscope_stream::wire::pen::CONTACT == 0))
 }
 
 #[cfg(windows)]
@@ -269,9 +271,25 @@ mod tests {
         used(true);
         assert_eq!(w.started(), None);
         // Letting go still goes from afar; pressing doesn't.
-        assert!(passes(&InputEvent::Key { code: 30, down: false }));
-        assert!(passes(&InputEvent::Button { code: 0x110, down: false }));
-        assert!(!passes(&InputEvent::Key { code: 30, down: true }));
-        assert!(!passes(&InputEvent::Move { x: 0.5, y: 0.5 }));
+        assert!(passes(&InputEvent::Key { code: 30, down: false }, false));
+        assert!(passes(&InputEvent::Button { code: 0x110, down: false }, false));
+        assert!(!passes(&InputEvent::Key { code: 30, down: true }, false));
+        assert!(!passes(&InputEvent::Move { x: 0.5, y: 0.5 }, false));
+    }
+
+    #[test]
+    fn a_pen_from_afar_only_lets_go_while_the_person_here_has_it() {
+        use periscope_stream::wire::pen::{CONTACT, IN_RANGE};
+        let pen = |flags| InputEvent::Pen { x: 0.5, y: 0.5, pressure: if flags & CONTACT != 0 { 500 } else { 0 }, tilt_x: 0, tilt_y: 0, twist: 0, flags };
+        // Gone: always (nothing stays near).
+        assert!(passes(&pen(0), false) && passes(&pen(0), true));
+        // Lifted off a stroke it had touching: let go.
+        assert!(passes(&pen(IN_RANGE), true));
+        // Hovering, not having touched: it'd move the pointer from under
+        // the person's mouse.
+        assert!(!passes(&pen(IN_RANGE), false));
+        // Touching, or drawing on: no.
+        assert!(!passes(&pen(IN_RANGE | CONTACT), false));
+        assert!(!passes(&pen(IN_RANGE | CONTACT), true));
     }
 }
