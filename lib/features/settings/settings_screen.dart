@@ -43,6 +43,7 @@ import '../../app/keyboard_shortcuts.dart';
 import '../server/manage/manage_common.dart' show copyText;
 import '../../l10n/l10n.dart';
 import 'support_screen.dart';
+import '../updates/app_updates.dart' show repoPublic;
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
 import '../../core/widgets/toast.dart';
@@ -521,7 +522,8 @@ List<_Entry> _searchIndex(
     _Entry(_Section.about, l.updateChannel, l.updateChannelHelp),
     _Entry(_Section.about, l.updateAutoCheck),
     _Entry(_Section.about, l.updateFrequency),
-    _Entry(_Section.about, l.updateToken, l.updatePrivateReleases),
+    if (!repoPublic)
+      _Entry(_Section.about, l.updateToken, l.updatePrivateReleases),
     _Entry(_Section.about, l.diagnosticsTitle, l.diagnosticsSubtitle),
     _Entry(
       _Section.about,

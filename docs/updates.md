@@ -41,11 +41,3 @@ computers' agents from the server (**Deploy**, **Update All**: see
 [Keeping agents up to date](server.md#keeping-agents-up-to-date)), and the
 server is updated by pulling its new image
 (see [Backups and updates](server.md#backups-and-updates)).
-
-## Private Releases
-
-Periscope's releases are public, so checking for and downloading updates
-needs no GitHub account or token. **GitHub Token**, under Private Releases
-in **Settings > About**, is only for releases GitHub won't show without
-one; leave it empty. A token added there is stored in the system keychain
-and never included in backups.

@@ -16,17 +16,12 @@ relay needs the port forward. Connections that can go direct (on the same
 network, and across the internet where the routers allow it) don't touch the
 relay at all.
 
-## 1. Let the server pull the image
+## 1. The image
 
-While the repository is private, the image is a private package on GitHub's registry,
-`ghcr.io/traceapps/periscope-server:dev`. On the server, sign in to it
-once, with a GitHub token that can read packages (Settings > Developer
-settings > Personal access tokens > Tokens (classic), scope
-`read:packages`); Docker keeps the sign-in:
-
-```sh
-docker login ghcr.io -u YOUR-GITHUB-USERNAME
-```
+The image is `ghcr.io/traceapps/periscope-server:dev` on GitHub's registry,
+public, so the server pulls it without signing in. `:dev` follows the newest
+test release; each release is also there under its own version (for example
+`:1.0.0-preview.1`), to stay on one or go back to it.
 
 ## 2. The compose file and your addresses
 

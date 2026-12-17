@@ -68,7 +68,8 @@ class UpdatesPanel extends StatelessWidget {
           ],
         ),
         const UpdateOptions(),
-        const UpdateTokenGroup(),
+        // Only while the repository was private (see repoPublic).
+        if (!repoPublic) const UpdateTokenGroup(),
       ],
     );
   }
