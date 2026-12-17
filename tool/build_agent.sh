@@ -15,6 +15,9 @@
 # AppImage carries it, see tool/build_appimage.sh)
 # -> build/libperiscope_hwdec-linux-<arch>.so.
 #
+# TEST=1 runs the agent's tests instead, against the same FFmpeg and
+# libraries (the CI test workflow, .github/workflows/test.yml).
+#
 # In a Debian 12 container, so a build here matches one in CI. The Rust
 # build and downloads are kept in Docker volumes between runs.
 set -euo pipefail
@@ -28,7 +31,7 @@ if [ -z "${IN_CONTAINER:-}" ]; then
   # keeps the image, so this is instant after the first time.
   docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
   exec docker run --rm --memory="${PERISCOPE_DOCKER_MEM:-6g}" --memory-swap="${PERISCOPE_DOCKER_MEM:-6g}" \
-    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e WITH_HWDEC -e PROFILE -e CARGO_BUILD_JOBS \
+    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e WITH_HWDEC -e TEST -e PROFILE -e CARGO_BUILD_JOBS \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \
     -v periscope-agent-rustup:/root/.rustup \
@@ -79,11 +82,21 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFM
   echo "$FFMPEG_PARTS" > "/opt/ffmpeg/$FFMPEG/.parts"
 fi
 
+export PKG_CONFIG_PATH="/opt/ffmpeg/$FFMPEG/lib/pkgconfig"
+export CARGO_TARGET_DIR=/target
+
+if [ -n "${TEST:-}" ]; then
+  echo "Testing the agent"
+  # Docker's default of 1,024 open files is less than the forwarding
+  # tests' floods take (up to the hard limit, if that's lower).
+  ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)"
+  (cd rust && cargo test -p periscope-agent --features portable)
+  exit 0
+fi
+
 # PROFILE=image (dev server images) builds fast; release by default.
 PROFILE="${PROFILE:-release}"
 echo "Building the agent ($PROFILE)"
-export PKG_CONFIG_PATH="/opt/ffmpeg/$FFMPEG/lib/pkgconfig"
-export CARGO_TARGET_DIR=/target
 (cd rust && cargo build --profile "$PROFILE" -p periscope-agent --features portable)
 
 arch=$(uname -m)

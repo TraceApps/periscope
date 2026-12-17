@@ -1,0 +1,137 @@
+name: Test
+
+# Runs the tests on every pull request and every push to dev: the app
+# (flutter analyze and test), the web console (its tests and build, and the
+# generated tokens, icons and strings checked against their sources), the
+# Rust crates (the server, the stream, the app's core, and the agent in the
+# same Debian 12 container with the same FFmpeg its release is built with),
+# and the user guide (a strict MkDocs build). Builds and releases stay in
+# linux.yml and windows.yml.
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (flutter analyze and test)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config nasm libgtk-3-dev liblzma-dev \
+            libsecret-1-dev libasound2-dev libudev-dev patchelf wget file \
+            libxi-dev libwayland-dev wayland-protocols \
+            desktop-file-utils xvfb
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      # The generated words must be the ones committed.
+      - run: git diff --exit-code -- lib/l10n/generated
+      - run: flutter analyze
+      - run: flutter test
+
+  web:
+    name: Web console (tests, build, shared sources)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: rust/crates/periscope-server/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rust/crates/periscope-server/web/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      # Colors, icons and words are generated for the app and the web console
+      # from design/ (icons.py reads Phosphor from the web's node_modules).
+      - name: Check the generated tokens, icons and strings
+        working-directory: .
+        run: |
+          python3 tool/tokens.py --check
+          python3 tool/icons.py --check
+          python3 tool/strings.py --check
+
+  rust:
+    name: Rust (server, stream, app core)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config nasm libgtk-3-dev liblzma-dev \
+            libsecret-1-dev libasound2-dev libudev-dev patchelf wget file \
+            libxi-dev libwayland-dev wayland-protocols \
+            desktop-file-utils xvfb
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: test
+
+      # The server carries the web console (web/dist) inside it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rust/crates/periscope-server/web/package-lock.json
+
+      - name: Build the web console
+        working-directory: rust/crates/periscope-server/web
+        run: npm ci && npm run build
+
+      - name: cargo test
+        working-directory: rust
+        run: cargo test -p periscope-server -p periscope-stream -p periscope_api
+
+  agent:
+    name: Rust (agent)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # In the Debian 12 builder (tool/linux-builder.Dockerfile), with the
+      # FFmpeg the release is built with.
+      - name: cargo test
+        run: TEST=1 ./tool/build_agent.sh
+
+  docs:
+    name: User guide (mkdocs build --strict)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - run: pip install mkdocs-material==9.6.21
+      - run: mkdocs build --strict

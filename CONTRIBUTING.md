@@ -35,10 +35,14 @@ Thanks for your interest in Periscope.
 - **The app and the web console are one product:** a change to something
   both have is made on both, with the same words, icons and states (see
   [ARCHITECTURE.md](ARCHITECTURE.md)).
-- Run what CI doesn't (CI only builds the releases): `flutter analyze`,
-  `flutter test`, `cd rust && cargo check --workspace && cargo test
-  --workspace`, and `npm run build && npm test` in
-  `rust/crates/periscope-server/web`. A change to Windows-only agent code
+- CI (`.github/workflows/test.yml`) runs on every pull request and push to
+  `dev`: `flutter analyze` and `flutter test`; `npm ci`, `npm test` and
+  `npm run build` in `rust/crates/periscope-server/web`; `cargo test` for
+  periscope-agent, periscope-server, periscope-stream and periscope_api;
+  `tool/tokens.py`, `tool/icons.py` and `tool/strings.py` with `--check`; and
+  a strict MkDocs build of `docs/`. Run them before you push, and what CI
+  doesn't: `cd rust && cargo check --workspace --all-targets && cargo test
+  --workspace` covers the RDP and VNC crates too. A change to Windows-only agent code
   also needs `tool/build_agent_windows.sh check`, and a change to
   `rust/Cargo.lock` or the web's `package-lock.json` needs
   `python3 tool/rust_licenses.py`. Don't run `cargo fmt`; the code keeps long
