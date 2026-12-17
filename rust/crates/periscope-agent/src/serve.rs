@@ -128,6 +128,9 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             tray::start(status.clone(), settings.url(), approvals.clone());
             // Joined to a Periscope Server: connected to it, for as long as this runs.
             if let Some(enrollment) = server::load() {
+                // Its recordings, sent as each session ends (and any left
+                // from before, first made whole).
+                crate::recording::start_uploads(enrollment.clone());
                 server::start(enrollment, about.clone(), status.clone(), door.clone(), false);
             }
             logln!("settings: {}", settings.url());
@@ -2182,6 +2185,9 @@ fn stream(
     // Everyone on (Together), in the order they came; who's in control,
     // and who asked (see crate::together).
     let mut viewers: Vec<Viewer> = Vec::new();
+    // This session recorded for the server, when it says to (see
+    // crate::recording): from the first on until all have gone.
+    let mut recorded: Option<crate::recording::Recording> = None;
     let mut room = Room::default();
     let mut next_person: u32 = 1;
     // The people list's count: each viewer is told it again when it goes
@@ -2528,6 +2534,10 @@ fn stream(
                     v.virtual_job = Some(virtual_job(old, (width, height, scale, v.max_rate.max(60)), cap.cursor.clone(), v.fingerprint.clone()));
                 }
             }
+        }
+        if recorded.is_some() || crate::recording::on() {
+            let names: Vec<String> = viewers.iter().map(|v| v.name.clone()).collect();
+            crate::recording::follow(&mut recorded, &names, approvals.as_ref(), &status);
         }
         if viewers.is_empty() {
             // Told to end a session while nobody's on (between a drop and
@@ -3590,7 +3600,8 @@ fn stream(
             v.keyframe = true;
             resynced = Some(Instant::now());
         }
-        let key = viewers.iter().any(|v| v.keyframe && !v.paused);
+        // And the recording, starting or after a gap.
+        let key = viewers.iter().any(|v| v.keyframe && !v.paused) || recorded.as_mut().is_some_and(crate::recording::Recording::take_key_wish);
         let awake = viewers.iter().any(|v| !v.paused);
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = awake && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
@@ -3641,6 +3652,10 @@ fn stream(
             tally.bytes += done.data.len();
             tally.keyframes += u32::from(done.keyframe);
             tally.largest = tally.largest.max(done.data.len());
+            // The recording takes it as it is, on its own thread.
+            if let Some(r) = &recorded {
+                r.video(&done.data, done.codec, done.captured, (done.width, done.height));
+            }
             let l = &mut viewers[lead];
             // One large change, not motion: sharpened all the same.
             if !done.keyframe && done.data.len() >= BIG_FRAME && l.sharpen_left == 0 && l.changed_at.is_some() && l.sharpened_for != l.changed_at {
@@ -3761,6 +3776,9 @@ fn stream(
         while let Some(p) = sound.as_ref().and_then(|s| s.try_recv().ok()) {
             if p.captured.elapsed() > Duration::from_millis(100) {
                 continue;
+            }
+            if let Some(r) = &recorded {
+                r.sound(&p.data, p.samples, p.captured);
             }
             let at = MediaTime::new(p.samples, Frequency::FORTY_EIGHT_KHZ);
             let mut sent = false;
@@ -3957,6 +3975,8 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     }
     // Draw: where a layer can be shown here (see crate::stage).
     mine.draws = crate::stage::possible();
+    // Whether this session is recorded for the server (crate::recording).
+    mine.recorded = Some(crate::recording::on());
     // Leave a Note: where one can be shown here, to anyone but a guest,
     // never in a help session (its notes would go with it).
     mine.notes = Some(!no_chat && !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && crate::notes::possible());

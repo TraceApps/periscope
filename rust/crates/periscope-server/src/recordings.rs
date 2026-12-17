@@ -299,6 +299,9 @@ pub async fn begin(State(app): State<Arc<App>>, headers: HeaderMap, Json(b): Jso
             return refused(StatusCode::CONFLICT, "That isn't this computer's recording.");
         }
         let received = if done.is_some() { b.size } else { std::fs::metadata(part_file(&app, id)).map_or(0, |m| m.len()) };
+        if done.is_none() {
+            crate::log_line!("recording #{id} from {name}: picking up at {received} of {} bytes", b.size);
+        }
         return Json(json!({ "id": id, "received": received, "done": done.is_some() })).into_response();
     }
     if b.size > most_bytes(&db) {
@@ -680,9 +683,16 @@ pub async fn play(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
 pub struct Video {
     /// A link from [play].
     t: Option<String>,
-    /// Saved, not played: Activity says it was downloaded.
-    #[serde(default)]
+    /// Saved, not played: Activity says it was downloaded (`download=1`,
+    /// as the app and the web console ask, or `true`).
+    #[serde(default, deserialize_with = "flag")]
     download: bool,
+}
+
+/// A query flag: "1", "true" or "yes" (anything else is no).
+fn flag<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    let s = String::deserialize(d)?;
+    Ok(matches!(s.to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
 /// A recording's file: to play (in pieces, as a player asks for them) with
@@ -936,6 +946,11 @@ mod tests {
         assert_eq!(r.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(r.headers()[header::CONTENT_RANGE], "bytes 2-5/10");
         assert_eq!(&axum::body::to_bytes(r.into_body(), 100).await.unwrap()[..], b"2345");
+        // Asked as the app and the web console ask.
+        let q = |u: &str| Query::<Video>::try_from_uri(&u.parse().unwrap()).map(|q| q.0.download);
+        assert_eq!(q("http://x/v?download=1").ok(), Some(true));
+        assert_eq!(q("http://x/v?download=true").ok(), Some(true));
+        assert_eq!(q("http://x/v?t=abc").ok(), Some(false));
         // Not for downloading, nor another recording, nor a made-up link.
         assert!(video(State(app.clone()), signed_out(), ClientIp::default(), Path(id), Query(Video { t: Some(t.clone()), download: true }), HeaderMap::new()).await.is_err());
         assert!(video(State(app.clone()), signed_out(), ClientIp::default(), Path(id + 1), Query(Video { t: Some(t), download: false }), HeaderMap::new()).await.is_err());

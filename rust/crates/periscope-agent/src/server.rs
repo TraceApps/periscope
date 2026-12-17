@@ -287,6 +287,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Do
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": build, "reports_update": true, "probe": true, "power": !help, "runs_as": runs_as(help),
         // A help session sends its part of the Session Report as it ends.
         "report": help,
+        // It records its sessions when the server says to (recording.rs);
+        // never a help session.
+        "record": !help,
         // Which start of the computer this is (Restart and Reconnect waits
         // for a new one), whether it's Safe Mode, and whether Restart in
         // Safe Mode can be asked (boot.rs).
@@ -776,6 +779,12 @@ fn handle(
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             });
+            None
+        }
+        // Record Sessions, as the server has it (recording.rs): on every
+        // hello and whenever an admin changes it.
+        "recording" if !help => {
+            crate::recording::set(m["on"].as_bool().unwrap_or(false));
             None
         }
         // Removed there by an admin, uninstalling it too.

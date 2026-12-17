@@ -865,7 +865,14 @@ impl Recorder {
 
     /// Writes the index and closes the file. With no pictures at all, the
     /// file is removed and that's an error.
-    pub fn finish(mut self) -> Result<Summary, String> {
+    pub fn finish(self) -> Result<Summary, String> {
+        self.finish_at(None)
+    }
+
+    /// Finishes it as of [end] (when everyone left, for a recording kept
+    /// open a while for them to come back), the last picture held until
+    /// then rather than until now. None: until now.
+    pub fn finish_at(mut self, end: Option<Instant>) -> Result<Summary, String> {
         let writer = self.writer.take();
         let Some(config) = self.config.take().filter(|_| self.frames > 0) else {
             drop(writer);
@@ -878,7 +885,7 @@ impl Recorder {
         // The last picture stays up for as long as it has been showing:
         // the time since the first, less the time the pictures cover.
         let covered = self.last - self.first.unwrap_or(self.last);
-        let wall = self.started.map_or(0, |s| s.elapsed().as_micros() as u64);
+        let wall = self.started.map_or(0, |s| end.map_or_else(|| s.elapsed(), |e| e.saturating_duration_since(s)).as_micros() as u64);
         // Cut short, it ends with the last picture it has (not that picture
         // held for the rest of the session).
         let last_us = if self.cut { 1_000_000 / 30 } else { wall.saturating_sub(covered).max(1_000_000 / 30) };
@@ -1112,6 +1119,22 @@ mod tests {
         // Both pictures, length-prefixed: SPS, PPS and IDR, then the P.
         let (_, mdat) = top_boxes(&bytes)[1].clone();
         assert_eq!(mdat, 16 + (4 + 8) + (4 + 4) + (4 + 4) + (4 + 3));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn finished_as_of_when_everyone_left() {
+        let path = temp("left.mp4");
+        let mut r = Recorder::create(&path).unwrap();
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 1, 2, 3]]), Codec::H264, 0, Some((640, 480)));
+        r.push(&annexb(&[&[0x41, 4, 5]]), Codec::H264, 33_333, Some((640, 480)));
+        let left = Instant::now();
+        // Kept open a while for them to come back, then let go: the last
+        // picture isn't held for that wait.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let summary = r.finish_at(Some(left)).unwrap();
+        assert_eq!(summary.frames, 2);
+        assert!(summary.seconds < 0.15, "{} s: the wait was recorded", summary.seconds);
         let _ = std::fs::remove_file(&path);
     }
 

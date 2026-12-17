@@ -153,6 +153,7 @@ pub fn run_client(port: u16, replacing: bool) -> windows::core::Result<()> {
                             .collect(),
                         screen: body["screen"].as_bool().unwrap_or(false),
                         recording: body["recording"].as_bool().unwrap_or(false),
+                        recorded: body["recorded"].as_bool().unwrap_or(false),
                         asking: body["asking"].as_bool().unwrap_or(false),
                         server: body["server"].as_bool(),
                         files: body["files"]

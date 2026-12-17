@@ -4,6 +4,7 @@
 #[macro_use]
 mod logs;
 mod session_report;
+mod recording;
 mod about;
 mod controller_support;
 mod display_support;

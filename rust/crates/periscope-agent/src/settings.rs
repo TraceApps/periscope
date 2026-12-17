@@ -29,6 +29,9 @@ pub struct Status {
     pub screen: bool,
     /// Whether the one watching is recording what's on the screen.
     pub recording: bool,
+    /// Whether this session is recorded for the Periscope Server (see
+    /// crate::recording).
+    pub recorded: bool,
     /// Someone's asking to connect, waiting for an answer at the computer.
     pub asking: bool,
     /// Whether it's connected to its Periscope Server (None: it has none).
@@ -60,7 +63,7 @@ impl Status {
     pub fn tray_state(&self) -> TrayState {
         if self.asking {
             TrayState::Asking
-        } else if self.viewer.is_some() && self.recording {
+        } else if self.viewer.is_some() && (self.recording || self.recorded) {
             TrayState::Recording
         } else if self.viewer.is_some() {
             TrayState::Connected
@@ -76,6 +79,8 @@ impl Status {
         let who = self.viewer.as_deref().unwrap_or("Someone");
         match self.tray_state() {
             TrayState::Asking => "Someone is asking to connect".into(),
+            TrayState::Recording if !self.recording && self.blocked => format!("{who} is connected and has blocked the keyboard and mouse; the session is recorded"),
+            TrayState::Recording if !self.recording => format!("{who} is connected; the session is recorded"),
             TrayState::Recording if self.blocked => format!("{who} is connected, recording, and has blocked the keyboard and mouse"),
             TrayState::Connected if self.blocked => format!("{who} is connected and has blocked the keyboard and mouse"),
             TrayState::Recording => format!("{who} is connected and recording"),
@@ -194,6 +199,7 @@ impl Settings {
                 "people": people,
                 "screen": status.screen,
                 "recording": status.recording,
+                "recorded": status.recorded,
                 "asking": status.asking,
                 "server": status.server,
                 "files": status.files.iter().map(|(key, label)| json!({ "key": key, "label": label })).collect::<Vec<_>>(),
@@ -615,6 +621,10 @@ mod tray_state_tests {
         assert_eq!(s.tray_state(), TrayState::Recording);
         assert_eq!(s.tray_line(), "Jay is connected and recording");
         s.recording = false;
+        s.recorded = true;
+        assert_eq!(s.tray_line(), "Jay is connected; the session is recorded");
+        assert_eq!(s.tray_state(), TrayState::Recording);
+        s.recorded = false;
         assert_eq!(s.tray_state(), TrayState::Connected);
         s.viewer = None;
         assert_eq!(s.tray_state(), TrayState::Offline);
