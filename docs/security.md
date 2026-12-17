@@ -84,6 +84,21 @@
   before the page goes. What it changed is written down while it's on, so
   the service, or the agent's next start, puts it back and locks. Activity
   records each start and how it ended.
+- **Recordings** ([Record Sessions](server.md#recordings), off to start)
+  are seen only by admins and the computer's owner (for what was recorded
+  while it was theirs), and deleted only by admins; Activity records each
+  play, download, delete and removal by the limits. A computer sends only
+  its own recordings, with its own secret, and only while Record Sessions
+  is on (or for one made before it was turned off); one computer may hold
+  at most half the space recordings may take, counting what's still
+  arriving, so it can't push the others' out or fill the disk. The app's
+  player gets a link that's asked again as you for each piece: it stops
+  10 minutes after the player last used it, after 6 hours, or at once when
+  you sign out, are removed, or may no longer see it; the web console uses
+  no link. People named in a recording that the server didn't let in itself
+  are shown as unconfirmed. On the computer, recordings waiting to be sent
+  are readable only by the agent's own account. Privacy Mode sessions are
+  recorded with everything the viewer saw.
 - **Run Command** (from a computer's page or a selection of computers) is
   only for a computer's owner and admins. The server checks that for every
   computer before anything is sent; someone a computer is shared with, a

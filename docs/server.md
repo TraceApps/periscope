@@ -978,7 +978,9 @@ computer's screens show a page saying who's working on it while they see
 the desktop, its keyboard, mouse and sound are held, and it locks when they
 leave (on Windows 10 version 2004 and later, with the agent installed as the
 service). **Server > Features > Privacy Mode** turns it off for everyone;
-it's on to start. See [Privacy Mode](agent.md#privacy-mode).
+it's on to start. With [Record Sessions](#recordings) on, a session in
+Privacy Mode is recorded like any other, with everything the viewer saw.
+See [Privacy Mode](agent.md#privacy-mode).
 
 ## Recordings
 
@@ -1008,28 +1010,57 @@ session's record. **Record Session** in a session's menu still saves a
 recording to your own device, as before, whether or not the server records
 too.
 
-**Recordings** (at the top of Activity, beside a computer's History, and
-in Server > Features, in the web console and the app alike) lists them,
-newest first: the computer, who was in it, when, how long and how big,
-with **Computer** and **Person** to narrow it down. Open one for
-**Play**, **Download** and, for an admin, **Delete** (after a confirm; Activity
-keeps that it was). The web console plays it in the page; a browser that
-can't play H.265 (most, other than Safari and Chrome or Edge with hardware
-that decodes it) says so and offers Download. The app opens it in the
-device's own video player. A file downloaded is an ordinary MP4 file named
-for the computer and the time, which VLC, mpv and other players play.
+**Privacy Mode is recorded.** The agent records what the viewers see, and
+with [Privacy Mode](#sessions) on they see the real desktop while the
+person at the computer sees the calm page. So a recording of a session in
+Privacy Mode holds everything that was done in it, though nobody at the
+computer could see it at the time. That's on purpose: the recording is the
+record of what was done, which matters most when nobody could watch.
+
+**Recordings** (at the top of Activity, after Session Reports, beside a
+computer's History, and in Server > Features, in the web console and the
+app alike) lists them, newest first: the computer, who was in it, when, how
+long and how big, with **Computer** and **Person** to narrow it down. Open
+one for **Download** and, for an admin, **Delete** (at the top, after a
+confirm; Activity keeps that it was), **Play**, then what it is. The web
+console plays it in the page, signed in as you; a browser that can't play
+H.265 (most, other than Safari and Chrome or Edge with hardware that
+decodes it) says so and offers Download. The app opens it in the device's
+own video player, by a link that works while the player keeps playing (it
+stops 10 minutes after the player last asked for any of it, after 6 hours
+in any case, and at once if you sign out, are removed, or may no longer
+see the recording). A file downloaded is an ordinary MP4 file named for the
+computer and the time, which VLC, mpv and other players play. One that's
+gone (deleted, or older than they're kept) says "Recording Not Found".
+
+**Who was in it** is the names the computer gives the people who
+connected. Those the server itself let in (through the app, the web console
+or the browser viewer signed in to this server) are confirmed by the
+server's own Activity; anyone else (straight to the computer on its
+network, by its password or a share link) is only the computer's word and
+shows as "Pat (unconfirmed)".
 
 **Who sees them:** admins see every recording; a computer's owner sees the
-recordings of that computer (from when it was theirs). Nobody else does,
-not even someone it's shared with or who was in the session. Only admins
+recordings of that computer made while it was theirs (one recorded before
+a [take-over](#people) is no one's but the admins'). Nobody else does, not
+even someone it's shared with or who was in the session. Only admins
 delete. Activity records each recording kept ("A recording of Desk was
-kept: 13 min, 140 MB, with Sam Rivera"), played, downloaded and deleted,
+kept: 13 min, 140 MB, with Sam Rivera"), played (also when the video is
+opened straight from its address), downloaded (once, however many pieces a
+download manager asks for) and deleted, each removed by the limits below
+("2 recordings of Desk and Lab removed to keep recordings within 10 GB"),
 and turning Record Sessions on or off; a kept one has **Play Recording**.
 
 **How long they're kept:** **Keep For** (30 days to start) and **Most
 Space** (10 GB to start), under Record Sessions. A recording goes once it's
 older than Keep For, and once they take more than Most Space, the oldest go
-first, checked as each one arrives and every day. The page says how much
+first, checked as each one arrives and every day. Space held for
+recordings still arriving counts too. No one computer may take more than
+half of Most Space: past that, its own oldest go first, so one computer
+can't push the others' recordings out; a single recording bigger than half
+is refused, and a computer's next one waits while its others still
+arriving would take it past half. A recording that never finishes arriving
+goes after a week. The page says how much
 they take and where: the `recordings` folder in the server's data folder
 (`/data/recordings` in Docker, so in the `periscope-data` volume; plan
 space for it). A recording takes what the session sent: about 1 GB an
@@ -1040,8 +1071,13 @@ recording says how far along it is.
 **When something goes wrong** the recording says so: "Cut short: the
 computer restarted or its agent stopped." (what was written before is kept),
 "Cut short: the computer's disk was full.", or nothing at all could be kept.
-The agent keeps at most 20 GB of recordings waiting to be sent, dropping
-the oldest beyond that. A computer whose agent is from before this version
+The agent keeps at most 20 GB of recordings waiting to be sent, and less
+on a disk running out of room (it always leaves 1 GB free); beyond that it
+drops the oldest, and tells the server, which lists each one as "Removed
+unsent". With Record Sessions turned off, the server takes no new
+recordings, only those made before it was turned off (within a week, for a
+computer that was offline). A computer that has left the server, or that
+the server no longer knows, records nothing. A computer whose agent is from before this version
 can't record: admins are told "Update the agent on Desk to record its
 sessions." when connecting, its sessions go on unrecorded, and Activity says
 so once an hour per computer. Remote desktops (RDP, VNC) and SSH sessions

@@ -683,17 +683,33 @@ computer and the agent has sent it, which waits while anyone is connected
 (those aren't recorded), and that the computer's agent is this version or
 newer: an older one isn't recorded, and Activity says "A session on Desk
 wasn't recorded: its agent is older." A computer that's offline sends its
-recordings when it's back, from where it stopped. You see a computer's
-recordings only as an admin or its owner.
+recordings when it's back, from where it stopped (within a week of Record
+Sessions being turned off, if it was). You see a computer's recordings
+only as an admin or its owner, and only those made while it was yours.
 
 **A recording is cut short.** "the computer restarted or its agent stopped"
 keeps what was written up to a second or two before; "the computer's disk
 was full" stops recording there and the session goes on. A recording that
 can't be sent within the server's **Most Space** is dropped first by the
-server's limits, oldest first. The agent keeps its waiting recordings in its
+server's limits, oldest first; one bigger than half of Most Space (one
+computer's share) is refused. The agent keeps its waiting recordings in its
 data folder (`recordings`, next to its settings: `/var/lib/periscope-agent`
 for the Linux system service, `~/.config/periscope-agent` run as yourself,
-`C:\ProgramData\Periscope Agent` on Windows), at most 20 GB.
+`C:\ProgramData\Periscope Agent` on Windows), at most 20 GB and less on a
+disk running out of room; one dropped there shows as "Removed unsent".
+
+**A computer's recordings go first.** Once recordings take more than Most
+Space, a computer holding more than half of it loses its own oldest first;
+Activity names the computers each time ("3 recordings of Desk removed to
+keep recordings within 10 GB"). Raise Most Space, or lower Keep For.
+
+**A name says "(unconfirmed)".** That person connected straight to the
+computer (on its network, with its password, or by a share link), not
+through this server, so only the computer says who they were.
+
+**The app's player stops partway.** Its link works while the player keeps
+asking for the recording, and stops 10 minutes after it last did (a long
+pause), after 6 hours, or when you sign out. Press Play again.
 
 **The browser won't play a recording.** Recordings of H.265 sessions play
 only where the browser can decode H.265 (Safari, and Chrome or Edge with
