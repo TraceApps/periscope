@@ -42,7 +42,7 @@ void main() {
 
   test('most recent first, three to connect and one to wake', () async {
     final a = await add('A');
-    final b = await add('B', mac: '00:00:5e:00:53:11');
+    final b = await add('B', mac: '00:00:5e:00:53:01');
     final c = await add('C', p: Protocol.ssh);
     await add('D');
     await add('E');
@@ -70,12 +70,12 @@ void main() {
   });
 
   test('the tile names its host, and forgets one that cannot wake', () async {
-    final b = await add('Desk', mac: '00:00:5e:00:53:11');
+    final b = await add('Desk', mac: '00:00:5e:00:53:01');
     expect(shortcuts.tile(l), isNull, reason: 'none chosen');
     await settings.setTileHostId(b.id);
     final tile = shortcuts.tile(l)!;
     expect(tile['label'], 'Wake Desk');
-    expect(tile['mac'], '00:00:5e:00:53:11');
+    expect(tile['mac'], '00:00:5e:00:53:01');
     expect(tile['relay'], isFalse);
     await hosts.update(b.copyWith(clearMac: true));
     expect(shortcuts.tile(l), isNull);
@@ -85,7 +85,7 @@ void main() {
     'the widget lists favorites first, then recent, with its words',
     () async {
       final a = await add('A');
-      final b = await add('B', mac: '00:00:5e:00:53:11');
+      final b = await add('B', mac: '00:00:5e:00:53:01');
       final c = await add('C', p: Protocol.ssh);
       await hosts.markConnected(a.id);
       await hosts.update(
@@ -96,7 +96,7 @@ void main() {
           .cast<Map<String, Object?>>();
       expect(list.map((h) => h['label']), <String>['C', 'A', 'B']);
       expect(list[0]['subtitle'], '10.0.0.1, SSH');
-      expect(list[2]['mac'], '00:00:5e:00:53:11');
+      expect(list[2]['mac'], '00:00:5e:00:53:01');
       expect(list[1]['mac'], isNull);
       expect(list[2]['relay'], isFalse);
       final labels = data['labels']! as Map<String, Object?>;

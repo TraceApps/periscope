@@ -17,10 +17,10 @@ void main() {
       await a.load();
       await a.add(
         label: 'Desk',
-        address: '198.51.100.159',
+        address: '198.51.100.10',
         protocol: Protocol.rdp,
-        port: 33892,
-        macAddress: '2C-F0-5D-0E-37-16',
+        port: 13391,
+        macAddress: '00-00-5E-00-53-01',
         tags: <String>['homelab'],
       );
 
@@ -30,11 +30,11 @@ void main() {
       expect(b.hosts, hasLength(1));
       final host = b.hosts.single;
       expect(host.label, 'Desk');
-      expect(host.port, 33892);
+      expect(host.port, 13391);
       expect(host.protocol, Protocol.rdp);
       expect(host.tags, <String>['homelab']);
       // Normalized on the way in, so every consumer sees one form.
-      expect(host.macAddress, '00:00:5e:00:53:11');
+      expect(host.macAddress, '00:00:5e:00:53:01');
     });
 
     test('tags from before the one tag rule are cleaned as the list loads, '

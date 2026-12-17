@@ -4,32 +4,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { describe, diffLines } from '../src/lib/events.js';
 
-const line = (kind, detail) => describe({ kind, actor: 'Jay', device: 'WIN-DESKTOP', detail }).text;
+const line = (kind, detail) => describe({ kind, actor: 'Jay', device: 'STUDIO-PC', detail }).text;
 
 test('a computer kept after being helped says so, not that its helper added it', () => {
-  assert.equal(line('device_kept', {}), 'WIN-DESKTOP kept Periscope Agent after being helped, for Jay');
+  assert.equal(line('device_kept', {}), 'STUDIO-PC kept Periscope Agent after being helped, for Jay');
 });
 
 test('a session ending names who stopped using what', () => {
-  assert.equal(line('session_end', { viewer: 'Jo', seconds: 300 }), 'Jo stopped using WIN-DESKTOP, after 5 min');
+  assert.equal(line('session_end', { viewer: 'Jo', seconds: 300 }), 'Jo stopped using STUDIO-PC, after 5 min');
 });
 
 test('a failure with no reason ends at the failure, not a colon', () => {
-  assert.equal(line('controller_support_failed', { why: null }), 'Installing controller support on WIN-DESKTOP failed.');
-  assert.equal(line('agent_update_failed', { why: '' }), 'The update of WIN-DESKTOP failed.');
-  assert.equal(line('controller_support_failed', { why: 'declined' }), 'Installing controller support on WIN-DESKTOP failed: declined');
+  assert.equal(line('controller_support_failed', { why: null }), 'Installing controller support on STUDIO-PC failed.');
+  assert.equal(line('agent_update_failed', { why: '' }), 'The update of STUDIO-PC failed.');
+  assert.equal(line('controller_support_failed', { why: 'declined' }), 'Installing controller support on STUDIO-PC failed: declined');
 });
 
 test('Power through a computer\'s agent reads as Power over SSH does, and a late failure says so', () => {
-  assert.equal(line('computer_power', { action: 'sleep' }), 'Jay put WIN-DESKTOP to sleep');
-  assert.equal(line('computer_power', { action: 'restart' }), 'Jay restarted WIN-DESKTOP');
-  assert.equal(line('computer_power', { action: 'restart_safe' }), 'Jay restarted WIN-DESKTOP in Safe Mode');
-  assert.equal(line('computer_power', { action: 'restart_safe', answered: false }), 'Jay asked WIN-DESKTOP to restart in Safe Mode; it went offline before answering');
-  assert.equal(line('computer_power', { action: 'shutdown' }), 'Jay shut down WIN-DESKTOP');
-  assert.equal(line('computer_power', { action: 'sleep', answered: false }), 'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
-  assert.equal(line('computer_power', { action: 'shutdown', answered: false }), 'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
-  assert.equal(line('computer_power_failed', { action: 'sleep', why: 'Access denied' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out: Access denied");
-  assert.equal(line('computer_power_failed', { action: 'sleep', why: '' }), "WIN-DESKTOP said yes to a power request, then couldn't carry it out");
+  assert.equal(line('computer_power', { action: 'sleep' }), 'Jay put STUDIO-PC to sleep');
+  assert.equal(line('computer_power', { action: 'restart' }), 'Jay restarted STUDIO-PC');
+  assert.equal(line('computer_power', { action: 'restart_safe' }), 'Jay restarted STUDIO-PC in Safe Mode');
+  assert.equal(line('computer_power', { action: 'restart_safe', answered: false }), 'Jay asked STUDIO-PC to restart in Safe Mode; it went offline before answering');
+  assert.equal(line('computer_power', { action: 'shutdown' }), 'Jay shut down STUDIO-PC');
+  assert.equal(line('computer_power', { action: 'sleep', answered: false }), 'Jay asked STUDIO-PC to go to sleep; it went offline before answering');
+  assert.equal(line('computer_power', { action: 'shutdown', answered: false }), 'Jay asked STUDIO-PC to shut down; it went offline before answering');
+  assert.equal(line('computer_power_failed', { action: 'sleep', why: 'Access denied' }), "STUDIO-PC said yes to a power request, then couldn't carry it out: Access denied");
+  assert.equal(line('computer_power_failed', { action: 'sleep', why: '' }), "STUDIO-PC said yes to a power request, then couldn't carry it out");
 });
 
 // Who has power, and where the database went (the app's
@@ -56,36 +56,36 @@ test('a reset link or two-step turned off on the server itself says so', () => {
 });
 
 test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () => {
-  assert.equal(line('lock_on_disconnect', { on: true }), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
-  assert.equal(line('lock_on_disconnect', { on: false }), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+  assert.equal(line('lock_on_disconnect', { on: true }), 'Jay turned on Lock on Disconnect for STUDIO-PC');
+  assert.equal(line('lock_on_disconnect', { on: false }), 'Jay turned off Lock on Disconnect for STUDIO-PC');
   // Leave a Note: left, and read at the computer (notes.rs).
-  assert.equal(line('note_left', {}), 'Jay left a note for WIN-DESKTOP');
-  assert.equal(line('note_read', { from: 'Jay' }), 'WIN-DESKTOP: note read');
-  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left' }), 'WIN-DESKTOP was locked as Sam disconnected');
-  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'dropped' }), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
-  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'ended' }), "WIN-DESKTOP was locked as Sam's session was ended");
-  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', dry_run: true }), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
-  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', error: 'no session is active on seat0' }), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
+  assert.equal(line('note_left', {}), 'Jay left a note for STUDIO-PC');
+  assert.equal(line('note_read', { from: 'Jay' }), 'STUDIO-PC: note read');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left' }), 'STUDIO-PC was locked as Sam disconnected');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'dropped' }), "STUDIO-PC was locked: Sam's connection dropped and didn't come back");
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'ended' }), "STUDIO-PC was locked as Sam's session was ended");
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', dry_run: true }), 'STUDIO-PC was locked as Sam disconnected (a trial: nothing was locked)');
+  assert.equal(line('computer_locked', { viewer: 'Sam', how: 'left', error: 'no session is active on seat0' }), "STUDIO-PC couldn't be locked as Sam disconnected: no session is active on seat0");
 });
 
 // The app's controller_support_events_test.dart expects the same lines.
 test('Port Forwarding: a forward started and stopped, with its target', () => {
-  assert.equal(line('forward_started', { viewer: 'Sam (App on Linux)', local: 8080, target: 'localhost:8080' }), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on WIN-DESKTOP');
-  assert.equal(line('forward_stopped', { viewer: 'Sam', local: 15432, target: '192.0.2.20:5432' }), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on WIN-DESKTOP');
+  assert.equal(line('forward_started', { viewer: 'Sam (App on Linux)', local: 8080, target: 'localhost:8080' }), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on STUDIO-PC');
+  assert.equal(line('forward_stopped', { viewer: 'Sam', local: 15432, target: '192.0.2.20:5432' }), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on STUDIO-PC');
   // Started to a name: the addresses it had at the computer.
-  assert.equal(line('forward_started', { viewer: 'Sam', local: 8080, target: 'nas.example.com:80', addrs: '192.0.2.20:80, [2001:db8::20]:80' }), 'Sam forwarded port 8080 to nas.example.com:80 (192.0.2.20:80, [2001:db8::20]:80) on WIN-DESKTOP');
+  assert.equal(line('forward_started', { viewer: 'Sam', local: 8080, target: 'nas.example.com:80', addrs: '192.0.2.20:80, [2001:db8::20]:80' }), 'Sam forwarded port 8080 to nas.example.com:80 (192.0.2.20:80, [2001:db8::20]:80) on STUDIO-PC');
 });
 
 // The app's controller_support_events_test.dart expects the same lines.
 test('Remote Printing: a printout sent, with its pages when counted', () => {
-  assert.equal(line('printed', { viewer: 'Sam (App on Linux)', name: 'Report.pdf', pages: 3 }), 'Sam (App on Linux) printed Report.pdf (3 pages) from WIN-DESKTOP');
-  assert.equal(line('printed', { viewer: 'Sam', name: 'Receipt.pdf', pages: 1 }), 'Sam printed Receipt.pdf (1 page) from WIN-DESKTOP');
-  assert.equal(line('printed', { viewer: 'Sam', name: 'Notes.pdf' }), 'Sam printed Notes.pdf from WIN-DESKTOP');
+  assert.equal(line('printed', { viewer: 'Sam (App on Linux)', name: 'Report.pdf', pages: 3 }), 'Sam (App on Linux) printed Report.pdf (3 pages) from STUDIO-PC');
+  assert.equal(line('printed', { viewer: 'Sam', name: 'Receipt.pdf', pages: 1 }), 'Sam printed Receipt.pdf (1 page) from STUDIO-PC');
+  assert.equal(line('printed', { viewer: 'Sam', name: 'Notes.pdf' }), 'Sam printed Notes.pdf from STUDIO-PC');
 });
 
 // The app's controller_support_events_test.dart expects the same lines.
 test('alerts about backups and the disk are worded', () => {
-  assert.equal(line('alert_sent', { event: 'offline' }), 'An alert went out: WIN-DESKTOP has been offline a while');
+  assert.equal(line('alert_sent', { event: 'offline' }), 'An alert went out: STUDIO-PC has been offline a while');
   assert.equal(line('alert_sent', { event: 'backups_failing' }), "An alert went out: backups aren't being made");
   assert.equal(line('alert_sent', { event: 'backups_ok' }), 'An alert went out: backups are being made again');
   assert.equal(line('alert_sent', { event: 'disk_low' }), "An alert went out: the server's disk is nearly full");
@@ -93,46 +93,46 @@ test('alerts about backups and the disk are worded', () => {
 });
 
 test('Privacy Mode in Activity: on, and each way it ends, as the app words them', () => {
-  assert.equal(line('privacy_started', { viewer: 'Jo', how: 'viewer' }), 'Jo turned on Privacy Mode at WIN-DESKTOP');
-  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'viewer' }), 'Jo turned off Privacy Mode at WIN-DESKTOP');
-  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'computer' }), 'Privacy Mode ended at WIN-DESKTOP with Ctrl+Alt+Del there, and it locked');
-  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'left' }), 'Privacy Mode ended as Jo left WIN-DESKTOP, which locked first');
-  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'dropped' }), "Privacy Mode ended as Jo's connection to WIN-DESKTOP dropped and didn't come back; it locked first");
-  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'ended' }), 'Privacy Mode ended as the agent on WIN-DESKTOP stopped; it locked first');
+  assert.equal(line('privacy_started', { viewer: 'Jo', how: 'viewer' }), 'Jo turned on Privacy Mode at STUDIO-PC');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'viewer' }), 'Jo turned off Privacy Mode at STUDIO-PC');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'computer' }), 'Privacy Mode ended at STUDIO-PC with Ctrl+Alt+Del there, and it locked');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'left' }), 'Privacy Mode ended as Jo left STUDIO-PC, which locked first');
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'dropped' }), "Privacy Mode ended as Jo's connection to STUDIO-PC dropped and didn't come back; it locked first");
+  assert.equal(line('privacy_ended', { viewer: 'Jo', how: 'ended' }), 'Privacy Mode ended as the agent on STUDIO-PC stopped; it locked first');
   assert.equal(line('privacy_mode_on', {}), 'Jay let owners and admins use Privacy Mode');
   assert.equal(line('privacy_mode_off', {}), 'Jay turned off Privacy Mode');
   assert.equal(describe({ kind: 'privacy_started', actor: null, device: 'PC', detail: { viewer: 'Jo' } }).icon, 'detective');
 });
 
 test('Together: joining, control and removing read as the app words them', () => {
-  assert.equal(line('session_joined', { viewer: 'Jodie (Chrome on Linux)' }), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
-  assert.equal(line('control_asked', { viewer: 'Jodie' }), 'Jodie asked for control of WIN-DESKTOP');
-  assert.equal(line('control_given', { viewer: 'Jodie', by: 'Sam' }), 'Sam gave control of WIN-DESKTOP to Jodie');
-  assert.equal(line('control_taken', { viewer: 'Ann' }), 'Ann took control of WIN-DESKTOP');
-  assert.equal(line('control_released', { viewer: 'Sam' }), 'Sam stopped controlling WIN-DESKTOP');
-  assert.equal(line('viewer_removed', { viewer: 'Guest', by: 'Sam' }), 'Sam removed Guest from WIN-DESKTOP');
-  assert.equal(line('handed_over', { viewer: 'Jodie', by: 'Sam' }), 'Sam handed WIN-DESKTOP over to Jodie');
-  assert.equal(line('helper_invite_used', { viewer: 'Jodie' }), 'Jodie joined WIN-DESKTOP from a helper invite');
+  assert.equal(line('session_joined', { viewer: 'Jodie (Chrome on Linux)' }), 'Jodie (Chrome on Linux) joined the session on STUDIO-PC');
+  assert.equal(line('control_asked', { viewer: 'Jodie' }), 'Jodie asked for control of STUDIO-PC');
+  assert.equal(line('control_given', { viewer: 'Jodie', by: 'Sam' }), 'Sam gave control of STUDIO-PC to Jodie');
+  assert.equal(line('control_taken', { viewer: 'Ann' }), 'Ann took control of STUDIO-PC');
+  assert.equal(line('control_released', { viewer: 'Sam' }), 'Sam stopped controlling STUDIO-PC');
+  assert.equal(line('viewer_removed', { viewer: 'Guest', by: 'Sam' }), 'Sam removed Guest from STUDIO-PC');
+  assert.equal(line('handed_over', { viewer: 'Jodie', by: 'Sam' }), 'Sam handed STUDIO-PC over to Jodie');
+  assert.equal(line('helper_invite_used', { viewer: 'Jodie' }), 'Jodie joined STUDIO-PC from a helper invite');
 });
 
 // Run Command (the app's controller_support_events_test.dart expects the same).
 test('a command run says what it was and, once known, how it went', () => {
-  assert.equal(line('command_run', { command: 'uname -a' }), 'Jay ran a command on WIN-DESKTOP: uname -a');
-  assert.equal(line('command_run', { command: 'uname -a', outcome: 'done', exit: 0 }), 'Jay ran a command on WIN-DESKTOP: uname -a (done)');
-  assert.equal(line('command_run', { command: 'exit 3', outcome: 'failed', exit: 3 }), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
-  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'timed_out' }), 'Jay ran a command on WIN-DESKTOP: sleep 100 (timed out)');
-  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'stopped' }), 'Jay ran a command on WIN-DESKTOP: sleep 100 (stopped)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'offline' }), 'Jay ran a command on WIN-DESKTOP: ls (offline, not run)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'not_allowed' }), 'Jay ran a command on WIN-DESKTOP: ls (not allowed there, not run)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'no_user' }), 'Jay ran a command on WIN-DESKTOP: ls (nobody signed in, not run)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'update' }), 'Jay ran a command on WIN-DESKTOP: ls (agent too old, not run)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'lost' }), 'Jay ran a command on WIN-DESKTOP: ls (connection lost)');
+  assert.equal(line('command_run', { command: 'uname -a' }), 'Jay ran a command on STUDIO-PC: uname -a');
+  assert.equal(line('command_run', { command: 'uname -a', outcome: 'done', exit: 0 }), 'Jay ran a command on STUDIO-PC: uname -a (done)');
+  assert.equal(line('command_run', { command: 'exit 3', outcome: 'failed', exit: 3 }), 'Jay ran a command on STUDIO-PC: exit 3 (failed, exit 3)');
+  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'timed_out' }), 'Jay ran a command on STUDIO-PC: sleep 100 (timed out)');
+  assert.equal(line('command_run', { command: 'sleep 100', outcome: 'stopped' }), 'Jay ran a command on STUDIO-PC: sleep 100 (stopped)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'offline' }), 'Jay ran a command on STUDIO-PC: ls (offline, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'not_allowed' }), 'Jay ran a command on STUDIO-PC: ls (not allowed there, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'no_user' }), 'Jay ran a command on STUDIO-PC: ls (nobody signed in, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'update' }), 'Jay ran a command on STUDIO-PC: ls (agent too old, not run)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'lost' }), 'Jay ran a command on STUDIO-PC: ls (connection lost)');
   // An exit code in an odd shape: a whole number as text is read, anything
   // else left out, never a failure to show the entry.
-  assert.equal(line('command_run', { command: 'exit 3', outcome: 'failed', exit: '3' }), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: 'abc' }), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: 2.5 }), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
-  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: [1] }), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
+  assert.equal(line('command_run', { command: 'exit 3', outcome: 'failed', exit: '3' }), 'Jay ran a command on STUDIO-PC: exit 3 (failed, exit 3)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: 'abc' }), 'Jay ran a command on STUDIO-PC: ls (failed)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: 2.5 }), 'Jay ran a command on STUDIO-PC: ls (failed)');
+  assert.equal(line('command_run', { command: 'ls', outcome: 'failed', exit: [1] }), 'Jay ran a command on STUDIO-PC: ls (failed)');
   // Warned of: what went wrong; not what someone stopped (as the results list).
   const warn = (outcome) => describe({ kind: 'command_run', actor: 'Jay', device: 'PC', detail: { command: 'ls', outcome } }).warn;
   assert.deepEqual(Object.fromEntries(['done', 'failed', 'timed_out', 'stopped', 'lost', 'error', 'offline'].map((o) => [o, warn(o)])),

@@ -18,7 +18,7 @@ fn heard(event: ChatNoticeEvent) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let from = args.first().cloned().unwrap_or_else(|| "Jodie Rivera".into());
+    let from = args.first().cloned().unwrap_or_else(|| "Jodie Reyes".into());
     let text = args.get(1).cloned().unwrap_or_else(|| "Which printer?".into());
     let count: u32 = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(1);
     let seconds: u64 = args.get(3).and_then(|n| n.parse().ok()).unwrap_or(120);

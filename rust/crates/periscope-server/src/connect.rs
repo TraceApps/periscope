@@ -575,7 +575,7 @@ mod tests {
     #[test]
     fn hosts() {
         assert_eq!(host_of("https://remote.example.com"), "remote.example.com");
-        assert_eq!(host_of("http://198.51.100.159:8090"), "198.51.100.159");
+        assert_eq!(host_of("http://192.168.40.10:8090"), "192.168.40.10");
         assert_eq!(host_of("http://[::1]:8080/x"), "::1");
     }
 }
@@ -592,10 +592,10 @@ mod relay_choice_tests {
     /// not the one on the internet it can't loop back to.
     #[test]
     fn the_agent_gets_the_server_on_its_own_network() {
-        let addrs = [a("203.0.113.9:28740"), a("192.0.2.4:28740"), a("100.90.1.2:28740")];
-        assert_eq!(agent_relay(&addrs, &["192.0.2.106".parse().unwrap()]), Some(a("192.0.2.4:28740")));
+        let addrs = [a("203.0.113.9:28740"), a("192.168.41.40:28740"), a("100.90.1.2:28740")];
+        assert_eq!(agent_relay(&addrs, &["192.168.41.60".parse().unwrap()]), Some(a("192.168.41.40:28740")));
         // Away: the first way in.
-        assert_eq!(agent_relay(&addrs, &["192.168.7.20".parse().unwrap()]), Some(a("192.0.2.4:28740")));
+        assert_eq!(agent_relay(&addrs, &["192.168.7.20".parse().unwrap()]), Some(a("192.168.41.40:28740")));
         assert_eq!(agent_relay(&[a("203.0.113.9:28740")], &[]), Some(a("203.0.113.9:28740")));
         assert_eq!(agent_relay(&[], &[]), None);
     }
@@ -603,8 +603,8 @@ mod relay_choice_tests {
     #[test]
     fn every_way_in_is_a_candidate_the_first_preferred() {
         let sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=candidate:1 1 udp 2130706431 10.0.0.2 5000 typ host\r\na=end-of-candidates\r\n";
-        let out = relay::with_relays(sdp, &[a("192.0.2.4:28740"), a("100.90.1.2:28740")], false);
-        assert!(out.contains("a=candidate:psrelay 1 udp 2 192.0.2.4 28740 typ host"));
+        let out = relay::with_relays(sdp, &[a("192.168.41.40:28740"), a("100.90.1.2:28740")], false);
+        assert!(out.contains("a=candidate:psrelay 1 udp 2 192.168.41.40 28740 typ host"));
         assert!(out.contains("a=candidate:psrelay1 1 udp 1 100.90.1.2 28740 typ host"));
         assert!(out.contains("10.0.0.2 5000"));
     }

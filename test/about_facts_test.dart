@@ -24,15 +24,15 @@ void main() {
       'name': 'Windows 11 Pro',
       'version': '25H2',
       'kernel': 'Windows build 26200',
-      'host': 'WIN-DESKTOP',
+      'host': 'STUDIO-PC',
       'arch': 'x86_64',
       'gpu': 'NVIDIA GeForce GTX 1080',
       'encoder': 'H.264 on the graphics card',
     },
     'machine': {
       'boot': at(DateTime(2026, 10, 9, 9)),
-      'model': 'EVGA 000-XX-0000',
-      'cpu': 'Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz',
+      'model': 'ASUS PRIME B550-PLUS',
+      'cpu': 'AMD Ryzen 7 5700X 8-Core Processor',
       'cores': 8,
       'user': 'SYSTEM',
       'memory': 16 * gb,
@@ -52,7 +52,7 @@ void main() {
           'network': 'Ethernet',
           'kind': 'wired',
           'address': '192.0.2.106',
-          'mac': '00:00:5e:00:53:13',
+          'mac': '00:00:5e:00:53:03',
         },
       ],
     },
@@ -90,17 +90,17 @@ void main() {
         <Object?>[
           <Object?>['System', 'Windows 11 Pro 25H2', null, null],
           <Object?>['Build', '26200', null, null],
-          <Object?>['Computer Name', 'WIN-DESKTOP', null, null],
+          <Object?>['Computer Name', 'STUDIO-PC', null, null],
           <Object?>['Up For', '2 days, 3 h', null, null],
         ],
       ],
       <Object?>[
         'Hardware',
         <Object?>[
-          <Object?>['Model', 'EVGA 000-XX-0000', null, null],
+          <Object?>['Model', 'ASUS PRIME B550-PLUS', null, null],
           <Object?>[
             'Processor',
-            'Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz, 8 cores',
+            'AMD Ryzen 7 5700X 8-Core Processor, 8 cores',
             null,
             null,
           ],
@@ -262,7 +262,7 @@ void main() {
       expect(isPublicAddress(ip), isTrue, reason: ip);
     }
     for (final ip in [
-      '192.0.2.106',
+      '192.168.41.60',
       '192.168.1.2',
       '172.16.0.1',
       '100.64.0.1',

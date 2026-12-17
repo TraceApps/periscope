@@ -19,8 +19,8 @@ import 'package:periscope/l10n/l10n.dart';
 
 const _log = '''
 2026-10-03T14:05:09Z device #3 online
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: asked by jay (computer #3)
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: result: sent through Den PC
+2026-10-03T14:06:00Z wake: STUDIO-PC: asked by jay (computer #3)
+2026-10-03T14:06:00Z wake: STUDIO-PC: result: sent through Den PC
 2026-10-03T14:07:00Z web terminal: closed
 ''';
 

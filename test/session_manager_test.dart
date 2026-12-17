@@ -33,10 +33,10 @@ void main() {
     final m = SessionManager();
     final stale = m.open(_a, SessionKind.terminal);
     m.open(_b, SessionKind.desktop);
-    final fixed = _a.copyWith(address: '192.0.2.20');
+    final fixed = _a.copyWith(address: '203.0.113.20');
     final fresh = m.open(fixed, SessionKind.terminal);
     expect(fresh.id, isNot(stale.id));
-    expect(fresh.host.address, '192.0.2.20');
+    expect(fresh.host.address, '203.0.113.20');
     expect(m.sessions, hasLength(2), reason: 'it replaces the stale tab');
     expect(m.selectedId, fresh.id);
     // A new label alone keeps the tab.

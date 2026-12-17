@@ -4261,7 +4261,7 @@ mod offer_tests {
 
     #[test]
     fn an_offers_addresses_are_told_by_kind() {
-        let sdp = "v=0\r\na=candidate:1 1 udp 2113937151 9f1c2d.local 55000 typ host generation 0\r\na=candidate:2 1 udp 2113937151 192.0.2.20 55001 typ host\r\na=candidate:3 1 udp 1677729535 172.59.64.98 55002 typ srflx raddr 0.0.0.0 rport 0\r\n";
+        let sdp = "v=0\r\na=candidate:1 1 udp 2113937151 9f1c2d.local 55000 typ host generation 0\r\na=candidate:2 1 udp 2113937151 192.168.41.20 55001 typ host\r\na=candidate:3 1 udp 1677729535 172.59.64.98 55002 typ srflx raddr 0.0.0.0 rport 0\r\n";
         assert_eq!(offered_addresses(sdp), "2 host (1 hidden by the browser as a .local name), 1 public, 0 relayed");
         assert_eq!(offered_addresses("v=0\r\n"), "0 host, 0 public, 0 relayed");
     }

@@ -235,7 +235,7 @@ mod tests {
         };
         assert!(same_site(&req(None, "remote.example.com")));
         assert!(same_site(&req(Some("https://remote.example.com"), "remote.example.com")));
-        assert!(same_site(&req(Some("http://198.51.100.159:8090"), "198.51.100.159:8090")));
+        assert!(same_site(&req(Some("http://198.51.100.10:8090"), "198.51.100.10:8090")));
         assert!(!same_site(&req(Some("https://evil.example"), "remote.example.com")));
     }
 }

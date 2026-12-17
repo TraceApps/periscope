@@ -105,15 +105,15 @@ void main() {
       device: Device.desktop,
     );
     final hosts = app(tester).hosts;
-    final msi = hosts.hosts.firstWhere((h) => h.label == 'Office Desktop');
-    expect(msi.group, 'Home');
+    final office = hosts.hosts.firstWhere((h) => h.label == 'Office PC');
+    expect(office.group, 'Home');
     final heading = find.descendant(
       of: find.byType(HostsScreen),
       matching: find.text('Work'),
     );
     final card = find.descendant(
       of: find.byType(HostsScreen),
-      matching: find.text('Office Desktop'),
+      matching: find.text('Office PC'),
     );
     final gesture = await tester.startGesture(tester.getCenter(card));
     await tester.pump(const Duration(milliseconds: 50));
@@ -124,7 +124,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(
-      hosts.hosts.firstWhere((h) => h.label == 'Office Desktop').group,
+      hosts.hosts.firstWhere((h) => h.label == 'Office PC').group,
       'Work',
     );
     await done(tester);

@@ -6,7 +6,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/wake/mac_finder.dart';
 
 /// A node status response as Windows sends it: the question's name
-/// repeated, then two names (OFFICE-DESKTOP <00>, WORKGROUP <00>) and the MAC.
+/// repeated, then two names (OFFICE-PC <00>, WORKGROUP <00>) and the MAC.
 Uint8List _windowsReply(int id, List<int> mac, {bool pointer = false}) {
   final b = BytesBuilder()
     ..add(<int>[id >> 8, id & 0xff, 0x84, 0x00, 0, 0, 0, 1, 0, 0, 0, 0]);
@@ -22,7 +22,7 @@ Uint8List _windowsReply(int id, List<int> mac, {bool pointer = false}) {
   b.add(<int>[0, 0x21, 0, 1, 0, 0, 0, 0]);
   const names = 2;
   final data = BytesBuilder()..addByte(names);
-  for (final n in <String>['OFFICE-DESKTOP', 'WORKGROUP']) {
+  for (final n in <String>['OFFICE-PC', 'WORKGROUP']) {
     data
       ..add(n.padRight(15).codeUnits)
       ..addByte(0)
@@ -38,7 +38,7 @@ Uint8List _windowsReply(int id, List<int> mac, {bool pointer = false}) {
   return b.toBytes();
 }
 
-const _msi = <int>[0x2c, 0xf0, 0x5d, 0x0e, 0x37, 0x16];
+const _office = <int>[0x00, 0x00, 0x5e, 0x00, 0x53, 0x01];
 
 Host _host(String address, {String? jump}) => Host(
   id: 'h',
@@ -59,15 +59,15 @@ void main() {
   });
 
   test('reads the MAC from a Windows reply, with or without a pointer', () {
-    expect(parseNetbiosStatus(_windowsReply(1, _msi)), '00:00:5e:00:53:11');
+    expect(parseNetbiosStatus(_windowsReply(1, _office)), '00:00:5e:00:53:01');
     expect(
-      parseNetbiosStatus(_windowsReply(1, _msi, pointer: true)),
-      '00:00:5e:00:53:11',
+      parseNetbiosStatus(_windowsReply(1, _office, pointer: true)),
+      '00:00:5e:00:53:01',
     );
   });
 
   test('a truncated reply is no answer, not a crash', () {
-    final r = _windowsReply(1, _msi);
+    final r = _windowsReply(1, _office);
     expect(parseNetbiosStatus(Uint8List.sublistView(r, 0, 60)), isNull);
   });
 
@@ -82,9 +82,9 @@ void main() {
 
   test('ip neigh output', () {
     const out =
-        '192.168.50.20 dev br0 lladdr 00:00:5e:00:53:11 REACHABLE\n'
+        '192.168.50.20 dev br0 lladdr 00:00:5e:00:53:01 REACHABLE\n'
         '192.168.50.30 dev br0  FAILED\n';
-    expect(parseIpNeigh(out, '192.168.50.20'), '00:00:5e:00:53:11');
+    expect(parseIpNeigh(out, '192.168.50.20'), '00:00:5e:00:53:01');
     expect(parseIpNeigh(out, '192.168.50.30'), isNull);
   });
 
@@ -95,11 +95,11 @@ void main() {
   });
 
   test('a relay on another subnet gives no MAC, not its router\'s', () {
-    expect(parseRelayArp('routed\n', '198.51.100.159'), isNull);
+    expect(parseRelayArp('routed\n', '192.168.40.10'), isNull);
     const table =
         'IP address       HW type     Flags       HW address            Mask     Device\n'
-        '198.51.100.159       0x1         0x2         00:00:5e:00:53:11     *        br0\n';
-    expect(parseRelayArp(table, '198.51.100.159'), '00:00:5e:00:53:11');
+        '192.168.40.10       0x1         0x2         00:00:5e:00:53:01     *        br0\n';
+    expect(parseRelayArp(table, '192.168.40.10'), '00:00:5e:00:53:01');
   });
 
   group('finder', () {
@@ -112,14 +112,14 @@ void main() {
         },
         netbios: (_) async {
           asked.add('netbios');
-          return '2C-F0-5D-0E-37-16';
+          return '00-00-5E-00-53-01';
         },
         mdns: (_) async {
           asked.add('mdns');
           return null;
         },
       );
-      expect(await finder.find(_host('192.168.50.20')), '00:00:5e:00:53:11');
+      expect(await finder.find(_host('192.168.50.20')), '00:00:5e:00:53:01');
       expect(asked, <String>['arp', 'netbios']);
     });
 
@@ -177,12 +177,12 @@ void main() {
         d.address,
         d.port,
       );
-      server.send(_windowsReply(id, _msi), d.address, d.port);
+      server.send(_windowsReply(id, _office), d.address, d.port);
     });
     addTearDown(server.close);
     expect(
       await macFromNetbios('127.0.0.1', port: server.port),
-      '00:00:5e:00:53:11',
+      '00:00:5e:00:53:01',
     );
   });
 

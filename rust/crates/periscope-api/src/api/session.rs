@@ -622,8 +622,8 @@ mod tests {
     fn request() -> SessionRequest {
         SessionRequest {
             protocol: BridgeProtocol::Rdp,
-            host: "198.51.100.159".to_owned(),
-            port: 33892,
+            host: "198.51.100.10".to_owned(),
+            port: 13391,
             username: "rdpuser".to_owned(),
             password: "secret".to_owned(),
             auth_mode: BridgeAuthMode::TlsOnly,

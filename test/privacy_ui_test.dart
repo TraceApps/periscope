@@ -175,12 +175,12 @@ void main() {
       await _size(t, Size(width, 700));
       bool? answer;
       await t.pumpWidget(_app(SizedBox.expand(child: 
-        Builder(builder: (context) => Center(child: TextButton(onPressed: () async => answer = await confirmPrivacy(context, host: 'DESK-OFFICE', name: 'Jodie Rivera'), child: const Text('go')))),
+        Builder(builder: (context) => Center(child: TextButton(onPressed: () async => answer = await confirmPrivacy(context, host: 'DESK-OFFICE', name: 'Jodie Reyes'), child: const Text('go')))),
       )));
       await t.tap(find.text('go'));
       await t.pumpAndSettle();
       expect(find.text(l.privacyConfirmTitle), findsOneWidget);
-      expect(find.text(l.privacyConfirmBody('DESK-OFFICE', 'Jodie Rivera')), findsOneWidget);
+      expect(find.text(l.privacyConfirmBody('DESK-OFFICE', 'Jodie Reyes')), findsOneWidget);
       final cancel = t.getTopLeft(find.text(l.commonCancel));
       final ok = t.getTopLeft(find.text(l.privacyConfirmOk));
       expect(cancel.dx < ok.dx || cancel.dy < ok.dy, isTrue, reason: 'Cancel first');

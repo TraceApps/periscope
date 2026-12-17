@@ -5,8 +5,8 @@
 //!
 //! Messages are JSON, one per WebSocket message:
 //! * agent → server: `{"type":"hello","about":{…},"agent":{…},
-//!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 11 Pro
-//!   Fold","people":[{"name":"Pixel 11 Pro Fold","control":true},…]}` (or
+//!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 9 Pro
+//!   Fold","people":[{"name":"Pixel 9 Pro Fold","control":true},…]}` (or
 //!   `null` and `[]`) as it changes (Together: "viewer" is whoever's in
 //!   control, or the first on; agents before it send "viewer" alone),
 //!   `{"type":"together","e":"given","who":"Sam","by":"Jay"}` as control

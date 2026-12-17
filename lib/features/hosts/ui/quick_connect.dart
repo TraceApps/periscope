@@ -16,7 +16,7 @@ import '../../../core/widgets/pill_choice.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/page_parts.dart';
 
-/// What someone typed to reach a machine: `198.51.100.159`, `desk.local:3390`,
+/// What someone typed to reach a machine: `198.51.100.10`, `desk.local:3390`,
 /// `pi@10.0.0.5`, `rdp://[fe80::1]:3389` and the like.
 @immutable
 class QuickTarget {

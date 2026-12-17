@@ -110,7 +110,7 @@ fn server_name(host: &str) -> rustls::pki_types::ServerName<'static> {
 mod tests {
     #[test]
     fn any_host_gives_a_server_name() {
-        for host in ["198.51.100.159", "desk.local", "fe80::1", "not a name"] {
+        for host in ["198.51.100.10", "desk.local", "fe80::1", "not a name"] {
             let _ = super::server_name(host);
         }
     }

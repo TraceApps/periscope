@@ -29,7 +29,7 @@ void main() {
       const host = Host(
         id: 'a',
         label: 'Desk',
-        address: '198.51.100.159',
+        address: '198.51.100.10',
         protocol: Protocol.rdp,
         port: 3389,
         resolution: Resolution(2560, 1440),

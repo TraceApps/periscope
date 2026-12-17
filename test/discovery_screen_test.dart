@@ -39,10 +39,10 @@ void main() {
     await tester.runAsync(() async {
       await hosts.load();
       final saved = await hosts.add(
-        label: 'Office Desktop',
+        label: 'Office PC',
         address: '192.0.2.10',
         protocol: Protocol.rdp,
-        port: 33892,
+        port: 13391,
       );
       await hosts.update(
         saved.copyWith(
@@ -57,7 +57,7 @@ void main() {
     });
     NetworkScanner.offlineFinds = () => <FoundHost>[
       FoundHost('192.0.2.10')
-        ..services.add(const FoundService(Protocol.rdp, 33892)),
+        ..services.add(const FoundService(Protocol.rdp, 13391)),
       FoundHost('192.0.2.11')
         ..name = 'printer-room'
         ..services.add(const FoundService(Protocol.ssh, 22)),
@@ -87,7 +87,7 @@ void main() {
     }
 
     expect(find.text('2 hosts found'), findsOneWidget);
-    expect(find.text('Saved as Office Desktop'), findsOneWidget);
+    expect(find.text('Saved as Office PC'), findsOneWidget);
     expect(find.text('Connect (RDP)'), findsOneWidget);
     expect(find.byType(OsBadge), findsOneWidget);
     // Not saved: no name to say, and Add rather than Connect.

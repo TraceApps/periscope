@@ -63,14 +63,14 @@ class _Wake extends WakeService {
   }) async {
     await gate?.future;
     sent++;
-    return const WakeResult(targets: <String>['198.51.100.255:9'], arpCaveat: true);
+    return const WakeResult(targets: <String>['192.168.40.255:9'], arpCaveat: true);
   }
 }
 
 const _host = Host(
   id: 'h1',
   label: 'Desk',
-  address: '198.51.100.159',
+  address: '192.168.40.10',
   protocol: Protocol.rdp,
   port: 3389,
   macAddress: 'aa:bb:cc:dd:ee:ff',
@@ -214,7 +214,7 @@ void main() {
       );
       // Sent from this device: the addresses are for Details, not a line
       // under the wait.
-      expect(find.text('198.51.100.255:9'), findsNothing);
+      expect(find.text('192.168.40.255:9'), findsNothing);
       expect(find.textContaining('Sent through'), findsNothing);
 
       await tester.pump(const Duration(seconds: 2));

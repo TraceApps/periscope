@@ -281,21 +281,21 @@
      "id": "s1",
      "protocol": "rdp",
      "address": "192.0.2.5",
-     "port": 33890,
+     "port": 13389,
      "key": "C1"
     },
     {
      "id": "s2",
      "protocol": "rdp",
      "address": "192.0.2.5",
-     "port": 33891,
+     "port": 13390,
      "key": "C1"
     },
     {
      "id": "s3",
      "protocol": "rdp",
      "address": "192.0.2.5",
-     "port": 33892
+     "port": 13391
     },
     {
      "id": "ssh",

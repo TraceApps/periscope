@@ -71,7 +71,7 @@ const PAD: f32 = 14.0;
 /// What the card shows, read from the chat at each frame.
 #[derive(Clone, Debug, Default)]
 pub struct View {
-    /// Who's connected, in full ("Jodie Rivera").
+    /// Who's connected, in full ("Jodie Reyes").
     pub name: String,
     pub device: Option<String>,
     pub connected: bool,

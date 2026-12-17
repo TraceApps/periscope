@@ -24,7 +24,7 @@ void main() {
         'actor': actor,
         'kind': 'connect',
         'device_id': 7,
-        'device': 'WIN-DESKTOP',
+        'device': 'STUDIO-PC',
         'detail': <String, Object?>{},
         'ip': '203.0.113.9',
       };
@@ -75,7 +75,7 @@ void main() {
     await open(
       t,
       filter: const ExportFilter(device: 7),
-      computer: 'WIN-DESKTOP',
+      computer: 'STUDIO-PC',
       get: (q) async {
         asked.add(q);
         return pages[asked.length - 1];
@@ -88,22 +88,22 @@ void main() {
         return '/tmp/$name';
       },
     );
-    expect(find.text('Export Activity for WIN-DESKTOP'), findsOneWidget);
-    expect(find.text('Every entry for WIN-DESKTOP, newest first.'), findsOneWidget);
+    expect(find.text('Export Activity for STUDIO-PC'), findsOneWidget);
+    expect(find.text('Every entry for STUDIO-PC, newest first.'), findsOneWidget);
     await t.tap(find.text('Export').last);
     await t.pumpAndSettle();
     expect(asked, <Map<String, String>>[
       <String, String>{'device': '7', 'since': '${nowSec - 30 * 86400}', 'limit': '1000'},
       <String, String>{'device': '7', 'since': '${nowSec - 30 * 86400}', 'limit': '1000', 'before': '2'},
     ]);
-    expect(savedName, 'periscope-activity-2026-12-15-WIN-DESKTOP.csv');
+    expect(savedName, 'periscope-activity-2026-12-15-STUDIO-PC.csv');
     expect(savedMime, 'text/csv');
     final lines = savedText!.split('\r\n');
     // A byte order mark first (utf8.decode drops it), then the header.
     expect(savedBytes!.take(3), <int>[0xEF, 0xBB, 0xBF]);
     expect(lines.first.replaceFirst('\uFEFF', ''), 'Time,Person,Computer,What,Kind,Details,Address');
     expect(lines, hasLength(5)); // the header, three entries, the empty end
-    expect(lines[1], contains('José Müller,WIN-DESKTOP,José Müller connected to WIN-DESKTOP,connect,,203.0.113.9'));
+    expect(lines[1], contains('José Müller,STUDIO-PC,José Müller connected to STUDIO-PC,connect,,203.0.113.9'));
     expect(lines[3], contains(",'=cmd,"));
   });
 
@@ -130,7 +130,7 @@ void main() {
     await t.pumpAndSettle();
     expect(asked.single.containsKey('since'), isFalse);
     final got = jsonDecode(text!) as List;
-    expect((got.single as Map)['what'], 'José Müller connected to WIN-DESKTOP');
+    expect((got.single as Map)['what'], 'José Müller connected to STUDIO-PC');
     expect((got.single as Map)['device_id'], 7);
   });
 
@@ -219,7 +219,7 @@ void main() {
     await open(
       t,
       filter: const ExportFilter(device: 7),
-      computer: 'WIN-DESKTOP',
+      computer: 'STUDIO-PC',
       get: (q) async => throw const ServerException('Only an admin can do that.', status: 403),
       save: (bytes, name, {required mime, required typeLabel, required extension}) async => name,
     );

@@ -144,7 +144,7 @@ pub fn open_url(url: &str) {
 }
 
 /// Who's at the computer, as the viewer sees them: the account's full name
-/// ("Jodie Rivera"), or its username.
+/// ("Jodie Reyes"), or its username.
 pub fn local_name() -> String {
     #[cfg(windows)]
     {

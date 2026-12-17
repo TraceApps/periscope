@@ -6,7 +6,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/model/host_os.dart';
 import 'package:periscope/features/power/power.dart';
 
-Host _host(String id, Protocol p, {String address = '198.51.100.159'}) =>
+Host _host(String id, Protocol p, {String address = '192.168.40.10'}) =>
     Host(id: id, label: id, address: address, protocol: p, port: p.defaultPort);
 
 HostOs _os(String id) =>
@@ -88,7 +88,7 @@ void main() {
     expect(powerRouteFor(<Host>[rdp, ssh], ssh), ssh);
     expect(powerRouteFor(<Host>[rdp, sftp, ssh], rdp), ssh);
     expect(powerRouteFor(<Host>[rdp, sftp], rdp), isNull);
-    final elsewhere = _host('other', Protocol.ssh, address: '198.51.100.5');
+    final elsewhere = _host('other', Protocol.ssh, address: '192.168.40.5');
     expect(powerRouteFor(<Host>[rdp, elsewhere], rdp), isNull);
   });
 

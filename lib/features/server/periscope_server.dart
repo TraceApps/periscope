@@ -1207,7 +1207,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Takes a session's [offer] for computer [device] to the server, and
   /// brings back the computer's answer. [viewer] is what the computer shows
-  /// beside the account's name ("Pixel 11 Pro Fold").
+  /// beside the account's name ("Pixel 9 Pro Fold").
   Future<String> connect(int device, String offer, String viewer) async {
     final base = url;
     if (base == null) throw ServerException(tr.serverSignedOut);

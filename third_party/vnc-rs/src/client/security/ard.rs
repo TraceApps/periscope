@@ -155,10 +155,10 @@ mod tests {
         for block in plain.chunks_exact_mut(16) {
             cipher.decrypt_block(block.try_into().unwrap());
         }
-        assert_eq!(&plain[..5], b"sam\0");
+        assert_eq!(&plain[..4], b"sam\0");
         assert_eq!(&plain[64..76], b"s3cret pass\0");
         // The rest is the random filler, not zeros.
-        assert_eq!(plain[5], 0xAA);
+        assert_eq!(plain[4], 0xAA);
         assert_eq!(plain[127], 0xAA);
     }
 
@@ -212,7 +212,7 @@ mod tests {
             .await;
         assert!(matches!(result, Err(VncError::WrongPassword)));
         let plain = mac.await.unwrap();
-        assert_eq!(&plain[..5], b"sam\0");
+        assert_eq!(&plain[..4], b"sam\0");
         assert_eq!(&plain[64..72], b"hunter2\0");
     }
 

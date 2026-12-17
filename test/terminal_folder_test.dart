@@ -6,7 +6,7 @@ import 'package:periscope/features/terminal/terminal_folder.dart';
 void main() {
   test('reads the folder from an OSC 7 report', () {
     expect(
-      folderFromOsc7(<String>['file://desk/home/sam/My%20Files']),
+      folderFromOsc7(<String>['file://office/home/sam/My%20Files']),
       '/home/sam/My Files',
     );
     expect(folderFromOsc7(<String>['file:///tmp']), '/tmp');

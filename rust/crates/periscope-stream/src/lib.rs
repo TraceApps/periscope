@@ -2508,11 +2508,11 @@ mod tests {
 
     #[test]
     fn an_offer_goes_without_its_candidates() {
-        let sdp = "v=0\r\na=ice-ufrag:x\r\na=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=end-of-candidates\r\na=mid:0\r\n";
+        let sdp = "v=0\r\na=ice-ufrag:x\r\na=candidate:1 1 udp 1 192.168.41.70 5000 typ host\r\na=end-of-candidates\r\na=mid:0\r\n";
         assert_eq!(without_candidates(sdp), "v=0\r\na=ice-ufrag:x\r\na=mid:0\r\n");
         // A public address stays.
-        let sdp = "a=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.0.2.109 rport 5000\r\n";
-        assert_eq!(without_candidates(sdp), "a=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.0.2.109 rport 5000\r\n");
+        let sdp = "a=candidate:1 1 udp 1 192.168.41.70 5000 typ host\r\na=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.168.41.70 rport 5000\r\n";
+        assert_eq!(without_candidates(sdp), "a=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.168.41.70 rport 5000\r\n");
     }
 
     #[test]

@@ -9,10 +9,10 @@ void main() {
     'kind': kind,
     'actor': 'Jay',
     'detail': detail,
-  }, device: 'WIN-DESKTOP').text;
+  }, device: 'STUDIO-PC').text;
 
   test('alerts about backups and the disk read the same as the web console', () {
-    expect(line('alert_sent', {'event': 'offline'}), 'An alert went out: WIN-DESKTOP has been offline a while');
+    expect(line('alert_sent', {'event': 'offline'}), 'An alert went out: STUDIO-PC has been offline a while');
     expect(line('alert_sent', {'event': 'backups_failing'}), "An alert went out: backups aren't being made");
     expect(line('alert_sent', {'event': 'backups_ok'}), 'An alert went out: backups are being made again');
     expect(line('alert_sent', {'event': 'disk_low'}), "An alert went out: the server's disk is nearly full");
@@ -20,52 +20,52 @@ void main() {
   });
 
   test('controller support events read the same as the web console', () {
-    expect(line('controller_support', {'action': 'install'}), 'Jay asked WIN-DESKTOP to install controller support');
-    expect(line('controller_support', {'action': 'update'}), 'Jay asked WIN-DESKTOP to update controller support');
-    expect(line('controller_support_done', {'note': 'Restart Windows to finish.'}), 'WIN-DESKTOP installed controller support. Restart Windows to finish.');
+    expect(line('controller_support', {'action': 'install'}), 'Jay asked STUDIO-PC to install controller support');
+    expect(line('controller_support', {'action': 'update'}), 'Jay asked STUDIO-PC to update controller support');
+    expect(line('controller_support_done', {'note': 'Restart Windows to finish.'}), 'STUDIO-PC installed controller support. Restart Windows to finish.');
     expect(line('controller_support_failed', {'why': 'the administrator approval at the computer was declined'}),
-        'Installing controller support on WIN-DESKTOP failed: the administrator approval at the computer was declined');
+        'Installing controller support on STUDIO-PC failed: the administrator approval at the computer was declined');
   });
 
   test('connection notice events read the same as the web console', () {
-    expect(line('connection_notices', {'on': true}), 'Jay turned on connection notices on WIN-DESKTOP');
-    expect(line('connection_notices', {'on': false}), 'Jay turned off connection notices on WIN-DESKTOP');
+    expect(line('connection_notices', {'on': true}), 'Jay turned on connection notices on STUDIO-PC');
+    expect(line('connection_notices', {'on': false}), 'Jay turned off connection notices on STUDIO-PC');
   });
 
   test('virtual display driver events read the same as the web console', () {
-    expect(line('display_support', {'action': 'install'}), 'Jay asked WIN-DESKTOP to install its virtual display');
-    expect(line('display_support', {'action': 'update'}), 'Jay asked WIN-DESKTOP to update its virtual display');
-    expect(line('display_support_done', {'note': 'Restart Windows to finish.'}), 'WIN-DESKTOP installed its virtual display. Restart Windows to finish.');
+    expect(line('display_support', {'action': 'install'}), 'Jay asked STUDIO-PC to install its virtual display');
+    expect(line('display_support', {'action': 'update'}), 'Jay asked STUDIO-PC to update its virtual display');
+    expect(line('display_support_done', {'note': 'Restart Windows to finish.'}), 'STUDIO-PC installed its virtual display. Restart Windows to finish.');
     expect(line('display_support_failed', {'why': 'a virtual display is in use: try again once its viewer has left'}),
-        'Installing the virtual display on WIN-DESKTOP failed: a virtual display is in use: try again once its viewer has left');
+        'Installing the virtual display on STUDIO-PC failed: a virtual display is in use: try again once its viewer has left');
   });
 
   test('wake events say when it went to the network as well as the address', () {
-    expect(line('wake_sent', {'asked': <String>[], 'unicast': '198.51.100.159', 'network': '198.51.100.255'}), 'Jay woke WIN-DESKTOP, to its network and straight to its address');
-    expect(line('wake_sent', {'asked': <String>[], 'unicast': '192.0.2.106'}), 'Jay woke WIN-DESKTOP, straight to its address');
+    expect(line('wake_sent', {'asked': <String>[], 'unicast': '192.168.40.10', 'network': '192.168.40.255'}), 'Jay woke STUDIO-PC, to its network and straight to its address');
+    expect(line('wake_sent', {'asked': <String>[], 'unicast': '192.168.41.60'}), 'Jay woke STUDIO-PC, straight to its address');
   });
 
   // The web console's events.test.mjs expects the same lines.
   test('a session ending names who stopped using what', () {
-    expect(line('session_end', {'viewer': 'Jo', 'seconds': 300}), 'Jo stopped using WIN-DESKTOP, after 5 min');
+    expect(line('session_end', {'viewer': 'Jo', 'seconds': 300}), 'Jo stopped using STUDIO-PC, after 5 min');
   });
 
   test('a failure with no reason ends at the failure, not a colon', () {
-    expect(line('controller_support_failed', {'why': null}), 'Installing controller support on WIN-DESKTOP failed.');
-    expect(line('agent_update_failed', {'why': ''}), 'The update of WIN-DESKTOP failed.');
+    expect(line('controller_support_failed', {'why': null}), 'Installing controller support on STUDIO-PC failed.');
+    expect(line('agent_update_failed', {'why': ''}), 'The update of STUDIO-PC failed.');
   });
 
   // events.test.mjs expects the same: a computer that went offline before
   // answering was asked, not known to have done it.
   test('power events say done, or asked when it went without answering', () {
-    expect(line('computer_power', {'action': 'sleep'}), 'Jay put WIN-DESKTOP to sleep');
-    expect(line('computer_power', {'action': 'restart_safe'}), 'Jay restarted WIN-DESKTOP in Safe Mode');
+    expect(line('computer_power', {'action': 'sleep'}), 'Jay put STUDIO-PC to sleep');
+    expect(line('computer_power', {'action': 'restart_safe'}), 'Jay restarted STUDIO-PC in Safe Mode');
     expect(line('computer_power', {'action': 'restart_safe', 'answered': false}),
-        'Jay asked WIN-DESKTOP to restart in Safe Mode; it went offline before answering');
+        'Jay asked STUDIO-PC to restart in Safe Mode; it went offline before answering');
     expect(line('computer_power', {'action': 'sleep', 'answered': false}),
-        'Jay asked WIN-DESKTOP to go to sleep; it went offline before answering');
+        'Jay asked STUDIO-PC to go to sleep; it went offline before answering');
     expect(line('computer_power', {'action': 'shutdown', 'answered': false}),
-        'Jay asked WIN-DESKTOP to shut down; it went offline before answering');
+        'Jay asked STUDIO-PC to shut down; it went offline before answering');
   });
 
   // Who has power, and where the database went (events.test.mjs expects the
@@ -92,63 +92,63 @@ void main() {
   });
 
   test('Lock on Disconnect: the default changed, and the computer locked as its viewer left', () {
-    expect(line('lock_on_disconnect', {'on': true}), 'Jay turned on Lock on Disconnect for WIN-DESKTOP');
-    expect(line('lock_on_disconnect', {'on': false}), 'Jay turned off Lock on Disconnect for WIN-DESKTOP');
+    expect(line('lock_on_disconnect', {'on': true}), 'Jay turned on Lock on Disconnect for STUDIO-PC');
+    expect(line('lock_on_disconnect', {'on': false}), 'Jay turned off Lock on Disconnect for STUDIO-PC');
     // Leave a Note: left, and read at the computer (notes.rs).
-    expect(line('note_left', {}), 'Jay left a note for WIN-DESKTOP');
-    expect(line('note_read', {'from': 'Jay'}), 'WIN-DESKTOP: note read');
-    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left'}), 'WIN-DESKTOP was locked as Sam disconnected');
-    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'dropped'}), "WIN-DESKTOP was locked: Sam's connection dropped and didn't come back");
-    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'ended'}), "WIN-DESKTOP was locked as Sam's session was ended");
-    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'dry_run': true}), 'WIN-DESKTOP was locked as Sam disconnected (a trial: nothing was locked)');
-    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'error': 'no session is active on seat0'}), "WIN-DESKTOP couldn't be locked as Sam disconnected: no session is active on seat0");
+    expect(line('note_left', {}), 'Jay left a note for STUDIO-PC');
+    expect(line('note_read', {'from': 'Jay'}), 'STUDIO-PC: note read');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left'}), 'STUDIO-PC was locked as Sam disconnected');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'dropped'}), "STUDIO-PC was locked: Sam's connection dropped and didn't come back");
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'ended'}), "STUDIO-PC was locked as Sam's session was ended");
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'dry_run': true}), 'STUDIO-PC was locked as Sam disconnected (a trial: nothing was locked)');
+    expect(line('computer_locked', {'viewer': 'Sam', 'how': 'left', 'error': 'no session is active on seat0'}), "STUDIO-PC couldn't be locked as Sam disconnected: no session is active on seat0");
   });
 
   // The web console's events.test.mjs expects the same lines.
   test('Port Forwarding: a forward started and stopped, with its target', () {
-    expect(line('forward_started', {'viewer': 'Sam (App on Linux)', 'local': 8080, 'target': 'localhost:8080'}), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on WIN-DESKTOP');
-    expect(line('forward_stopped', {'viewer': 'Sam', 'local': 15432, 'target': '192.0.2.20:5432'}), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on WIN-DESKTOP');
+    expect(line('forward_started', {'viewer': 'Sam (App on Linux)', 'local': 8080, 'target': 'localhost:8080'}), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on STUDIO-PC');
+    expect(line('forward_stopped', {'viewer': 'Sam', 'local': 15432, 'target': '192.0.2.20:5432'}), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on STUDIO-PC');
     // Started to a name: the addresses it had at the computer.
-    expect(line('forward_started', {'viewer': 'Sam', 'local': 8080, 'target': 'nas.example.com:80', 'addrs': '192.0.2.20:80, [2001:db8::20]:80'}), 'Sam forwarded port 8080 to nas.example.com:80 (192.0.2.20:80, [2001:db8::20]:80) on WIN-DESKTOP');
+    expect(line('forward_started', {'viewer': 'Sam', 'local': 8080, 'target': 'nas.example.com:80', 'addrs': '192.0.2.20:80, [2001:db8::20]:80'}), 'Sam forwarded port 8080 to nas.example.com:80 (192.0.2.20:80, [2001:db8::20]:80) on STUDIO-PC');
   });
 
   // The web console's events.test.mjs expects the same lines.
   test('Remote Printing: a printout sent, with its pages when counted', () {
-    expect(line('printed', {'viewer': 'Sam (App on Linux)', 'name': 'Report.pdf', 'pages': 3}), 'Sam (App on Linux) printed Report.pdf (3 pages) from WIN-DESKTOP');
-    expect(line('printed', {'viewer': 'Sam', 'name': 'Receipt.pdf', 'pages': 1}), 'Sam printed Receipt.pdf (1 page) from WIN-DESKTOP');
-    expect(line('printed', {'viewer': 'Sam', 'name': 'Notes.pdf'}), 'Sam printed Notes.pdf from WIN-DESKTOP');
+    expect(line('printed', {'viewer': 'Sam (App on Linux)', 'name': 'Report.pdf', 'pages': 3}), 'Sam (App on Linux) printed Report.pdf (3 pages) from STUDIO-PC');
+    expect(line('printed', {'viewer': 'Sam', 'name': 'Receipt.pdf', 'pages': 1}), 'Sam printed Receipt.pdf (1 page) from STUDIO-PC');
+    expect(line('printed', {'viewer': 'Sam', 'name': 'Notes.pdf'}), 'Sam printed Notes.pdf from STUDIO-PC');
   });
 
   // The web console's events.test.mjs expects the same lines.
   test('Together: joining, control and removing read as the web console words them', () {
-    expect(line('session_joined', {'viewer': 'Jodie (Chrome on Linux)'}), 'Jodie (Chrome on Linux) joined the session on WIN-DESKTOP');
-    expect(line('control_asked', {'viewer': 'Jodie'}), 'Jodie asked for control of WIN-DESKTOP');
-    expect(line('control_given', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam gave control of WIN-DESKTOP to Jodie');
-    expect(line('control_taken', {'viewer': 'Ann'}), 'Ann took control of WIN-DESKTOP');
-    expect(line('control_released', {'viewer': 'Sam'}), 'Sam stopped controlling WIN-DESKTOP');
-    expect(line('viewer_removed', {'viewer': 'Guest', 'by': 'Sam'}), 'Sam removed Guest from WIN-DESKTOP');
-    expect(line('handed_over', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam handed WIN-DESKTOP over to Jodie');
-    expect(line('helper_invite_used', {'viewer': 'Jodie'}), 'Jodie joined WIN-DESKTOP from a helper invite');
+    expect(line('session_joined', {'viewer': 'Jodie (Chrome on Linux)'}), 'Jodie (Chrome on Linux) joined the session on STUDIO-PC');
+    expect(line('control_asked', {'viewer': 'Jodie'}), 'Jodie asked for control of STUDIO-PC');
+    expect(line('control_given', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam gave control of STUDIO-PC to Jodie');
+    expect(line('control_taken', {'viewer': 'Ann'}), 'Ann took control of STUDIO-PC');
+    expect(line('control_released', {'viewer': 'Sam'}), 'Sam stopped controlling STUDIO-PC');
+    expect(line('viewer_removed', {'viewer': 'Guest', 'by': 'Sam'}), 'Sam removed Guest from STUDIO-PC');
+    expect(line('handed_over', {'viewer': 'Jodie', 'by': 'Sam'}), 'Sam handed STUDIO-PC over to Jodie');
+    expect(line('helper_invite_used', {'viewer': 'Jodie'}), 'Jodie joined STUDIO-PC from a helper invite');
   });
 
   // Run Command (events.test.mjs expects the same lines).
   test('a command run says what it was and, once known, how it went', () {
-    expect(line('command_run', {'command': 'uname -a'}), 'Jay ran a command on WIN-DESKTOP: uname -a');
-    expect(line('command_run', {'command': 'uname -a', 'outcome': 'done', 'exit': 0}), 'Jay ran a command on WIN-DESKTOP: uname -a (done)');
-    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': 3}), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
-    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'timed_out'}), 'Jay ran a command on WIN-DESKTOP: sleep 100 (timed out)');
-    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'stopped'}), 'Jay ran a command on WIN-DESKTOP: sleep 100 (stopped)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'offline'}), 'Jay ran a command on WIN-DESKTOP: ls (offline, not run)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'not_allowed'}), 'Jay ran a command on WIN-DESKTOP: ls (not allowed there, not run)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'no_user'}), 'Jay ran a command on WIN-DESKTOP: ls (nobody signed in, not run)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'update'}), 'Jay ran a command on WIN-DESKTOP: ls (agent too old, not run)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'lost'}), 'Jay ran a command on WIN-DESKTOP: ls (connection lost)');
+    expect(line('command_run', {'command': 'uname -a'}), 'Jay ran a command on STUDIO-PC: uname -a');
+    expect(line('command_run', {'command': 'uname -a', 'outcome': 'done', 'exit': 0}), 'Jay ran a command on STUDIO-PC: uname -a (done)');
+    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': 3}), 'Jay ran a command on STUDIO-PC: exit 3 (failed, exit 3)');
+    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'timed_out'}), 'Jay ran a command on STUDIO-PC: sleep 100 (timed out)');
+    expect(line('command_run', {'command': 'sleep 100', 'outcome': 'stopped'}), 'Jay ran a command on STUDIO-PC: sleep 100 (stopped)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'offline'}), 'Jay ran a command on STUDIO-PC: ls (offline, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'not_allowed'}), 'Jay ran a command on STUDIO-PC: ls (not allowed there, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'no_user'}), 'Jay ran a command on STUDIO-PC: ls (nobody signed in, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'update'}), 'Jay ran a command on STUDIO-PC: ls (agent too old, not run)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'lost'}), 'Jay ran a command on STUDIO-PC: ls (connection lost)');
     // An exit code in an odd shape: a whole number as text is read, anything
     // else left out, never a failure to show the entry.
-    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': '3'}), 'Jay ran a command on WIN-DESKTOP: exit 3 (failed, exit 3)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 'abc'}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 2.5}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
-    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': <Object?>[1]}), 'Jay ran a command on WIN-DESKTOP: ls (failed)');
+    expect(line('command_run', {'command': 'exit 3', 'outcome': 'failed', 'exit': '3'}), 'Jay ran a command on STUDIO-PC: exit 3 (failed, exit 3)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 'abc'}), 'Jay ran a command on STUDIO-PC: ls (failed)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': 2.5}), 'Jay ran a command on STUDIO-PC: ls (failed)');
+    expect(line('command_run', {'command': 'ls', 'outcome': 'failed', 'exit': <Object?>[1]}), 'Jay ran a command on STUDIO-PC: ls (failed)');
     // Warned of: what went wrong; not what someone stopped (as the results list).
     bool warn(String outcome) => describeEvent(l, <String, Object?>{'kind': 'command_run', 'actor': 'Jay', 'device': 'PC', 'detail': <String, Object?>{'command': 'ls', 'outcome': outcome}}).warn;
     expect(<String, bool>{for (final o in <String>['done', 'failed', 'timed_out', 'stopped', 'lost', 'error', 'offline']) o: warn(o)},

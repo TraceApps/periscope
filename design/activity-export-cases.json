@@ -54,9 +54,9 @@
   [
    {
     "day": "2026-12-15",
-    "computer": "WIN-DESKTOP"
+    "computer": "STUDIO-PC"
    },
-   "periscope-activity-2026-12-15-WIN-DESKTOP.csv"
+   "periscope-activity-2026-12-15-STUDIO-PC.csv"
   ],
   [
    {
@@ -134,7 +134,7 @@
     "actor": "Alex",
     "kind": "connect",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {},
     "ip": "203.0.113.9",
     "undoable": false,
@@ -144,8 +144,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Alex",
-    "computer": "WIN-DESKTOP",
-    "what": "Alex connected to WIN-DESKTOP",
+    "computer": "STUDIO-PC",
+    "what": "Alex connected to STUDIO-PC",
     "kind": "connect",
     "details": "",
     "address": "203.0.113.9"
@@ -186,9 +186,9 @@
     "actor": "=HYPERLINK(\"http://198.51.100.7\")",
     "kind": "device_changed",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
-     "name": "WIN-DESKTOP",
+     "name": "STUDIO-PC",
      "from": {
       "name": "OLD"
      }
@@ -201,10 +201,10 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "=HYPERLINK(\"http://198.51.100.7\")",
-    "computer": "WIN-DESKTOP",
-    "what": "=HYPERLINK(\"http://198.51.100.7\") changed WIN-DESKTOP: named it “WIN-DESKTOP”",
+    "computer": "STUDIO-PC",
+    "what": "=HYPERLINK(\"http://198.51.100.7\") changed STUDIO-PC: named it “STUDIO-PC”",
     "kind": "device_changed",
-    "details": "Name: OLD to WIN-DESKTOP; Undone",
+    "details": "Name: OLD to STUDIO-PC; Undone",
     "address": ""
    }
   ],
@@ -241,7 +241,7 @@
     "actor": "Sam",
     "kind": "command_ran_future_kind",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "command": "ls"
     },
@@ -253,7 +253,7 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Sam",
-    "computer": "WIN-DESKTOP",
+    "computer": "STUDIO-PC",
     "what": "Sam: command_ran_future_kind",
     "kind": "command_ran_future_kind",
     "details": "",
@@ -293,7 +293,7 @@
     "actor": "Ana",
     "kind": "device_shared",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "with": [
       "José Müller",
@@ -309,8 +309,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Ana",
-    "computer": "WIN-DESKTOP",
-    "what": "Ana shared WIN-DESKTOP with José Müller, Smith, Jo",
+    "computer": "STUDIO-PC",
+    "what": "Ana shared STUDIO-PC with José Müller, Smith, Jo",
     "kind": "device_shared",
     "details": "",
     "address": ""
@@ -323,7 +323,7 @@
     "actor": "Ana",
     "kind": "device_shared",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "with": "José Müller"
     },
@@ -335,8 +335,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Ana",
-    "computer": "WIN-DESKTOP",
-    "what": "Ana stopped sharing WIN-DESKTOP",
+    "computer": "STUDIO-PC",
+    "what": "Ana stopped sharing STUDIO-PC",
     "kind": "device_shared",
     "details": "",
     "address": ""
@@ -349,7 +349,7 @@
     "actor": "Sam Rivera",
     "kind": "command_run",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "command": "Get-Service spooler…",
      "text": "Get-Service spooler\nRestart-Service spooler",
@@ -366,8 +366,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Sam Rivera",
-    "computer": "WIN-DESKTOP",
-    "what": "Sam Rivera ran a command on WIN-DESKTOP: Get-Service spooler… (failed, exit 1)",
+    "computer": "STUDIO-PC",
+    "what": "Sam Rivera ran a command on STUDIO-PC: Get-Service spooler… (failed, exit 1)",
     "kind": "command_run",
     "details": "Get-Service spooler\nRestart-Service spooler",
     "address": "203.0.113.9"
@@ -380,7 +380,7 @@
     "actor": "Sam Rivera",
     "kind": "command_run",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "command": "uname -a",
      "text": "uname -a",
@@ -396,8 +396,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Sam Rivera",
-    "computer": "WIN-DESKTOP",
-    "what": "Sam Rivera ran a command on WIN-DESKTOP: uname -a (stopped)",
+    "computer": "STUDIO-PC",
+    "what": "Sam Rivera ran a command on STUDIO-PC: uname -a (stopped)",
     "kind": "command_run",
     "details": "",
     "address": "203.0.113.9"
@@ -410,7 +410,7 @@
     "actor": "Sam Rivera",
     "kind": "command_run",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "command": "ls",
      "text": "ls",
@@ -427,8 +427,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Sam Rivera",
-    "computer": "WIN-DESKTOP",
-    "what": "Sam Rivera ran a command on WIN-DESKTOP: ls (failed)",
+    "computer": "STUDIO-PC",
+    "what": "Sam Rivera ran a command on STUDIO-PC: ls (failed)",
     "kind": "command_run",
     "details": "",
     "address": "203.0.113.9"
@@ -441,7 +441,7 @@
     "actor": "Alex",
     "kind": "note_left",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {},
     "ip": "198.51.100.4",
     "undoable": false,
@@ -451,8 +451,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Alex",
-    "computer": "WIN-DESKTOP",
-    "what": "Alex left a note for WIN-DESKTOP",
+    "computer": "STUDIO-PC",
+    "what": "Alex left a note for STUDIO-PC",
     "kind": "note_left",
     "details": "",
     "address": "198.51.100.4"
@@ -465,7 +465,7 @@
     "actor": null,
     "kind": "note_read",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
      "from": "Alex"
     },
@@ -477,8 +477,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "",
-    "computer": "WIN-DESKTOP",
-    "what": "WIN-DESKTOP: note read",
+    "computer": "STUDIO-PC",
+    "what": "STUDIO-PC: note read",
     "kind": "note_read",
     "details": "",
     "address": ""
@@ -493,7 +493,7 @@
     "actor": "Alex",
     "kind": "connect",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {},
     "ip": "203.0.113.9",
     "undoable": false,
@@ -521,9 +521,9 @@
     "actor": "=HYPERLINK(\"http://198.51.100.7\")",
     "kind": "device_changed",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {
-     "name": "WIN-DESKTOP",
+     "name": "STUDIO-PC",
      "from": {
       "name": "OLD"
      }
@@ -534,7 +534,7 @@
    }
   ],
   -300,
-  "﻿Time,Person,Computer,What,Kind,Details,Address\r\n2026-12-15T04:30:00-05:00,Alex,WIN-DESKTOP,Alex connected to WIN-DESKTOP,connect,,203.0.113.9\r\n2026-12-15T04:30:00-05:00,José Müller,,\"José Müller made Smith, Jo an admin\",role_changed,Role: Member to Admin,198.51.100.4\r\n2026-12-15T04:30:00-05:00,\"'=HYPERLINK(\"\"http://198.51.100.7\"\")\",WIN-DESKTOP,\"'=HYPERLINK(\"\"http://198.51.100.7\"\") changed WIN-DESKTOP: named it “WIN-DESKTOP”\",device_changed,Name: OLD to WIN-DESKTOP; Undone,\r\n"
+  "﻿Time,Person,Computer,What,Kind,Details,Address\r\n2026-12-15T04:30:00-05:00,Alex,STUDIO-PC,Alex connected to STUDIO-PC,connect,,203.0.113.9\r\n2026-12-15T04:30:00-05:00,José Müller,,\"José Müller made Smith, Jo an admin\",role_changed,Role: Member to Admin,198.51.100.4\r\n2026-12-15T04:30:00-05:00,\"'=HYPERLINK(\"\"http://198.51.100.7\"\")\",STUDIO-PC,\"'=HYPERLINK(\"\"http://198.51.100.7\"\") changed STUDIO-PC: named it “STUDIO-PC”\",device_changed,Name: OLD to STUDIO-PC; Undone,\r\n"
  ],
  "json": [
   [
@@ -544,7 +544,7 @@
     "actor": "Alex",
     "kind": "connect",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {},
     "ip": "203.0.113.9",
     "undoable": false,
@@ -572,8 +572,8 @@
    {
     "time": "2026-12-15T04:30:00-05:00",
     "person": "Alex",
-    "computer": "WIN-DESKTOP",
-    "what": "Alex connected to WIN-DESKTOP",
+    "computer": "STUDIO-PC",
+    "what": "Alex connected to STUDIO-PC",
     "kind": "connect",
     "details": "",
     "address": "203.0.113.9",
@@ -581,7 +581,7 @@
     "at": 1797327000,
     "actor": "Alex",
     "device_id": 7,
-    "device": "WIN-DESKTOP",
+    "device": "STUDIO-PC",
     "detail": {},
     "ip": "203.0.113.9",
     "undone": false

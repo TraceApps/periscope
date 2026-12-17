@@ -77,14 +77,14 @@ void main() {
         device: device,
         then: (t) async {
           terminal.write(
-            'sam@mini:~\$ make\r\n'
+            'sam@home-server:~\$ make\r\n'
             'cc -c main.c\r\n'
             'main.c:12: error: expected ";"\r\n'
             'cc -c net.c\r\n'
             'net.c:40: warning: unused variable\r\n'
             'net.c:88: error: undeclared "sock"\r\n'
             'make: *** [Makefile:9] Error 1\r\n'
-            'sam@mini:~\$ ',
+            'sam@home-server:~\$ ',
           );
           search.search('error');
           search.older();

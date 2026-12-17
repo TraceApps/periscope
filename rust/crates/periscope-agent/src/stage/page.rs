@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn its_words() {
-        assert_eq!(title("Jodie Rivera"), "Jodie Rivera is working on this computer");
+        assert_eq!(title("Jodie Reyes"), "Jodie Reyes is working on this computer");
         assert_eq!(title(" "), "Someone is working on this computer");
         assert_eq!(shown_name(" Jay "), "Jay");
         assert_eq!(shown_name(""), "Someone", "the viewer's confirm says the same (About::privacy_name)");

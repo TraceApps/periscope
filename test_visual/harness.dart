@@ -42,7 +42,7 @@ Future<void> loadFonts() async {
   // What Find Hosts shows instead: one saved, one not.
   NetworkScanner.offlineFinds = () => <FoundHost>[
     FoundHost('192.0.2.10')
-      ..services.add(const FoundService(Protocol.rdp, 33892)),
+      ..services.add(const FoundService(Protocol.rdp, 13391)),
     FoundHost('192.0.2.11')
       ..name = 'nas'
       ..mac = 'aa:bb:cc:dd:ee:11'
@@ -161,11 +161,11 @@ Future<AppScope Function(Widget)> seededScope({
   await settings.load();
   if (!empty) {
     await hosts.add(
-      label: 'Office Desktop',
+      label: 'Office PC',
       address: '192.0.2.10',
       protocol: Protocol.rdp,
-      port: 33892,
-      macAddress: '00:00:5e:00:53:14',
+      port: 13391,
+      macAddress: '00:00:5e:00:53:04',
       authMode: AuthMode.tlsOnly,
       tags: const <String>['home', 'kde'],
     );
@@ -199,7 +199,7 @@ Future<AppScope Function(Widget)> seededScope({
   }
   if (grouped) {
     for (final (label, group) in <(String, String)>[
-      ('Office Desktop', 'Home'),
+      ('Office PC', 'Home'),
       ('Mini PC', 'Home'),
       ('Media Server', 'Home'),
       ('Work Laptop', 'Work'),
@@ -213,7 +213,7 @@ Future<AppScope Function(Widget)> seededScope({
   if (!empty) {
     // A made-up desktop, so previews can be judged.
     for (final (label, hue) in <(String, double)>[
-      ('Office Desktop', 215),
+      ('Office PC', 215),
       ('Raspberry Pi', 150),
     ]) {
       final host = hosts.hosts.firstWhere((h) => h.label == label);
@@ -224,9 +224,9 @@ Future<AppScope Function(Widget)> seededScope({
       mini.id,
       "sam@home-server:~\$ docker ps --format 'table {{.Names}}\\t{{.Status}}'\n"
       'NAMES          STATUS\n'
-      'jellyfin       Up 3 days\n'
-      'romm           Up 3 days\n'
-      'nutritrace     Up 2 days (healthy)\n'
+      'nginx          Up 3 days\n'
+      'postgres       Up 3 days\n'
+      'grafana        Up 2 days (healthy)\n'
       'sam@home-server:~\$ uptime\n'
       ' 16:42:07 up 12 days,  4:18,  1 user,  load average: 0.21, 0.30\n'
       'sam@home-server:~\$',
@@ -242,7 +242,7 @@ Future<AppScope Function(Widget)> seededScope({
     settings: settings,
     vault: vault,
     probe: const FakeProbe(<String, Reachability>{
-      'Office Desktop': Reachability.reachable,
+      'Office PC': Reachability.reachable,
       'Mini PC': Reachability.reachable,
       'Media Server': Reachability.sleeping,
       'Work Laptop': Reachability.unreachable,

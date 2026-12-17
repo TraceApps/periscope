@@ -24,16 +24,16 @@ const _rdp =
     'session bpp:i:32\r\n'
     'audiomode:i:0\r\n'
     'redirectclipboard:i:1\r\n'
-    'full address:s:198.51.100.159:33892\r\n'
+    'full address:s:198.51.100.10:13391\r\n'
     'username:s:WORKGROUP\\sam\r\n'
     'gatewayhostname:s:\r\n'
     'gatewayusagemethod:i:4\r\n';
 
 const _remmina = '''
 [remmina]
-name=Office Desktop
+name=Office PC
 protocol=RDP
-server=198.51.100.159:33892
+server=198.51.100.10:13391
 username=sam
 domain=
 password=.
@@ -55,15 +55,15 @@ ssh_auth=0
 ''';
 
 const _ardp = '''<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<database><table name="CONNECTION_BEAN"><row _id="1" NICKNAME="Office" ADDRESS="198.51.100.159" PORT="33892" USERNAME="sam" PASSWORD="hunter2" KEEPPASSWORD="1" RDPDOMAIN="" CONNECTIONTYPE="0" /><row _id="2" NICKNAME="Mac" ADDRESS="mac.lan" PORT="5900" PASSWORD="nope" KEEPPASSWORD="0" /><row _id="3" NICKNAME="Empty" ADDRESS="" /></table><table name="META_LIST"><row _id="1" NAME="DEFAULT" /></table></database>''';
+<database><table name="CONNECTION_BEAN"><row _id="1" NICKNAME="Office" ADDRESS="198.51.100.10" PORT="13391" USERNAME="sam" PASSWORD="hunter2" KEEPPASSWORD="1" RDPDOMAIN="" CONNECTIONTYPE="0" /><row _id="2" NICKNAME="Mac" ADDRESS="mac.lan" PORT="5900" PASSWORD="nope" KEEPPASSWORD="0" /><row _id="3" NICKNAME="Empty" ADDRESS="" /></table><table name="META_LIST"><row _id="1" NAME="DEFAULT" /></table></database>''';
 
 void main() {
   test('a Windows .rdp file in UTF-16', () {
     final r = readImport(_utf16le(_rdp))!;
     expect(r.source, ImportSource.rdpFile);
     final h = r.hosts.single;
-    expect(h.address, '198.51.100.159');
-    expect(h.port, 33892);
+    expect(h.address, '198.51.100.10');
+    expect(h.port, 13391);
     expect(h.protocol, Protocol.rdp);
     expect(h.username, r'WORKGROUP\sam');
     expect(h.resolution, const Resolution(1920, 1080));
@@ -87,8 +87,8 @@ void main() {
     final r = readImport(Uint8List.fromList(utf8.encode(_remmina)))!;
     expect(r.source, ImportSource.remmina);
     final h = r.hosts.single;
-    expect(h.label, 'Office Desktop');
-    expect(h.port, 33892);
+    expect(h.label, 'Office PC');
+    expect(h.port, 13391);
     expect(h.username, 'sam');
     expect(h.password, isNull, reason: 'Remmina encrypts it');
     expect(h.resolution, const Resolution(2560, 1440));
@@ -108,10 +108,10 @@ void main() {
     final r = readImport(Uint8List.fromList(utf8.encode(_ardp)))!;
     expect(r.source, ImportSource.ardp);
     expect(r.hosts, hasLength(2), reason: 'the row with no address is skipped');
-    final msi = r.hosts.first;
-    expect(msi.label, 'Office');
-    expect(msi.protocol, Protocol.rdp);
-    expect(msi.password, 'hunter2');
+    final office = r.hosts.first;
+    expect(office.label, 'Office');
+    expect(office.protocol, Protocol.rdp);
+    expect(office.password, 'hunter2');
     final mac = r.hosts.last;
     expect(mac.protocol, Protocol.vnc);
     expect(mac.password, isNull);

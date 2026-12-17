@@ -262,7 +262,7 @@
   a.name:hover { color: var(--accent); }
   .star { display: inline-flex; color: var(--accent); flex: none; }
   .line { display: flex; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-meta); }
-  /* A long one ("In Use by Jodie Rivera (Pixel 11 Pro Fold)") ends in
+  /* A long one ("In Use by Jodie Reyes (Pixel 9 Pro Fold)") ends in
      "..." inside the card, as the app's does, rather than running on into
      the next card; all of it is in its tooltip. */
   .st { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); font-weight: 600; white-space: nowrap;

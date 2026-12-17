@@ -83,13 +83,13 @@ void main() {
         ),
       ),
     );
-    const host = 'WIN-DESKTOP';
-    expect(forwardWhyText(l, 'update', host), 'Update the agent on WIN-DESKTOP for port forwarding.');
+    const host = 'STUDIO-PC';
+    expect(forwardWhyText(l, 'update', host), 'Update the agent on STUDIO-PC for port forwarding.');
     expect(forwardWhyText(l, 'rights', host), "Only the computer's owner or an admin can forward ports.");
     expect(forwardWhyText(l, 'in-use', host, port: 8080), 'Port 8080 is in use on this device. Choose another.');
     expect(forwardWhyText(l, 'others', host), contains('Allow Forwarding to Other Computers'));
     expect(forwardWhyText(l, 'off', host), contains('Allow Port Forwarding'));
-    expect(forwardWhyText(l, 'limit', host), "That's as much as WIN-DESKTOP forwards for you at once. Stop a forward, or wait a minute, and try again.");
+    expect(forwardWhyText(l, 'limit', host), "That's as much as STUDIO-PC forwards for you at once. Stop a forward, or wait a minute, and try again.");
     for (final w in <String>['help', 'blocked', 'unknown', 'refused', 'ended', "the computer didn't answer"]) {
       expect(forwardWhyText(l, w, host), isNot(w), reason: w);
     }

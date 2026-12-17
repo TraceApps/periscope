@@ -132,7 +132,7 @@ void main() {
           theme: buildTheme(Brightness.dark),
           home: AgentLogsScreen(
             id: 3,
-            name: 'WIN-DESKTOP',
+            name: 'STUDIO-PC',
             now: () => now,
             fetchList: () async => <AgentLog>[
               AgentLog(

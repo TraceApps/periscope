@@ -17,7 +17,7 @@ const _asusIp = '''
 // BusyBox ifconfig, on firmware without `ip`.
 const _busybox = '''
 br0       Link encap:Ethernet  HWaddr 00:11:22:33:44:55
-          inet addr:198.51.100.1  Bcast:198.51.100.255  Mask:255.255.255.0
+          inet addr:192.168.40.1  Bcast:192.168.40.255  Mask:255.255.255.0
           UP BROADCAST RUNNING MULTICAST  MTU:1500  Metric:1
 
 vlan20    Link encap:Ethernet  HWaddr 00:11:22:33:44:56
@@ -68,7 +68,7 @@ void main() {
   test('both kinds of ifconfig output parse', () {
     expect(
       parseRouterInterfaces(_busybox).map((x) => '${x.name} ${x.net}'),
-      <String>['br0 198.51.100.0/24', 'vlan20 10.0.20.0/24', 'lo 127.0.0.0/8'],
+      <String>['br0 192.168.40.0/24', 'vlan20 10.0.20.0/24', 'lo 127.0.0.0/8'],
     );
     expect(
       parseRouterInterfaces(_netTools).map((x) => '${x.name} ${x.net}'),
@@ -78,13 +78,13 @@ void main() {
 
   test("a server's container bridges aren't networks to wake on", () {
     const docker = '''
-2: enp37s0    inet 198.51.100.159/24 brd 198.51.100.255 scope global enp37s0
+2: enp37s0    inet 192.168.40.10/24 brd 192.168.40.255 scope global enp37s0
 3: virbr0    inet 192.168.122.1/24 brd 192.168.122.255 scope global virbr0
 4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
 5: br-5016369055c5    inet 172.20.0.1/16 brd 172.20.255.255 scope global br-5016369055c5
 ''';
     final i = parseRouterInterfaces(docker);
-    expect(lanNetworks(i).map((n) => '$n'), <String>['198.51.100.0/24']);
+    expect(lanNetworks(i).map((n) => '$n'), <String>['192.168.40.0/24']);
     expect(interfacesToWake(i, null).map((x) => x.name), <String>['enp37s0']);
   });
 

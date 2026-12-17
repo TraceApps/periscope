@@ -36,8 +36,8 @@ void main() {
 
   test('an agent reached, then cut off by a router', () {
     const cut =
-        'the agent at 192.0.2.4:28740 was reached, but the connection stopped '
-        'after its first packets (from 198.51.100.159: Checking, Connected; 51 sent, 21 received)';
+        'the agent at 203.0.113.40:28740 was reached, but the connection stopped '
+        'after its first packets (from 198.51.100.10: Checking, Connected; 51 sent, 21 received)';
     expect(d(cut), contains('a router on the way drops the rest'));
     expect(mayBeAsleep(cut), isFalse);
   });

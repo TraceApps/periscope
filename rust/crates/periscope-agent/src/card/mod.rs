@@ -348,15 +348,15 @@ mod tests {
     pub(crate) fn sample(delivery: Option<Delivery>, typing: bool) -> ui::View {
         let m = |id: &str, here: bool, text: &str, at: u64| Message {
             id: id.into(),
-            from: if here { "Sam".into() } else { "Jodie Rivera".into() },
+            from: if here { "Sam".into() } else { "Jodie Reyes".into() },
             here,
             text: text.into(),
             at,
             sent: true,
         };
         ui::View {
-            name: "Jodie Rivera".into(),
-            device: Some("Jodie's Tab S9 Ultra".into()),
+            name: "Jodie Reyes".into(),
+            device: Some("Jodie's Tablet".into()),
             connected: true,
             messages: vec![
                 m("a", false, "Hey, I'm on your screen now. Can you save what you're working on? I need to restart for the update.", 1_765_403_000),

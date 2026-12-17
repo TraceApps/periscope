@@ -233,7 +233,7 @@ class Host {
   /// edited, moved or deleted here.
   bool get sharedWithMe => id.startsWith(sharedPrefix);
 
-  /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
+  /// What a user would type to reach this host, e.g. `198.51.100.10:13391`.
   /// The port is shown whenever it is not the protocol default, because a
   /// non-default port is exactly the detail people forget.
   String get endpoint =>

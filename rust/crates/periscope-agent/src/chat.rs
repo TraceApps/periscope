@@ -391,7 +391,7 @@ mod tests {
         c.begin("AA", "Sam (Chrome on Windows)", false);
         c.from_here("Hi");
         // Jodie joins: the conversation goes on, with both named.
-        c.begin("BB", "Jodie (Pixel 10)", true);
+        c.begin("BB", "Jodie (Pixel)", true);
         assert_eq!(c.messages.len(), 1);
         c.present(&["Sam".into(), "Jodie".into()]);
         assert_eq!(c.name(), "Sam and Jodie");
@@ -579,7 +579,7 @@ mod tests {
     #[test]
     fn names_and_devices() {
         assert_eq!(split_name("Jay (Chrome on Android)"), ("Jay".to_owned(), Some("Chrome on Android".to_owned())));
-        assert_eq!(split_name("Jodie Rivera (Jodie's Tab S9 Ultra)"), ("Jodie Rivera".to_owned(), Some("Jodie's Tab S9 Ultra".to_owned())));
+        assert_eq!(split_name("Jodie Reyes (Jodie's Tablet)"), ("Jodie Reyes".to_owned(), Some("Jodie's Tablet".to_owned())));
         assert_eq!(split_name("Ann"), ("Ann".to_owned(), None));
         assert_eq!(split_name("Guest (link 3fK2)"), ("Guest".to_owned(), None));
     }

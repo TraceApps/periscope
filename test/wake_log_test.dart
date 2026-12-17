@@ -36,14 +36,14 @@ class _Shell implements RouterShell {
 const _router = Host(
   id: 'r1',
   label: 'Router',
-  address: '192.0.2.1',
+  address: '192.168.41.1',
   protocol: Protocol.ssh,
   port: 22,
 );
 
 const _asus = '''
 2: eth0    inet 203.0.113.7/24 brd 203.0.113.255 scope global eth0
-5: br0    inet 192.0.2.1/24 brd 192.0.2.255 scope global br0
+5: br0    inet 192.168.41.1/24 brd 192.168.41.255 scope global br0
 9: br1    inet 192.168.101.1/24 brd 192.168.101.255 scope global br1
 ''';
 
@@ -73,36 +73,36 @@ void main() {
 
   test('a wake through a router logs its interfaces, the ones chosen, the '
       'command, its exit status and errors', () async {
-    final log = WakeLog('WIN-DESKTOP');
+    final log = WakeLog('STUDIO-PC');
     final shell = _Shell(_asus);
     final r = await wakeThroughShell(
       shell,
       _router,
       'aa:bb:cc:dd:ee:ff',
-      ipv4ToInt('192.0.2.106'),
+      ipv4ToInt('192.168.41.60'),
       log,
     );
     expect(r.sent, isTrue);
-    expect(printed, contains(startsWith('WAKE WIN-DESKTOP: interfaces: ')));
+    expect(printed, contains(startsWith('WAKE STUDIO-PC: interfaces: ')));
     expect(
       printed,
-      contains("WAKE WIN-DESKTOP: chosen: br0 (on the computer's network)"),
+      contains("WAKE STUDIO-PC: chosen: br0 (on the computer's network)"),
     );
     expect(
       printed,
-      contains('WAKE WIN-DESKTOP: command: ${shell.ran.single}'),
+      contains('WAKE STUDIO-PC: command: ${shell.ran.single}'),
     );
     expect(shell.ran.single, contains('aa:bb:cc:dd:ee:ff'));
-    expect(printed, contains('WAKE WIN-DESKTOP: exit 0'));
+    expect(printed, contains('WAKE STUDIO-PC: exit 0'));
     // In the diagnostics log, and kept for the dialog's Details with the
     // time into the wake.
     expect(
       Diagnostics.instance.report(const <String, Object?>{}),
-      contains('[app] WAKE WIN-DESKTOP: exit 0'),
+      contains('[app] WAKE STUDIO-PC: exit 0'),
     );
     expect(log.lines.last, '0:00 exit 0');
 
-    final failed = WakeLog('WIN-DESKTOP');
+    final failed = WakeLog('STUDIO-PC');
     final r2 = await wakeThroughShell(
       _Shell(_asus, exit: 1, stderr: 'ether-wake: bad interface'),
       _router,
@@ -126,15 +126,15 @@ void main() {
     () async {
       final job = ServerWakeJob(
         id: 3,
-        label: 'WIN-DESKTOP',
+        label: 'STUDIO-PC',
         api: (method, path, {body}) async => <String, Object?>{
           'ok': true,
           'relayed': true,
           'direct': false,
           'through': <String>['Den PC'],
           'log': <String>[
-            'wake: WIN-DESKTOP: asked by jay (computer #3)',
-            'wake: WIN-DESKTOP: result: sent through Den PC',
+            'wake: STUDIO-PC: asked by jay (computer #3)',
+            'wake: STUDIO-PC: result: sent through Den PC',
           ],
         },
         hosts: () => const <Host>[],
@@ -146,17 +146,17 @@ void main() {
       expect(job.log.lines, <String>[
         '0:00 asking the server to wake it',
         '0:00 server: passed on by Den PC',
-        'wake: WIN-DESKTOP: asked by jay (computer #3)',
-        'wake: WIN-DESKTOP: result: sent through Den PC',
+        'wake: STUDIO-PC: asked by jay (computer #3)',
+        'wake: STUDIO-PC: result: sent through Den PC',
       ]);
       expect(
         printed,
-        contains('WAKE WIN-DESKTOP: server: passed on by Den PC'),
+        contains('WAKE STUDIO-PC: server: passed on by Den PC'),
       );
       expect(
         printed,
         contains(
-          'WAKE WIN-DESKTOP: [server] wake: WIN-DESKTOP: result: sent '
+          'WAKE STUDIO-PC: [server] wake: STUDIO-PC: result: sent '
           'through Den PC',
         ),
       );
@@ -164,11 +164,11 @@ void main() {
       // Refused: the reason, and the server's lines that go with it.
       final refused = ServerWakeJob(
         id: 3,
-        label: 'WIN-DESKTOP',
+        label: 'STUDIO-PC',
         api: (method, path, {body}) async => throw const ServerException(
-          "Couldn't wake WIN-DESKTOP.",
+          "Couldn't wake STUDIO-PC.",
           data: <String, Object?>{
-            'log': <String>['wake: WIN-DESKTOP: agents: none on its network'],
+            'log': <String>['wake: STUDIO-PC: agents: none on its network'],
           },
         ),
         hosts: () => const <Host>[],
@@ -177,8 +177,8 @@ void main() {
       );
       expect((await refused.send()).sent, isFalse);
       expect(refused.log.lines.skip(1), <String>[
-        "0:00 server: Couldn't wake WIN-DESKTOP.",
-        'wake: WIN-DESKTOP: agents: none on its network',
+        "0:00 server: Couldn't wake STUDIO-PC.",
+        'wake: STUDIO-PC: agents: none on its network',
       ]);
     },
   );
@@ -210,19 +210,19 @@ void main() {
     final routers = <WakeRouterEntry>[
       WakeRouterEntry(
         'r1',
-        networks: <Ipv4Net>[Ipv4Net.tryParse('192.0.2.0/24')!],
+        networks: <Ipv4Net>[Ipv4Net.tryParse('192.168.41.0/24')!],
       ),
     ];
     const pc = Host(
       id: 'pc',
       label: 'PC',
-      address: '192.0.2.106',
+      address: '192.168.41.60',
       protocol: Protocol.rdp,
       port: 3389,
     );
     expect(
       wakeRouteReason(pc, _router, const <Host>[_router], routers),
-      'Wake Router, matched network 192.0.2.0/24',
+      'Wake Router, matched network 192.168.41.0/24',
     );
     const away = Host(
       id: 'away',
@@ -233,15 +233,15 @@ void main() {
     );
     expect(
       wakeRouteReason(away, null, const <Host>[_router], routers),
-      'no Wake Router serves 172.16.0.4 (they serve 192.0.2.0/24)',
+      'no Wake Router serves 172.16.0.4 (they serve 192.168.41.0/24)',
     );
     expect(
       wakeRouteReason(pc, null, const <Host>[], const <WakeRouterEntry>[]),
       'no Wake Through, and no Wake Routers set up',
     );
     expect(
-      addressText('desk.lan', ipv4ToInt('192.0.2.106')),
-      'desk.lan = 192.0.2.106',
+      addressText('desk.lan', ipv4ToInt('192.168.41.60')),
+      'desk.lan = 192.168.41.60',
     );
     expect(addressText('desk.lan', null), 'desk.lan (not resolved to IPv4)');
   });
@@ -259,18 +259,18 @@ void main() {
       describeWakeAnswer(<String, Object?>{
         'ok': true,
         'unicast': true,
-        'to': '192.0.2.106',
+        'to': '192.168.41.60',
       }),
-      'straight to its address (192.0.2.106), no broadcast',
+      'straight to its address (192.168.41.60), no broadcast',
     );
     expect(
       describeWakeAnswer(<String, Object?>{
         'ok': true,
         'unicast': true,
-        'to': '198.51.100.159',
-        'network': '198.51.100.255',
+        'to': '192.168.40.10',
+        'network': '192.168.40.255',
       }),
-      'to its network (198.51.100.255) and straight to its address (198.51.100.159)',
+      'to its network (192.168.40.255) and straight to its address (192.168.40.10)',
     );
     expect(
       describeWakeAnswer(<String, Object?>{'ask': 'login', 'via': 'Router'}),

@@ -128,7 +128,7 @@ void main() {
   test('which addresses are plainly a home network', () {
     for (final home in [
       'http://192.168.1.10:8080',
-      'http://198.51.100.5',
+      'http://10.20.30.40',
       'http://172.20.0.3:1',
       'http://nas.local',
       'http://periscope',

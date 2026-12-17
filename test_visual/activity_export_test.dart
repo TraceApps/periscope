@@ -20,7 +20,7 @@ void main() {
     'actor': 'José Müller',
     'kind': 'connect',
     'device_id': 7,
-    'device': 'WIN-DESKTOP',
+    'device': 'STUDIO-PC',
     'detail': <String, Object?>{},
     'ip': '203.0.113.9',
   };
@@ -51,7 +51,7 @@ void main() {
             Scaffold(
               body: ExportActivityDialog(
                 filter: const ExportFilter(),
-                computer: state == 'choose' ? null : 'WIN-DESKTOP',
+                computer: state == 'choose' ? null : 'STUDIO-PC',
                 get: (_) => answer(++calls),
                 save: (bytes, name, {required mime, required typeLabel, required extension}) async => name,
                 now: DateTime(2026, 12, 15, 9, 30),

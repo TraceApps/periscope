@@ -1561,7 +1561,7 @@ mod tests {
 
     #[test]
     fn asking_to_be_let_in_parses() {
-        assert_eq!(parse("P Pixel 11 Pro Fold"), Some(InputEvent::Pair("Pixel 11 Pro Fold".into())));
+        assert_eq!(parse("P Pixel 9 Pro Fold"), Some(InputEvent::Pair("Pixel 9 Pro Fold".into())));
         assert_eq!(parse("N Laptop"), Some(InputEvent::Once("Laptop".into())));
         assert_eq!(
             parse_auth(&password_message("pa ss\u{0}word", true, "Phone")),

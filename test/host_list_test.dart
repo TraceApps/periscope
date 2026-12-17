@@ -48,16 +48,16 @@ const _webExport = '''
     },
     {
       "id": "17",
-      "label": "Office Desktop",
-      "address": "msi.lan",
+      "label": "Office PC",
+      "address": "office.lan",
       "protocol": "rdp",
-      "port": 33892,
+      "port": 13391,
       "username": "WORKGROUP\\\\sam",
       "group": "Home",
       "tags": ["gaming", "windows"],
       "favorite": true,
       "notes": "BIOS is F2.\\nWakes from the router.",
-      "macAddress": "00:00:5e:00:53:14",
+      "macAddress": "00:00:5e:00:53:04",
       "authMode": "nla",
       "quality": "best",
       "resolution": "2560x1440",
@@ -84,7 +84,7 @@ const _webExport = '''
         "sound": true,
         "drive": false,
         "microphone": true,
-        "mac": "00:00:5e:00:53:14",
+        "mac": "00:00:5e:00:53:04",
         "wake_via": "3f2b8c1e-5a7d-4e7a-9a43-0c1d2e3f4a5b",
         "favorite": true,
         "notes": "BIOS is F2.\\nWakes from the router.",
@@ -155,7 +155,7 @@ void main() {
     expect(r.source, ImportSource.periscope);
     expect(r.hosts.map((h) => h.label), <String>[
       'Router',
-      'Office Desktop',
+      'Office PC',
       'Living Room Mac',
     ]);
 
@@ -166,12 +166,12 @@ void main() {
     expect(router.exportId, '3f2b8c1e-5a7d-4e7a-9a43-0c1d2e3f4a5b');
     expect(router.password, isNull);
 
-    final msi = r.hosts[1];
-    expect(msi.protocol, Protocol.rdp);
-    expect(msi.port, 33892);
-    expect(msi.username, r'WORKGROUP\sam');
-    expect(msi.authMode, AuthMode.nla);
-    expect(msi.options['wake_via'], router.exportId);
+    final office = r.hosts[1];
+    expect(office.protocol, Protocol.rdp);
+    expect(office.port, 13391);
+    expect(office.username, r'WORKGROUP\sam');
+    expect(office.authMode, AuthMode.nla);
+    expect(office.options['wake_via'], router.exportId);
 
     // Only the options the app has settings for.
     expect(r.hosts[2].options, <String, Object?>{
@@ -179,7 +179,7 @@ void main() {
       'view_only': true,
     });
 
-    final host = _imported(msi);
+    final host = _imported(office);
     expect(host.authMode, AuthMode.nla);
     expect(host.group, 'Home');
     expect(host.quality, QualityPreset.best);
@@ -194,7 +194,7 @@ void main() {
     expect(host.playAudio, isTrue);
     expect(host.shareFolder, isFalse);
     expect(host.microphone, isTrue);
-    expect(host.macAddress, '00:00:5e:00:53:14');
+    expect(host.macAddress, '00:00:5e:00:53:04');
     expect(host.favorite, isTrue);
     expect(host.notes, 'BIOS is F2.\nWakes from the router.');
     expect(host.tags, <String>['gaming', 'windows']);
@@ -273,15 +273,15 @@ void main() {
         ],
       ),
       Host(
-        id: 'msi-id',
-        label: 'Office Desktop',
-        address: 'msi.lan',
+        id: 'office-id',
+        label: 'Office PC',
+        address: 'office.lan',
         protocol: Protocol.rdp,
-        port: 33892,
+        port: 13391,
         username: r'WORKGROUP\sam',
         group: 'Home',
         authMode: AuthMode.nla,
-        macAddress: '00:00:5e:00:53:14',
+        macAddress: '00:00:5e:00:53:04',
         wakeViaId: 'router-id',
         jumpHostId: 'router-id',
         quality: QualityPreset.best,

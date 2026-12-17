@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/wake/wake_and_wait.dart';
 import 'package:periscope/features/wake/wake_service.dart';
 
-const _ok = WakeResult(targets: <String>['198.51.100.255:9'], arpCaveat: true);
+const _ok = WakeResult(targets: <String>['192.168.40.255:9'], arpCaveat: true);
 
 void main() {
   List<WakeProgress> collect(

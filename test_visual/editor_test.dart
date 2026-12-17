@@ -18,9 +18,9 @@ void main() {
       );
       // Long-press opens the host's actions; Edit is one of them. Its card
       // can be below a short screen's end.
-      await tester.ensureVisible(find.text('Office Desktop').first);
+      await tester.ensureVisible(find.text('Office PC').first);
       await tester.pumpAndSettle();
-      await tester.longPress(find.text('Office Desktop').first);
+      await tester.longPress(find.text('Office PC').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit').last);
       await tester.pumpAndSettle();

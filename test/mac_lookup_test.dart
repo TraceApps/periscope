@@ -8,25 +8,25 @@ void main() {
   test('reads a complete Linux ARP entry and skips incomplete ones', () {
     const table = '''
 IP address       HW type     Flags       HW address            Mask     Device
-198.51.100.159       0x1         0x0         00:00:00:00:00:00     *        enp37s0
-198.51.100.2         0x1         0x2         04:42:1a:90:61:40     *        enp37s0
+192.168.40.10       0x1         0x0         00:00:00:00:00:00     *        enp37s0
+192.168.40.2         0x1         0x2         00:00:5e:00:53:05     *        enp37s0
 ''';
-    expect(parseLinuxArp(table, '198.51.100.2'), '04:42:1a:90:61:40');
-    expect(parseLinuxArp(table, '198.51.100.159'), isNull);
-    expect(parseLinuxArp(table, '198.51.100.3'), isNull);
+    expect(parseLinuxArp(table, '192.168.40.2'), '00:00:5e:00:53:05');
+    expect(parseLinuxArp(table, '192.168.40.10'), isNull);
+    expect(parseLinuxArp(table, '192.168.40.3'), isNull);
   });
 
   test('reads Windows and macOS arp output', () {
     const windows = '''
-Interface: 198.51.100.50 --- 0x5
+Interface: 192.168.40.50 --- 0x5
   Internet Address      Physical Address      Type
-  198.51.100.159            2c-f0-5d-0e-37-16     dynamic
+  192.168.40.10            00-00-5e-00-53-01     dynamic
 ''';
-    const mac = '? (198.51.100.159) at 2c:f0:5d:e:37:16 on en0 ifscope [ethernet]';
-    expect(parseArpOutput(windows, '198.51.100.159'), '00:00:5e:00:53:11');
-    expect(parseArpOutput(mac, '198.51.100.159'), '00:00:5e:00:53:11');
+    const mac = '? (192.168.40.10) at 0:0:5e:0:53:1 on en0 ifscope [ethernet]';
+    expect(parseArpOutput(windows, '192.168.40.10'), '00:00:5e:00:53:01');
+    expect(parseArpOutput(mac, '192.168.40.10'), '00:00:5e:00:53:01');
     expect(
-      parseArpOutput('? (198.51.100.9) at (incomplete) on en0', '198.51.100.9'),
+      parseArpOutput('? (192.168.40.9) at (incomplete) on en0', '192.168.40.9'),
       isNull,
     );
   });

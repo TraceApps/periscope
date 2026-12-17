@@ -6,14 +6,14 @@ void main() {
   QuickTarget? p(String s) => QuickTarget.parse(s);
 
   test('addresses', () {
-    expect(p('198.51.100.159')?.address, '198.51.100.159');
+    expect(p('198.51.100.10')?.address, '198.51.100.10');
     expect(p('desk.local')?.address, 'desk.local');
     expect(p(' 192.168.1.20 ')?.address, '192.168.1.20');
   });
 
   test('ports, and what they imply', () {
-    final rdp = p('198.51.100.159:33892')!;
-    expect(rdp.port, 33892);
+    final rdp = p('198.51.100.10:13391')!;
+    expect(rdp.port, 13391);
     expect(rdp.protocol, isNull);
     expect(p('pi.lan:22')!.protocol, Protocol.ssh);
     expect(p('mac.lan:5901')!.protocol, Protocol.vnc);

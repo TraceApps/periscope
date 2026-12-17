@@ -5,7 +5,7 @@
 </script>
 
 <pre class="sample" class:selected style:--cursor={theme.cursor} style:background={theme.background} style:color={theme.foreground} style:font-size="{size}px"
-  aria-hidden="true"><span style:color={theme.green}>sam@mini</span>:<span style:color={theme.blue}>~</span>$ ls
+  aria-hidden="true"><span style:color={theme.green}>sam@server</span>:<span style:color={theme.blue}>~</span>$ ls
 <span style:color={theme.blue}>docker  </span>notes.md  <span style:color={theme.green}>run.sh</span>
 <span style:color={theme.red}>error </span><span style:color={theme.yellow}>warn </span><span style:color={theme.cyan}>info </span><span style:color={theme.brightGreen}>ok</span></pre>
 

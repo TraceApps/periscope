@@ -66,8 +66,8 @@ void main() {
             checked: DateTime(2026),
           ),
           stage: SessionStage.signingIn,
-          hostLabel: 'Office Desktop',
-          endpoint: '192.0.2.10:33892',
+          hostLabel: 'Office PC',
+          endpoint: '192.0.2.10:13391',
           detail: '',
           onReconnect: () {},
           onClose: () {},
@@ -83,10 +83,10 @@ void main() {
         'ended',
         SessionStateOverlay(
           stage: SessionStage.ended,
-          hostLabel: 'Office Desktop',
-          endpoint: '192.0.2.10:33892',
-          detail: "192.0.2.10:33892 didn't answer. It may be asleep, off, or on a network this device can't reach.",
-          technical: 'could not connect to 192.0.2.10:33892: Connection timed out (os error 110)',
+          hostLabel: 'Office PC',
+          endpoint: '192.0.2.10:13391',
+          detail: "192.0.2.10:13391 didn't answer. It may be asleep, off, or on a network this device can't reach.",
+          technical: 'could not connect to 192.0.2.10:13391: Connection timed out (os error 110)',
           onWakeAndConnect: () {},
           neverConnected: true,
           onReconnect: () {},
@@ -108,8 +108,8 @@ void main() {
           backdrop: png,
           stage: SessionStage.reconnecting,
           retrying: true,
-          hostLabel: 'Office Desktop',
-          endpoint: '192.0.2.10:33892',
+          hostLabel: 'Office PC',
+          endpoint: '192.0.2.10:13391',
           detail: 'Connection lost. Reconnecting in 4s (2 of 3)',
           onReconnect: () {},
           onClose: () {},
@@ -207,7 +207,7 @@ void main() {
                     right: 0,
                     child: Center(
                       child: SessionToolbar(
-                        hostLabel: 'Office Desktop',
+                        hostLabel: 'Office PC',
                         live: true,
                         actions: <Widget>[
                           IconButton(

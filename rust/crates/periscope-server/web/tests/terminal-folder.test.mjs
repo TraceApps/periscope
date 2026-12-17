@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { folderFromOsc7 } from '../src/lib/terminal-folder.js';
 
 test('reads the folder from an OSC 7 report', () => {
-  assert.equal(folderFromOsc7('file://desk/home/sam/My%20Files'), '/home/sam/My Files');
+  assert.equal(folderFromOsc7('file://office/home/sam/My%20Files'), '/home/sam/My Files');
   assert.equal(folderFromOsc7('file:///tmp'), '/tmp');
   assert.equal(folderFromOsc7('nonsense'), null);
 });

@@ -41,15 +41,15 @@ void main() {
     final certs = KnownHosts.certificates(directoryOverride: dir);
     await keys.load();
     await certs.load();
-    await certs.trust('198.51.100.159:3389', 'abcd');
+    await certs.trust('198.51.100.10:3389', 'abcd');
 
     final reloadedKeys = KnownHosts(directoryOverride: dir);
     await reloadedKeys.load();
-    expect(reloadedKeys.fingerprintFor('198.51.100.159:3389'), isNull);
+    expect(reloadedKeys.fingerprintFor('198.51.100.10:3389'), isNull);
 
     final reloadedCerts = KnownHosts.certificates(directoryOverride: dir);
     await reloadedCerts.load();
-    expect(reloadedCerts.fingerprintFor('198.51.100.159:3389'), 'abcd');
+    expect(reloadedCerts.fingerprintFor('198.51.100.10:3389'), 'abcd');
   });
 
   Future<bool?> open(WidgetTester tester, {required bool danger}) async {

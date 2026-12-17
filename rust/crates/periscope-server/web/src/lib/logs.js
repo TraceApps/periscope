@@ -45,7 +45,7 @@ export function logDetail(log, now = new Date()) {
   return parts.join(', ');
 }
 
-/** A safe file name: "WIN-DESKTOP-2026-10-04-072604-session.log". */
+/** A safe file name: "STUDIO-PC-2026-10-04-072604-session.log". */
 export function logFileName(device, log) {
   const name = String(device).replace(/[^A-Za-z0-9-]/g, '_');
   return `${name}-${log.id === 'newest' ? 'periscope-agent' : log.id}.log`;

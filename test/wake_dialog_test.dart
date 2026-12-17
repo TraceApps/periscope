@@ -42,14 +42,14 @@ class _Wake extends WakeService {
     bool sameSubnet = true,
   }) async {
     sent++;
-    return const WakeResult(targets: <String>['198.51.100.255:9'], arpCaveat: true);
+    return const WakeResult(targets: <String>['192.168.40.255:9'], arpCaveat: true);
   }
 }
 
 const _host = Host(
   id: 'h',
   label: 'Desk',
-  address: '198.51.100.159',
+  address: '192.168.40.10',
   protocol: Protocol.rdp,
   port: 3389,
   macAddress: 'aa:bb:cc:dd:ee:ff',
@@ -148,7 +148,7 @@ void main() {
     final text = tester.widget<SelectableText>(find.byType(SelectableText));
     expect(
       text.data,
-      contains('MAC aa:bb:cc:dd:ee:ff (host setting), address 198.51.100.159'),
+      contains('MAC aa:bb:cc:dd:ee:ff (host setting), address 192.168.40.10'),
     );
     expect(
       text.data,
@@ -157,7 +157,7 @@ void main() {
         'up)',
       ),
     );
-    expect(text.data, contains('sent from this device to 198.51.100.255:9'));
+    expect(text.data, contains('sent from this device to 192.168.40.255:9'));
     expect(text.data, contains('wake 1 sent'));
     expect(find.text('Copy'), findsOneWidget);
     await tester.tap(find.text('Cancel'));

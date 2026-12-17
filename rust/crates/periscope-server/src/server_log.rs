@@ -247,10 +247,10 @@ mod tests {
         assert_eq!(summary(&json!({ "ok": true, "relayed": true, "direct": false, "through": ["Den PC"] })), "sent through Den PC");
         assert_eq!(summary(&json!({ "ok": true, "relayed": false, "direct": true, "through": [] })), "sent from the server");
         assert_eq!(summary(&json!({ "ask": "login", "via": "Router" })), "needs Router's sign-in first (login)");
-        assert_eq!(summary(&json!({ "ok": true, "unicast": true, "to": "192.0.2.106" })), "sent straight to its address (192.0.2.106), no broadcast");
+        assert_eq!(summary(&json!({ "ok": true, "unicast": true, "to": "192.168.41.60" })), "sent straight to its address (192.168.41.60), no broadcast");
         assert_eq!(
-            summary(&json!({ "ok": true, "unicast": true, "to": "198.51.100.159", "network": "198.51.100.255" })),
-            "sent to its network (198.51.100.255) and straight to its address (198.51.100.159)"
+            summary(&json!({ "ok": true, "unicast": true, "to": "192.168.40.10", "network": "192.168.40.255" })),
+            "sent to its network (192.168.40.255) and straight to its address (192.168.40.10)"
         );
     }
 }

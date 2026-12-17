@@ -18,22 +18,22 @@ Host _h(
 );
 
 void main() {
-  final router = _h('r', '198.51.100.1');
-  final msi = _h('m', '198.51.100.159');
-  final hosts = <Host>[router, msi];
+  final router = _h('r', '192.168.40.1');
+  final office = _h('m', '192.168.40.10');
+  final hosts = <Host>[router, office];
   const r = <WakeRouterEntry>[WakeRouterEntry('r')];
 
   test('the designated router wakes a LAN host with no relay of its own', () {
-    expect(wakeRelayFor(msi, hosts, r)?.id, 'r');
+    expect(wakeRelayFor(office, hosts, r)?.id, 'r');
   });
 
   test('no router set means broadcast from the device', () {
-    expect(wakeRelayFor(msi, hosts, const []), isNull);
+    expect(wakeRelayFor(office, hosts, const []), isNull);
   });
 
   test("a host's own Wake Through wins over the router", () {
     final other = _h('o', 'other.lan', protocol: Protocol.ssh);
-    final viaOther = _h('m', '198.51.100.159', via: 'o');
+    final viaOther = _h('m', '192.168.40.10', via: 'o');
     expect(wakeRelayFor(viaOther, <Host>[router, other, viaOther], r)?.id, 'o');
   });
 

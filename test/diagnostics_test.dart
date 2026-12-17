@@ -61,12 +61,12 @@ void main() {
       ..keepIn(dir)
       ..enabled = true
       ..add('app', 'before the session')
-      ..sessionsOpen(<String>['WIN-DESKTOP'])
+      ..sessionsOpen(<String>['STUDIO-PC'])
       ..add('rust', 'rdp: connecting');
     var logs = d.logs;
     expect(logs.first.kind, 'session');
     expect(logs.first.live, isTrue);
-    expect(logs.first.names, <String>['WIN-DESKTOP']);
+    expect(logs.first.names, <String>['STUDIO-PC']);
     final session = logs.first.id;
     final run = logs.firstWhere((l) => l.kind == 'agent').id;
     expect(d.read(session), contains('[rust] rdp: connecting'));

@@ -13,14 +13,14 @@ Host _h(String id, String address, Protocol p, {int? port}) => Host(
 
 void main() {
   test('an SSH host browses its own files', () {
-    final ssh = _h('s', '198.51.100.159', Protocol.ssh, port: 2222);
+    final ssh = _h('s', '198.51.100.10', Protocol.ssh, port: 2222);
     expect(filesHostFor(<Host>[ssh], ssh), same(ssh));
   });
 
   test('a desktop host uses the saved SSH host for the same machine', () {
-    final rdp = _h('r', '198.51.100.159', Protocol.rdp);
-    final ssh = _h('s', '198.51.100.159', Protocol.ssh, port: 2222);
-    final other = _h('o', '198.51.100.160', Protocol.ssh);
+    final rdp = _h('r', '198.51.100.10', Protocol.rdp);
+    final ssh = _h('s', '198.51.100.10', Protocol.ssh, port: 2222);
+    final other = _h('o', '198.51.100.11', Protocol.ssh);
     expect(filesHostFor(<Host>[other, rdp, ssh], rdp), same(ssh));
   });
 

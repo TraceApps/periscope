@@ -77,7 +77,7 @@ void main() {
                   final hosts = AppScope.of(context).hosts.hosts;
                   showHostActions(
                     context,
-                    host: hosts.firstWhere((h) => h.label == 'Office Desktop'),
+                    host: hosts.firstWhere((h) => h.label == 'Office PC'),
                     status: Reachability.reachable,
                   );
                 },

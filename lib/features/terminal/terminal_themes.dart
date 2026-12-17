@@ -259,7 +259,7 @@ class TerminalSample extends StatelessWidget {
             color: theme.foreground,
           ),
           children: <InlineSpan>[
-            s('sam@mini', theme.green),
+            s('sam@server', theme.green),
             s(':', theme.foreground),
             s('~', theme.blue),
             s('\$ ls\n', theme.foreground),

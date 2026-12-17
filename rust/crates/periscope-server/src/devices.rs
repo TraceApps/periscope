@@ -3391,7 +3391,7 @@ mod tests {
 
     #[test]
     fn an_agent_is_told_where_a_computer_wakes_and_the_server_sends_there_too() {
-        let mac = "00:00:5e:00:53:13";
+        let mac = "00:00:5e:00:53:03";
         let to: std::net::Ipv4Addr = "192.0.2.106".parse().unwrap();
         let asked: Value = serde_json::from_str(&wake_message(mac, Some(to))).unwrap();
         assert_eq!(asked, json!({ "type": "wake", "mac": mac, "to": "192.0.2.106" }));
@@ -3686,27 +3686,27 @@ mod controller_support_tests {
 mod wake_network_tests {
     use super::*;
 
-    /// OFFICE-DESKTOP as it reported itself: wired on 10.0.2.x (which wakes
-    /// it), Wi-Fi on 10.0.1.x beside the server at 192.0.2.4.
+    /// OFFICE-PC-LINUX as it reported itself: wired on 192.168.40.x (which wakes
+    /// it), Wi-Fi on 192.168.41.x beside the server at 192.168.41.40.
     const REPORT: &str = r#"{"addresses":[
-        {"network":"enp37s0","address":"198.51.100.159","mac":"00:00:5e:00:53:11","kind":"wired"},
-        {"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"}]}"#;
+        {"network":"enp37s0","address":"192.168.40.10","mac":"00:00:5e:00:53:01","kind":"wired"},
+        {"network":"wlan0","address":"192.168.41.80","mac":"00:00:5e:00:53:02","kind":"wifi"}]}"#;
 
     #[test]
     fn a_computer_wired_elsewhere_isnt_on_the_servers_network() {
         let nets = networks(REPORT);
         let (target, mac) = wake_address(&nets);
-        assert_eq!(target, Some("198.51.100.159".parse().unwrap()));
-        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:11"));
-        let server: std::net::Ipv4Addr = "192.0.2.4".parse().unwrap();
+        assert_eq!(target, Some("192.168.40.10".parse().unwrap()));
+        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:01"));
+        let server: std::net::Ipv4Addr = "192.168.41.40".parse().unwrap();
         // One of its addresses is on the server's network (the Wi-Fi), but
         // not the one it's woken at, so the server broadcasts there without
         // calling it sent.
         assert_eq!(server_here(&nets, target, |_| Some(server)), (Some(server), false));
         // An agent beside it on the wired network can send it; one on the
         // Wi-Fi network can't.
-        let wired_agent = Net { v4: Some("198.51.100.20".parse().unwrap()), mac: None, wired: true };
-        let wifi_agent = Net { v4: Some("192.0.2.30".parse().unwrap()), mac: None, wired: false };
+        let wired_agent = Net { v4: Some("192.168.40.20".parse().unwrap()), mac: None, wired: true };
+        let wifi_agent = Net { v4: Some("192.168.41.30".parse().unwrap()), mac: None, wired: false };
         assert!(shares_lan(&wired_agent, &wake_networks(&nets, target)));
         assert!(!shares_lan(&wifi_agent, &wake_networks(&nets, target)));
     }
@@ -3715,19 +3715,19 @@ mod wake_network_tests {
     fn the_wired_address_is_woken_whatever_order_it_came_in() {
         // Wi-Fi listed first (a dock's NIC comes after it).
         let nets = networks(r#"{"addresses":[
-            {"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"},
-            {"network":"enx00e04c","address":"198.51.100.159","mac":"00:00:5e:00:53:11","kind":"wired"}]}"#);
+            {"network":"wlan0","address":"192.168.41.80","mac":"00:00:5e:00:53:02","kind":"wifi"},
+            {"network":"enx00e04c","address":"192.168.40.10","mac":"00:00:5e:00:53:01","kind":"wired"}]}"#);
         let (target, mac) = wake_address(&nets);
-        assert_eq!(target, Some("198.51.100.159".parse().unwrap()));
-        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:11"));
+        assert_eq!(target, Some("192.168.40.10".parse().unwrap()));
+        assert_eq!(mac.as_deref(), Some("00:00:5e:00:53:01"));
         // Wi-Fi only: that's where it wakes.
-        let nets = networks(r#"{"addresses":[{"network":"wlan0","address":"192.0.2.202","mac":"00:00:5e:00:53:12","kind":"wifi"}]}"#);
-        assert_eq!(wake_address(&nets).0, Some("192.0.2.202".parse().unwrap()));
+        let nets = networks(r#"{"addresses":[{"network":"wlan0","address":"192.168.41.80","mac":"00:00:5e:00:53:02","kind":"wifi"}]}"#);
+        assert_eq!(wake_address(&nets).0, Some("192.168.41.80".parse().unwrap()));
     }
 
     #[test]
     fn its_networks_broadcast_only_on_private_addresses() {
-        assert_eq!(network_broadcast("198.51.100.159".parse().unwrap()), Some("198.51.100.255".parse().unwrap()));
+        assert_eq!(network_broadcast("192.168.40.10".parse().unwrap()), Some("192.168.40.255".parse().unwrap()));
         assert_eq!(network_broadcast("192.168.1.20".parse().unwrap()), Some("192.168.1.255".parse().unwrap()));
         // Tailscale, public: someone else's .255.
         assert_eq!(network_broadcast("100.101.102.103".parse().unwrap()), None);
@@ -3736,7 +3736,7 @@ mod wake_network_tests {
 
     #[test]
     fn with_no_address_every_network_counts() {
-        let nets = networks(r#"{"addresses":[{"network":"enp3s0","mac":"00:00:5e:00:53:11","kind":"wired"}]}"#);
+        let nets = networks(r#"{"addresses":[{"network":"enp3s0","mac":"00:00:5e:00:53:01","kind":"wired"}]}"#);
         assert_eq!(wake_networks(&nets, None).len(), nets.len());
     }
 }

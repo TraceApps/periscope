@@ -17,7 +17,7 @@ void main() {
     });
 
     test('only RFC 1918 addresses are swept', () {
-      expect(isPrivateIPv4('198.51.100.159'), isTrue);
+      expect(isPrivateIPv4('192.168.40.10'), isTrue);
       expect(isPrivateIPv4('172.20.1.1'), isTrue);
       expect(isPrivateIPv4('192.168.1.5'), isTrue);
       expect(isPrivateIPv4('172.32.0.1'), isFalse);
@@ -43,9 +43,9 @@ void main() {
     test('Avahi workstation names carry the MAC address', () {
       expect(
         parseWorkstation(
-          'OFFICE-DESKTOP [00:00:5e:00:53:14]._workstation._tcp.local',
+          'OFFICE-PC-LINUX [00:00:5e:00:53:04]._workstation._tcp.local',
         ),
-        ('OFFICE-DESKTOP', '00:00:5e:00:53:14'),
+        ('OFFICE-PC-LINUX', '00:00:5e:00:53:04'),
       );
       expect(parseWorkstation('printer._ipp._tcp.local'), isNull);
     });

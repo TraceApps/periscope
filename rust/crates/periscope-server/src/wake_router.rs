@@ -148,7 +148,7 @@ pub fn parse_interfaces(output: &str) -> Vec<Interface> {
             current = words.first().map(|w| (*w).to_owned());
         }
         let Some(name) = current.clone() else { continue };
-        // BusyBox: `inet addr:198.51.100.1  Bcast:...  Mask:255.255.255.0`
+        // BusyBox: `inet addr:192.168.40.1  Bcast:...  Mask:255.255.255.0`
         if let (Some(ip), Some(mask)) = (after(line, "inet addr:"), after(line, "Mask:")) {
             add(&name, ip, mask_bits(mask));
             continue;
@@ -466,7 +466,7 @@ mod tests {
 ";
     const BUSYBOX: &str = "\
 br0       Link encap:Ethernet  HWaddr 00:11:22:33:44:55
-          inet addr:198.51.100.1  Bcast:198.51.100.255  Mask:255.255.255.0
+          inet addr:192.168.40.1  Bcast:192.168.40.255  Mask:255.255.255.0
           UP BROADCAST RUNNING MULTICAST  MTU:1500  Metric:1
 
 vlan20    Link encap:Ethernet  HWaddr 00:11:22:33:44:56
@@ -516,14 +516,14 @@ lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
 
     #[test]
     fn both_kinds_of_ifconfig_output_parse() {
-        assert_eq!(shown(&parse_interfaces(BUSYBOX)), ["br0 198.51.100.0/24", "vlan20 10.0.20.0/24", "lo 127.0.0.0/8"]);
+        assert_eq!(shown(&parse_interfaces(BUSYBOX)), ["br0 192.168.40.0/24", "vlan20 10.0.20.0/24", "lo 127.0.0.0/8"]);
         assert_eq!(shown(&parse_interfaces(NET_TOOLS)), ["enp3s0 172.20.4.0/22", "lo 127.0.0.0/8"]);
     }
 
     #[test]
     fn container_bridges_are_not_networks_to_wake_on() {
         let docker = "\
-2: enp37s0    inet 198.51.100.159/24 brd 198.51.100.255 scope global enp37s0
+2: enp37s0    inet 192.168.40.10/24 brd 192.168.40.255 scope global enp37s0
 3: virbr0    inet 192.168.122.1/24 brd 192.168.122.255 scope global virbr0
 4: docker0    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
 5: br-5016369055c5    inet 172.20.0.1/16 brd 172.20.255.255 scope global br-5016369055c5
@@ -536,8 +536,8 @@ lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
         assert_eq!(parse_interfaces(&format!("{BUSYBOX}\n{BUSYBOX}")).len(), 3);
     }
 
-    /// A real RT-AC68U (Asuswrt) whose LAN is 10.0.2.x and which reaches
-    /// 10.0.1.x through another router: that network isn't one of its own, so
+    /// A router running Asuswrt whose LAN is 192.168.40.x and which reaches
+    /// 192.168.41.x through another router: that network isn't one of its own, so
     /// it isn't offered as one to wake on.
     #[test]
     fn an_asus_router_lists_only_its_own_networks() {
@@ -545,10 +545,10 @@ lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
 1: lo    inet 127.0.0.1/8 brd 127.255.255.255 scope host lo
 1: lo    inet 127.0.1.1/8 brd 127.255.255.255 scope host secondary lo:0
 8: vlan2    inet 192.168.12.103/24 brd 192.168.12.255 scope global vlan2
-10: br0    inet 198.51.100.1/24 brd 198.51.100.255 scope global br0
+10: br0    inet 192.168.40.1/24 brd 192.168.40.255 scope global br0
 
 br0       Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
-          inet addr:198.51.100.1  Bcast:198.51.100.255  Mask:255.255.255.0
+          inet addr:192.168.40.1  Bcast:192.168.40.255  Mask:255.255.255.0
 eth0      Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
 lo        Link encap:Local Loopback
           inet addr:127.0.0.1  Mask:255.0.0.0
@@ -558,8 +558,8 @@ vlan2     Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
           inet addr:192.168.12.103  Bcast:192.168.12.255  Mask:255.255.255.0
 ";
         let i = parse_interfaces(out);
-        assert_eq!(names(&interfaces_to_wake(&i, Some(ip("198.51.100.159")))), ["br0"]);
-        assert!(!i.iter().any(|x| x.net.contains(ip("192.0.2.106"))));
+        assert_eq!(names(&interfaces_to_wake(&i, Some(ip("192.168.40.10")))), ["br0"]);
+        assert!(!i.iter().any(|x| x.net.contains(ip("192.168.41.60"))));
     }
 
     #[test]
@@ -648,8 +648,8 @@ vlan2     Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
         let unread = (router("r", &[]), "router.lan".to_owned());
         let why = |list: &[(RouterEntry, String)], t: Option<Ipv4Addr>| router_reason(list, t, choose_router(list, t));
         assert_eq!(why(std::slice::from_ref(&home), at("192.168.1.9")), "matched network 192.168.1.0/24");
-        assert_eq!(why(std::slice::from_ref(&home), at("192.0.2.106")), "none serves 192.0.2.106; they serve 192.168.1.0/24");
-        assert_eq!(why(&[unread.clone(), home.clone()], at("192.0.2.106")), "default: the first router, as some routers' networks aren't known yet");
+        assert_eq!(why(std::slice::from_ref(&home), at("192.168.41.60")), "none serves 192.168.41.60; they serve 192.168.1.0/24");
+        assert_eq!(why(&[unread.clone(), home.clone()], at("192.168.41.60")), "default: the first router, as some routers' networks aren't known yet");
         assert_eq!(why(std::slice::from_ref(&home), None), "default: the first router, as the computer's address isn't known");
         assert_eq!(why(std::slice::from_ref(&home), at("100.101.102.103")), "a Tailscale address is reached directly");
     }

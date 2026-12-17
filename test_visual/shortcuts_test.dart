@@ -43,7 +43,7 @@ void main() {
       of: find.byType(HostsScreen),
       matching: find.text(text),
     );
-    expect(inHosts('Office Desktop'), findsNothing);
+    expect(inHosts('Office PC'), findsNothing);
     expect(inHosts('Raspberry Pi'), findsOneWidget);
 
     await press(LogicalKeyboardKey.slash);

@@ -30,12 +30,12 @@ Host host(String label, String address, {String? mac}) => Host(
 
 void main() {
   test('the same machine by MAC, address or name', () {
-    final d = device('Desk', lan: ['198.51.100.159'], macs: ['AA:BB:CC:DD:EE:FF']);
+    final d = device('Desk', lan: ['192.168.40.10'], macs: ['AA:BB:CC:DD:EE:FF']);
     expect(
       sameComputer(host('Whatever', 'x.example', mac: 'aa-bb-cc-dd-ee-ff'), d),
       isTrue,
     );
-    expect(sameComputer(host('Whatever', '198.51.100.159'), d), isTrue);
+    expect(sameComputer(host('Whatever', '192.168.40.10'), d), isTrue);
     expect(sameComputer(host(' desk ', 'nowhere'), d), isTrue);
     expect(sameComputer(host('Other', '10.0.9.9'), d), isFalse);
   });
@@ -53,8 +53,8 @@ void main() {
   });
 
   test('which hosts are a computer, and which computer a host is', () {
-    final d = device('Desk', lan: ['198.51.100.159']);
-    final hosts = [host('Desk (RDP)', '198.51.100.159'), host('Lab', '10.0.5.5')];
+    final d = device('Desk', lan: ['192.168.40.10']);
+    final hosts = [host('Desk (RDP)', '192.168.40.10'), host('Lab', '10.0.5.5')];
     expect([for (final h in localHostsFor(d, hosts)) h.label], ['Desk (RDP)']);
     expect(serverComputerFor(hosts.first, [d]), d);
     expect(serverComputerFor(hosts.last, [d]), isNull);

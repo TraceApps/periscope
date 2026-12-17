@@ -17,18 +17,18 @@ const desktop = {
   address: '203.0.113.98',
   last_seen: at(new Date(2026, 9, 11, 6, 34)),
   about: {
-    id: 'windows', name: 'Windows 11 Pro', version: '25H2', kernel: 'Windows build 26200', host: 'WIN-DESKTOP',
+    id: 'windows', name: 'Windows 11 Pro', version: '25H2', kernel: 'Windows build 26200', host: 'STUDIO-PC',
     arch: 'x86_64', gpu: 'NVIDIA GeForce GTX 1080', encoder: 'H.264 on the graphics card',
   },
   machine: {
     boot: at(new Date(2026, 9, 9, 9, 0)),
-    model: 'EVGA 000-XX-0000', cpu: 'Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz', cores: 8, user: 'SYSTEM',
+    model: 'ASUS PRIME B550-PLUS', cpu: 'AMD Ryzen 7 5700X 8-Core Processor', cores: 8, user: 'SYSTEM',
     memory: 16 * GB, memory_free: 6 * GB,
     disks: [
       { path: 'D:\\', label: 'GAMES', size: 1024 * GB, free: 242 * GB },
       { path: 'C:\\', label: 'OS', size: 239 * GB, free: 20 * GB, system: true },
     ],
-    addresses: [{ network: 'Ethernet', kind: 'wired', address: '192.0.2.106', mac: '00:00:5e:00:53:13' }],
+    addresses: [{ network: 'Ethernet', kind: 'wired', address: '192.0.2.106', mac: '00:00:5e:00:53:03' }],
   },
 };
 
@@ -39,12 +39,12 @@ test("a Windows computer's facts, grouped", () => {
     ['Software', [
       ['System', 'Windows 11 Pro 25H2', null, null],
       ['Build', '26200', null, null],
-      ['Computer Name', 'WIN-DESKTOP', null, null],
+      ['Computer Name', 'STUDIO-PC', null, null],
       ['Up For', '2 days, 3 h', null, null],
     ]],
     ['Hardware', [
-      ['Model', 'EVGA 000-XX-0000', null, null],
-      ['Processor', 'Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz, 8 cores', null, null],
+      ['Model', 'ASUS PRIME B550-PLUS', null, null],
+      ['Processor', 'AMD Ryzen 7 5700X 8-Core Processor, 8 cores', null, null],
       ['Architecture', 'x86_64', null, null],
       ['Graphics', 'NVIDIA GeForce GTX 1080', null, null],
       ['Memory', '6.0 GB free of 16.0 GB', null, 63],
@@ -108,7 +108,7 @@ test("a Linux computer's disks by their labels, the system's first", () => {
 
 test('public addresses, and the ones only a network itself uses', () => {
   for (const ip of ['203.0.113.98', '172.59.64.98', '2001:db8::1']) assert.ok(isPublic(ip), ip);
-  for (const ip of ['192.0.2.106', '192.168.1.2', '172.16.0.1', '100.64.0.1', '127.0.0.1', 'fe80::1', 'fd00::1', '1', '1.2.3', '1.2.3.400']) assert.ok(!isPublic(ip), ip);
+  for (const ip of ['192.168.41.60', '192.168.1.2', '172.16.0.1', '100.64.0.1', '127.0.0.1', 'fe80::1', 'fd00::1', '1', '1.2.3', '1.2.3.400']) assert.ok(!isPublic(ip), ip);
 });
 
 test('response times, and Ping in words', () => {

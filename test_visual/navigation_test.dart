@@ -34,7 +34,7 @@ void main() {
       await shot(t, 'nav_rail', const AppShell(), scope: scope, device: device);
       // Two favorites, to show under the places.
       final hosts = app(t).hosts;
-      for (final label in <String>['Office Desktop', 'Mini PC']) {
+      for (final label in <String>['Office PC', 'Mini PC']) {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }

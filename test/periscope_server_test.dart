@@ -235,8 +235,8 @@ void main() {
       'https://remote.example.com',
     );
     expect(
-      PeriscopeServer.normalize(' http://198.51.100.159:8090 '),
-      'http://198.51.100.159:8090',
+      PeriscopeServer.normalize(' http://198.51.100.10:8090 '),
+      'http://198.51.100.10:8090',
     );
   });
 

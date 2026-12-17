@@ -108,17 +108,17 @@ void main() {
       username: 'pi',
       sshKeyId: key.id,
     );
-    final msi = await a.hosts.add(
+    final office = await a.hosts.add(
       label: 'Office',
-      address: '198.51.100.159',
+      address: '198.51.100.10',
       protocol: Protocol.rdp,
-      macAddress: '00:00:5e:00:53:11',
+      macAddress: '00:00:5e:00:53:01',
     );
-    await a.vault.setPassword(msi.id, 'hunter2');
+    await a.vault.setPassword(office.id, 'hunter2');
     await a.vault.setKeyPassphrase(pi.id, 'phrase');
-    await a.vault.setGatewayPassword(msi.id, 'gwpass');
+    await a.vault.setGatewayPassword(office.id, 'gwpass');
     await a.known.trust('10.0.0.5:22', 'SHA256:abc');
-    await a.certs.trust('198.51.100.159:3389', 'aa:bb');
+    await a.certs.trust('198.51.100.10:3389', 'aa:bb');
     await a.settings.setAmoled(true);
     await a.settings.setAppLock(true); // device-only; must not travel
     return a;
@@ -135,19 +135,19 @@ void main() {
     await b.restore(backup);
 
     expect(b.hosts.hosts.map((h) => h.label), <String>['Pi', 'Office']);
-    final msi = b.hosts.hosts.firstWhere((h) => h.label == 'Office');
+    final office = b.hosts.hosts.firstWhere((h) => h.label == 'Office');
     final pi = b.hosts.hosts.firstWhere((h) => h.label == 'Pi');
-    expect(msi.macAddress, '00:00:5e:00:53:11');
-    expect(await b.vault.password(msi.id), 'hunter2');
+    expect(office.macAddress, '00:00:5e:00:53:01');
+    expect(await b.vault.password(office.id), 'hunter2');
     expect(await b.vault.keyPassphrase(pi.id), 'phrase');
-    expect(await b.vault.gatewayPassword(msi.id), 'gwpass');
+    expect(await b.vault.gatewayPassword(office.id), 'gwpass');
     expect(b.keys.keys.single.label, 'Laptop');
     expect(pi.sshKeyId, b.keys.keys.single.id);
     expect(await b.keys.identities(pi.sshKeyId), isNotNull);
     await b.known.load();
     await b.certs.load();
     expect(b.known.fingerprintFor('10.0.0.5:22'), 'SHA256:abc');
-    expect(b.certs.fingerprintFor('198.51.100.159:3389'), 'aa:bb');
+    expect(b.certs.fingerprintFor('198.51.100.10:3389'), 'aa:bb');
     expect(b.settings.amoled, isTrue);
     expect(b.settings.appLock, isFalse, reason: 'the app lock stays behind');
   });

@@ -146,7 +146,7 @@ class _NetworkTabState extends State<_NetworkTab>
 
   Future<void> _scan() async {
     if (_scanning) return;
-    // Also knock on the ports saved hosts use: whoever moved RDP to 33892 on
+    // Also knock on the ports saved hosts use: whoever moved RDP to 13391 on
     // one machine has usually done it on the others too.
     final custom = <int, Protocol>{
       for (final h in AppScope.of(context).hosts.hosts)

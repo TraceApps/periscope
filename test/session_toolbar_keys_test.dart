@@ -27,7 +27,7 @@ void main() {
             children: <Widget>[
               Focus(focusNode: outside, child: const SizedBox(width: 10, height: 10)),
               SessionToolbar(
-                hostLabel: 'WINVM',
+                hostLabel: 'Studio',
                 live: true,
                 focus: scope,
                 onEscape: () => escaped++,
@@ -84,7 +84,7 @@ void main() {
             children: <Widget>[
               Focus(focusNode: outside, child: const SizedBox(width: 10, height: 10)),
               SessionToolbar(
-                hostLabel: 'WINVM',
+                hostLabel: 'Studio',
                 live: true,
                 focus: scope,
                 actions: <Widget>[

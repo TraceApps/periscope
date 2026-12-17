@@ -13,15 +13,15 @@ Host _h(String id, String address, Protocol p, {int? port}) => Host(
 void main() {
   test('one row per machine, under its SSH host when it has one', () {
     final machines = FilesHome.machines(<Host>[
-      _h('Office screen 1', '198.51.100.159', Protocol.rdp, port: 33890),
-      _h('Office screen 2', '198.51.100.159', Protocol.rdp, port: 33891),
-      _h('mini', '192.0.2.4', Protocol.rdp),
-      _h('mini ssh', '192.0.2.4', Protocol.ssh),
+      _h('Office screen 1', '198.51.100.10', Protocol.rdp, port: 13389),
+      _h('Office screen 2', '198.51.100.10', Protocol.rdp, port: 13390),
+      _h('nas', '203.0.113.40', Protocol.rdp),
+      _h('nas ssh', '203.0.113.40', Protocol.ssh),
       _h('mac', 'mac.lan', Protocol.vnc),
     ]);
     expect(machines.map((h) => h.id), <String>[
       'mac',
-      'mini ssh',
+      'nas ssh',
       'Office screen 1',
     ]);
   });

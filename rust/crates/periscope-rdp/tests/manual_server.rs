@@ -1,5 +1,5 @@
 //! A throwaway RDP server for watching what a client really sends, from a
-//! phone or the emulator (which reaches this machine as 198.51.100.2):
+//! phone or the Android emulator (which reaches this machine by its host alias):
 //!
 //! ```text
 //! cargo test -p periscope-rdp --test manual_server -- --ignored --nocapture

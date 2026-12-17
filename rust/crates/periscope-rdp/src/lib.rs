@@ -1932,8 +1932,8 @@ mod tests {
 
     fn config(auth: AuthMode) -> ConnectionConfig {
         ConnectionConfig {
-            host: "198.51.100.159".to_owned(),
-            port: 33892,
+            host: "198.51.100.10".to_owned(),
+            port: 13391,
             credentials: CoreCredentials {
                 username: "rdpuser".to_owned(),
                 password: "secret".to_owned(),

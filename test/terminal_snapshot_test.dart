@@ -8,8 +8,8 @@ import 'package:xterm/xterm.dart';
 void main() {
   test('a terminal snapshot is its last lines, without the blank tail', () {
     final t = Terminal()..resize(40, 10);
-    t.write('first\r\nsecond\r\npapa@home-server:~\$ ');
-    expect(terminalSnapshot(t), 'first\nsecond\npapa@home-server:~\$');
+    t.write('first\r\nsecond\r\nsam@home-server:~\$ ');
+    expect(terminalSnapshot(t), 'first\nsecond\nsam@home-server:~\$');
   });
 
   test('a snapshot keeps only the newest lines', () {

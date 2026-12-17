@@ -160,14 +160,14 @@ void main() {
     final (settings, run) = await _signedIn(
       web,
       file:
-          '{"wakeRouters":[{"id":"asus","networks":["192.0.2.0/24"]}],"themeMode":"dark"}',
+          '{"wakeRouters":[{"id":"asus","networks":["192.168.41.0/24"]}],"themeMode":"dark"}',
     );
     await run();
     expect(web.prefs['wake_routers'], <String, Object?>{
       'v': <Object?>[
         <String, Object?>{
           'id': 'asus',
-          'networks': <String>['192.0.2.0/24'],
+          'networks': <String>['192.168.41.0/24'],
         },
       ],
       'at': 1,

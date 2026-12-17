@@ -170,7 +170,7 @@ mod tests {
         // A public address: never its .255, which is someone else's.
         assert_eq!(destinations(Some(ip("203.0.113.7"))), vec![Ipv4Addr::BROADCAST, ip("203.0.113.7")]);
         // Nothing sent twice, and nothing that isn't a computer.
-        assert_eq!(destinations(Some(ip("192.0.2.255"))), vec![Ipv4Addr::BROADCAST, ip("192.0.2.255")]);
+        assert_eq!(destinations(Some(ip("192.168.41.255"))), vec![Ipv4Addr::BROADCAST, ip("192.168.41.255")]);
         assert_eq!(destinations(Some(ip("0.0.0.0"))), vec![Ipv4Addr::BROADCAST]);
         assert_eq!(destinations(Some(ip("127.0.0.1"))), vec![Ipv4Addr::BROADCAST]);
     }
@@ -190,13 +190,13 @@ mod tests {
 
         let mut external = vec![
             serde_json::json!({ "network": "vEthernet (Default Switch)", "address": "172.20.48.1", "kind": "virtual" }),
-            serde_json::json!({ "network": "vEthernet (External)", "address": "192.0.2.106", "kind": "virtual" }),
+            serde_json::json!({ "network": "vEthernet (External)", "address": "192.168.41.60", "kind": "virtual" }),
         ];
         keep_external_switch(&mut external);
         assert_eq!(external[0]["kind"], "virtual");
         assert_eq!(external[1]["kind"], "wired", "an external switch carries the computer's own network");
         let mut usual = vec![
-            serde_json::json!({ "network": "Ethernet", "address": "192.0.2.106", "kind": "wired" }),
+            serde_json::json!({ "network": "Ethernet", "address": "192.168.41.60", "kind": "wired" }),
             serde_json::json!({ "network": "vEthernet (External)", "address": "10.0.9.2", "kind": "virtual" }),
         ];
         keep_external_switch(&mut usual);

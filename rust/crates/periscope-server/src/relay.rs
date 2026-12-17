@@ -1189,16 +1189,16 @@ mod tests {
     #[test]
     fn the_address_each_end_reached_is_kept_while_it_is_in_a_session() {
         let mut t = Table::default();
-        let agent: SocketAddr = "192.168.122.119:40000".parse().unwrap();
+        let agent: SocketAddr = "198.51.100.30:40000".parse().unwrap();
         let stranger: SocketAddr = "192.0.2.1:1234".parse().unwrap();
         t.sessions.insert(
             "tok".into(),
             Session { agent_ufrag: Some("agt".into()), ..Session::new("vwr") },
         );
         t.route(b"\xffPSRtok", End::Udp(agent));
-        t.reached(agent, Some("198.51.100.159".parse().unwrap()));
-        t.reached(stranger, Some("198.51.100.159".parse().unwrap()));
-        assert_eq!(t.reached_at.get(&agent), Some(&"198.51.100.159".parse().unwrap()));
+        t.reached(agent, Some("198.51.100.10".parse().unwrap()));
+        t.reached(stranger, Some("198.51.100.10".parse().unwrap()));
+        assert_eq!(t.reached_at.get(&agent), Some(&"198.51.100.10".parse().unwrap()));
         assert!(!t.reached_at.contains_key(&stranger));
         t.remove("tok");
         assert!(t.reached_at.is_empty());
