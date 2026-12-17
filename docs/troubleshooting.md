@@ -12,8 +12,8 @@ Most problems are quickest to solve from a log:
 Each session gets its own log (from the first tab you open until a little
 after the last one closes), and the time between sessions gets one too.
 Each is at most 256 KB: past that, its start and its newest lines are kept,
-so a log is always small enough to paste whole into a message or an AI
-assistant. The logs record each step of every connection. They hold host
+so a log is always small enough to paste whole into a message or an
+issue. The logs record each step of every connection. They hold host
 addresses but never passwords or keys, and stay on your device (the newest
 20 sessions, a few MB at most) unless you share one. **Clear Logs** deletes
 them.
@@ -187,9 +187,9 @@ If a graphics driver doesn't take that, start the app with
 the app's log (see [Sending a log](#sending-a-log)).
 
 **Block Keyboard and Mouse isn't in the menu.** It's only for the computer's
-owner and admins, on Windows with the agent installed as a service, or Linux
-on X11 (not on Wayland or a login screen), and never on a computer
-someone is being helped on. An admin may also have turned it off in
+owner and admins, with the agent installed as the service on Windows, or as
+the system service on Linux with an X11 desktop (not on Wayland), and never
+on a computer someone is being helped on. An admin may also have turned it off in
 **Server > Features**. If it's blocked and you need it back at the computer,
 press **Ctrl+Alt+Del**.
 
@@ -197,9 +197,9 @@ press **Ctrl+Alt+Del**.
 computer's owner and admins, on Windows 10 (version 2004) and later with the
 agent installed as the service, and never on a computer someone is being
 helped on; an admin may have turned it off in **Server > Features**; an
-older agent needs updating first. It isn't on Linux yet: X11 can't leave a
-window out of the picture, so the page would hide the desktop from you too
-(KDE Plasma on Wayland may come later). If it's on and you're at the
+older agent needs updating first. It isn't on Linux: X11 can't leave a
+window out of the picture, so the page would hide the desktop from you too.
+If it's on and you're at the
 computer, press **Ctrl+Alt+Del**: it ends and the computer locks.
 
 **Privacy Mode: limits worth knowing.** A few things at the computer stay
@@ -209,7 +209,7 @@ outside the page:
   where you move it. Nothing under it shows.
 - **Windows' own bands:** the Start menu, search and some of
   Windows' own pop-ups sit in a band above every program's windows that
-  only signed programs may use. Periscope Agent isn't code-signed yet, so
+  only signed programs may use. Periscope Agent isn't code-signed, so
   if one of those opens while Privacy Mode is on it can show above the page
   for as long as it stays open.
 - **Ending by force:** if the agent is killed outright, its page goes with
@@ -303,10 +303,6 @@ NVIDIA's own driver.** The service reads the screen itself before anyone
 signs in, and that needs a graphics card VA-API opens (AMD or Intel, or
 NVIDIA with its VA-API driver). Sign in at the computer, and the session
 after that comes through the desktop as usual.
-
-**Block Keyboard and Mouse isn't offered.** It needs the agent installed as
-the service (on Windows, or on Linux with an X11 desktop), the computer's
-owner or an admin, and a session that isn't a help session.
 
 **On Windows with the service, the tray icon has no One-Time Code... or
 Uninstall....** Those belong to the service there: use the agent's settings
@@ -465,9 +461,11 @@ networks). An agent from before 2026-10-04 doesn't: update it, or restart
 the service. A firewall of your own (a security suite) needs the same: let
 `C:\Program Files\Periscope Agent\periscope-agent.exe` take incoming UDP.
 
-**Pulling the image fails with "unauthorized".** The image is a private
-package: sign in to the registry on the server once (`docker login
-ghcr.io`).
+**Pulling the image fails with "unauthorized" or "denied".** The image
+needs no sign-in, but Docker sends any it has saved for `ghcr.io`, and an
+old one (an expired token, say) is turned down with this error: run `docker
+logout ghcr.io` on the server and pull again. Check the image's name too
+(`ghcr.io/traceapps/periscope-server`).
 
 **Locked out by two-step verification.** Use one of your recovery codes
 (**Use a Recovery Code** on the sign-in page). If you have none, another
@@ -497,7 +495,9 @@ address. Browsers share a screen only from an `https://` page (or the
 server's own machine), and only on a computer: send the person your
 server's `https://` address. Phone browsers can't share a screen at all;
 an Android phone uses the Periscope app (**Get Periscope** on the same
-page), and an iPhone or iPad can't be helped.
+page), and an iPhone or iPad can't be helped. On a Chromebook the page
+offers only Share My Screen: Periscope Help and the Linux command don't run
+on ChromeOS.
 
 **The browser says Periscope Help isn't commonly downloaded, or Windows
 says it protected the PC.** Periscope Help isn't signed, so Microsoft
@@ -640,7 +640,7 @@ is slower but shows the sign-in screen and the desktop.
 **Run Command isn't there.** It's only for a computer's owner and admins,
 and not on a computer that's only here for a help session. If an admin
 turned it off in **Server > Features**, it's gone for everyone. A computer
-whose agent is from before 1.0.0-dev22 shows it greyed out with "Update the
+whose agent is from before 1.0.0-dev22 shows it grayed out with "Update the
 agent on Desk to run commands."; one where **Allow Run Command** is off in
 the agent's settings says so.
 
@@ -684,7 +684,8 @@ computer and the agent has sent it, which waits while anyone is connected
 newer: an older one isn't recorded, and Activity says "A session on Desk
 wasn't recorded: its agent is older." A computer that's offline sends its
 recordings when it's back, from where it stopped (within a week of Record
-Sessions being turned off, if it was). You see a computer's recordings
+Sessions being turned off, if it was). A recording that hasn't finished
+arriving a week after it began is removed. You see a computer's recordings
 only as an admin or its owner, and only those made while it was yours.
 
 **A recording is cut short.** "the computer restarted or its agent stopped"
@@ -720,9 +721,17 @@ nothing opens them.
 **The server is filling up.** Lower **Keep For** or **Most Space** under
 Record Sessions; the oldest go at once. The recordings are in the server's
 data folder, `recordings/` (`/data/recordings` in Docker).
+
+**Remote desktops, SSH and help sessions aren't in Recordings.** Only
+sessions with a computer's Periscope Agent are recorded on the server. RDP,
+VNC and SSH sessions aren't, and a help session's record is its
+[Session Report](server.md#session-reports). To keep a copy of a remote
+desktop yourself, use **Record Session** in the session's More menu, which
+saves it on your own device.
+
 ## Remote Printing
 
-**Remote Printing is greyed out.** More says why: "Update the agent on
+**Remote Printing is grayed out.** More says why: "Update the agent on
 Desk for Remote Printing." (an agent from before it); "Allow Remote
 Printing is off at Desk. It's turned on in its agent's settings."
 (**Allow Remote Printing** is off in the agent's settings); "The Periscope
@@ -764,7 +773,7 @@ another computer itself. On Android, Print is Android's own print dialog;
 in the browser viewer, the browser's PDF viewer opens it.
 
 **Fedora and other SELinux systems.** CUPS runs its backends confined;
-whether it may reach the agent's socket there hasn't been tried yet. If
+whether it may reach the agent's socket there hasn't been tried. If
 `lpstat -l -o` says the backend couldn't connect, `ausearch -m avc` says
 whether SELinux stopped it.
 
@@ -774,14 +783,14 @@ size alone.
 
 ## Port Forwarding
 
-**Port Forwarding is greyed out.** It's for a computer's owner and admins,
+**Port Forwarding is grayed out.** It's for a computer's owner and admins,
 connected through the server; it says why for anyone else (someone it's
 shared with, a share link, a helper, someone connected straight to the
 agent). "Port Forwarding is turned off on Desk": **Allow Port Forwarding**
 is off in that computer's agent settings. "Update the agent on Desk for port
 forwarding.": its agent is from before 1.0.0-dev24. In a browser it's always
-greyed out: a browser can't open a port on the device it runs on, so it's
-in the app.
+grayed out: a browser can't open a port on the device it runs on, so it's
+in the app. It isn't offered for an Android phone being helped.
 
 **Another Computer can't be picked.** Forwarding to other computers is off
 at that computer until someone there turns on **Allow Forwarding to Other

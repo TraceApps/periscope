@@ -29,6 +29,9 @@ own connection: no SSH, no shared folder, and it works through your
   computer paste in your file manager on Linux (up to 200 MB, fetched as
   you copy them, with how far along and **Cancel**); otherwise a card offers
   to **Save** them.
+- **Printouts:** what a program on the computer prints to the printer named
+  **Periscope** comes to you as a PDF, with **Save** and **Print** (see
+  [Remote Printing](agent.md#remote-printing)).
 
 The same all works in a browser: see [In a Browser](browser.md#files).
 
@@ -106,7 +109,7 @@ Agent. Saving never replaces what's already in the folder: a file or folder
 by the same name is saved under a numbered one (`report (2).pdf`), and
 **Cancel** removes only the part-saved copy.
 
-Screenshots and recordings from a session go the same way: the Files Folder,
+Screenshots, recordings and saved printouts from a session go the same way: the Files Folder,
 with a notice saying where, or a place you're asked for with **Choose Where
 to Save** on. A recording that ends by itself (the connection dropped) is
 never asked about: it goes to the Files Folder. Dismissing the question

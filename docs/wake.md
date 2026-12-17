@@ -96,7 +96,7 @@ just those on the main network.
 
 A router's menu also has **Detect Networks**, to read them again after
 changing its setup, and **Edit Networks**, to list them by hand (one per
-line, like `192.168.20.0/24`).
+line, like `198.51.100.0/24`).
 
 A router can only wake machines at its own place: two sites joined by a VPN
 still each need their own router, since the wake message can't cross the
@@ -238,7 +238,7 @@ To sleep a Linux machine without the password prompt, allow it once in
 sudoers (`sudo visudo`), with your own username:
 
 ```
-sam ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
+jay ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
 ```
 
 Routers only offer **Restart**, and NAS boxes **Restart** and **Shut
