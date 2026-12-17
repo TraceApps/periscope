@@ -233,6 +233,7 @@ pub const KINDS: &[&str] = &[
     "recording_downloaded",
     "recording_deleted",
     "recording_missed",
+    "printed",
 ];
 
 pub fn record(
@@ -318,6 +319,7 @@ pub const HISTORY_KINDS: &[&str] = &[
     "recording_downloaded",
     "recording_deleted",
     "recording_missed",
+    "printed",
 ];
 
 /// The most a page can hold when asked for more than [PAGE] (an export

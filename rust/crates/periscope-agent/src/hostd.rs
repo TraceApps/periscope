@@ -271,7 +271,7 @@ fn systemctl(args: &[&str]) -> Result<()> {
 
 /// Runs this program again as root with [args], through sudo (or pkexec),
 /// and returns how it ended.
-fn again_as_root(args: &[String]) -> Result<()> {
+pub(crate) fn again_as_root(args: &[String]) -> Result<()> {
     let exe = std::env::current_exe()?;
     for tool in ["sudo", "pkexec"] {
         if Command::new(tool).arg("--version").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok() {
@@ -652,6 +652,7 @@ pub fn uninstall(forget: bool) -> Result<()> {
         return again_as_root(&args);
     }
     let _ = systemctl(&["disable", "--now", UNIT]);
+    crate::print::gone();
     let _ = std::fs::remove_file(UNIT_PATH);
     let _ = systemctl(&["daemon-reload"]);
     let _ = std::fs::remove_dir_all(LIBEXEC);

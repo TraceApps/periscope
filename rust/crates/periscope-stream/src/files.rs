@@ -91,6 +91,20 @@ pub struct Copied {
 pub enum Pushed {
     Copied(Vec<Copied>),
     Image(Vec<u8>),
+    /// A printout (Remote Printing): its file's name, its pages when the
+    /// agent could count them, and the PDF.
+    Printed { name: String, pages: Option<u32>, pdf: Vec<u8> },
+}
+
+/// The most a printout may be, as the agent sends them (its print.rs).
+pub const PRINT_MOST: usize = 100 << 20;
+
+/// A printout as it comes.
+struct Printing {
+    name: String,
+    pages: Option<u32>,
+    size: usize,
+    pdf: Vec<u8>,
 }
 
 /// A file being fetched, as it comes.
@@ -113,6 +127,8 @@ struct Waiting {
     writes: HashSet<u32>,
     /// Pictures copied there, as they come.
     images: HashMap<u32, Vec<u8>>,
+    /// Printouts, as they come.
+    printouts: HashMap<u32, Printing>,
     /// What of each fetch has come and not been taken yet, and whether the
     /// agent was asked to hold on.
     held: HashMap<u32, Held>,
@@ -139,6 +155,9 @@ pub struct FilesLink {
     can_pause: Mutex<Option<bool>>,
     /// [HOLD], [GO] and [MOST] (smaller in tests).
     limits: (usize, usize, usize),
+    /// Printouts are taken (Remote Printing), told to each connection's
+    /// agent as its files channel opens.
+    printing: AtomicBool,
 }
 
 impl Default for FilesLink {
@@ -155,6 +174,7 @@ impl Default for FilesLink {
             closed: AtomicBool::new(false),
             can_pause: Mutex::new(None),
             limits: (HOLD, GO, MOST),
+            printing: AtomicBool::new(false),
         }
     }
 }
@@ -175,6 +195,17 @@ impl FilesLink {
     pub fn watch_copied(&self) {
         let _ = self.out.try_send((false, br#"{"op":"clipboard-files"}"#.to_vec()));
         let _ = self.out.try_send((false, br#"{"op":"clipboard-images"}"#.to_vec()));
+        if self.printing.load(Ordering::Relaxed) {
+            let _ = self.out.try_send((false, br#"{"op":"printing","on":true}"#.to_vec()));
+        }
+    }
+
+    /// Printouts from the computer are taken, or no longer (Remote
+    /// Printing in More): said now, and to each connection from here on.
+    pub fn set_printing(&self, on: bool) {
+        if self.printing.swap(on, Ordering::Relaxed) != on {
+            let _ = self.out.try_send((false, json!({ "op": "printing", "on": on }).to_string().into_bytes()));
+        }
     }
 
     /// A message from the agent; what was copied on the computer, when
@@ -208,10 +239,31 @@ impl FilesLink {
                 }
             } else if let Some(image) = w.images.get_mut(&id) {
                 image.extend_from_slice(&data[4..]);
+            } else if let Some(p) = w.printouts.get_mut(&id) {
+                // Never more than it said it was.
+                if p.pdf.len() + data.len() - 4 > p.size {
+                    w.printouts.remove(&id);
+                } else {
+                    p.pdf.extend_from_slice(&data[4..]);
+                }
             }
             return None;
         }
         let v = serde_json::from_slice::<Value>(data).ok()?;
+        // A printout: its parts follow, then its end.
+        if v["op"] == "printed" {
+            let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
+            let size = v["size"].as_u64().and_then(|s| usize::try_from(s).ok()).filter(|&s| s <= PRINT_MOST)?;
+            let name = v["name"].as_str().unwrap_or("Printout.pdf").to_owned();
+            let pages = v["pages"].as_u64().and_then(|p| u32::try_from(p).ok());
+            w.printouts.insert(id, Printing { name, pages, size, pdf: Vec::with_capacity(size.min(16 << 20)) });
+            return None;
+        }
+        if v["done"].as_bool() == Some(true)
+            && let Some(p) = v["id"].as_u64().and_then(|i| u32::try_from(i).ok()).and_then(|id| w.printouts.remove(&id))
+        {
+            return (p.pdf.len() == p.size).then_some(Pushed::Printed { name: p.name, pages: p.pages, pdf: p.pdf });
+        }
         // A picture copied there: its parts follow, then its end.
         if v["op"] == "clipboard" && v["type"] == "image/png" {
             let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
@@ -291,6 +343,8 @@ impl FilesLink {
 
     fn fail_all(&self, why: &str) {
         let mut w = self.waiting.lock().unwrap();
+        // A printout cut short comes again, whole, on the next connection.
+        w.printouts.clear();
         w.answers.clear();
         w.partial.clear();
         w.held.clear();
@@ -527,6 +581,40 @@ mod tests {
         assert_eq!(got.len(), 3000);
         assert_eq!(got[2999]["name"], "file-02999-with-a-longish-name.jpg");
         assert!(answer.get("more").is_none() || answer["more"] != true);
+    }
+
+    #[test]
+    fn a_printout_comes_whole_and_printing_is_said_each_connection() {
+        let link = FilesLink::default();
+        link.set_printing(true);
+        let said: Value = serde_json::from_slice(&link.next_out().unwrap().1).unwrap();
+        assert_eq!(said, json!({ "op": "printing", "on": true }));
+        // Said again as the next connection's files channel opens.
+        link.watch_copied();
+        let outs: Vec<String> = std::iter::from_fn(|| link.next_out()).map(|(_, d)| String::from_utf8(d).unwrap()).collect();
+        assert!(outs.iter().any(|o| o.contains(r#""op":"printing","on":true"#)), "{outs:?}");
+        let id = 0x8000_0002u32;
+        let pdf = b"%PDF-1.7 a printout".to_vec();
+        assert!(link.incoming(false, json!({ "op": "printed", "id": id, "name": "Report.pdf", "pages": 3, "size": pdf.len() }).to_string().as_bytes()).is_none());
+        for part in pdf.chunks(7) {
+            let mut msg = id.to_be_bytes().to_vec();
+            msg.extend_from_slice(part);
+            assert!(link.incoming(true, &msg).is_none());
+        }
+        let got = link.incoming(false, json!({ "id": id, "done": true }).to_string().as_bytes());
+        assert_eq!(got, Some(Pushed::Printed { name: "Report.pdf".into(), pages: Some(3), pdf: pdf.clone() }));
+        // One that comes short of its size, or past it, is never given.
+        link.incoming(false, json!({ "op": "printed", "id": id + 1, "name": "A.pdf", "size": 100 }).to_string().as_bytes());
+        link.incoming(true, &[(id + 1).to_be_bytes().to_vec(), b"%PDF-".to_vec()].concat());
+        assert_eq!(link.incoming(false, json!({ "id": id + 1, "done": true }).to_string().as_bytes()), None);
+        // Bigger than any printout may be: not taken at all.
+        link.incoming(false, json!({ "op": "printed", "id": id + 2, "name": "B.pdf", "size": PRINT_MOST + 1 }).to_string().as_bytes());
+        assert_eq!(link.incoming(false, json!({ "id": id + 2, "done": true }).to_string().as_bytes()), None);
+        // Off: said once.
+        link.set_printing(false);
+        link.set_printing(false);
+        let outs: Vec<Value> = std::iter::from_fn(|| link.next_out()).map(|(_, d)| serde_json::from_slice(&d).unwrap()).collect();
+        assert_eq!(outs, vec![json!({ "op": "printing", "on": false })]);
     }
 
     /// A write started, as the agent would answer it.

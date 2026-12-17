@@ -120,6 +120,11 @@
         <span>Their forwards may also reach other computers on this computer's network (a printer's page, a router, another server), through this computer. Off: only this computer itself.</span></div>
       <label class="switch"><input type="checkbox" id="forwardingOthers"><span></span></label>
     </div>
+    <div class="row">
+      <div class="what"><b>Allow Remote Printing</b>
+        <span id="printingState">&nbsp;</span></div>
+      <label class="switch"><input type="checkbox" id="printing"><span></span></label>
+    </div>
     <div class="row" style="flex-wrap: wrap">
       <div class="what"><b>Password</b>
         <span id="passwordState">&nbsp;</span></div>
@@ -292,6 +297,8 @@ function show(s) {
   $('forwarding').checked = s.forwarding !== false;
   $('forwardingOthers').checked = s.forwardingOthers === true;
   $('forwardingOthers').disabled = s.forwarding === false;
+  $('printing').checked = s.printing !== false;
+  $('printingState').textContent = s.printingState || 'Programs here print to the printer named Periscope; each printout goes to whoever\'s in control with Periscope.';
   $('diagnostics').value = s.diagnosticsKept ? 'keep' : s.diagnosticsMinutes > 0 ? 'on' : 'off';
   $('diagnosticsState').textContent = s.diagnosticsKept
     ? `On until turned off. ${a.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
@@ -347,6 +354,7 @@ $('chatSound').onchange = async e => show(await api('POST', '/api/chat-sound', e
 $('runCommand').onchange = async e => show(await api('POST', '/api/run-command', e.target.checked ? 'on' : 'off'));
 $('forwarding').onchange = async e => show(await api('POST', '/api/forwarding', e.target.checked ? 'on' : 'off'));
 $('forwardingOthers').onchange = async e => show(await api('POST', '/api/forwarding-others', e.target.checked ? 'on' : 'off'));
+$('printing').onchange = async e => show(await api('POST', '/api/printing', e.target.checked ? 'on' : 'off'));
 $('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.value));
 // The logs, each to copy or save; the same words as the server's page and
 // the app (the web console's lib/logs.js).

@@ -42,6 +42,7 @@ mod taking;
 mod together;
 mod physical;
 mod pen;
+mod print;
 mod uninstall;
 mod update;
 mod upgrade;
@@ -83,6 +84,11 @@ use str0m::media::{Direction, MediaKind, MediaTime};
 use str0m::Event;
 
 fn main() -> Result<()> {
+    // Run by CUPS as the Periscope printer's backend (see print.rs).
+    #[cfg(target_os = "linux")]
+    if print::linux::is_backend() {
+        std::process::exit(print::linux::backend(&std::env::args().collect::<Vec<_>>()));
+    }
     ffmpeg_next::init()?;
     str0m::crypto::from_feature_flags().install_process_default();
     // TLS to a Periscope Server: one crypto provider for the process, as
@@ -119,7 +125,8 @@ const HELP: &str = "Periscope Agent: remote access to this computer, for the Per
              periscope-agent unpair N            unpair one, by its number in that list\n\
              periscope-agent password [--clear]  set (or remove) the password\n\
              periscope-agent code                a one-time code, for one connection\n\
-             periscope-agent ask-every-time on|off\n\n\
+             periscope-agent ask-every-time on|off\n\
+             periscope-agent printer install     the Periscope printer, for Remote Printing (remove, status)\n\n\
              Settings, with all of these: the tray icon, or http://127.0.0.1:8740/settings";
 
 fn run(args: &[String]) -> Result<()> {
@@ -220,6 +227,8 @@ fn run(args: &[String]) -> Result<()> {
             }
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }
+        // Remote Printing's printer: see print.rs.
+        Some("printer") => print::command(args.get(2).map(String::as_str))?,
         Some("uninstall") => {
             uninstall::uninstall(args.iter().any(|a| a == "--forget"), uninstall::By::Here);
         }

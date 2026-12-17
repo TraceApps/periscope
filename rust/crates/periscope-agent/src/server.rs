@@ -369,6 +369,10 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Do
             }
             ws.send(Message::text(m.to_string()))
         })?;
+        // Printouts sent to a viewer, for Activity (as forwards are).
+        crate::print::send_to_server(|p| {
+            ws.send(Message::text(json!({ "type": "printed", "by": p.by, "name": p.name, "pages": p.pages }).to_string()))
+        })?;
         // Who's on (whoever's in control first, and everyone, Together),
         // whenever that changes. A server from before reads "viewer" alone.
         let now = {

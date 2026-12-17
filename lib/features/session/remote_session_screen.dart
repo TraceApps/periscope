@@ -63,6 +63,8 @@ import '../chat/chat_view.dart';
 import '../../core/platform/chat_alerts.dart';
 import 'widgets/cursor_arrow.g.dart';
 import 'widgets/file_clip_card.dart';
+import 'widgets/printed_card.dart';
+import 'print_logic.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
 import 'widgets/soft_keyboard.dart';
@@ -71,6 +73,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../server/periscope_server.dart';
@@ -520,6 +523,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// null from an agent from before it.
   String? _agentForwards;
 
+  /// Remote Printing there (About.printing): "on", or why not; null from
+  /// an agent from before it.
+  String? _agentPrinting;
+
+  /// Printouts from the computer not yet dealt with, the oldest first (the
+  /// card shows it).
+  final List<Printout> _printouts = <Printout>[];
+
   /// What the agent can follow (About.follows_cursor, follows_focus): true,
   /// false (it can't say, Wayland's windows say), or null from an agent from
   /// before following.
@@ -822,6 +833,106 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     _penHeld.add(PenSample(x: _penLast.dx, y: _penLast.dy, inRange: false));
     _penNear = false;
     _penFlush();
+  }
+
+  /// Remote Printing on or off for every session here, as the browser
+  /// viewer keeps it in its browser; this one's agent is told now.
+  void _setRemotePrinting(bool on) {
+    unawaited(AppScope.of(context).settings.setRemotePrinting(on));
+    _agentCall((id) => agent.agentPrinting(textureId: id, on_: on));
+    setState(() {});
+    final l = context.l10n;
+    _notices
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? l.sessionRemotePrintingOn(_host.label)
+                : l.sessionRemotePrintingOff(_host.label),
+          ),
+        ),
+      );
+  }
+
+  /// The printout shown is dealt with: the next one shows.
+  void _printoutDone() {
+    if (_printouts.isEmpty) return;
+    setState(() => _printouts.removeAt(0));
+  }
+
+  /// The oldest printout, written where it can be opened or kept.
+  Future<File> _printoutFile(Printout p) async {
+    final dir = Directory('${(await getTemporaryDirectory()).path}/printed');
+    await dir.create(recursive: true);
+    final file = File('${dir.path}/${safeFileName(p.name)}');
+    await file.writeAsBytes(p.pdf, flush: true);
+    return file;
+  }
+
+  /// Print: the system's own print dialog, with the PDF.
+  Future<void> _printPrintout() async {
+    if (_printouts.isEmpty) return;
+    final p = _printouts.first;
+    final l = context.l10n;
+    _printoutDone();
+    try {
+      await leavingBriefly(
+        () => Printing.layoutPdf(onLayout: (_) async => p.pdf, name: p.name),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _notices.showSnackBar(
+        SnackBar(content: Text(l.printedCouldntPrint(p.name, '$e'))),
+      );
+    }
+  }
+
+  /// Open: in the device's own PDF app.
+  Future<void> _openPrintout() async {
+    if (_printouts.isEmpty) return;
+    final p = _printouts.first;
+    final l = context.l10n;
+    _printoutDone();
+    try {
+      final file = await _printoutFile(p);
+      final opened = Platform.isAndroid
+          ? await const MethodChannel('app.periscope/downloads')
+                    .invokeMethod<bool>('openPdf', <String, String>{
+                      'path': file.path,
+                    }) ??
+                false
+          : await launchUrl(Uri.file(file.path));
+      if (!opened) throw const FileSystemException('no app opens PDFs here');
+    } catch (e) {
+      if (!mounted) return;
+      _notices.showSnackBar(
+        SnackBar(content: Text(l.printedCouldntOpen(p.name, '$e'))),
+      );
+    }
+  }
+
+  /// Save: where downloads go (the Files Folder, or asked).
+  Future<void> _savePrintout() async {
+    if (_printouts.isEmpty) return;
+    final p = _printouts.first;
+    final l = context.l10n;
+    final settings = AppScope.of(context).settings;
+    final messenger = _notices;
+    _printoutDone();
+    try {
+      final temp = File(
+        '${(await getTemporaryDirectory()).path}/printed-${DateTime.now().microsecondsSinceEpoch}.pdf',
+      );
+      await temp.writeAsBytes(p.pdf, flush: true);
+      final where = await keepDownload(temp, p.name, settings: settings);
+      if (where == null) return;
+      messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(where))));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.printedCouldntSave(p.name, '$e'))),
+      );
+    }
   }
 
   void _setPenPressure(bool on) {
@@ -2909,9 +3020,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final pen,
         :final penWhy,
         :final recorded,
+        :final printing,
       ):
         setState(() {
           _serverRecorded = recorded == true;
+          _agentPrinting = printing;
           _agentPen = pen;
           _penWhy = penWhy;
           _agentNotes = notes;
@@ -2937,6 +3050,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         });
         _drawAbout(event);
         _togetherAbout(event);
+        // Printouts from there come here unless Remote Printing is off
+        // (said again on each connection, by the session).
+        _agentCall(
+          (id) => agent.agentPrinting(
+            textureId: id,
+            on_: AppScope.of(context).settings.remotePrinting,
+          ),
+        );
         _lockOnLeaveSaid(lockOnDisconnect);
         // Recorded and kept on the server: said once as it starts, then
         // the Recorded pill stays.
@@ -3315,6 +3436,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             }),
           );
         }
+      case rust.BridgeEvent_AgentPrinted(:final name, :final pages, :final pdf):
+        debugPrint('PRINTED $name, ${pages ?? '?'} pages, ${pdf.length} bytes');
+        setState(
+          () => _printouts.add(Printout(name: name, pages: pages, pdf: pdf)),
+        );
       case rust.BridgeEvent_AgentFilesCopied(:final files):
         unawaited(_agentCopiedThere(files));
       case rust.BridgeEvent_AgentControllerSeen(:final description):
@@ -4761,6 +4887,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           computer: _host.id,
           verdict: _agentForwards,
         );
+      case _SessionAction.remotePrinting:
+        _setRemotePrinting(!AppScope.of(context).settings.remotePrinting);
       case _SessionAction.info:
         await _showSessionInfo();
       case _SessionAction.invite:
@@ -5830,6 +5958,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           why: _penWhy,
         );
         final needsControl = watchingWhy != null;
+        final printRow = printMenu(
+          agent: _isAgent,
+          phone: _isPhone,
+          heard: _aboutHeard,
+          printing: _agentPrinting,
+        );
         _MoreRow control(_SessionAction a, IconData icon, String label) =>
             _MoreRow(a, icon, label, enabled: !needsControl, note: watchingWhy);
         // In groups: keys, files, what you see, the machine, and leaving.
@@ -6007,6 +6141,19 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               PsIcons.folderOpen,
               l.hostCardBrowseFiles,
             ),
+            // Remote Printing (print_logic.dart), as the browser viewer's:
+            // on, offered, or shown off with why.
+            if (printRow.show)
+              _MoreRow(
+                _SessionAction.remotePrinting,
+                PsIcons.printer,
+                l.sessionRemotePrinting,
+                checked: printRow.enabled && settings.remotePrinting,
+                enabled: printRow.enabled && !needsControl,
+                note: !printRow.enabled
+                    ? printWhyText(l, printRow.why, _host.label)
+                    : watchingWhy,
+              ),
             // Port Forwarding (forward_logic.dart), as the browser viewer's
             // More (which can't open a port, and says so): offered, or shown
             // off with why; never in a help session.
@@ -6767,6 +6914,30 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                             final id = _textureId;
                             if (id != null) rdp.cancelRdpFiles(textureId: id);
                           },
+                        ),
+                      ),
+                    ),
+                  // A printout from the computer (Remote Printing): the
+                  // oldest, above the copied files' card when both are up.
+                  if (stage == SessionStage.live && _printouts.isNotEmpty)
+                    Positioned(
+                      left: Tk.s4,
+                      right: Tk.s4,
+                      bottom:
+                          (_transfer != null ||
+                              (_remoteFiles.isNotEmpty &&
+                                  !_remoteFilesDismissed))
+                          ? Tk.s4 + 88
+                          : Tk.s4,
+                      child: Center(
+                        child: PrintedCard(
+                          hostLabel: _host.label,
+                          printout: _printouts.first,
+                          waiting: _printouts.length - 1,
+                          onPrint: () => unawaited(_printPrintout()),
+                          onOpen: () => unawaited(_openPrintout()),
+                          onSave: () => unawaited(_savePrintout()),
+                          onDismiss: _printoutDone,
                         ),
                       ),
                     ),
@@ -7553,6 +7724,7 @@ enum _SessionAction {
   sendFiles,
   browseFiles,
   portForwarding,
+  remotePrinting,
   sharedFiles,
   info,
   invite,

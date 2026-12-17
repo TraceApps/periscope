@@ -7978,6 +7978,114 @@ abstract class AppLocalizations {
   /// **'Pen Pressure isn\'t available on {host}.'**
   String penWhyOther(String host);
 
+  /// No description provided for @sessionRemotePrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing'**
+  String get sessionRemotePrinting;
+
+  /// No description provided for @sessionRemotePrintingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing on: what\'s printed to the Periscope printer on {host} comes here.'**
+  String sessionRemotePrintingOn(String host);
+
+  /// No description provided for @sessionRemotePrintingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing off: printouts on {host} don\'t come here.'**
+  String sessionRemotePrintingOff(String host);
+
+  /// No description provided for @printWhyUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} for Remote Printing.'**
+  String printWhyUpdate(String host);
+
+  /// No description provided for @printWhyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing is turned off on {host}.'**
+  String printWhyOff(String host);
+
+  /// No description provided for @printWhySetup.
+  ///
+  /// In en, this message translates to:
+  /// **'The Periscope printer isn\'t set up on {host}.'**
+  String printWhySetup(String host);
+
+  /// No description provided for @printWhyCups.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing needs CUPS, the printing system, on {host}.'**
+  String printWhyCups(String host);
+
+  /// No description provided for @printWhyService.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing needs the agent on {host} installed as a service.'**
+  String printWhyService(String host);
+
+  /// No description provided for @printWhyOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Printing isn\'t available on {host}.'**
+  String printWhyOther(String host);
+
+  /// No description provided for @printedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} printed {name}'**
+  String printedTitle(String host, String name);
+
+  /// No description provided for @printedPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String printedPages(int count);
+
+  /// No description provided for @printedMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more printout} other{{count} more printouts}}'**
+  String printedMore(int count);
+
+  /// No description provided for @printedPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get printedPrint;
+
+  /// No description provided for @printedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get printedOpen;
+
+  /// No description provided for @printedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get printedSave;
+
+  /// No description provided for @printedCouldntPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t print {name}: {error}'**
+  String printedCouldntPrint(String name, String error);
+
+  /// No description provided for @printedCouldntOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open {name}: {error}'**
+  String printedCouldntOpen(String name, String error);
+
+  /// No description provided for @printedCouldntSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save {name}: {error}'**
+  String printedCouldntSave(String name, String error);
+
   /// No description provided for @sessionChat.
   ///
   /// In en, this message translates to:
@@ -14197,6 +14305,18 @@ abstract class AppLocalizations {
     String target,
     String pc,
   );
+
+  /// No description provided for @evPrinted.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} printed {name} from {pc}'**
+  String evPrinted(String viewer, String name, String pc);
+
+  /// No description provided for @evPrintedPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} printed {name} ({count, plural, =1{1 page} other{{count} pages}}) from {pc}'**
+  String evPrintedPages(String viewer, String name, int count, String pc);
 
   /// No description provided for @evSessionJoined.
   ///

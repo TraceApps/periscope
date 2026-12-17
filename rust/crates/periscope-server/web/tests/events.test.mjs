@@ -77,6 +77,13 @@ test('Port Forwarding: a forward started and stopped, with its target', () => {
 });
 
 // The app's controller_support_events_test.dart expects the same lines.
+test('Remote Printing: a printout sent, with its pages when counted', () => {
+  assert.equal(line('printed', { viewer: 'Sam (App on Linux)', name: 'Report.pdf', pages: 3 }), 'Sam (App on Linux) printed Report.pdf (3 pages) from WIN-DESKTOP');
+  assert.equal(line('printed', { viewer: 'Sam', name: 'Receipt.pdf', pages: 1 }), 'Sam printed Receipt.pdf (1 page) from WIN-DESKTOP');
+  assert.equal(line('printed', { viewer: 'Sam', name: 'Notes.pdf' }), 'Sam printed Notes.pdf from WIN-DESKTOP');
+});
+
+// The app's controller_support_events_test.dart expects the same lines.
 test('alerts about backups and the disk are worded', () => {
   assert.equal(line('alert_sent', { event: 'offline' }), 'An alert went out: WIN-DESKTOP has been offline a while');
   assert.equal(line('alert_sent', { event: 'backups_failing' }), "An alert went out: backups aren't being made");

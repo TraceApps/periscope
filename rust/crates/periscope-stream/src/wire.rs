@@ -1105,6 +1105,15 @@ pub struct About {
     /// from before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recorded: Option<bool>,
+    /// Remote Printing (the agent's print.rs), for this viewer: "on" (its
+    /// printouts come on the files channel to one that asks), or why not,
+    /// a word each viewer says in its own words ("off" at the computer,
+    /// "rights": not one who may use files there, "setup": the printer
+    /// isn't set up, "cups": Linux without CUPS, "service": a Windows
+    /// install for one person, "other": no printer on that system yet).
+    /// None from an agent from before it (a viewer says to update it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printing: Option<String>,
 }
 
 pub fn about_message(about: &About) -> String {

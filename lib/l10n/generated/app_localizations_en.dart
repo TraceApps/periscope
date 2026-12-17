@@ -4889,6 +4889,100 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionRemotePrinting => 'Remote Printing';
+
+  @override
+  String sessionRemotePrintingOn(String host) {
+    return 'Remote Printing on: what\'s printed to the Periscope printer on $host comes here.';
+  }
+
+  @override
+  String sessionRemotePrintingOff(String host) {
+    return 'Remote Printing off: printouts on $host don\'t come here.';
+  }
+
+  @override
+  String printWhyUpdate(String host) {
+    return 'Update the agent on $host for Remote Printing.';
+  }
+
+  @override
+  String printWhyOff(String host) {
+    return 'Remote Printing is turned off on $host.';
+  }
+
+  @override
+  String printWhySetup(String host) {
+    return 'The Periscope printer isn\'t set up on $host.';
+  }
+
+  @override
+  String printWhyCups(String host) {
+    return 'Remote Printing needs CUPS, the printing system, on $host.';
+  }
+
+  @override
+  String printWhyService(String host) {
+    return 'Remote Printing needs the agent on $host installed as a service.';
+  }
+
+  @override
+  String printWhyOther(String host) {
+    return 'Remote Printing isn\'t available on $host.';
+  }
+
+  @override
+  String printedTitle(String host, String name) {
+    return '$host printed $name';
+  }
+
+  @override
+  String printedPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String printedMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more printouts',
+      one: '1 more printout',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get printedPrint => 'Print';
+
+  @override
+  String get printedOpen => 'Open';
+
+  @override
+  String get printedSave => 'Save';
+
+  @override
+  String printedCouldntPrint(String name, String error) {
+    return 'Couldn\'t print $name: $error';
+  }
+
+  @override
+  String printedCouldntOpen(String name, String error) {
+    return 'Couldn\'t open $name: $error';
+  }
+
+  @override
+  String printedCouldntSave(String name, String error) {
+    return 'Couldn\'t save $name: $error';
+  }
+
+  @override
   String get sessionChat => 'Chat';
 
   @override
@@ -8894,6 +8988,22 @@ class AppLocalizationsEn extends AppLocalizations {
     String pc,
   ) {
     return '$viewer stopped forwarding port $local to $target on $pc';
+  }
+
+  @override
+  String evPrinted(String viewer, String name, String pc) {
+    return '$viewer printed $name from $pc';
+  }
+
+  @override
+  String evPrintedPages(String viewer, String name, int count, String pc) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$viewer printed $name ($_temp0) from $pc';
   }
 
   @override

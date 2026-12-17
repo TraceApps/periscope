@@ -389,6 +389,14 @@ impl Settings {
                 logln!("Allow Forwarding to Other Computers turned {} at this computer", if access.forward_others { "on" } else { "off" });
                 true
             }
+            // Allow Remote Printing: the printer follows, where this agent
+            // can add and remove it (see crate::print).
+            (tiny_http::Method::Post, "/api/printing") => {
+                access.print_off = body.trim() != "on";
+                logln!("Allow Remote Printing turned {} at this computer", if access.print_off { "off" } else { "on" });
+                crate::print::setting_changed(!access.print_off);
+                true
+            }
             (tiny_http::Method::Post, "/api/chat-sound") => {
                 access.chat_sound_off = body.trim() != "on";
                 true
@@ -589,6 +597,8 @@ impl Settings {
             "runCommand": !access.run_command_off,
             "forwarding": !access.forward_off,
             "forwardingOthers": access.forward_others,
+            "printing": !access.print_off,
+            "printingState": crate::print::state_words(),
             "runsAs": crate::server::runs_as(false),
             "upgradeState": crate::upgrade::progress().state,
             "upgradeDetail": crate::upgrade::progress().detail,

@@ -426,6 +426,7 @@ pub fn uninstall(forget: bool) -> Result<()> {
             unsafe { DeleteService(h) }.context("couldn't delete the service")
         })?;
     }
+    crate::print::gone();
     let _ = super::service::set_tray_run(None);
     remove_firewall_rules();
     // Not started in Safe Mode any more (Restart in Safe Mode listed it).

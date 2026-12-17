@@ -250,6 +250,7 @@ abstract final class PsIcons {
   static const IconData plugsConnected = IconData(0xeb5a, fontFamily: 'PhosphorRegular');
   static const IconData plus = IconData(0xe3d4, fontFamily: 'PhosphorRegular');
   static const IconData power = IconData(0xe3da, fontFamily: 'PhosphorRegular');
+  static const IconData printer = IconData(0xe3dc, fontFamily: 'PhosphorRegular');
   static const IconData prohibit = IconData(0xe3de, fontFamily: 'PhosphorRegular');
   static const IconData pulse = IconData(0xe000, fontFamily: 'PhosphorRegular');
   static const IconData pushPin = IconData(0xe3e2, fontFamily: 'PhosphorRegular');

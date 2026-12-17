@@ -6,4 +6,6 @@
     <external-files-path name="updates" path="." />
     <!-- Pictures copied for pasting elsewhere (MainActivity's clipboard). -->
     <cache-path name="clipboard" path="clipboard/" />
+    <!-- Printouts from a computer (Remote Printing), to open in a PDF app. -->
+    <cache-path name="printed" path="printed/" />
 </paths>

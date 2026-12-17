@@ -331,7 +331,9 @@ The settings page has, in order:
   [Run Command](server.md#run-command); off, a command sent to it isn't run
   and its result says **Not Allowed**), **Allow Port Forwarding** (on unless
   turned off) and **Allow Forwarding to Other Computers** (off unless turned
-  on; see [Port Forwarding](#port-forwarding)), the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
+  on; see [Port Forwarding](#port-forwarding)), **Allow Remote Printing**
+  (on unless turned off, with whether the printer is ready; see
+  [Remote Printing](#remote-printing)), the **Password** (**Set Password** or **Remove**) and a **One-Time Code**
   (**Make a Code**, then **Cancel Code** while it's good).
 - **Diagnostics:** **Detailed Logging** (Off, For an Hour, Keep On) and the
   **Logs** (see [Logs](#logs)).
@@ -740,6 +742,62 @@ The browser viewer and the web console list **Port Forwarding** in More too,
 shown off: a browser can't open a port on the device it runs on, so it's in
 the app. An agent from before this version: "Update the agent on (computer)
 for port forwarding."
+
+### Remote Printing
+
+Print from a program on the computer and get it on your side, as TeamViewer
+and AnyDesk do. The computer has a printer named **Periscope**; whatever is
+printed to it goes, as a PDF, to whoever's in control of the computer with
+Periscope, and a card comes up there: "Desk printed Report.pdf", its pages
+and size, with **Print** (the device's own print dialog, to any printer it
+has), **Open** (its PDF app) and **Save** (where downloads go). In the
+browser viewer and the web console the card has **Print** (the PDF opens in
+the browser's own viewer, which prints it) and **Save**. Several printouts
+queue: the card shows the oldest, and how many more wait behind it.
+
+- **More > Remote Printing** turns it on or off for your sessions on this
+  device (it's on unless turned off; the browser keeps its own choice).
+  Off, printouts on the computer don't come to you.
+- Who gets them: whoever's in control and may use files there (as for
+  Send Files and Browse Files), not someone only watching (Together), not a
+  share link's guest without files. A helper in a help session gets them
+  too, as they could fetch the same files, and the person being helped is
+  told of each one.
+- At the computer, each printout that went says so ("Report.pdf went to
+  Sam's device."). One printed while nobody can take it waits 30 seconds
+  (for a viewer coming back after a dropped connection), then goes, with
+  "Nobody to Print For" at the computer.
+- A printout is at most 100 MB; its name is the document's, without its
+  folder or anything a file system refuses, as a PDF ("Report.docx" is
+  "Report.pdf").
+- Activity records each one sent ("Sam printed Report.pdf (3 pages) from
+  DESK-OFFICE"), and the computer's History shows them to its owner.
+
+How the printer gets there:
+
+- **Windows:** the agent installed as a service (`install-service`) adds
+  the printer itself, on the **Microsoft Print To PDF** driver that comes
+  with Windows (nothing else is installed), on a port that sends each job
+  to the agent on the computer itself (`PeriscopePrint`, raw to
+  127.0.0.1:46810, which the agent takes only from Windows' print
+  spooler), so a program in anyone's session prints to it. **Allow Remote Printing** off takes the printer away; on puts
+  it back. `uninstall-service` removes it. An agent installed for one person
+  (no administrator) can't add a printer: More says "Remote Printing needs
+  the agent on (computer) installed as a service."
+- **Linux:** a CUPS queue named **Periscope** whose backend is the agent
+  (copied into CUPS' backend folder, root's), with cups-filters making a
+  PDF of whatever a program prints. The service install (`install-service`)
+  sets it up by itself and keeps it as **Allow Remote Printing** says
+  (`uninstall-service` removes it). An
+  agent installed for one person sets it up once, as an administrator:
+  `sudo periscope-agent printer install` (`printer remove` takes it away,
+  `printer status` says how it is); then each printout goes to the agent
+  of the person who printed it. Without CUPS, More says "Remote Printing
+  needs CUPS, the printing system, on (computer)."
+- **macOS:** not yet.
+
+An agent from before this version: "Update the agent on (computer) for
+Remote Printing."
 
 ## At the computer
 

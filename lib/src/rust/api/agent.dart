@@ -106,6 +106,14 @@ Future<void> agentFilesEndWrite({
   id: id,
 );
 
+/// Remote Printing for this session: printouts from the computer come
+/// here (AgentPrinted), or no longer; kept for each connection after.
+void agentPrinting({required PlatformInt64 textureId, required bool on_}) =>
+    RustLib.instance.api.crateApiAgentAgentPrinting(
+      textureId: textureId,
+      on_: on_,
+    );
+
 /// A picture copied here (PNG) onto the agent's computer's clipboard.
 /// Waits until it's there.
 Future<void> agentClipboardImage({

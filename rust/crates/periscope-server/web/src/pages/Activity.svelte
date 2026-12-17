@@ -23,7 +23,7 @@
     {
       key: 'connections',
       label: t('activityConnections'),
-      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'session_joined', 'control_asked', 'control_given', 'control_taken', 'control_released', 'viewer_removed', 'help_link_made', 'helper_invited', 'helper_invite_used', 'handed_over', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'privacy_started', 'privacy_ended', 'computer_locked', 'forward_started', 'forward_stopped', 'recording_saved', 'recording_missed'],
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'session_joined', 'control_asked', 'control_given', 'control_taken', 'control_released', 'viewer_removed', 'help_link_made', 'helper_invited', 'helper_invite_used', 'handed_over', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'privacy_started', 'privacy_ended', 'computer_locked', 'forward_started', 'forward_stopped', 'recording_saved', 'recording_missed', 'printed'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'device_signed_out', 'devices_signed_out', 'password_changed', 'password_set', 'password_reset',
       'email_changed', 'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },

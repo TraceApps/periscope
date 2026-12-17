@@ -1,0 +1,24 @@
+{
+ "_doc": "Remote Printing as every viewer says it: one set of cases for the app (lib/features/session/print_logic.dart, test/print_logic_test.dart) and the browser viewer's <print-logic> block (web/tests/print.test.mjs). menu: More's Remote Printing row from {agent, phone: a phone being helped or an Android computer, heard: About heard, printing: About.printing (null from an agent from before it)} to {show, enabled, why}; why is 'update' or the agent's own word (off, setup, cups, service, other; any other word is 'other'), and 'rights' (one who may not use files there) hides the row, as Send Files is hidden. detail: a printout's line under its title from {pages (null: not counted), size in bytes, more: printouts waiting behind it} to its words.",
+ "menu": [
+  [{"agent": false, "phone": false, "heard": true, "printing": "on"}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": true, "heard": true, "printing": "on"}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": false, "heard": false, "printing": null}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "on"}, {"show": true, "enabled": true, "why": null}],
+  [{"agent": true, "phone": false, "heard": true, "printing": null}, {"show": true, "enabled": false, "why": "update"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "rights"}, {"show": false, "enabled": false, "why": null}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "off"}, {"show": true, "enabled": false, "why": "off"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "setup"}, {"show": true, "enabled": false, "why": "setup"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "cups"}, {"show": true, "enabled": false, "why": "cups"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "service"}, {"show": true, "enabled": false, "why": "service"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "other"}, {"show": true, "enabled": false, "why": "other"}],
+  [{"agent": true, "phone": false, "heard": true, "printing": "something-new"}, {"show": true, "enabled": false, "why": "other"}]
+ ],
+ "detail": [
+  [{"pages": 3, "size": 1258291, "more": 0}, "3 pages, 1.2 MB"],
+  [{"pages": 1, "size": 48000, "more": 0}, "1 page, 46.9 KB"],
+  [{"pages": null, "size": 2048, "more": 0}, "2.0 KB"],
+  [{"pages": 12, "size": 104857600, "more": 1}, "12 pages, 100 MB, 1 more printout"],
+  [{"pages": null, "size": 900, "more": 3}, "900 B, 3 more printouts"]
+ ]
+}

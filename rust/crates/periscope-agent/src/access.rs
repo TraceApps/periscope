@@ -59,6 +59,10 @@ pub struct Access {
     /// computers on this one's network, not only this computer itself
     /// (off by default).
     pub forward_others: bool,
+    /// Allow Remote Printing off: the Periscope printer is taken away (or,
+    /// where the agent can't, its printouts refused; see crate::print). On
+    /// by default.
+    pub print_off: bool,
     /// The password, hashed (Argon2), when one is set.
     pub password: Option<String>,
     /// A one-time code and when it stops working.
