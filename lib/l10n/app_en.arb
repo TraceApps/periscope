@@ -3799,7 +3799,7 @@
   "serverSectionNotifications": "Notifications",
   "serverSectionNotificationsBody": "Email, and alerts when a computer goes offline",
   "serverSectionFeatures": "Features",
-  "serverSectionFeaturesBody": "Computer pictures, the web terminal and remote desktops",
+  "serverSectionFeaturesBody": "The web terminal, computer pictures, Privacy Mode, Run Command, recordings and more",
   "serverSectionConnection": "Connection",
   "serverSectionConnectionBody": "Its address and relay",
   "serverSectionDiagnostics": "Diagnostics",

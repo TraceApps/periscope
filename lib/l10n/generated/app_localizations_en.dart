@@ -9603,7 +9603,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverSectionFeaturesBody =>
-      'Computer pictures, the web terminal and remote desktops';
+      'The web terminal, computer pictures, Privacy Mode, Run Command, recordings and more';
 
   @override
   String get serverSectionConnection => 'Connection';
