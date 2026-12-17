@@ -125,6 +125,9 @@ pub enum StreamUpdate {
     ControllerSeen(String),
     /// A picture copied on the computer (PNG).
     ClipboardImage(Vec<u8>),
+    /// A printout from the computer (Remote Printing): its file's name, its
+    /// pages when counted, the PDF.
+    Printed { name: String, pages: Option<u32>, pdf: Vec<u8> },
     /// Being let in: "ask" with the ways the agent offers, "wait" while
     /// someone at the computer decides, "wrong" after a wrong password or
     /// code, "ok" once in. [code] is the pairing code this device shows,
@@ -848,6 +851,7 @@ fn session(
                     match me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
                         Some(files::Pushed::Copied(list)) => on_update(StreamUpdate::FilesCopied(list)),
                         Some(files::Pushed::Image(png)) => on_update(StreamUpdate::ClipboardImage(png)),
+                        Some(files::Pushed::Printed { name, pages, pdf }) => on_update(StreamUpdate::Printed { name, pages, pdf }),
                         None => {}
                     }
                 }

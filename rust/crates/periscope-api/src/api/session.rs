@@ -414,6 +414,9 @@ pub enum BridgeEvent {
     MicrophoneFailed,
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
+    /// A printout from the agent's computer (Remote Printing): its file's
+    /// name, its pages when the agent counted them, and the PDF.
+    AgentPrinted { name: String, pages: Option<u32>, pdf: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save
     /// here: each one's full path there.
     AgentFilesCopied { files: Vec<AgentCopiedFile> },
@@ -495,6 +498,10 @@ pub enum BridgeEvent {
         pen: Option<bool>,
         /// Why not: "uinput", "windows" or "other".
         pen_why: Option<String>,
+        /// Remote Printing for this viewer: "on", or why not ("off",
+        /// "rights", "setup", "cups", "service", "other"); None from an
+        /// agent from before it.
+        printing: Option<String>,
     },
 }
 

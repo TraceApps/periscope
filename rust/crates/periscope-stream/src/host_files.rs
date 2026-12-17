@@ -369,8 +369,9 @@ impl Shelf {
                 }
                 return None;
             }
-            // Asked of a computer's clipboard: a phone's isn't shared.
-            "clipboard-images" | "clipboard-files" => return None,
+            // Asked of a computer's clipboard (a phone's isn't shared), or
+            // its printer (a phone has none).
+            "clipboard-images" | "clipboard-files" | "printing" => return None,
             _ => Err("That isn't something a phone does".into()),
         };
         // A folder too long for one message goes in several.

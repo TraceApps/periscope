@@ -244,6 +244,7 @@ fn connects_to_a_running_agent() {
             StreamUpdate::ChatSeen(id) => println!("chat seen there: {id}"),
             StreamUpdate::ChatTyping(on) => println!("typing there: {on}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
+            StreamUpdate::Printed { name, pages, pdf } => println!("update: printout {name}, {pages:?} pages, {} bytes", pdf.len()),
             StreamUpdate::Offer(sdp) => {
                 // OFFER_FILE=path: the offer handed to another program (the
                 // app's own code, in a rig test) as path.offer, and its

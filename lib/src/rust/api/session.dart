@@ -409,6 +409,14 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
       BridgeEvent_AgentClipboardImage;
 
+  /// A printout from the agent's computer (Remote Printing): its file's
+  /// name, its pages when the agent counted them, and the PDF.
+  const factory BridgeEvent.agentPrinted({
+    required String name,
+    int? pages,
+    required Uint8List pdf,
+  }) = BridgeEvent_AgentPrinted;
+
   /// Files and folders copied on the agent's computer, to paste or save
   /// here: each one's full path there.
   const factory BridgeEvent.agentFilesCopied({
@@ -517,6 +525,11 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Why not: "uinput", "windows" or "other".
     String? penWhy,
+
+    /// Remote Printing for this viewer: "on", or why not ("off",
+    /// "rights", "setup", "cups", "service", "other"); None from an
+    /// agent from before it.
+    String? printing,
   }) = BridgeEvent_AgentAbout;
 }
 

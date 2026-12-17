@@ -157,6 +157,14 @@ pub fn agent_files_end_write(texture_id: i64, id: u32) -> Result<(), String> {
     link(texture_id)?.end_write(id)
 }
 
+/// Remote Printing for this session: printouts from the computer come
+/// here (AgentPrinted), or no longer; kept for each connection after.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_printing(texture_id: i64, on: bool) -> Result<(), String> {
+    link(texture_id)?.set_printing(on);
+    Ok(())
+}
+
 /// A picture copied here (PNG) onto the agent's computer's clipboard.
 /// Waits until it's there.
 pub fn agent_clipboard_image(texture_id: i64, png: Vec<u8>) -> Result<(), String> {
@@ -582,6 +590,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
         StreamUpdate::ClipboardImage(png) => BridgeEvent::AgentClipboardImage { png },
+        StreamUpdate::Printed { name, pages, pdf } => BridgeEvent::AgentPrinted { name, pages, pdf },
         StreamUpdate::ControllerSeen(description) => BridgeEvent::AgentControllerSeen { description },
         StreamUpdate::FilesCopied(list) => BridgeEvent::AgentFilesCopied {
             files: list
@@ -638,6 +647,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             forwards: a.forwards,
             pen: a.pen,
             pen_why: a.pen_why,
+            printing: a.printing,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
