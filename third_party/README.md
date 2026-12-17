@@ -35,14 +35,16 @@ androidx dependencies require (`checkDebugAarMetadata` fails with 20 issues).
 
 ## ironrdp-rdpdr-native
 
-`rust/crates/periscope-rdp/src/drive_nix.rs` is IronRDP's POSIX drive
-redirection backend (`crates/ironrdp-rdpdr-native/src/nix/backend.rs` at
-revision b149f500). The crate only builds it for Linux and macOS, and
-Android is neither, although it is POSIX and `nix` supports it. Two changes:
-paths from the server are confined to the shared folder (upstream lets `..`
-walk out of it), and truncation uses `File::set_len`, since libc's
-`ftruncate` takes a different integer on Android. Its license is in
-`ironrdp-rdpdr-native/LICENSE-MIT`.
+`rust/crates/periscope-rdp/src/drive_nix/` is IronRDP's POSIX drive
+redirection backend (`crates/ironrdp-rdpdr-native/src/nix/` at revision
+1b70ae72, the one Periscope's IronRDP is pinned to; re-copied with every
+IronRDP bump). The crate only builds it for Linux and macOS, and Android is
+neither, although it is POSIX and `nix` supports it. The files are copied as
+they are, changed only where 32-bit Android (armeabi-v7a) differs, each
+change marked "Periscope:" (a file's device and inode kept as u64, stat's
+mode and times cast to what `nix` takes, a new end of file set with
+`File::set_len`, as its `off_t` is 32 bits). `mod.rs` says the same. Its
+license is in `ironrdp-rdpdr-native/LICENSE-MIT`.
 
 ## vnc-rs
 
