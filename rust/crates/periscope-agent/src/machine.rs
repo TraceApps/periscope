@@ -339,7 +339,10 @@ mod tests {
         assert!(m["memory"].as_u64().is_some_and(|n| n > 0));
         assert!(m["boot"].as_i64().is_some_and(|t| t > 1_000_000_000));
         let disks = m["disks"].as_array().unwrap();
-        assert!(disks.iter().any(|d| d["path"] == "/" && d["size"].as_u64() > d["free"].as_u64()));
+        // In a container (CI's agent tests) "/" is an overlay, not a disk.
+        let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+        let overlay = mounts.lines().any(|l| l.starts_with("overlay ") && l.split(' ').nth(1) == Some("/"));
+        assert!(overlay || disks.iter().any(|d| d["path"] == "/" && d["size"].as_u64() > d["free"].as_u64()));
     }
 }
 

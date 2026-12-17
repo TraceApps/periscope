@@ -1702,8 +1702,15 @@ mod tests {
 
     #[test]
     fn a_zone_is_named_plainly() {
-        for utc in ["UTC", "Etc/UTC", "Etc/Universal", "Zulu"] {
+        for utc in ["UTC", "Etc/UTC"] {
             assert_eq!(zone_name(&jiff::tz::TimeZone::get(utc).unwrap()), "UTC", "{utc}");
+        }
+        // Old names, where the system still has them (Ubuntu 24.04 moved
+        // them to tzdata-legacy).
+        for utc in ["Etc/Universal", "Zulu"] {
+            if let Ok(zone) = jiff::tz::TimeZone::get(utc) {
+                assert_eq!(zone_name(&zone), "UTC", "{utc}");
+            }
         }
         assert_eq!(zone_name(&jiff::tz::TimeZone::fixed(jiff::tz::offset(2))), "UTC+02:00");
         assert_eq!(zone_name(&jiff::tz::TimeZone::fixed(jiff::tz::Offset::from_seconds(-(5 * 3600 + 1800)).unwrap())), "UTC-05:30");
