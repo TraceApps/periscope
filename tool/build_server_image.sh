@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 #
 # Builds the Periscope Server image, with the agent in it for install and
-# help links to hand out, and pushes it with --push (to a private package
-# on GitHub's registry, for pulling on your own server):
+# help links to hand out, and pushes it with --push (to the public package
+# on GitHub's registry):
 #
 #   tool/build_server_image.sh            -> ghcr.io/traceapps/periscope-server:dev
 #   tool/build_server_image.sh --push
+#
+# A release is pushed under its version and :dev both (the version tag
+# lets a server stay on it or go back to it):
+#
+#   TAG=1.0.0-preview.1 ALSO=dev tool/build_server_image.sh --push
 #
 # Quick after the first time: the web interface is built here, the server
 # and agent in a Debian 12 container that keeps its compile cache (so only
@@ -20,6 +25,7 @@ cd "$(dirname "$0")/.."
 
 IMAGE="${IMAGE:-ghcr.io/traceapps/periscope-server}"
 TAG="${TAG:-dev}"
+ALSO="${ALSO:-}"
 ARCH="$(uname -m)"
 
 echo "==> Web interface"
@@ -84,7 +90,10 @@ docker build \
   --label org.opencontainers.image.source=https://github.com/TraceApps/periscope \
   -t "$IMAGE:$TAG" .
 
+for t in $ALSO; do docker tag "$IMAGE:$TAG" "$IMAGE:$t"; done
+
 if [ "${1:-}" = "--push" ]; then
   docker push "$IMAGE:$TAG"
+  for t in $ALSO; do docker push "$IMAGE:$t"; done
 fi
-echo "==> $IMAGE:$TAG"
+echo "==> $IMAGE:$TAG${ALSO:+ (and ${ALSO// /, })}"

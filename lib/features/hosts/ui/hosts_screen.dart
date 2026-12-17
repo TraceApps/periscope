@@ -3153,7 +3153,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// "Connect to 198.51.100.159": offered above the results when the search text
+/// "Connect to 192.168.1.20": offered above the results when the search text
 /// is an address, so a machine can be reached without adding it first.
 class _QuickConnectTile extends StatelessWidget {
   const _QuickConnectTile({required this.address, required this.onTap});

@@ -13,7 +13,7 @@ class WakeResult {
     this.through = const <String>[],
   });
 
-  /// Human-readable list of where packets were sent, e.g. `198.51.100.255:9`.
+  /// Human-readable list of where packets were sent, e.g. `192.168.1.255:9`.
   final List<String> targets;
 
   /// The router or computers it went out through, by name, for the wake

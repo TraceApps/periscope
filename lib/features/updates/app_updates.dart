@@ -7,6 +7,12 @@ import 'package:http/http.dart' as http;
 /// Where Periscope's releases are published.
 const String releaseRepo = 'TraceApps/periscope';
 
+/// Whether that repository is public. While it was private the updater
+/// signed in with a GitHub token from Updates; public, it never sends one
+/// (a token kept from then, expired or revoked, would only get a refusal),
+/// and Settings > Support shows the GitHub places too.
+const bool repoPublic = true;
+
 /// A downloadable file attached to a release.
 class ReleaseAsset {
   const ReleaseAsset({
@@ -171,7 +177,8 @@ class UpdateCheckException implements Exception {
   final int status;
 
   /// GitHub answers 404 for a private repository to anyone not signed in.
-  bool get needsToken => status == 404 || status == 401;
+  /// Never once the repository is public.
+  bool get needsToken => !repoPublic && (status == 404 || status == 401);
 
   @override
   String toString() => 'UpdateCheckException($status)';

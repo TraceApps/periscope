@@ -41,11 +41,3 @@ computers' agents from the server (**Deploy**, **Update All**: see
 [Keeping agents up to date](server.md#keeping-agents-up-to-date)), and the
 server is updated by pulling its new image
 (see [Backups and updates](server.md#backups-and-updates)).
-
-## Private releases
-
-While Periscope's repository is private, the updater needs a GitHub token to
-see releases. Create a fine-grained token with read access to the
-repository's contents, then add it under **Settings > About > GitHub
-Token**. It's stored in the system keychain and is never included in
-backups.

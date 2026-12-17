@@ -4,13 +4,13 @@
 # straight across (no registry, nothing to sign in to there), the compose
 # file beside its .env, and started. Updating is running it again.
 #
-#   tool/deploy_server.sh sam@198.51.100.50
+#   tool/deploy_server.sh user@server
 #
 # The first time, with the two addresses (kept in the .env there after):
 #
 #   PUBLIC_URL=https://periscope.example.com \
-#   RELAY=yourname.asuscomm.com:8080 \
-#   tool/deploy_server.sh sam@198.51.100.50
+#   RELAY=home.example.com:28740 \
+#   tool/deploy_server.sh user@server
 #
 # SKIP_BUILD=1 sends the image already built. DIR is the folder there
 # (periscope, in the home folder).
@@ -30,7 +30,7 @@ scp -q rust/crates/periscope-server/compose.yml "$HOST:$DIR/compose.yml"
 
 if [ -n "${PUBLIC_URL:-}" ] || [ -n "${RELAY:-}" ]; then
   : "${PUBLIC_URL:?PUBLIC_URL too, e.g. https://periscope.example.com}"
-  : "${RELAY:?RELAY too, e.g. yourname.asuscomm.com:8080}"
+  : "${RELAY:?RELAY too, e.g. home.example.com:28740}"
   printf 'PERISCOPE_PUBLIC_URL=%s\nPERISCOPE_RELAY_ADDRESS=%s\n' "$PUBLIC_URL" "$RELAY" |
     ssh "$HOST" "cat > $DIR/.env"
 elif ! ssh "$HOST" "test -f $DIR/.env"; then

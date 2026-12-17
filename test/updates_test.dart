@@ -59,6 +59,34 @@ void main() {
       expect(compareSemver('v1.2.0', '1.2.0'), 0);
       expect(compareSemver('1.0.0+7', '1.0.0+3'), 0);
     });
+
+    test('a preview follows the dev builds, and rc and the release follow it', () {
+      // The order the 1.0 pre-releases are named for: dev < preview < rc.
+      const order = <String>[
+        '1.0.0-dev09',
+        '1.0.0-dev25',
+        '1.0.0-preview.1',
+        '1.0.0-preview.2',
+        '1.0.0-preview.10',
+        '1.0.0-rc.1',
+        '1.0.0-rc.2',
+        '1.0.0',
+        '1.0.1-dev01',
+      ];
+      for (var i = 0; i < order.length; i++) {
+        for (var j = 0; j < order.length; j++) {
+          expect(
+            compareSemver(order[i], order[j]).sign,
+            (i - j).sign,
+            reason: '${order[i]} against ${order[j]}',
+          );
+        }
+      }
+      expect(compareSemver('v1.0.0-preview.1+1400', '1.0.0-preview.1'), 0);
+      // Why it isn't "beta": fields compare as text, and b sorts before d,
+      // so a dev build would never be offered it.
+      expect(compareSemver('1.0.0-beta.1', '1.0.0-dev25'), lessThan(0));
+    });
   });
 
   group('assets', () {
@@ -123,7 +151,31 @@ void main() {
       expect(dev!.version, '1.0.0-dev10');
     });
 
-    test('a private repository without a token says so', () async {
+    test('the preview reaches the dev channel, not the stable one', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode(<Object?>[
+            release('v1.0.0-preview.1', prerelease: true),
+            release('v1.0.0-dev25', prerelease: true),
+            release('v1.0.0-dev24', prerelease: true),
+          ]),
+          200,
+        ),
+      );
+      final dev = await fetchLatestRelease(
+        includePrereleases: true,
+        client: client,
+      );
+      final stable = await fetchLatestRelease(
+        includePrereleases: false,
+        client: client,
+      );
+      expect(dev!.version, '1.0.0-preview.1');
+      expect(stable, isNull, reason: 'no full release yet');
+    });
+
+    test('a public repository never asks for a token', () async {
+      expect(repoPublic, isTrue);
       final client = MockClient((_) async => http.Response('{}', 404));
       await expectLater(
         fetchLatestRelease(includePrereleases: true, client: client),
@@ -131,7 +183,7 @@ void main() {
           isA<UpdateCheckException>().having(
             (e) => e.needsToken,
             'token',
-            true,
+            false,
           ),
         ),
       );
@@ -163,18 +215,26 @@ void main() {
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
-    UpdateController controller(String current, List<String> seen) =>
-        UpdateController(
-          settings: settings,
-          vault: _MemoryVault(),
-          versionOverride: current,
-          fetch: ({required bool includePrereleases, String? token}) async {
-            seen.add(includePrereleases ? 'dev' : 'stable');
-            return GithubRelease.fromJson(
-              release('v1.0.0-dev03', prerelease: true),
-            );
-          },
-        );
+    UpdateController controller(
+      String current,
+      List<String> seen, {
+      String newest = 'v1.0.0-dev03',
+      Vault? vault,
+      List<String?>? tokens,
+    }) => UpdateController(
+      settings: settings,
+      vault: vault ?? _MemoryVault(),
+      versionOverride: current,
+      fetch: ({required bool includePrereleases, String? token}) async {
+        seen.add(includePrereleases ? 'dev' : 'stable');
+        tokens?.add(token);
+        return includePrereleases || !newest.contains('-')
+            ? GithubRelease.fromJson(
+                release(newest, prerelease: newest.contains('-')),
+              )
+            : null;
+      },
+    );
 
     test('offers a newer dev build on the dev channel', () async {
       await settings.setUpdateChannel(UpdateChannel.dev);
@@ -209,6 +269,44 @@ void main() {
 
     test('a release build starts on Stable', () async {
       expect(controller('1.0.0', <String>[]).channel, UpdateChannel.stable);
+    });
+
+    test('a dev build is offered the preview; a release build is not', () async {
+      final seen = <String>[];
+      final dev = controller('1.0.0-dev25', seen, newest: 'v1.0.0-preview.1');
+      await dev.check();
+      expect(dev.updateAvailable, isTrue);
+      expect(dev.latest!.version, '1.0.0-preview.1');
+
+      await settings.setUpdateChannel(UpdateChannel.stable);
+      await dev.check();
+      expect(dev.updateAvailable, isFalse, reason: 'Stable waits for 1.0.0');
+      expect(seen, <String>['dev', 'stable']);
+    });
+
+    test('a fresh preview install follows Dev, so the next one reaches it', () async {
+      final seen = <String>[];
+      final c = controller('1.0.0-preview.1', seen, newest: 'v1.0.0-preview.2');
+      expect(c.channel, UpdateChannel.dev);
+      await c.check();
+      expect(c.updateAvailable, isTrue);
+      expect(
+        controller('1.0.0-preview.2', <String>[], newest: 'v1.0.0-preview.1')
+            .channel,
+        UpdateChannel.dev,
+      );
+      final older = controller('1.0.0-preview.2', <String>[], newest: 'v1.0.0-dev25');
+      await older.check();
+      expect(older.updateAvailable, isFalse, reason: 'a dev build is older');
+    });
+
+    test('a token kept from the private days is never sent', () async {
+      final vault = _MemoryVault();
+      await vault.setSecret(updateTokenSecret, 'expired');
+      final tokens = <String?>[];
+      final c = controller('1.0.0-dev25', <String>[], vault: vault, tokens: tokens);
+      await c.check();
+      expect(tokens, <String?>[null]);
     });
 
     test('the same version is not an update', () async {

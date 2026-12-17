@@ -149,7 +149,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       _latest = await fetch(
         includePrereleases: channel == UpdateChannel.dev,
-        token: await vault.secret(updateTokenSecret),
+        token: await _token(),
       );
       _state = UpdateCheckState.done;
       await _refreshStaged();
@@ -172,7 +172,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       await downloadAndInstall(
         asset,
         version: _latest!.version,
-        token: await vault.secret(updateTokenSecret),
+        token: await _token(),
         onProgress: (p) {
           _progress = p;
           notifyListeners();
@@ -185,6 +185,11 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     await _refreshStaged();
     notifyListeners();
   }
+
+  /// The token to sign in to GitHub with: none once the repository is
+  /// public.
+  Future<String?> _token() async =>
+      repoPublic ? null : vault.secret(updateTokenSecret);
 
   Future<void> _refreshStaged() async {
     final latest = _latest;

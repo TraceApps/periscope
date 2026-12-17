@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
+import '../updates/app_updates.dart' as app_updates;
 
 /// Settings > Support, the section before About, as the Trace apps have it.
 /// The only place the app asks for support: no banners, popups or reminders
@@ -13,9 +14,9 @@ import '../../l10n/l10n.dart';
 /// Support (web/src/lib/support.js; a test keeps them in step).
 abstract final class SupportSettings {
 
-  /// The project's GitHub page is private for now: starring, reporting a
-  /// bug and translating stay out of sight until it isn't.
-  static const repoPublic = false;
+  /// Starring, reporting a bug and translating show once the project's
+  /// GitHub page is public (the same switch as the updater's).
+  static const repoPublic = app_updates.repoPublic;
 
   /// Who makes Periscope ("from TraceApps", in About).
   static const traceApps = 'https://traceapps.github.io/docs/';
@@ -25,7 +26,7 @@ abstract final class SupportSettings {
   static const _repo = 'https://github.com/TraceApps/periscope';
   static const _newIssue = 'https://github.com/TraceApps/periscope/issues/new';
   static const _translate =
-      'https://github.com/TraceApps/periscope/blob/main/CONTRIBUTING.md#translating';
+      'https://github.com/TraceApps/periscope/blob/dev/CONTRIBUTING.md#translating';
 
   static void _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
