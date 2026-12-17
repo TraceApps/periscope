@@ -1319,7 +1319,7 @@ export const STRINGS = {
   "installComputer": "Whole Computer",
   "installFor": "Install For",
   "installLinux": "Linux",
-  "installLinuxComputer": "From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.",
+  "installLinuxComputer": "From startup, at the sign-in screen and for every account. Asks for your password (sudo). The clipboard isn't shared this way, and Wayland is read from the graphics card.",
   "installLinuxMe": "Starts with your desktop and shares it (your desktop asks once). No sign-in or lock screen; upgrade later at the computer.",
   "installMe": "Just Me",
   "installPlatform": "Platform",

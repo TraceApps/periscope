@@ -1385,7 +1385,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorProtocolAgentBody =>
-      'Preview: Periscope\'s own agent, fast enough for video and games. Same network only for now.';
+      'Preview: Periscope\'s own agent, fast enough for video and games. Same network only: from elsewhere, use Computers on a server.';
 
   @override
   String get editorSectionConnection => 'Connection';
@@ -3387,7 +3387,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vncUnsupportedSecurity =>
-      'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet.';
+      'This VNC server asks for a kind of sign-in Periscope doesn\'t support.';
 
   @override
   String get vncNeedsUsername =>
@@ -4714,7 +4714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyWhyLinux =>
-      'Privacy Mode isn\'t available on Linux yet: X11 can\'t leave a window out of the picture.';
+      'Privacy Mode isn\'t available on Linux: X11 can\'t leave a window out of the picture.';
 
   @override
   String privacyWhyOther(String host) {
@@ -6732,7 +6732,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get installLinuxComputer =>
-      'From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.';
+      'From startup, at the sign-in screen and for every account. Asks for your password (sudo). The clipboard isn\'t shared this way, and Wayland is read from the graphics card.';
 
   @override
   String get installLinuxMe =>

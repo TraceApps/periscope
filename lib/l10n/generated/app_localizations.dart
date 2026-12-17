@@ -2419,7 +2419,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorProtocolAgentBody.
   ///
   /// In en, this message translates to:
-  /// **'Preview: Periscope\'s own agent, fast enough for video and games. Same network only for now.'**
+  /// **'Preview: Periscope\'s own agent, fast enough for video and games. Same network only: from elsewhere, use Computers on a server.'**
   String get editorProtocolAgentBody;
 
   /// No description provided for @editorSectionConnection.
@@ -5635,7 +5635,7 @@ abstract class AppLocalizations {
   /// No description provided for @vncUnsupportedSecurity.
   ///
   /// In en, this message translates to:
-  /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet.'**
+  /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support.'**
   String get vncUnsupportedSecurity;
 
   /// No description provided for @vncNeedsUsername.
@@ -7735,7 +7735,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyWhyLinux.
   ///
   /// In en, this message translates to:
-  /// **'Privacy Mode isn\'t available on Linux yet: X11 can\'t leave a window out of the picture.'**
+  /// **'Privacy Mode isn\'t available on Linux: X11 can\'t leave a window out of the picture.'**
   String get privacyWhyLinux;
 
   /// No description provided for @privacyWhyOther.
@@ -10747,7 +10747,7 @@ abstract class AppLocalizations {
   /// No description provided for @installLinuxComputer.
   ///
   /// In en, this message translates to:
-  /// **'From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.'**
+  /// **'From startup, at the sign-in screen and for every account. Asks for your password (sudo). The clipboard isn\'t shared this way, and Wayland is read from the graphics card.'**
   String get installLinuxComputer;
 
   /// No description provided for @installLinuxMe.

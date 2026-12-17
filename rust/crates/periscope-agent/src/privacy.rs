@@ -70,7 +70,7 @@ pub fn words(why: &str) -> &'static str {
     match why {
         "windows" => "Privacy Mode needs Windows 10 (version 2004) or later.",
         "service" => "Privacy Mode needs Periscope Agent installed for everyone (as a service).",
-        "linux" => "Privacy Mode isn't available on Linux yet: X11 can't leave a window out of the picture.",
+        "linux" => "Privacy Mode isn't available on Linux: X11 can't leave a window out of the picture.",
         "off" => "An admin turned off Privacy Mode on this server.",
         "rights" => "Only the computer's owner or an admin can use Privacy Mode.",
         "layer" => "Privacy Mode couldn't cover this computer's screens.",

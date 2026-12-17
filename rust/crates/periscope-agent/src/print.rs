@@ -582,7 +582,7 @@ mod platform {
     }
     pub fn tell_owner(_owner: &str, _body: &str) {}
     pub fn install() -> anyhow::Result<()> {
-        anyhow::bail!("Remote Printing isn't available on this system yet.")
+        anyhow::bail!("Remote Printing isn't available on this system.")
     }
     pub fn remove() -> anyhow::Result<()> {
         Ok(())
