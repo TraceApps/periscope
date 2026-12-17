@@ -313,6 +313,12 @@ administrator's terminal.
 `journalctl -u periscope-agent-system`, and its environment (such as
 `PERISCOPE_X11_DISPLAY`) in `/var/lib/periscope-agent/environment`.
 
+**Leave a Note isn't offered.** It isn't on a phone or browser being
+helped, or on a computer that's only here for a help session. The agent
+running as the Linux system service with nobody signed in has no desktop to
+show a note on, so it isn't offered there either; once someone signs in, it
+is. An older agent says "Update the agent on Desk for notes."
+
 **A note I left hasn't shown.** It shows only once nobody's connected to
 the computer, and only to someone signed in at it: Notes Left on the
 computer's page says **Waiting** until the agent has it and **Delivered**
@@ -406,6 +412,10 @@ Passphrase**. Turn syncing off and on again on this device with the new
 passphrase.
 
 ## Periscope Server
+
+**The image won't run on a Raspberry Pi or another ARM machine** (Docker
+says there's no matching manifest for `linux/arm64`, or "exec format
+error"). The server image is built for x86_64 (amd64) machines only.
 
 **The server won't start: "unable to open database file".** The data folder
 isn't writable by the server's user. The image takes the folder over on
@@ -599,7 +609,9 @@ connects from the server straight to the host's address.
 
 **Nothing happens when I wake it.** Check the machine's firmware and network
 card settings in [Wake-on-LAN](wake.md). From outside its network, a
-**Wake Through** host is needed.
+**Wake Through** host is needed. Whether a computer wakes at all depends on
+its board and its network settings: some don't from every state (a full shut
+down, say), whatever is sent.
 
 **Periscope can't find the MAC address.** See the list of ways it looks, in
 [Wake-on-LAN](wake.md#mac-addresses); **Set Up Wake-on-LAN** lets you enter
@@ -680,7 +692,7 @@ What it started may still have finished at the computer.
 computer and the agent has sent it, which waits while anyone is connected
 (the list says "Arriving from the computer, 40%" meanwhile). Check that
 **Server > Features > Record Sessions** is on, that it wasn't a help session
-(those aren't recorded), and that the computer's agent is this version or
+(those aren't recorded), and that the computer's agent is 1.0.0-dev25 or
 newer: an older one isn't recorded, and Activity says "A session on Desk
 wasn't recorded: its agent is older." A computer that's offline sends its
 recordings when it's back, from where it stopped (within a week of Record
@@ -776,6 +788,9 @@ in the browser viewer, the browser's PDF viewer opens it.
 whether it may reach the agent's socket there hasn't been tried. If
 `lpstat -l -o` says the backend couldn't connect, `ausearch -m avc` says
 whether SELinux stopped it.
+
+**There's no Remote Printing on a Mac.** There's no Periscope Agent for
+macOS, so a Mac can't send printouts.
 
 **The page count is missing.** The agent counts pages where the PDF says
 so plainly; a PDF that packs its pages away (object streams) shows its
