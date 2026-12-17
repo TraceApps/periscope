@@ -257,12 +257,12 @@ checking, what needs you first, each opening where it's fixed:
 
 The other tabs, in order, and what each holds:
 
-| Tab | Cards |
+| Tab | What it holds |
 |---|---|
 | **General** | **Server Name** |
 | **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
 | **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
-| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions), [**Privacy Mode**](#sessions), [**Run Command**](#run-command) and [**Record Sessions**](#recordings) |
+| **Features** | One card of switches: [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions), [**Privacy Mode**](#sessions), [**Run Command**](#run-command) and [**Record Sessions**](#recordings) |
 | **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
 | **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
 | **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
@@ -644,8 +644,10 @@ Settings):
   computer that hasn't answered for 45 seconds is offline; the dot pulses
   while it's being woken), with a pencil to rename it for its owner and
   admins, then the ways in: **Connect** (**Wake and Connect** when it's
-  asleep), **Files** (while it's online and set to Connect Right Away) and
-  **Share**.
+  asleep), **Files** (while it's online and set to Connect Right Away),
+  [**Leave a Note**](agent.md#leave-a-note) and **Share**.
+- **Notes Left**, once a note has been left there (see
+  [Leave a Note](agent.md#leave-a-note)).
 - **About This Computer**, in groups (Software, Hardware, Storage, Network,
   Streaming): the system and its build, desktop, computer name, who's signed
   in, how long it's been on and a laptop's battery; its maker and model,
@@ -658,7 +660,8 @@ Settings):
   startup and at the sign-in and lock screens, or **This Person**, limited,
   with **Upgrade to Full Access** for admins on Windows: someone at the
   computer approves it in Windows' prompt, and the page waits for it; on
-  Linux the page gives the command to run there), and **Power**. On Windows,
+  Linux the page gives the command to run there), **Power** and
+  [**Run Command**](#run-command). On Windows,
   **Controller Support** and **Virtual Display** say whether their driver is
   installed, with **Install** or **Update** for admins while it's online
   (see [Drivers on Windows](agent.md#drivers-on-windows)).
@@ -671,9 +674,11 @@ Settings):
   notes. A tag is typed in place (Enter adds it); notes are edited in place
   on a wide window, and from a row on a phone. Then its **Share Link**.
 - **Access** (its owner, who it's shared with) and, for its owner and admins,
-  its **History** (connections, updates, changes; the latest eight, with
-  **Show All**). Its notes and who it's shared with show only to those who
-  manage it.
+  its **Recent Commands** (see [Run Command](#run-command)) and its
+  **History** (connections, updates, changes; the latest eight, with
+  **Show All**), with [**Recordings**](#recordings) beside its heading and
+  [**Export Activity**](#export-activity) under it. Its notes and who it's
+  shared with show only to those who manage it.
 - **Remove This Computer** at the end, apart (or **End This Help Session**).
 
 The page keeps itself current while it's in sight (every 5 seconds, every
@@ -707,10 +712,10 @@ Mac, runs it), then pick:
   nothing is run). It starts in that account's home folder.
 - **Time Limit:** 30 s, 1 min (the default), 5 min or 10 min.
 
-Windows runs it in PowerShell, Linux and macOS in `sh -c`; nothing can be
+Windows runs it in PowerShell, Linux in `sh -c`; nothing can be
 typed into it while it runs (its input is closed), so a command that waits
-for an answer waits until its time limit. On more than one computer you're
-asked first ("Run This on 5 Computers?").
+for an answer waits until its time limit. On more than one computer (up to
+100 at once) you're asked first ("Run This on 5 Computers?").
 
 The results show one row per computer as it goes, with a summary ("3 done,
 1 failed, 1 offline"): **Running**, **Done**, **Failed (Exit 3)**,
@@ -778,7 +783,7 @@ search box takes more than words:
 | `tag:office` | tagged office (`tag:a,b` for either) |
 | `group:"Home Lab"` | in that group |
 | `os:windows` | running that system |
-| `owner:jay` | that person's |
+| `owner:alex` | that person's |
 | `status:offline` | `online`, `asleep`, `offline` (off and nothing can wake it), `in-use`, `shared`, `mine` or `help` |
 | `agent:old` | an out-of-date agent (also `agent:outdated`; `current`, or part of a version) |
 
@@ -789,7 +794,8 @@ the office.
 Tick the computers you manage (the box in a card's corner; **Select All** in
 the bar takes every one shown) and a bar comes up with what you can do to all of them at once: **Wake**,
 **Move** to a group, **Add Tag**, **Remove Tag**, **Update Agent**
-(admins) and **Remove**. Each computer is tried on its own, and the answer
+(admins), [**Run Command**](#run-command) (for the ones it can run on) and
+**Remove**. Each computer is tried on its own, and the answer
 lists every one with what happened ("Wake sent over its network", "It's
 offline, so it can't be told"), so nothing half-fails without a word. After
 a bulk **Wake**, the cards it went for say Waking until they're online, and
@@ -1077,11 +1083,11 @@ drops the oldest, and tells the server, which lists each one as "Removed
 unsent". With Record Sessions turned off, the server takes no new
 recordings, only those made before it was turned off (within a week, for a
 computer that was offline). A computer that has left the server, or that
-the server no longer knows, records nothing. A computer whose agent is from before this version
+the server no longer knows, records nothing. A computer whose agent is from before 1.0.0-dev25
 can't record: admins are told "Update the agent on Desk to record its
 sessions." when connecting, its sessions go on unrecorded, and Activity says
 so once an hour per computer. Remote desktops (RDP, VNC) and SSH sessions
-through the server aren't recorded by it yet.
+through the server aren't recorded by the server.
 
 ## Help Someone
 
@@ -1143,8 +1149,8 @@ helped through the agent (Periscope Help or the Linux command) takes up to
   Sam?"). Sam gets control, and the one who handed over leaves: "You handed
   Desk over. Your session ended." The person being helped stays connected,
   and their help window says "Sam is helping you now."
-- Activity records "Jay invited a helper to Desk", "Sam joined Desk from a
-  helper invite" and "Jay handed Desk over to Sam".
+- Activity records "Alex invited a helper to Desk", "Sam joined Desk from a
+  helper invite" and "Alex handed Desk over to Sam".
 
 A phone being helped (the Android app) and a browser sharing its screen
 (Share My Screen) have one helper at a time: a second helper is told so in
@@ -1193,7 +1199,7 @@ once Periscope Help (or the command) is running, your session offers
 **Connect**, in the app and the browser alike, to their computer's own
 entry, where you have control. They can then stop sharing in the browser.
 Periscope Help needs the Windows build in the server's agents folder (see
-[Agent builds](#agent-builds)). It isn't signed yet, so Windows warns
+[Agent builds](#agent-builds)). It isn't code-signed, so Windows warns
 about it the first time (and the browser may call it not commonly
 downloaded): they keep it, then choose **More info**, then **Run anyway**
 (see [Troubleshooting](troubleshooting.md#in-a-browser)).
@@ -1261,7 +1267,7 @@ Windows ends the session first, then sends it within 3 seconds, before
 Windows closes its window); its times are put on the server's clock, so a
 computer whose clock is off still reads in order. If the agent never sends its part
 (it crashed, or was killed), the report says so and has what the server
-saw. An agent older than this server's version sends nothing: "The
+saw. An agent from before 1.0.0-dev23 sends nothing: "The
 computer's agent is older, so its chat and log aren't in this report." A
 phone being helped (the Android app) and a browser sharing its screen keep
 their chat and files to themselves, so their reports have what the server
@@ -1585,7 +1591,7 @@ things out (as "Guest", see [Drawing on the screen](input.md#drawing-on-the-scre
 and its bar says whose computer it is and how
 long is left ("Shared by Alex, 30 min left"), with **Leave**. The computer's
 list of links reads the same in the app and the web console ("until 7:44 PM,
-3 opens left, made by Jay"), and turning one off says so. A link stays in
+3 opens left, made by Alex"), and turning one off says so. A link stays in
 that list until its time is up, even with no opens left, and says "someone
 is connected now" while its guest is, so **Turn Off** is always there to end
 their session. A link that has
@@ -1704,7 +1710,7 @@ change never overwrites a newer one.
 connected to which computer and for how long, help sessions, a computer's
 who joined a session already going, asked for, gave, took or stopped
 controlling a computer and who removed whom (Together: "Sam joined the
-session on Desk", "Jay gave control of Desk to Sam", "Jay removed Sam from
+session on Desk", "Alex gave control of Desk to Sam", "Alex removed Sam from
 Desk"), helpers invited to a help session, joining from an invite and
 handing over, a computer's
 keyboard and mouse blocked and given back (and how: by the viewer, with
@@ -1712,14 +1718,20 @@ Ctrl+Alt+Del at the computer, or as the viewer left), Privacy Mode turned
 on and how it ended (turned off by the viewer, Ctrl+Alt+Del at the computer,
 the viewer leaving or their connection dropping, or the agent stopping: each
 but the first locked the computer), computers added and
-removed, people invited, email addresses changed, and settings changed
-(a computer's Connection Notices and Lock on Disconnect included), each with
+removed, people invited, email addresses changed, settings changed
+(a computer's Connection Notices and Lock on Disconnect included), Power
+and Restart (Safe Mode too), [Run Command](#run-command), notes left and
+read ([Leave a Note](agent.md#leave-a-note)),
+[recordings](#recordings) kept, played, downloaded and deleted, ports
+forwarded ([Port Forwarding](agent.md#port-forwarding)) and printouts
+sent ([Remote Printing](agent.md#remote-printing)), each with
 the address it came from. Who gains power is always there, however it happened: someone a sign-in
 provider added ("joined, as a member, added by Example ID"), someone a
 provider's admin claim made an admin, and every backup downloaded (a backup is
 the whole database, password hashes and secrets included), as well as one
 fetched with the token for copies elsewhere.
-Filter it by kind, or search it; **Load More** at the end reaches further back. It's grouped by day (Today, Yesterday, then
+Filter it by kind (**All**, **Connections**, **Sign-Ins**, **Computers**,
+**People**), or search it; **Load More** at the end reaches further back. It's grouped by day (Today, Yesterday, then
 the date), and the same thing several times in a row is one line with a count
 ("Wrong password for root, 6 times") and the times from first to last, the
 same in the app and the web console. People, invites and deploy keys say when
@@ -1778,13 +1790,13 @@ interfaces and the ones chosen, the command run there with its exit status and
 errors, the address a unicast went to, and the result. For example:
 
 ```
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: asked by jay (computer #3)
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: networks it reported: Ethernet 192.0.2.106 a8:a1:59:00:11:22 wired; vEthernet (Default Switch) 172.20.48.1 00:15:5d:01:02:03 virtual (not used)
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: MACs a8:a1:59:00:11:22 (from the agent's report), target 192.0.2.106
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: server at 172.18.0.2, not on its network, so it doesn't broadcast itself
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: agents: none of the owner's computers with the agent is online
-2026-10-03T14:06:00Z wake: WIN-DESKTOP: route: through Wake Router Router at 192.0.2.1:22 (matched network 192.0.2.0/24)
-2026-10-03T14:06:01Z wake: WIN-DESKTOP: result: sent through Router on br0
+2026-10-03T14:06:00Z wake: DESK-OFFICE: asked by alex (computer #3)
+2026-10-03T14:06:00Z wake: DESK-OFFICE: networks it reported: Ethernet 192.0.2.106 a8:a1:59:00:11:22 wired; vEthernet (Default Switch) 172.20.48.1 00:15:5d:01:02:03 virtual (not used)
+2026-10-03T14:06:00Z wake: DESK-OFFICE: MACs a8:a1:59:00:11:22 (from the agent's report), target 192.0.2.106
+2026-10-03T14:06:00Z wake: DESK-OFFICE: server at 172.18.0.2, not on its network, so it doesn't broadcast itself
+2026-10-03T14:06:00Z wake: DESK-OFFICE: agents: none of the owner's computers with the agent is online
+2026-10-03T14:06:00Z wake: DESK-OFFICE: route: through Wake Router Router at 192.0.2.1:22 (matched network 192.0.2.0/24)
+2026-10-03T14:06:01Z wake: DESK-OFFICE: result: sent through Router on br0
 ```
 
 `GET /api/server-log` returns the same as plain text (admins only); `?filter=wake`
@@ -1857,7 +1869,7 @@ start without control) are kept on the host or chosen for one session.
 
 **Account > Server Addresses** holds two addresses for
 the same server: **Home** (on your home network, for example
-`http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
+`http://192.0.2.10:8080`) and **Remote** (from anywhere, for example
 `https://periscope.example.com`). Change either whenever you like. With both
 set, the app uses Home whenever the server answers there and Remote when it
 doesn't, checking when the app opens, when you come back to it and at most
@@ -1886,14 +1898,17 @@ phone, **You** lists the ones its four tabs leave out:
   computer with an install link, and open its **Computer Page** to rename it,
   change its group, tags, notes and whether it asks first, share it with
   Control, Files and Clipboard rights, wake it, turn on detailed logging,
-  save its log, see its history and remove it; **Select** in a card's menu
-  (a long press opens it) picks several to Wake, Move, Add Tag, Remove Tag,
-  Update Agent or Remove together).
+  save its log, see its history, [run a command](#run-command) on it,
+  [leave a note](agent.md#leave-a-note) and remove it; **Select** in a
+  card's menu (a long press opens it) picks several to Wake, Move, Add Tag,
+  Remove Tag, Update Agent, Run Command or Remove together).
 - **Admins also:** **People** (invite, with an email if the server can send
   one, and each person's page: make admin or member, reset a password, turn
   off someone's two-step, remove), **Deploy** (agent builds, which computers
   are out of date, update them, deploy keys), **Activity** (the same entries and
-  wording as the web page, by day, searchable and filtered) and **Server**,
+  wording as the web page, by day, searchable and filtered, with
+  [Session Reports](#session-reports), [Recordings](#recordings) and
+  [Export](#export-activity) at the top) and **Server**,
   in the web console's sections: Overview, General, Sign-In, Notifications, Features,
   Connection, Server Backups and Diagnostics (with the
   [Server Log](#server-log) and where the server keeps its files).
@@ -2012,6 +2027,11 @@ notes say the data changes.
   refuses to be framed; changes from another site's page are refused.
 - **Agents** sign in with a secret of their own; removing a computer ends
   its access at once.
+- **Recordings** kept on the server are seen by admins and the computer's
+  owner only, and deleted only by admins; see [Recordings](#recordings).
+- **Port Forwarding** is only for a computer's owner and admins, as the
+  server says when they connect, and the computer's agent checks every
+  target itself: see [Port Forwarding](agent.md#port-forwarding).
 - **Run Command** is only for a computer's owner and admins, checked by
   the server for every computer before anything is sent (someone it's shared
   with, a share link or a help session's computer is refused); a command is

@@ -1848,7 +1848,7 @@ export const STRINGS = {
   "serverSectionDiagnostics": "Diagnostics",
   "serverSectionDiagnosticsBody": "The server log, and where it keeps its files",
   "serverSectionFeatures": "Features",
-  "serverSectionFeaturesBody": "Computer pictures, the web terminal and remote desktops",
+  "serverSectionFeaturesBody": "The web terminal, computer pictures, Privacy Mode, Run Command, recordings and more",
   "serverSectionGeneral": "General",
   "serverSectionGeneralBody": "Its name",
   "serverSectionNotifications": "Notifications",

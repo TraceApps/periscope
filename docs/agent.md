@@ -150,10 +150,10 @@ it's installed, and checked for newer releases every week.
 **Linux as a service** (for a computer you need to reach before anyone signs in,
 at the sign-in screen, or after a reboot): `periscope-agent install-service`
 in a terminal at the computer (sudo or pkexec asks for your password; add
-`--join <install link>` to join a server at the same time). Linux still
-installs per person by default, until the service does everything the
-per-person agent does (the clipboard, Wayland desktops beyond the kernel's
-display buffers). It runs as root from systemd, and takes the place of the
+`--join <install link>` to join a server at the same time). Linux installs
+per person by default, because the per-person agent does what the service
+doesn't (the clipboard, and Wayland desktops through the desktop's own
+screen sharing rather than the kernel's display buffers). It runs as root from systemd, and takes the place of the
 per-user service, keeping its identity, server membership and paired
 devices. What it
 captures is whatever logind says is in front on the seat: today an **X11**
@@ -162,17 +162,17 @@ default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the
 pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
 (GDM's, SDDM-Wayland, a lock screen on Wayland) are read from the kernel's
 display framebuffers (DRM/KMS: the GPU converts the scanned-out buffer and
-nothing passes through the processor; 8-bit RGB scanout for now), with input
+nothing passes through the processor; 8-bit RGB scanout only), with input
 through uinput. The pointer's own image isn't in that picture, so the viewer
 shows its own. That backend has been tried on KDE Plasma (Wayland) on an AMD card with two
 screens, one 8-bit and one 10-bit: both import, a frame converts, and a browser
-session shows and drives the desktop. Real sign-in screens (SDDM, GDM) are
-not tried yet. `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
+session shows and drives the desktop. It isn't proven on real sign-in
+screens (SDDM, GDM). `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
 a computer. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
 `sudo periscope-agent uninstall-service` (`--forget` to drop its identity too). Sound is taken from the signed-in person's PipeWire (tried again as people come
-and go; none at the sign-in screen). The clipboard isn't carried by the service yet. A
+and go; none at the sign-in screen). The service doesn't carry the clipboard. A
 computer with its own X server that logind doesn't describe (a headless
 Xvfb, say) can be given one with `PERISCOPE_X11_DISPLAY` (and
 `PERISCOPE_X11_AUTH` for its authority file) in the service's environment
@@ -193,7 +193,7 @@ an internal failure rather than staying offline.
 - **PipeWire** 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
   23.04, Fedora 38 and anything since.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,
-  Sway and Hyprland have it. GNOME doesn't yet, so there the clipboard
+  Sway and Hyprland have it. GNOME doesn't, so there the clipboard
   isn't shared (**Type Clipboard Text** in the session menu still works).
 - **A virtual display** (a display the size of the viewer's screen) needs
   KDE Plasma 6. The agent's app menu entry lets it use KDE's display and
@@ -306,7 +306,7 @@ being helped on the computer); a change from there is in the server's
 Activity.
 
 A click on the icon opens the settings page. Its menu starts with what's
-going on, in words ("Jay is connected and recording", "Jay is connected; the session is recorded", "Nobody is connected;
+going on, in words ("Alex is connected and recording", "Alex is connected; the session is recorded", "Nobody is connected;
 can't reach the Periscope Server"), then:
 
 - **Chat…** (while someone's connected) opens the chat card (see
@@ -367,6 +367,7 @@ every command:
 | `periscope-agent password [--clear]` | Set the password (at least 8 characters), or remove it. |
 | `periscope-agent code` | A one-time code, for one connection. |
 | `periscope-agent ask-every-time on\|off` | Ask at the computer for every connection, or let paired devices in. |
+| `periscope-agent printer install` | Linux, for an agent installed for one person: set up the Periscope printer for [Remote Printing](#remote-printing) (as an administrator, with `sudo`). `printer remove` takes it away, `printer status` says how it is. |
 | `periscope-agent tray` | Windows, with the service: start the tray icon for the person signed in (it starts by itself at sign-in). |
 
 ## Connecting from the app
@@ -421,8 +422,8 @@ In a session:
   browser viewer.
 - **A pen** at your device (a stylus on a tablet, a Windows pen, a Linux
   drawing tablet) is a pen at the computer, with its pressure, tilt,
-  eraser and barrel button, for drawing programs; **Pen Pressure** in More
-  turns it off. See [Pens and drawing tablets](input.md#pens-and-drawing-tablets).
+  eraser and barrel button, for drawing programs (on Windows 10 version
+  1809 or later, and on Linux); **Pen Pressure** in More turns it off. See [Pens and drawing tablets](input.md#pens-and-drawing-tablets).
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop: on the session in front only, and not in View Only. A
@@ -448,8 +449,10 @@ In a session:
   mouse at the computer while you help, so only your input works there;
   **Unblock Keyboard and Mouse** gives them back. It's offered only to the
   computer's owner and admins, with the agent installed as the service: on
-  Windows, and on Linux on X11 (not on Wayland or a login screen yet), and
-  never on a computer someone is being helped on. Ctrl+Alt+Del at the
+  Windows, and on Linux on X11 (not on Wayland or a Wayland sign-in screen),
+  and never on a computer someone is being helped on. On Windows it's built
+  and its parts proven through Privacy Mode, but Block itself isn't proven
+  on a real PC. Ctrl+Alt+Del at the
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
   **Server > Features**.
@@ -517,7 +520,8 @@ comes to it next doesn't find that session open.
   person's when it runs as them), counted as locked only once the session
   says it is: a text console, or a desktop with no screen locker running, is
   recorded as not locked, with why. On Windows, LockWorkStation in the
-  signed-in person's session at the console (built, not yet tried on a PC).
+  signed-in person's session at the console (built, not proven on a real
+  PC).
 
 The notice at the computer says it will lock when they disconnect, and each
 lock (and each change of the default) is in the server's Activity. For
@@ -567,9 +571,9 @@ at an office desk.
   and never on a computer someone is being helped on, on Windows 10
   (version 2004) and later with the agent installed as the service. An
   admin can turn it off for everyone in **Server > Features**. Elsewhere the
-  menu shows it grayed with why ("Privacy Mode isn't available on Linux yet:
-  X11 can't leave a window out of the picture.", or "Update the agent on
-  Desk for Privacy Mode." for an older agent). Each start and how it ended
+  menu shows it grayed with why (on Linux, that X11 can't leave a window
+  out of the picture; for an agent from before 1.0.0-dev19, "Update the
+  agent on Desk for Privacy Mode."). Each start and how it ended
   is in the server's Activity.
 - **Where the page can't cover:** if the page can't be put on a screen
   Windows switches to (for more than a moment), you're told "Their screen
@@ -612,11 +616,14 @@ missed in the middle of a session and isn't seen over your shoulder.
   note, so neither offers it; nor does a computer that's only here for a
   help session (its notes would go with the session). The agent running as the Linux system service
   (before anyone signs in, with no desktop of its own) can't show a card,
-  and the menu doesn't offer it there either. An older agent says "Update
-  the agent on {computer} for notes.", and the server keeps notes for it
+  and the menu doesn't offer it there either. An agent from before
+  1.0.0-dev22 says "Update the agent on {computer} for notes.", and the server keeps notes for it
   until it's updated. A note left in a session straight on the agent
   (without a server) is kept by the agent alone, so it isn't listed in
   Notes Left.
+- **Proven:** on Linux (KDE Plasma on Wayland). The card on X11, and on
+  Windows through the service's tray icon, is built but not proven on a
+  real computer.
 
 ### Video codec
 
@@ -636,8 +643,8 @@ H.265 is asked for only where this device's card decodes it. **Show
 Performance** says which: "H.265, hardware", say. On Linux under Wayland the
 pictures go straight from the graphics card to the screen, with no copy back
 to memory; on X11, or wherever a picture can't be shown that way, they go
-through memory as before. (On Windows that's built but off for now; starting
-the app with `PERISCOPE_ZERO_COPY=1` set tries it, and `PERISCOPE_ZERO_COPY=0`
+through memory as before. (On Windows that's built but off by default, as
+it isn't proven on a real PC; starting the app with `PERISCOPE_ZERO_COPY=1` set tries it, and `PERISCOPE_ZERO_COPY=0`
 turns it off on Linux.)
 
 
@@ -678,7 +685,7 @@ by itself surprises anyone who picked a monitor on purpose.
   Linux on Wayland (Follow Remote Cursor only: Wayland doesn't tell programs
   which window is in use). Not when the agent reads the screen straight from
   the graphics card (the Linux service at a Wayland sign-in screen). An
-  agent from before this version shows the switches with "Update the agent
+  agent from before 1.0.0-dev23 shows the switches with "Update the agent
   on (computer) to follow its monitors."
 
 ### Port Forwarding
@@ -740,8 +747,12 @@ History shows them to its owner.
 
 The browser viewer and the web console list **Port Forwarding** in More too,
 shown off: a browser can't open a port on the device it runs on, so it's in
-the app. An agent from before this version: "Update the agent on (computer)
+the app. An agent from before 1.0.0-dev24: "Update the agent on (computer)
 for port forwarding."
+
+Proven on Linux, straight and through the server's relay. On Windows the
+agent's side is the same code, built but not proven on a real PC, and the
+app forwarding from an Android device isn't proven on a real one.
 
 ### Remote Printing
 
@@ -808,10 +819,34 @@ How the printer gets there:
   of the person who printed it, or to the service's while that person's
   session is the one on the screen. Without CUPS, More says "Remote Printing
   needs CUPS, the printing system, on (computer)."
-- **macOS:** not yet.
-
-An agent from before this version: "Update the agent on (computer) for
+An agent from before 1.0.0-dev25: "Update the agent on (computer) for
 Remote Printing."
+
+### Sessions recorded for the server
+
+With **Record Sessions** on at its Periscope Server (see
+[Recordings](server.md#recordings)), the agent records every session on
+the computer, however the viewer came in, and sends the recording to the
+server. Help sessions aren't recorded.
+
+- **What it records:** the pictures it sends the viewers, as they were
+  encoded (nothing is encoded twice), and the computer's sound while
+  someone has Play Sound on.
+- **At the computer:** a "Session Recorded" notification as it starts,
+  and the tray icon's red dot and its words ("the session is recorded")
+  while it goes on.
+- **Where it waits:** in a `recordings` folder beside the agent's
+  settings (`C:\ProgramData\Periscope Agent\recordings` for the Windows
+  service, `%APPDATA%\Periscope Agent\recordings` for one person on
+  Windows, `/var/lib/periscope-agent/config/recordings` for the Linux
+  service, `~/.config/periscope-agent/recordings` for one person on Linux),
+  readable only by the agent's own account. It's sent once everyone has
+  left (30 seconds after, so a reconnect stays in the same recording), in
+  pieces that pick up where they stopped, never while someone is
+  connected, and removed here once the server has it all.
+- **How much waits:** at most 20 GB, less on a disk running out of room
+  (it always leaves 1 GB free); past that the oldest go, and the server
+  lists them as removed unsent.
 
 ## At the computer
 
@@ -824,7 +859,7 @@ conversation, whether your reply is Sending, Sent or Seen, and when they're
 typing. **Minimize** (or closing it) makes it a small pill with the latest
 line; a new message then updates the pill and counts it, rather than
 opening the card again, and a click on the pill brings the card back. When
-they disconnect, the card says so ("Jodie disconnected.") and closes a few
+they disconnect, the card says so ("Kim disconnected.") and closes a few
 seconds later. The conversation goes with them and is never logged; if the
 same person reconnects within a minute, it carries on.
 
@@ -869,9 +904,9 @@ there's no desktop to draw on, and viewers aren't offered Draw.
 **Several people at once** (see [Together](browser.md#together)): up to 6
 people can be on the computer, one in control and the others watching.
 
-- **Who's on:** the settings page names everyone ("Sam, Jodie and Ann are
+- **Who's on:** the settings page names everyone ("Sam, Kim and Ann are
   connected, and see this screen."), the chat card's title names them all
-  ("Sam and Jodie"), and Connection Notices says each one as they come and
+  ("Sam and Kim"), and Connection Notices says each one as they come and
   go. Chat is one conversation with all of them, each message by who wrote
   it.
 - **Named pointers:** each person's pointer shows here as an arrow in their
@@ -905,7 +940,7 @@ them first, the same way you allowed the first helper, whether they open
 the invite in a browser or the Periscope app.
 
 When someone starts sending files to the computer or downloading them from
-it, a notification says so ("Jay is sending report.pdf to this computer."):
+it, a notification says so ("Alex is sending report.pdf to this computer."):
 on Linux with **Stop**, which stops them all; on Windows it says to use the
 tray icon, whose menu has a **Stop** for each (see
 [The tray icon and settings](#the-tray-icon-and-settings)). A help session's
@@ -988,7 +1023,7 @@ The agent keeps **one log for each session** (from a viewer's first try
 until 30 seconds after the last one leaves, so a try and its retries are one
 session) and one for the time between sessions, each with the time on every
 line. Each log is at most 256 KB, small enough to read whole or to paste
-into a message or an AI assistant: past that, its start (how the session
+into a message: past that, its start (how the session
 began) and its newest lines are kept, with a line saying how many were
 dropped between them. A line repeated straight after itself is counted
 ("the line before, 340 more times") rather than written again. The newest

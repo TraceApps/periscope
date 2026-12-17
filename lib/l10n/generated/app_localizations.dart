@@ -15257,7 +15257,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverSectionFeaturesBody.
   ///
   /// In en, this message translates to:
-  /// **'Computer pictures, the web terminal and remote desktops'**
+  /// **'The web terminal, computer pictures, Privacy Mode, Run Command, recordings and more'**
   String get serverSectionFeaturesBody;
 
   /// No description provided for @serverSectionConnection.
