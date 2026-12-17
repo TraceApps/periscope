@@ -743,7 +743,7 @@
 - **Browser viewer toolbar and menu on a phone:** buttons that weren't due yet (connection quality, monitors, touch, keyboard, chat) drew as empty boxes in the toolbar; the connection bars and the monitors icon now show dimmed until the computer reports in, and the others no longer take room. The More menu is as tall as the screen you can see and scrolls to its last item, with a soft edge and a slim scrollbar showing there is more.
 - **A web desktop remembers the certificate you trust:** "Trust and Connect" is kept for the host, so it isn't asked about every time.
 - **Every password field can be shown:** the web terminal and desktop sign-in (password and key passphrase), the single sign-on client secret, and the app's SSH sign-in prompts and agent password box now have the eye to show what's typed.
-- **A web desktop that can't connect says where the server tried:** "10.0.0.5:3389 refused the connection" (or "couldn't reach") with what to check, since the connection is made from the server, not from your browser.
+- **A web desktop that can't connect says where the server tried:** "192.0.2.5:3389 refused the connection" (or "couldn't reach") with what to check, since the connection is made from the server, not from your browser.
 - **Computer pictures are never blank:** a blank frame (the video torn down as the browser tab closes, a texture not ready in the app) no longer replaces a computer's last good picture, and the pictures show the system's logo in the corner on the Computers page and a computer's page, as the app's host cards do.
 - **A computer no longer stays "in use" by a viewer that vanished** (agent): a phone put away or a tab killed left the agent waiting for a goodbye that never came, so it kept saying someone was connected (and held updates back) for hours. A connected viewer that sends nothing for 30 seconds is now let go.
 - **Signed out of the server is no longer a dead end in the app:** when the server says this device's session is over, Settings > Periscope Server shows "Signed Out" with the address that said so and a **Sign In Again** button, and the Manage Server screens offer the same instead of only Try Again. Your hosts and settings stay.
@@ -1102,3 +1102,30 @@ Folder sharing, the microphone, gateways and copying files over RDP haven't been
 ## [1.0.0-dev01] - 2026-09-24
 
 First test build.
+
+[Unreleased]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev25...HEAD
+[1.0.0-dev25]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev24...v1.0.0-dev25
+[1.0.0-dev24]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev23...v1.0.0-dev24
+[1.0.0-dev23]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev22...v1.0.0-dev23
+[1.0.0-dev22]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev21...v1.0.0-dev22
+[1.0.0-dev21]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev20...v1.0.0-dev21
+[1.0.0-dev20]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev19...v1.0.0-dev20
+[1.0.0-dev19]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev18...v1.0.0-dev19
+[1.0.0-dev18]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev17...v1.0.0-dev18
+[1.0.0-dev17]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev16...v1.0.0-dev17
+[1.0.0-dev16]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev15...v1.0.0-dev16
+[1.0.0-dev15]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev14...v1.0.0-dev15
+[1.0.0-dev14]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev13...v1.0.0-dev14
+[1.0.0-dev13]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev12...v1.0.0-dev13
+[1.0.0-dev12]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev11...v1.0.0-dev12
+[1.0.0-dev11]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev10...v1.0.0-dev11
+[1.0.0-dev10]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev09...v1.0.0-dev10
+[1.0.0-dev09]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev08...v1.0.0-dev09
+[1.0.0-dev08]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev07...v1.0.0-dev08
+[1.0.0-dev07]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev06...v1.0.0-dev07
+[1.0.0-dev06]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev05...v1.0.0-dev06
+[1.0.0-dev05]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev04...v1.0.0-dev05
+[1.0.0-dev04]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev03...v1.0.0-dev04
+[1.0.0-dev03]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev02...v1.0.0-dev03
+[1.0.0-dev02]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev01...v1.0.0-dev02
+[1.0.0-dev01]: https://github.com/TraceApps/periscope/releases/tag/v1.0.0-dev01
