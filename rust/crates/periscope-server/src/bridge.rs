@@ -235,7 +235,13 @@ pub async fn device(
     upgrade(ws, app, format!("d{id}"), signed_in, move |offer, viewer| async move {
         let by = crate::connect::label_with(viewer.as_deref(), &user.name);
         crate::connect::invite_claimed(&a, &user, id, &name, invite, &by, &ip)?;
-        crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || {}).await
+        // Recorded, or meant to be and its agent can't (as connect.rs says).
+        let recorded = crate::recordings::verdict(&a, id);
+        let answer = crate::connect::open_session(&a, &headers, &ip, id, &name, Actor::User(&user), by.clone(), ask, join, rights, offer, || {}).await?;
+        if recorded == Some("older") {
+            crate::recordings::missed(&a, id, &name, &by, &ip);
+        }
+        Ok((answer, recorded.filter(|r| *r == "on" || rights & 64 != 0)))
     })
 }
 
@@ -257,7 +263,7 @@ pub async fn share(
     let a = app.clone();
     let scope = format!("s{token}");
     let visit = visit.visit;
-    upgrade(ws, app, scope, None, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, &visit, offer, viewer).await })
+    upgrade(ws, app, scope, None, move |offer, viewer| async move { crate::share::bridged(&a, &headers, &ip, &token, &visit, offer, viewer).await.map(|answer| (answer, None)) })
 }
 
 /// [signed_in]: the sign-in it's made from (a person's; a share link's
@@ -265,7 +271,7 @@ pub async fn share(
 fn upgrade<F, Fut>(ws: WebSocketUpgrade, app: Arc<App>, scope: String, signed_in: Option<String>, start: F) -> Response
 where
     F: FnOnce(String, Option<String>) -> Fut + Send + 'static,
-    Fut: std::future::Future<Output = Result<String, ApiError>> + Send,
+    Fut: std::future::Future<Output = Result<(String, Option<&'static str>), ApiError>> + Send,
 {
     // Room for a file's chunk on a data channel.
     ws.max_message_size(1 << 20).on_upgrade(move |socket| async move {
@@ -278,7 +284,7 @@ where
 async fn run<F, Fut>(app: Arc<App>, mut ws: WebSocket, scope: String, signed_in: Option<String>, start: F) -> anyhow::Result<()>
 where
     F: FnOnce(String, Option<String>) -> Fut,
-    Fut: std::future::Future<Output = Result<String, ApiError>>,
+    Fut: std::future::Future<Output = Result<(String, Option<&'static str>), ApiError>>,
 {
     let first = tokio::time::timeout(Duration::from_secs(15), ws.recv()).await;
     let Ok(Some(Ok(Message::Text(text)))) = first else { return Ok(()) };
@@ -312,8 +318,10 @@ where
     let (offer, pending) = api.apply().ok_or_else(|| anyhow::anyhow!("no offer"))?;
     let offer = offer.to_sdp_string();
 
-    let answer = match start(offer.clone(), viewer).await {
-        Ok(answer) => answer,
+    // Whether the session is recorded (Record Sessions): "on", or "older"
+    // to whoever manages the computer, as connect.rs's header says it.
+    let (answer, recording) = match start(offer.clone(), viewer).await {
+        Ok(got) => got,
         Err(ApiError(status, message)) => {
             // Signed out, not theirs, a link that's gone: not worth trying again.
             let last = matches!(status.as_u16(), 401 | 403 | 404 | 410);
@@ -325,7 +333,7 @@ where
     let local = crate::relay::with_relays(&answer, &[here], true);
     let local: String = local.lines().filter(|l| !l.starts_with("a=x-periscope-relay:")).map(|l| format!("{l}\r\n")).collect();
     peer.rtc.sdp_api().accept_answer(pending, str0m::change::SdpAnswer::from_sdp_string(&local)?)?;
-    say(&mut ws, json!({ "t": "sdp", "offer": offer, "answer": answer })).await;
+    say(&mut ws, json!({ "t": "sdp", "offer": offer, "answer": answer, "recording": recording })).await;
 
     let waker = peer.waker()?;
     // Bounded both ways: the server never holds more than this for a browser

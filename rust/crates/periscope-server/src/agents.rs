@@ -41,7 +41,10 @@
 //!   server `{"type":"note_status","id":N,"state":"delivered"|"read"}`;
 //! * server → agent, from its page: `{"type":"display_support","by":"Jay"}`,
 //!   install or update the virtual display driver (Windows), followed in
-//!   the same way by `{"type":"display_support_status",…}` and `about`.
+//!   the same way by `{"type":"display_support_status",…}` and `about`;
+//! * server → agent: `{"type":"recording","on":true}`, whether to record
+//!   its sessions (Record Sessions, recordings.rs), on hello and whenever
+//!   it changes; an agent that records says `"record":true` in its hello.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -123,6 +126,9 @@ pub struct Live {
     /// which can't say hello to the relay: its sessions' relay learns it
     /// from its own checks instead (relay.rs).
     pub browser: bool,
+    /// Its agent records its sessions when the server says to
+    /// (recordings.rs); agents before that don't.
+    pub records: bool,
 }
 
 /// Someone on a computer (Together).
@@ -347,6 +353,7 @@ pub(crate) fn test_live() -> (Live, mpsc::UnboundedReceiver<String>) {
         waiting: Default::default(),
         probe: false,
         browser: false,
+        records: false,
     };
     (live, rx)
 }
@@ -766,6 +773,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             waiting: waiting.clone(),
             probe: false,
             browser,
+            records: false,
         },
     );
     }
@@ -980,6 +988,8 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             }
             // The notes left for it while it was away (notes.rs).
             crate::notes::push(app, id);
+            // Whether to record its sessions (recordings.rs).
+            crate::recordings::hello(app, id, &message["agent"]);
         }
         // What became of a note: held there, or read (notes.rs).
         Some("note_status") => crate::notes::status(app, id, &message),

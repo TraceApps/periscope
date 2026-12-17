@@ -88,6 +88,15 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
         "block_input": block_input(&app.db.lock().unwrap()),
         "privacy_mode": privacy_mode(&app.db.lock().unwrap()),
         "run_command": crate::commands::enabled(&app.db.lock().unwrap()),
+        // Record Sessions (recordings.rs): on or off, how long they're
+        // kept, the most space they take, and what they take now.
+        "record_sessions": crate::recordings::enabled(&app.db.lock().unwrap()),
+        "recordings": {
+            "keep_days": crate::recordings::keep_days(&app.db.lock().unwrap()),
+            "most_gb": crate::recordings::most_gb(&app.db.lock().unwrap()),
+            "used": crate::recordings::used(&app.db.lock().unwrap()),
+            "folder": crate::recordings::dir(&app).display().to_string(),
+        },
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -165,6 +174,10 @@ pub struct Change {
     privacy_mode: Option<bool>,
     /// Run Command (commands.rs) for the whole server.
     run_command: Option<bool>,
+    /// Record Sessions (recordings.rs), and how they're kept.
+    record_sessions: Option<bool>,
+    recordings_keep_days: Option<i64>,
+    recordings_most_gb: Option<i64>,
 }
 
 pub async fn set(
@@ -243,6 +256,10 @@ pub async fn set(
         if before != on {
             activity::record(&db, Actor::User(&user), if on { "pictures_on" } else { "pictures_off" }, None, json!({}), &ip);
         }
+    }
+    if c.record_sessions.is_some() || c.recordings_keep_days.is_some() || c.recordings_most_gb.is_some() {
+        drop(db);
+        crate::recordings::change(&app, &user, &ip, c.record_sessions, c.recordings_keep_days, c.recordings_most_gb)?;
     }
     Ok(Json(json!({ "ok": true })))
 }

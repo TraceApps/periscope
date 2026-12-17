@@ -203,7 +203,18 @@ pub async fn connect(
     // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
     let by = viewer_label(&headers, &user.name);
     invite_claimed(&app, &user, id, &name, invite, &by, &ip)?;
-    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, ask, join, rights, offer, || {}).await.map(sdp_response)
+    // Recorded (Record Sessions), or meant to be and its agent can't: said
+    // to the viewer, the second only to whoever manages the computer (64).
+    let recorded = crate::recordings::verdict(&app, id);
+    let sdp = open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by.clone(), ask, join, rights, offer, || {}).await?;
+    let mut response = sdp_response(sdp);
+    if recorded == Some("older") {
+        crate::recordings::missed(&app, id, &name, &by, &ip);
+    }
+    if let Some(r) = recorded.filter(|r| *r == "on" || rights & 64 != 0) {
+        response.headers_mut().insert("x-periscope-recording", header::HeaderValue::from_static(r));
+    }
+    Ok(response)
 }
 
 /// An invite to a help session, claimed as the offer goes to the computer

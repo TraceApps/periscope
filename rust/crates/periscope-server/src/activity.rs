@@ -225,6 +225,14 @@ pub const KINDS: &[&str] = &[
     "privacy_ended",
     "forward_started",
     "forward_stopped",
+    "recording_on",
+    "recording_off",
+    "recordings_kept",
+    "recording_saved",
+    "recording_viewed",
+    "recording_downloaded",
+    "recording_deleted",
+    "recording_missed",
 ];
 
 pub fn record(
@@ -277,6 +285,7 @@ pub fn start_pruning(app: Arc<App>) {
                 crate::log_line!("activity not pruned: {e}");
             }
             crate::help_report::prune(&app.db.lock().unwrap(), now());
+            crate::recordings::prune(&app, now());
         }
     });
 }
@@ -304,6 +313,11 @@ pub const HISTORY_KINDS: &[&str] = &[
     "note_read",
     "forward_started",
     "forward_stopped",
+    "recording_saved",
+    "recording_viewed",
+    "recording_downloaded",
+    "recording_deleted",
+    "recording_missed",
 ];
 
 /// The most a page can hold when asked for more than [PAGE] (an export
@@ -410,6 +424,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
             || (matches!(kind, "role_changed" | "server_renamed" | "password_policy") && !e["detail"]["from"].is_null());
         let undone = undone_ids.contains(&id);
         let help = matches!(kind, "help_started" | "help_ended");
+        let saved = kind == "recording_saved";
         e["undoable"] = json!(reversible && !undone && !member);
         e["undone"] = json!(undone);
         // A help session's start and end: whether it has a Session Report
@@ -419,6 +434,14 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
             if let Some(device) = e["device_id"].as_i64() {
                 e["report"] = json!(crate::help_report::may_see(&db, &user, device)?);
             }
+        }
+        // A recording kept: whether it's still there for this reader to
+        // play (Play Recording).
+        if saved
+            && let Some(rec) = e["detail"]["recording"].as_i64()
+        {
+            let there: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM recordings WHERE id = ?1 AND done IS NOT NULL AND size > 0)", params![rec], |r| r.get(0))?;
+            e["recording"] = json!(there && crate::recordings::may_see(&db, &user, rec)?);
         }
     }
     let more = events.len() as i64 > page;

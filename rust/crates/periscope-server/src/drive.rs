@@ -185,6 +185,23 @@ pub(crate) fn tokio_util_stream(file: tokio::fs::File) -> impl futures_util::Str
     })
 }
 
+/// Part of a file ([tokio_util_stream] for a reader that ends where it
+/// should: a range of a recording).
+pub(crate) fn tokio_util_stream_take<R: tokio::io::AsyncRead + Unpin + Send + 'static>(reader: R) -> impl futures_util::Stream<Item = std::io::Result<Bytes>> {
+    use tokio::io::AsyncReadExt as _;
+    futures_util::stream::unfold(reader, |mut f| async move {
+        let mut buf = vec![0u8; 64 * 1024];
+        match f.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok(Bytes::from(buf)), f))
+            }
+            Err(e) => Some((Err(e), f)),
+        }
+    })
+}
+
 /// Removes an upload's part file unless it was finished.
 struct Cleanup(Option<PathBuf>);
 

@@ -64,6 +64,7 @@ mod settings;
 mod lock_leave;
 mod notes;
 mod recover;
+mod recordings;
 mod share;
 mod signed_in;
 mod two_step;
@@ -391,6 +392,10 @@ async fn main() -> Result<()> {
         .route("/activity", get(activity::list))
         .route("/help-reports", get(help_report::list))
         .route("/help-reports/{id}", get(help_report::get))
+        .route("/recordings", get(recordings::list))
+        .route("/recordings/{id}", get(recordings::get).delete(recordings::remove))
+        .route("/recordings/{id}/play", post(recordings::play))
+        .route("/recordings/{id}/video", get(recordings::video))
         .route("/activity/{id}/undo", post(activity::undo))
         .route("/deploy", get(deploy::overview))
         .route("/deploy/keys", post(deploy::new_key))
@@ -422,7 +427,9 @@ async fn main() -> Result<()> {
         .route("/agent", get(agents::connect).delete(agents::leave))
         .route("/agent/handoff", post(agents::handoff))
         .route("/agent/report", post(help_report::upload).layer(axum::extract::DefaultBodyLimit::max(help_report::MOST_UPLOAD + 1)))
-        .route("/agent/keep", post(agents::keep));
+        .route("/agent/keep", post(agents::keep))
+        .route("/agent/recordings", post(recordings::begin).layer(axum::extract::DefaultBodyLimit::max(64 * 1024)))
+        .route("/agent/recordings/{key}", axum::routing::put(recordings::piece).layer(axum::extract::DefaultBodyLimit::max(recordings::PIECE + 1)));
     let router = Router::new()
         .nest("/api", api)
         .route("/auth/oidc/{id}/start", get(oidc::start))

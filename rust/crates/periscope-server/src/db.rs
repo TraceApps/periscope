@@ -395,6 +395,31 @@ const STEPS: &[&str] = &[
         uploaded INTEGER
     );
     CREATE INDEX events_device ON events (device_id, at);",
+    // Recordings kept on the server (recordings.rs): each part of a session
+    // a computer recorded, its file in recordings/ once all of it is in.
+    "CREATE TABLE recordings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL UNIQUE,
+        device_id INTEGER NOT NULL,
+        computer TEXT NOT NULL,
+        owner_id INTEGER,
+        session TEXT NOT NULL DEFAULT '',
+        part INTEGER NOT NULL DEFAULT 1,
+        started INTEGER NOT NULL,
+        ended INTEGER NOT NULL,
+        seconds REAL NOT NULL DEFAULT 0,
+        frames INTEGER NOT NULL DEFAULT 0,
+        size INTEGER NOT NULL,
+        codec TEXT NOT NULL DEFAULT 'h264',
+        width INTEGER NOT NULL DEFAULT 0,
+        height INTEGER NOT NULL DEFAULT 0,
+        sound INTEGER NOT NULL DEFAULT 0,
+        people TEXT NOT NULL DEFAULT '[]',
+        cut TEXT,
+        done INTEGER,
+        created INTEGER NOT NULL
+    );
+    CREATE INDEX recordings_device ON recordings (device_id, started);",
 ];
 
 /// How many steps there are: the newest layout this server knows.
