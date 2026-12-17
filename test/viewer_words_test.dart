@@ -43,6 +43,10 @@ const List<String> sharedWords = <String>[
   // Port Forwarding: in the app only, and the viewer says so.
   'sessionPortForwarding',
   'forwardAppOnly',
+  // Remote Printing: More's row and a printout's card.
+  'sessionRemotePrinting',
+  'printedPrint',
+  'printedSave',
   'sessionPictureInPicture',
   'sessionPhoneNotifications',
   'sessionPhoneQuickSettings',
@@ -87,6 +91,17 @@ const List<String> sharedWords = <String>[
 /// where the app has `{host}`), so each stretch of words between the names
 /// must be there.
 const List<String> sharedPhrases = <String>[
+  // Remote Printing, naming the computer.
+  'sessionRemotePrintingOn',
+  'sessionRemotePrintingOff',
+  'printWhyUpdate',
+  'printWhyOff',
+  'printWhySetup',
+  'printWhyCups',
+  'printWhyService',
+  'printWhyOther',
+  'printedTitle',
+  'printedCouldntSave',
   'filesConflictBody',
   'filesConflictBodyFolder',
   'sessionInUseTitle',

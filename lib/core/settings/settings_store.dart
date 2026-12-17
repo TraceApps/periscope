@@ -407,6 +407,13 @@ class SettingsStore extends ChangeNotifier {
   bool get penPressure => _get('penPressure', true);
   Future<void> setPenPressure(bool v) => _set('penPressure', v, penPressure);
 
+  /// Printouts from a computer's Periscope printer come here (Remote
+  /// Printing in a session's More); the browser viewer keeps the same in
+  /// its browser.
+  bool get remotePrinting => _get('remotePrinting', true);
+  Future<void> setRemotePrinting(bool v) =>
+      _set('remotePrinting', v, remotePrinting);
+
   /// Draw's color picked on this device (one of the six), or null for the
   /// person's own (by their name), as the viewer keeps it in its browser.
   String? get drawColor => _get<String?>('drawColor', null);

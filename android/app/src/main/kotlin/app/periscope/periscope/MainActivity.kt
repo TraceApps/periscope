@@ -514,6 +514,23 @@ class MainActivity : FlutterFragmentActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
+                // A printout (Remote Printing) opened in the phone's PDF
+                // app, from the cache's printed folder alone (file_paths.xml).
+                if (call.method == "openPdf") {
+                    try {
+                        val file = File(call.argument<String>("path") ?: "")
+                        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                        val intent = Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/pdf")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("open_failed", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method != "save") {
                     result.notImplemented()
                     return@setMethodCallHandler
