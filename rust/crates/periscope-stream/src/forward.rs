@@ -1,5 +1,5 @@
 //! Port Forwarding over an agent session: a TCP port on the viewer's device
-//! (127.0.0.1 only) that reaches a service on the computer, or near it, as
+//! (that device only: 127.0.0.1, and ::1 where it has IPv6) that reaches a service on the computer, or near it, as
 //! if it were here. Each connection made to the port here is one the agent
 //! makes there, and the bytes go both ways on the session's "forward" data
 //! channel, so it works wherever the session does, direct or through the
@@ -27,11 +27,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{ErrorKind, Read, Write};
-use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, SyncSender, TryRecvError, TrySendError, channel, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -49,6 +49,28 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(15);
 
 /// Messages queued for the channel at most (each up to [CHUNK]).
 const QUEUE: usize = 64;
+
+/// Answers waiting at most: past that, a side asking faster than the
+/// channel carries the answers away is ignored ([Pipes::backlog] says how
+/// many wait). Acknowledgements, ends and closes always go (each is owed
+/// to a connection, and there are only so many of those).
+pub const URGENT_MOST: usize = 4096;
+
+/// Bytes come from the other side and not yet written, over every
+/// connection at once: past that, the connection that went over is ended.
+/// Each one's own window ([WINDOW]) bounds it alone; this bounds a side
+/// with more connections than an agent carries (256) keeping to theirs.
+const OWED_MOST: u64 = 256 * (WINDOW + CHUNK) as u64;
+
+/// How long a connection whose socket here has said all it will (it shut
+/// its sending end) may wait, from then or the other side's last bytes,
+/// for more or its end before it's ended anyway: a half-closed connection
+/// never stays forever, and a slow answer to a request sent whole still
+/// has minutes.
+#[cfg(not(test))]
+const HALF_CLOSED_IDLE: Duration = Duration::from_secs(300);
+#[cfg(test)]
+const HALF_CLOSED_IDLE: Duration = Duration::from_millis(400);
 
 /// What's carried, counted for a forward: its connections now, and the
 /// bytes each way.
@@ -80,6 +102,12 @@ struct Conn {
     read_done: AtomicBool,
     write_done: AtomicBool,
     counters: Arc<Counters>,
+}
+
+impl Conn {
+    fn is(&self, other: &Arc<Conn>) -> bool {
+        std::ptr::eq(self, Arc::as_ptr(other))
+    }
 }
 
 /// One side's connections on the channel: the viewer's (with its
@@ -117,10 +145,30 @@ impl Pipes {
         self.out_rx.lock().unwrap().try_recv().ok()
     }
 
-    /// [message] ahead of the data.
+    /// [message] ahead of the data. Never more than [URGENT_MOST] answers
+    /// wait: past that the other side isn't reading them, and more go
+    /// nowhere (an acknowledgement, end, close or stop always goes).
     pub fn say(&self, message: Value) {
-        self.urgent.lock().unwrap().push_back(message.to_string().into_bytes());
+        {
+            let mut urgent = self.urgent.lock().unwrap();
+            let answer = message.get("op").is_none();
+            if answer && urgent.len() >= URGENT_MOST {
+                tracing::debug!("forward: {} messages waiting already; {message} let go", urgent.len());
+                return;
+            }
+            urgent.push_back(message.to_string().into_bytes());
+        }
         (self.wake)();
+    }
+
+    /// How many acknowledgements, answers and closes wait to be sent.
+    pub fn backlog(&self) -> usize {
+        self.urgent.lock().unwrap().len()
+    }
+
+    /// Whether connection [id] is carried now.
+    pub fn has(&self, id: u32) -> bool {
+        self.conns.lock().unwrap().contains_key(&id)
     }
 
     /// [message] after the data queued so far (a connection's end).
@@ -160,8 +208,12 @@ impl Pipes {
     /// Takes [stream] in as connection [id], ready for what comes for it,
     /// sending nothing yet ([read] starts that): a side that answers "ok"
     /// between the two never has the other's bytes come for a connection
-    /// it doesn't know.
+    /// it doesn't know. Never in place of one carried as [id] already
+    /// (false, and [stream] is let go): that one stays as it is.
     pub fn adopt(self: &Arc<Self>, id: u32, stream: TcpStream, counters: Arc<Counters>) -> bool {
+        if self.has(id) {
+            return false;
+        }
         let _ = stream.set_nodelay(true);
         let (Ok(reading), Ok(writing)) = (stream.try_clone(), stream.try_clone()) else {
             self.say(json!({ "op": "close", "c": id }));
@@ -180,8 +232,15 @@ impl Pipes {
             write_done: AtomicBool::new(false),
             counters: counters.clone(),
         });
+        {
+            let mut conns = self.conns.lock().unwrap();
+            // Taken meanwhile (two at once): the first keeps it.
+            if conns.contains_key(&id) {
+                return false;
+            }
+            conns.insert(id, conn.clone());
+        }
         counters.connections.fetch_add(1, Ordering::Relaxed);
-        self.conns.lock().unwrap().insert(id, conn.clone());
         let me = self.clone();
         let _ = std::thread::Builder::new().name("forward write".into()).spawn(move || me.write_side(id, &conn, writing, &from_side));
         true
@@ -222,7 +281,7 @@ impl Pipes {
                 Ok(n) => n,
                 Err(e) if e.kind() == ErrorKind::Interrupted => continue,
                 Err(_) => {
-                    self.end(id, true);
+                    self.end_this(id, conn, true);
                     return;
                 }
             };
@@ -240,6 +299,10 @@ impl Pipes {
     /// From the other side into the socket, acknowledged as it's written.
     fn write_side(&self, id: u32, conn: &Conn, mut socket: TcpStream, from_side: &Receiver<Option<Vec<u8>>>) {
         let mut unacked = 0usize;
+        let mut heard = Instant::now();
+        // Whether this end was seen to have said all it will: the wait is
+        // counted from then, never from before.
+        let mut half_closed = false;
         loop {
             let next = match from_side.try_recv() {
                 Ok(next) => next,
@@ -248,17 +311,32 @@ impl Pipes {
                     if unacked > 0 {
                         self.ack(id, conn, &mut unacked);
                     }
-                    match from_side.recv() {
+                    match from_side.recv_timeout(HALF_CLOSED_IDLE / 4) {
                         Ok(next) => next,
-                        Err(_) => return,
+                        Err(RecvTimeoutError::Timeout) => {
+                            // This end said all it will, and the other's
+                            // gone quiet without ending: ended.
+                            if !half_closed && conn.read_done.load(Ordering::Relaxed) {
+                                half_closed = true;
+                                heard = Instant::now();
+                            }
+                            if half_closed && heard.elapsed() >= HALF_CLOSED_IDLE {
+                                tracing::debug!("forward: connection {id} half closed and quiet; ended");
+                                self.end_this(id, conn, true);
+                                return;
+                            }
+                            continue;
+                        }
+                        Err(RecvTimeoutError::Disconnected) => return,
                     }
                 }
                 Err(TryRecvError::Disconnected) => return,
             };
+            heard = Instant::now();
             match next {
                 Some(data) => {
                     if socket.write_all(&data).is_err() {
-                        self.end(id, true);
+                        self.end_this(id, conn, true);
                         return;
                     }
                     unacked += data.len();
@@ -289,13 +367,21 @@ impl Pipes {
 
     fn done_if_both(&self, id: u32, conn: &Conn) {
         if conn.read_done.load(Ordering::Relaxed) && conn.write_done.load(Ordering::Relaxed) {
-            self.forget(id);
+            self.forget(id, Some(conn));
         }
     }
 
-    /// Connection [id] is gone from the table, counted out once.
-    fn forget(&self, id: u32) -> Option<Arc<Conn>> {
-        let conn = self.conns.lock().unwrap().remove(&id)?;
+    /// Connection [id] is gone from the table, counted out once; with
+    /// [only], only while [id] is still that one (a connection's own
+    /// threads, ending late, never take a later one with the number).
+    fn forget(&self, id: u32, only: Option<&Conn>) -> Option<Arc<Conn>> {
+        let conn = {
+            let mut conns = self.conns.lock().unwrap();
+            if only.is_some_and(|c| !conns.get(&id).is_some_and(|now| c.is(now))) {
+                return None;
+            }
+            conns.remove(&id)?
+        };
         conn.counters.connections.fetch_sub(1, Ordering::Relaxed);
         Some(conn)
     }
@@ -303,7 +389,19 @@ impl Pipes {
     /// Ends connection [id] at once, both ways, telling the other side
     /// when [tell].
     pub fn end(&self, id: u32, tell: bool) {
-        let Some(conn) = self.forget(id) else { return };
+        if let Some(conn) = self.forget(id, None) {
+            self.ended(id, &conn, tell);
+        }
+    }
+
+    /// Ends [conn], if it's still connection [id].
+    fn end_this(&self, id: u32, conn: &Conn, tell: bool) {
+        if let Some(conn) = self.forget(id, Some(conn)) {
+            self.ended(id, &conn, tell);
+        }
+    }
+
+    fn ended(&self, id: u32, conn: &Conn, tell: bool) {
         conn.gone.store(true, Ordering::Relaxed);
         conn.room.notify_all();
         conn.to_socket.lock().unwrap().take();
@@ -350,13 +448,20 @@ impl Pipes {
         // More than it was given room for: it isn't keeping to the window.
         if conn.owed.fetch_add(n as u64, Ordering::Relaxed) + n as u64 > (WINDOW + CHUNK) as u64 {
             tracing::debug!("forward: connection {id} sent past its window; ended");
-            self.end(id, true);
+            self.end_this(id, &conn, true);
+            return;
+        }
+        // Every connection's together past what's held at most.
+        let owed: u64 = self.conns.lock().unwrap().values().map(|c| c.owed.load(Ordering::Relaxed)).sum();
+        if owed > OWED_MOST {
+            tracing::debug!("forward: {owed} bytes waiting for sockets altogether; connection {id} ended");
+            self.end_this(id, &conn, true);
             return;
         }
         conn.counters.received.fetch_add(n as u64, Ordering::Relaxed);
         let sent = conn.to_socket.lock().unwrap().as_ref().is_some_and(|tx| tx.send(Some(data[4..].to_vec())).is_ok());
         if !sent {
-            self.end(id, true);
+            self.end_this(id, &conn, true);
         }
     }
 
@@ -415,6 +520,9 @@ pub mod why {
     pub const ENDED: &str = "ended";
     /// The port here is taken.
     pub const IN_USE: &str = "in-use";
+    /// As many forwards, connections or requests as the computer carries
+    /// for one viewer at once (or adds coming faster than it takes them).
+    pub const LIMIT: &str = "limit";
 }
 
 /// A forward as the viewer has it.
@@ -436,14 +544,16 @@ struct Forward {
     host: String,
     port: u16,
     counters: Arc<Counters>,
-    /// Set to stop its listener (then a connection to it wakes the accept).
+    /// Set to stop its listeners (then a connection to each wakes its accept).
     stop: Arc<AtomicBool>,
+    /// Listening on ::1 too.
+    v6: bool,
     stopped: Option<String>,
     /// The connections it has made, to end with it.
     conns: Arc<Mutex<Vec<u32>>>,
 }
 
-/// The viewer's end: forwards (each a listener on 127.0.0.1) and their
+/// The viewer's end: forwards (each listening on 127.0.0.1 and ::1) and their
 /// connections, over the session's "forward" channel. Shared by the session
 /// loop, which carries the messages, and whoever asks (the app, through its
 /// bridge); [add] waits, so give it a thread that may.
@@ -484,13 +594,37 @@ pub fn link() -> Arc<ForwardLink> {
     })
 }
 
-/// A free port on 127.0.0.1 for a forward to [port]: the same number when
-/// it's free here, else the next free one above it (a port below 1024,
-/// which only an administrator may take on most systems, from 8000 plus
-/// it, so 80 is tried as 8080 first), else any the system gives (as for 0).
+/// The port's listeners on this device only: 127.0.0.1, and ::1 as well
+/// where this device has IPv6 ("localhost" is often ::1 first), both on
+/// the same number. Port 0 is any number free on both. Taken on one of the
+/// two by someone else: in use.
+fn listen(port: u16) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
+    for _ in 0..20 {
+        let v4 = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
+        let at = v4.local_addr()?.port();
+        match TcpListener::bind((Ipv6Addr::LOCALHOST, at)) {
+            Ok(v6) => return Ok((v4, Some(v6))),
+            // Someone has ::1 there: any other number, or in use.
+            Err(e) if e.kind() == ErrorKind::AddrInUse => {
+                if port != 0 {
+                    return Err(e);
+                }
+            }
+            // No IPv6 here: 127.0.0.1 alone.
+            Err(_) => return Ok((v4, None)),
+        }
+    }
+    Err(std::io::Error::from(ErrorKind::AddrInUse))
+}
+
+/// A free port on 127.0.0.1 (and ::1) for a forward to [port]: the same
+/// number when it's free here, else the next free one above it (a port
+/// below 1024, which only an administrator may take on most systems, from
+/// 8000 plus it, so 80 is tried as 8080 first), else any the system gives
+/// (as for 0).
 pub fn free_port(port: u16) -> u16 {
-    let free = |p: u16| TcpListener::bind((Ipv4Addr::LOCALHOST, p)).is_ok();
-    let any = || TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok().and_then(|l| l.local_addr().ok()).map_or(0, |a| a.port());
+    let free = |p: u16| listen(p).is_ok();
+    let any = || listen(0).ok().and_then(|(l, _)| l.local_addr().ok()).map_or(0, |a| a.port());
     if port == 0 {
         return any();
     }
@@ -637,7 +771,7 @@ impl ForwardLink {
             return Err(why::BLOCKED.into());
         }
         // Only this device: never every address it has.
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, local)).map_err(|_| why::IN_USE.to_owned())?;
+        let (listener, listener6) = listen(local).map_err(|_| why::IN_USE.to_owned())?;
         let local = listener.local_addr().map_err(|e| e.to_string())?.port();
         self.ready()?;
         let id = self.next.fetch_add(1, Ordering::Relaxed);
@@ -647,19 +781,21 @@ impl ForwardLink {
         let conns: Arc<Mutex<Vec<u32>>> = Arc::default();
         self.forwards.lock().unwrap().insert(
             id,
-            Forward { local, host: host.to_owned(), port, counters: counters.clone(), stop: stop.clone(), stopped: None, conns: conns.clone() },
+            Forward { local, host: host.to_owned(), port, counters: counters.clone(), stop: stop.clone(), v6: listener6.is_some(), stopped: None, conns: conns.clone() },
         );
-        let me = self.clone();
-        let _ = std::thread::Builder::new().name("forward listen".into()).spawn(move || {
-            for stream in listener.incoming() {
-                if stop.load(Ordering::Relaxed) {
-                    return;
+        for listener in std::iter::once(listener).chain(listener6) {
+            let (me, stop, counters, conns) = (self.clone(), stop.clone(), counters.clone(), conns.clone());
+            let _ = std::thread::Builder::new().name("forward listen".into()).spawn(move || {
+                for stream in listener.incoming() {
+                    if stop.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let Ok(stream) = stream else { continue };
+                    let (me, counters, conns) = (me.clone(), counters.clone(), conns.clone());
+                    std::thread::spawn(move || me.connect(id, stream, counters, &conns));
                 }
-                let Ok(stream) = stream else { continue };
-                let (me, counters, conns) = (me.clone(), counters.clone(), conns.clone());
-                std::thread::spawn(move || me.connect(id, stream, counters, &conns));
-            }
-        });
+            });
+        }
         Ok(self.info(id).expect("just added"))
     }
 
@@ -692,18 +828,21 @@ impl ForwardLink {
     /// Stops forward [id]: its listener closes and its connections end,
     /// and the agent is told when [tell].
     fn stop_with(&self, id: u32, why: &str, tell: bool) {
-        let (stop, local, conns) = {
+        let (stop, local, v6, conns) = {
             let mut forwards = self.forwards.lock().unwrap();
             let Some(f) = forwards.get_mut(&id) else { return };
             if f.stopped.is_some() {
                 return;
             }
             f.stopped = Some(why.to_owned());
-            (f.stop.clone(), f.local, f.conns.clone())
+            (f.stop.clone(), f.local, f.v6, f.conns.clone())
         };
         stop.store(true, Ordering::Relaxed);
-        // The listener's accept, woken to see it's stopped.
+        // The listeners' accepts, woken to see it's stopped.
         let _ = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, local)), Duration::from_millis(500));
+        if v6 {
+            let _ = TcpStream::connect_timeout(&SocketAddr::from((Ipv6Addr::LOCALHOST, local)), Duration::from_millis(500));
+        }
         for c in conns.lock().unwrap().drain(..) {
             self.pipes.end(c, tell);
         }
@@ -898,6 +1037,77 @@ mod tests {
     }
 
     #[test]
+    fn a_number_in_use_is_never_taken_over_and_a_late_end_never_takes_its_successor() {
+        let p = Pipes::new(|| {});
+        let (_u1, c1) = pair();
+        let (_u2, c2) = pair();
+        assert!(p.adopt(5, c1, Arc::default()));
+        let first = p.conns.lock().unwrap()[&5].clone();
+        // The same number again: refused, the first carried as it was.
+        assert!(!p.adopt(5, c2, Arc::default()));
+        assert!(Arc::ptr_eq(&p.conns.lock().unwrap()[&5], &first));
+        // It ends; the number is used again; the first one's own threads,
+        // ending late, leave the new one be.
+        p.end(5, false);
+        let (_u3, c3) = pair();
+        assert!(p.adopt(5, c3, Arc::default()));
+        p.end_this(5, &first, true);
+        p.done_if_both(5, &first);
+        assert!(p.has(5), "the new 5 is still carried");
+    }
+
+    #[test]
+    fn a_half_closed_connection_that_goes_quiet_is_ended() {
+        let p = Pipes::new(|| {});
+        let (user, carried) = pair();
+        p.start(9, carried, Arc::default());
+        // The user here says all it will; the other side never answers.
+        user.shutdown(Shutdown::Write).unwrap();
+        let began = std::time::Instant::now();
+        while p.has(9) && began.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!p.has(9), "ended");
+        assert!(began.elapsed() >= HALF_CLOSED_IDLE - Duration::from_millis(50), "{:?}", began.elapsed());
+        let told: Vec<String> = std::iter::from_fn(|| p.next_out()).filter(|(b, _)| !b).map(|(_, m)| String::from_utf8(m).unwrap()).collect();
+        assert!(told.iter().any(|m| m.contains("\"eof\"")) && told.iter().any(|m| m.contains("\"close\"")), "{told:?}");
+        // One the other side keeps busy is not.
+        let (user, carried) = pair();
+        p.start(10, carried, Arc::default());
+        user.shutdown(Shutdown::Write).unwrap();
+        let mut m = 10u32.to_be_bytes().to_vec();
+        m.extend(b"x");
+        for _ in 0..8 {
+            p.data(&m);
+            std::thread::sleep(HALF_CLOSED_IDLE / 4);
+        }
+        assert!(p.has(10), "still carried while bytes come");
+        // One quiet a long while before it half-closes: its wait starts
+        // at the half-close.
+        let (user, carried) = pair();
+        p.start(11, carried, Arc::default());
+        std::thread::sleep(HALF_CLOSED_IDLE * 2);
+        user.shutdown(Shutdown::Write).unwrap();
+        std::thread::sleep(HALF_CLOSED_IDLE / 2);
+        assert!(p.has(11), "not ended at once");
+        std::thread::sleep(HALF_CLOSED_IDLE * 3 / 2);
+        assert!(!p.has(11), "ended once quiet as long from then");
+    }
+
+    #[test]
+    fn answers_waiting_are_bounded() {
+        let p = Pipes::new(|| {});
+        for c in 0..(URGENT_MOST + 100) {
+            p.say(json!({ "c": c, "error": "refused" }));
+        }
+        assert_eq!(p.backlog(), URGENT_MOST);
+        // What's owed to a connection still goes.
+        p.say(json!({ "op": "ack", "c": 1, "n": 5 }));
+        p.say(json!({ "op": "close", "c": 2 }));
+        assert_eq!(p.backlog(), URGENT_MOST + 2);
+    }
+
+    #[test]
     fn a_free_port_is_the_same_one_or_the_next() {
         let taken = TcpListener::bind("127.0.0.1:0").unwrap();
         let p = taken.local_addr().unwrap().port();
@@ -930,16 +1140,24 @@ mod tests {
         let port = free_port(0);
         let f = link.add("localhost", 8080, port).unwrap();
         assert_eq!((f.local, f.host.as_str(), f.port, f.stopped.clone()), (port, "localhost", 8080, None));
-        // Bound on 127.0.0.1, not every address.
+        // Bound on 127.0.0.1, not every address, and on ::1 too where
+        // this device has IPv6 ("localhost" is often ::1 first).
         assert!(TcpListener::bind(("127.0.0.1", port)).is_err());
+        if TcpListener::bind("[::1]:0").is_ok() {
+            assert!(TcpListener::bind(("::1", port)).is_err(), "::1 too");
+            assert!(TcpStream::connect(("::1", port)).is_ok());
+        }
         // Refused there: the port here is let go at once.
         let other = free_port(0);
         assert_eq!(link.add("192.0.2.20", 80, other), Err("others".to_owned()));
         assert!(TcpListener::bind(("127.0.0.1", other)).is_ok());
-        // Stopped: the port is let go.
+        // Stopped: the port is let go, both of them.
         link.remove(f.id);
         std::thread::sleep(Duration::from_millis(100));
         assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+        if TcpListener::bind("[::1]:0").is_ok() {
+            assert!(TcpListener::bind(("::1", port)).is_ok());
+        }
         assert!(link.list().is_empty());
         agent.join().unwrap();
     }

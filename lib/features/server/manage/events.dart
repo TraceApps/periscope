@@ -295,7 +295,10 @@ EventLine _describeEvent(
     case 'forward_started':
       return EventLine(
         PsIcons.arrowsLeftRight,
-        l.evForwardStarted(s('viewer'), s('local'), s('target'), pc),
+        // Started to a name: the addresses it had at the computer too.
+        s('addrs').isEmpty
+            ? l.evForwardStarted(s('viewer'), s('local'), s('target'), pc)
+            : l.evForwardStartedAt(s('viewer'), s('local'), s('target'), s('addrs'), pc),
       );
     case 'forward_stopped':
       return EventLine(

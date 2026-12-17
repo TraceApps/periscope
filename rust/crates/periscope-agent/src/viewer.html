@@ -4250,13 +4250,14 @@ function privacyConfirmName(pageName) {
 // <forward-logic> Port Forwarding, as the app's forward_logic.dart: a
 // browser can't open a port on the device it runs on, so here it's shown
 // off, with why and where it is (the app). Never in a help session, nor
-// for a phone; an agent from before it says nothing, and gets the same.
+// for a phone, and only once About has said which (as the app); an agent
+// from before it says nothing, and gets the same.
 const FORWARD_WORDS = {
   sessionPortForwarding: () => 'Port Forwarding',
   forwardAppOnly: () => "Port Forwarding is in the Periscope app: a browser can't open a port on this device.",
 };
 function forwardRow() {
-  if (about.forwards === 'help' || about.id === 'android') return [];
+  if (!aboutHeard || about.forwards === 'help' || about.id === 'android') return [];
   return [{ label: FORWARD_WORDS.sessionPortForwarding(), icon: 'arrows-left-right', disabled: true, hint: FORWARD_WORDS.forwardAppOnly(), act: () => {} }];
 }
 

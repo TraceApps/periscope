@@ -165,7 +165,8 @@ pub fn person_folder(id: &windows::core::GUID) -> Option<std::path::PathBuf> {
 /// [server_port], from [peer_port], is run by an administrator (elevated,
 /// or a member of Administrators whose token UAC has filtered). The
 /// service's settings answer to nobody else: the page changes who may take
-/// over this computer. IPv4 only; anything not found is a no.
+/// over this computer. IPv4 only; anything not found is a no, and so is
+/// this agent's own connection.
 pub fn loopback_peer_is_admin(peer_port: u16, server_port: u16) -> bool {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL};
@@ -193,7 +194,9 @@ pub fn loopback_peer_is_admin(peer_port: u16, server_port: u16) -> bool {
             (local == peer_port && remote == server_port && r.dwLocalAddr == u32::from_le_bytes([127, 0, 0, 1]))
                 .then_some(r.dwOwningPid)
         });
-        let Some(pid) = pid else { return false };
+        // Never this agent itself (a port forward connecting here for a
+        // viewer), though it runs as SYSTEM.
+        let Some(pid) = pid.filter(|p| *p != std::process::id()) else { return false };
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
         let mut token = HANDLE::default();
         let opened = OpenProcessToken(process, TOKEN_QUERY, &mut token).is_ok();

@@ -692,13 +692,21 @@ Computers** in its agent's settings. Until then only the computer itself
 
 **"That address can't be forwarded to."** Some addresses are never reached:
 every address (`0.0.0.0`, `::`), broadcast and multicast, link-local
-(`169.254.x.x`, `fe80::`) and the agent's own port (8740 unless changed).
+(`169.254.x.x`, `fe80::`), the clouds' metadata addresses (`fd00:ec2::254`,
+`100.100.100.200`, `192.0.0.192`, `168.63.129.16`), the agent's own port
+(8740 unless changed) and the Periscope server the agent is joined to (its
+address and port, on any of the computer's addresses when it runs there).
 A name is judged by the addresses it has at the computer, so a name that
 points to another computer needs **Allow Forwarding to Other Computers**
 even when it's typed as This Computer would be.
 
+**"That's as much as Desk forwards for you at once."** Each viewer has up
+to 32 forwards and 256 connections open at once on a computer, and can
+start 60 forwards a minute. Stop a forward you no longer need, or wait a
+minute.
+
 **"Port 8080 is in use on this device."** Something on your device already
-listens there. Leave **Local Port** empty to take the next free one, or type
+listens there (on 127.0.0.1 or `::1`). Leave **Local Port** empty to take the next free one, or type
 another.
 
 **The page opens but looks broken, or sends you elsewhere.** The page is

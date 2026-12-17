@@ -1344,6 +1344,7 @@
   "evBlockInputOn",
   "evBlockInputOff",
   "evForwardStarted",
+  "evForwardStartedAt",
   "evForwardStopped",
   "evPrivacyStarted",
   "evPrivacyEnded",

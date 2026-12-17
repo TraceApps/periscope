@@ -104,9 +104,13 @@
   agent. The ports open on 127.0.0.1 of the device only. The agent checks
   every target by the addresses its name has at the computer: the computer
   itself unless **Allow Forwarding to Other Computers** is on there (it's off
-  by default), never every address, broadcast, multicast, link-local or the
-  agent's own port, and nothing at all with **Allow Port Forwarding** off.
-  Activity records each forward started and stopped. See
+  by default), never every address, broadcast, multicast, link-local, a
+  cloud's metadata address, the agent's own port or the Periscope server
+  it's joined to, and nothing at all with **Allow Port Forwarding** off.
+  Each viewer has 32 forwards and 256 connections at most. The settings
+  page never takes the agent's own connections as an administrator's.
+  Activity records each forward started and stopped, with the addresses
+  it reached. See
   [Port Forwarding](agent.md#port-forwarding).
 - **Lock on Disconnect** locks the computer when the last person
   controlling it leaves (see [Lock on Disconnect](agent.md#lock-on-disconnect)).

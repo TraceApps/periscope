@@ -108,6 +108,8 @@ void main() {
   test('Port Forwarding: a forward started and stopped, with its target', () {
     expect(line('forward_started', {'viewer': 'Sam (App on Linux)', 'local': 8080, 'target': 'localhost:8080'}), 'Sam (App on Linux) forwarded port 8080 to localhost:8080 on WIN-DESKTOP');
     expect(line('forward_stopped', {'viewer': 'Sam', 'local': 15432, 'target': '192.0.2.20:5432'}), 'Sam stopped forwarding port 15432 to 192.0.2.20:5432 on WIN-DESKTOP');
+    // Started to a name: the addresses it had at the computer.
+    expect(line('forward_started', {'viewer': 'Sam', 'local': 8080, 'target': 'nas.example.com:80', 'addrs': '192.0.2.20:80, [2001:db8::20]:80'}), 'Sam forwarded port 8080 to nas.example.com:80 (192.0.2.20:80, [2001:db8::20]:80) on WIN-DESKTOP');
   });
 
   // The web console's events.test.mjs expects the same lines.

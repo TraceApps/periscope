@@ -12,7 +12,7 @@ const block = (() => {
   assert.ok(at >= 0);
   return viewer.slice(at, viewer.indexOf('\n}\n', at) + 3);
 })();
-const rowFor = (about) => new Function('about', `${block}; return forwardRow();`)(about);
+const rowFor = (about, aboutHeard = true) => new Function('about', 'aboutHeard', `${block}; return forwardRow();`)(about, aboutHeard);
 
 test('shown off, with where it is', () => {
   for (const forwards of ['local', 'lan', 'off', 'rights', undefined]) {
@@ -25,9 +25,10 @@ test('shown off, with where it is', () => {
   }
 });
 
-test('never in a help session, nor for a phone', () => {
+test('never in a help session, nor for a phone, nor before About (as the app)', () => {
   assert.deepEqual(rowFor({ forwards: 'help' }), []);
   assert.deepEqual(rowFor({ id: 'android' }), []);
+  assert.deepEqual(rowFor({}, false), []);
 });
 
 test('in the files group, after Browse Files, as the app', () => {

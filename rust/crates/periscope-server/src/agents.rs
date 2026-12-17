@@ -1138,7 +1138,12 @@ pub(crate) fn handle(app: &App, id: i64, text: &str) {
             let clip = |v: &serde_json::Value, most: usize| v.as_str().unwrap_or("").chars().take(most).collect::<String>();
             let by = message["by"].as_str().filter(|b| !b.is_empty()).unwrap_or("A viewer").chars().take(120).collect::<String>();
             let kind = if message["on"].as_bool() == Some(true) { "forward_started" } else { "forward_stopped" };
-            let detail = serde_json::json!({ "viewer": by, "target": clip(&message["target"], 270), "local": message["local"].as_u64().unwrap_or(0).min(65535) });
+            let mut detail = serde_json::json!({ "viewer": by, "target": clip(&message["target"], 270), "local": message["local"].as_u64().unwrap_or(0).min(65535) });
+            // Started to a name: the addresses it had at the computer,
+            // which are the ones it was checked as and connects to.
+            if let Some(addrs) = message["addrs"].as_str().filter(|a| !a.is_empty()) {
+                detail["addrs"] = addrs.chars().take(240).collect::<String>().into();
+            }
             let db = app.db.lock().unwrap();
             let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
             activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
@@ -1279,6 +1284,27 @@ mod tests {
         let stuck = update_failure_words("can't write /usr/local/libexec/periscope-agent/periscope-agent.new: Read-only file system (os error 30)");
         assert!(stuck.contains("install command from Add a Computer"), "{stuck}");
         assert_eq!(update_failure_words("the download stopped coming"), "the download stopped coming");
+    }
+
+    #[test]
+    fn a_forward_to_a_name_keeps_the_addresses_it_reached() {
+        let dir = std::env::temp_dir().join(format!("periscope-forward-activity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let app = crate::test_app(&dir);
+        app.db.lock().unwrap().execute_batch(
+            "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'admin', 0);
+             INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'Desk', 1, '', 'ask', 'f7', 's', 0, 0);",
+        ).unwrap();
+        handle(&app, 7, r#"{"type":"forward","on":true,"by":"Sam","target":"nas.example.com:80","local":8080,"addrs":"192.0.2.20:80"}"#);
+        handle(&app, 7, r#"{"type":"forward","on":false,"by":"Sam","target":"192.0.2.21:22","local":2222}"#);
+        let db = app.db.lock().unwrap();
+        let mut q = db.prepare("SELECT kind, detail FROM events ORDER BY id").unwrap();
+        let rows: Vec<(String, Value)> = q.query_map([], |r| Ok((r.get(0)?, serde_json::from_str(&r.get::<_, String>(1)?).unwrap()))).unwrap().map(Result::unwrap).collect();
+        assert_eq!(rows[0], ("forward_started".to_owned(), serde_json::json!({ "viewer": "Sam", "target": "nas.example.com:80", "local": 8080, "addrs": "192.0.2.20:80" })));
+        assert_eq!(rows[1], ("forward_stopped".to_owned(), serde_json::json!({ "viewer": "Sam", "target": "192.0.2.21:22", "local": 2222 })));
+        drop(q);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

@@ -10,8 +10,10 @@ bool forwardOffered(String? verdict) =>
 /// Whether other computers may be reached through it.
 bool forwardOthers(String? verdict) => verdict == 'lan';
 
-/// Whether More shows Port Forwarding at all: never in a help session.
-bool forwardShown(String? verdict) => verdict != 'help';
+/// Whether More shows Port Forwarding at all: never in a help session,
+/// nor for a phone ([osId] "android"), as the browser viewer's.
+bool forwardShown(String? verdict, {String? osId}) =>
+    verdict != 'help' && osId != 'android';
 
 /// Ports a web page is usually on: Open in Browser is offered for them (an
 /// action, never a guess at the protocol that changes anything).
@@ -69,6 +71,7 @@ String forwardWhyText(AppLocalizations l, String why, String host, {int? port}) 
       'update' => l.forwardWhyUpdate(host),
       'ended' => l.forwardWhyEnded,
       'in-use' => l.forwardWhyInUse(port ?? 0),
+      'limit' => l.forwardWhyLimit(host),
       'the computer didn\'t answer' => l.forwardWhyUnanswered(host),
       _ => why,
     };

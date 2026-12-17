@@ -250,6 +250,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Do
     // Answers worked out for the connection before are for offers this
     // one never had: not sent here.
     new_connection();
+    // Never forwarded to (forward.rs): a connection from this computer
+    // would reach the server as one it knows.
+    crate::forward::set_server(&e.url);
     // Small messages (pings, status, input) go out at once, not held by Nagle:
     // a round trip over this connection stays the network's own.
     no_delay(&mut ws);
@@ -354,10 +357,15 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Arc<Do
         for g in crate::together::for_server() {
             ws.send(Message::text(json!({ "type": "together", "e": g.e, "who": g.who, "by": g.by }).to_string()))?;
         }
-        // Port forwards started and stopped, for Activity.
-        for t in crate::forward::for_server() {
-            ws.send(Message::text(json!({ "type": "forward", "on": t.on, "by": t.by, "target": t.target, "local": t.local }).to_string()))?;
-        }
+        // Port forwards started and stopped, for Activity: each let go
+        // once it's sent, so none is lost to a connection failing.
+        crate::forward::send_to_server(|t| {
+            let mut m = json!({ "type": "forward", "on": t.on, "by": t.by, "target": t.target, "local": t.local });
+            if let Some(addrs) = &t.addrs {
+                m["addrs"] = addrs.as_str().into();
+            }
+            ws.send(Message::text(m.to_string()))
+        })?;
         // Who's on (whoever's in control first, and everyone, Together),
         // whenever that changes. A server from before reads "viewer" alone.
         let now = {
@@ -755,6 +763,9 @@ fn handle(
             crate::logs::session_starts();
             crate::logs::viewer_named(&by);
             logln!("{by} connecting through the server");
+            if let Some((addr, _)) = relay {
+                crate::forward::add_relay(addr);
+            }
             // The relay over a WebSocket, at the server this is joined to.
             let tunnel = relay.and_then(|_| periscope_stream::tunnel::url_for(&e.url));
             let relay = relay.map(|(addr, token)| (addr, token.to_owned()));

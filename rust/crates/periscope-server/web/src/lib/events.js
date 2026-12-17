@@ -310,7 +310,10 @@ export function describe(e) {
     // A port forward started or stopped by whoever was connected (the
     // agent's forward.rs).
     case 'forward_started':
-      return { icon: 'arrows-left-right', text: t('evForwardStarted', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
+      // Started to a name: the addresses it had at the computer too.
+      return { icon: 'arrows-left-right', text: s('addrs')
+        ? t('evForwardStartedAt', { viewer: s('viewer'), local: s('local'), target: s('target'), addresses: s('addrs'), pc })
+        : t('evForwardStarted', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
     case 'forward_stopped':
       return { icon: 'arrows-left-right', text: t('evForwardStopped', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
     case 'privacy_mode_on':

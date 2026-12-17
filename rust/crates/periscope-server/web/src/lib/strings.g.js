@@ -836,6 +836,7 @@ export const STRINGS = {
   "evFolderMade": "{who} made the folder {path} on {pc}",
   "evForGroup": " for {group}",
   "evForwardStarted": "{viewer} forwarded port {local} to {target} on {pc}",
+  "evForwardStartedAt": "{viewer} forwarded port {local} to {target} ({addresses}) on {pc}",
   "evForwardStopped": "{viewer} stopped forwarding port {local} to {target} on {pc}",
   "evHandedOver": "{by} handed {pc} over to {viewer}",
   "evHelpEnded": "The help session with {pc} ended, after {time}",

@@ -296,12 +296,16 @@ impl Settings {
         }
         // The service's settings change who may take over this computer, so
         // only an administrator on it may open them.
+        // Never the agent itself (a port forward connecting here for a
+        // viewer), though it runs as root or SYSTEM. A program relaying
+        // here is judged as that program (see BACKLOG).
         #[cfg(target_os = "linux")]
         if crate::hostd::system_mode()
-            && !req
+            && (!req
                 .remote_addr()
                 .and_then(|a| crate::hostd::connection_owner(a.port(), self.port))
                 .is_some_and(crate::hostd::is_admin_uid)
+                || req.remote_addr().is_some_and(|a| crate::hostd::connection_is_ours(a.port(), self.port)))
         {
             return Some(text(
                 403,

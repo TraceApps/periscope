@@ -5989,7 +5989,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
             // Port Forwarding (forward_logic.dart), as the browser viewer's
             // More (which can't open a port, and says so): offered, or shown
             // off with why; never in a help session.
-            if (_isAgent && _aboutHeard && forwardShown(_agentForwards))
+            if (_isAgent &&
+                _aboutHeard &&
+                forwardShown(_agentForwards, osId: _agentOsId))
               _MoreRow(
                 _SessionAction.portForwarding,
                 PsIcons.arrowsLeftRight,

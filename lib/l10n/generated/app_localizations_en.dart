@@ -4663,6 +4663,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String forwardWhyLimit(String host) {
+    return 'That\'s as much as $host forwards for you at once. Stop a forward, or wait a minute, and try again.';
+  }
+
+  @override
   String get forwardAppOnly =>
       'Port Forwarding is in the Periscope app: a browser can\'t open a port on this device.';
 
@@ -8868,6 +8873,17 @@ class AppLocalizationsEn extends AppLocalizations {
     String pc,
   ) {
     return '$viewer forwarded port $local to $target on $pc';
+  }
+
+  @override
+  String evForwardStartedAt(
+    String viewer,
+    String local,
+    String target,
+    String addresses,
+    String pc,
+  ) {
+    return '$viewer forwarded port $local to $target ($addresses) on $pc';
   }
 
   @override

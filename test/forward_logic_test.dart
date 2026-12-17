@@ -16,6 +16,9 @@ void main() {
     expect(forwardShown('help'), isFalse);
     expect(forwardShown(null), isTrue);
     expect(forwardShown('rights'), isTrue);
+    // Nor for a phone, as the browser viewer's.
+    expect(forwardShown('local', osId: 'android'), isFalse);
+    expect(forwardShown('local', osId: 'windows'), isTrue);
   });
 
   test('Open in Browser for the ports web pages are usually on', () {
@@ -86,6 +89,7 @@ void main() {
     expect(forwardWhyText(l, 'in-use', host, port: 8080), 'Port 8080 is in use on this device. Choose another.');
     expect(forwardWhyText(l, 'others', host), contains('Allow Forwarding to Other Computers'));
     expect(forwardWhyText(l, 'off', host), contains('Allow Port Forwarding'));
+    expect(forwardWhyText(l, 'limit', host), "That's as much as WIN-DESKTOP forwards for you at once. Stop a forward, or wait a minute, and try again.");
     for (final w in <String>['help', 'blocked', 'unknown', 'refused', 'ended', "the computer didn't answer"]) {
       expect(forwardWhyText(l, w, host), isNot(w), reason: w);
     }

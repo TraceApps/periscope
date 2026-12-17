@@ -802,9 +802,50 @@ pub fn connection_owner(peer_port: u16, server_port: u16) -> Option<u32> {
     })
 }
 
+/// Whether the TCP connection from [peer_port] to [server_port] on this
+/// computer was made by this very process (its socket, by the inode in
+/// /proc/net/tcp, is one of this process's own): the agent connecting to
+/// itself, as a port forward would, is never the administrator it runs as.
+pub fn connection_is_ours(peer_port: u16, server_port: u16) -> bool {
+    let Ok(text) = std::fs::read_to_string("/proc/net/tcp") else { return false };
+    let inode = text.lines().skip(1).find_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let port = |a: &str| a.rsplit(':').next().and_then(|p| u16::from_str_radix(p, 16).ok());
+        (f.len() > 9 && port(f[1]) == Some(peer_port) && port(f[2]) == Some(server_port)).then(|| f[9].to_owned())
+    });
+    let Some(inode) = inode.filter(|i| i != "0") else { return false };
+    let wanted = format!("socket:[{inode}]");
+    std::fs::read_dir("/proc/self/fd")
+        .map(|fds| fds.flatten().any(|fd| std::fs::read_link(fd.path()).is_ok_and(|l| l.as_os_str() == wanted.as_str())))
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_connection_this_process_made_is_told_from_anothers() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = l.local_addr().unwrap().port();
+        // Ours.
+        let mine = std::net::TcpStream::connect(("127.0.0.1", server)).unwrap();
+        let (_mine_there, _) = l.accept().unwrap();
+        let from = mine.local_addr().unwrap().port();
+        assert!(connection_is_ours(from, server));
+        // Another program's (a shell's), to the same port.
+        let mut other = std::process::Command::new("bash")
+            .args(["-c", &format!("exec 3<>/dev/tcp/127.0.0.1/{server}; sleep 5")])
+            .spawn()
+            .unwrap();
+        let (theirs, peer) = l.accept().unwrap();
+        assert!(!connection_is_ours(peer.port(), server));
+        // Nothing there: not ours either.
+        assert!(!connection_is_ours(1, server));
+        let _ = other.kill();
+        let _ = other.wait();
+        drop(theirs);
+    }
 
     #[test]
     fn an_update_puts_itself_in_place_with_its_unit_and_can_go_back() {

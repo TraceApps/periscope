@@ -693,6 +693,7 @@ another computer's remote desktop).
   **Remote Port**, and **Local Port** (empty: the same as the remote port, or
   the next free one; a port below 1024 is tried from 8000 up, so 80 becomes
   8080). **Start Forwarding** opens the port on this device, on 127.0.0.1
+  (and `::1`, where the device has IPv6, so `localhost` works either way)
   only, never the network around it.
 - Each forward shows where it listens and where it goes, **Listening** or
   its connections and bytes as they go, **Open in Browser** for the ports
@@ -705,6 +706,10 @@ another computer's remote desktop).
   at the computer, all carried on the session (direct, or through the
   server's relay), each held back on its own when one end reads slower so a
   big download never fills memory or holds up the others.
+- Each viewer has up to 32 forwards and 256 connections open at once, and
+  can start 60 forwards a minute; more is answered "That's as much as
+  (computer) forwards for you at once." A connection whose one end has
+  finished and whose other end goes quiet for five minutes is closed.
 - Forwards last as long as the session: ending it closes every port here;
   a connection that drops and comes back starts the forwards again (the
   connections open at that moment end).
@@ -722,10 +727,14 @@ the addresses it has there (a name that points back home is home; one that
 points elsewhere is another computer), the connection goes to those
 addresses, and some are never reached: every address (`0.0.0.0`, `::`),
 broadcast and multicast, link-local (`169.254.0.0/16`, `fe80::/10`, where a
-cloud's metadata service lives) and the agent's own port (its settings page
-trusts the computer's own connections). Activity records each forward started
-and stopped ("Sam forwarded port 8080 to localhost:8080 on DESK-OFFICE"), and
-the computer's History shows them to its owner.
+cloud's metadata service lives), the other clouds' metadata addresses
+(`fd00:ec2::254`, `100.100.100.200`, `192.0.0.192`, `168.63.129.16`), the
+agent's own port (its settings page trusts the computer's own connections)
+and the Periscope server the agent is joined to (its address and port, and
+its relay's). Activity records each forward started and stopped, with the
+addresses a name had at the computer ("Sam forwarded port 8080 to
+nas.example.com:80 (192.0.2.20:80) on DESK-OFFICE"), and the computer's
+History shows them to its owner.
 
 The browser viewer and the web console list **Port Forwarding** in More too,
 shown off: a browser can't open a port on the device it runs on, so it's in

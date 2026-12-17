@@ -10,6 +10,12 @@
 //! * OTHER=host:port: another computer's service, OTHERS=on|off (whether
 //!   Allow Forwarding to Other Computers is on there);
 //! * AGENT_PORT=port: the agent's own (refused), OWN=its address there too;
+//! * SERVER=host:port: the Periscope server this agent is joined to, and
+//!   SERVER_OWN=address: it on the computer's address on the network
+//!   (both refused, "blocked");
+//! * HOLD=n: n connections held open at once on the WEB forward (the
+//!   agent carries 256 per viewer at most), then a page still loads; and
+//!   LIMIT=1: forwards up to the most (32), the next refused "limit";
 //! * KEEP=port: one left on until the session ends, SECS=s from then.
 //! * EXPECT=rights|off|help: the computer refuses this viewer outright.
 //!
@@ -135,6 +141,40 @@ fn forwards_through_a_running_agent() {
                 }
             }
         }
+        // The port is on ::1 too where this device has IPv6.
+        if std::net::TcpListener::bind("[::1]:0").is_ok() {
+            let page6 = (|| -> std::io::Result<Vec<u8>> {
+                let mut s = TcpStream::connect(("::1", local))?;
+                s.set_read_timeout(Some(Duration::from_secs(10)))?;
+                write!(s, "GET / HTTP/1.0\r\nHost: [::1]:{local}\r\n\r\n")?;
+                let mut all = Vec::new();
+                s.read_to_end(&mut all)?;
+                Ok(all)
+            })();
+            ok &= check(page6.as_ref().is_ok_and(|b| String::from_utf8_lossy(b).contains("Periscope forward rig")), "the page through [::1]", format!("{:?}", page6.map(|b| b.len())));
+        }
+        if let Some(n) = std::env::var("HOLD").ok().and_then(|n| n.parse::<usize>().ok()) {
+            // Each made here and left open: the agent carries so many.
+            let held: Vec<TcpStream> = (0..n).filter_map(|_| TcpStream::connect(("127.0.0.1", local)).ok()).collect();
+            let mut most = 0;
+            for _ in 0..100 {
+                std::thread::sleep(Duration::from_millis(100));
+                most = most.max(link.list().iter().map(|f| f.connections).max().unwrap_or(0));
+            }
+            // Those beyond the most are closed here (the agent said no).
+            let closed = held
+                .iter()
+                .filter(|s| {
+                    let _ = s.set_read_timeout(Some(Duration::from_millis(20)));
+                    matches!((&**s).read(&mut [0u8; 1]), Ok(0))
+                })
+                .count();
+            ok &= check(most as usize <= 256 && closed + most as usize >= n.min(256), "held to 256 connections", format!("{n} made here, up to {most} carried, {closed} closed"));
+            drop(held);
+            std::thread::sleep(Duration::from_millis(500));
+            let page = get(local, "/");
+            ok &= check(page.is_ok(), "a page still loads after", format!("{:?}", page.map(|(b, t)| (b.len(), t))));
+        }
         if let Some(n) = std::env::var("PARALLEL").ok().and_then(|n| n.parse::<usize>().ok()) {
             let started = Instant::now();
             let all: Vec<_> = (0..n).map(|i| std::thread::spawn(move || get(local, &format!("/?n={i}")))).collect();
@@ -176,8 +216,43 @@ fn forwards_through_a_running_agent() {
             let r = link.add(&own, agent, free(0));
             ok &= check(r.as_ref().err().map(String::as_str) == Some("blocked"), "never forwarded", format!("{own}:{agent}: {r:?}"));
         }
+        // Clouds' metadata services that aren't link-local.
+        for (h, p) in [("100.100.100.200", 80), ("fd00:ec2::254", 80), ("192.0.0.192", 80), ("168.63.129.16", 80)] {
+            let r = link.add(h, p, free(0));
+            ok &= check(r.as_ref().err().map(String::as_str) == Some("blocked"), "never forwarded", format!("{h}:{p}: {r:?}"));
+        }
         let r = link.add("nowhere.invalid", 80, free(0));
         ok &= check(r.as_ref().err().map(String::as_str) == Some("unknown"), "a name the computer can't find", format!("{r:?}"));
+    }
+    // SERVER=host:port: the server this agent is joined to, every way.
+    if let Ok(server) = std::env::var("SERVER") {
+        let (h, p) = server.rsplit_once(':').unwrap();
+        let p: u16 = p.parse().unwrap();
+        let mut hosts = vec![h.to_owned(), "localhost".to_owned()];
+        hosts.extend(std::env::var("SERVER_OWN").ok());
+        for h in hosts {
+            let r = link.add(&h, p, free(0));
+            ok &= check(r.as_ref().err().map(String::as_str) == Some("blocked"), "the agent's own server, never", format!("{h}:{p}: {r:?}"));
+        }
+    }
+    // LIMIT=1: so many forwards at once, then no more.
+    if std::env::var("LIMIT").is_ok() {
+        let web = std::env::var("WEB").ok().and_then(|p| p.parse::<u16>().ok()).unwrap_or(80);
+        let mut made = Vec::new();
+        let mut refused = None;
+        for _ in 0..40 {
+            match link.add("localhost", web, free(0)) {
+                Ok(f) => made.push(f.id),
+                Err(e) => {
+                    refused = Some(e);
+                    break;
+                }
+            }
+        }
+        ok &= check(made.len() == 32 && refused.as_deref() == Some("limit"), "32 forwards at once at most", format!("{} made, then {refused:?}", made.len()));
+        for id in made {
+            link.remove(id);
+        }
     }
     // KEEP=port: one left on, to see the session's end close it.
     let kept = std::env::var("KEEP").ok().and_then(|p| p.parse::<u16>().ok()).map(|web| {

@@ -7660,6 +7660,12 @@ abstract class AppLocalizations {
   /// **'{host} didn\'t answer.'**
   String forwardWhyUnanswered(String host);
 
+  /// No description provided for @forwardWhyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s as much as {host} forwards for you at once. Stop a forward, or wait a minute, and try again.'**
+  String forwardWhyLimit(String host);
+
   /// No description provided for @forwardAppOnly.
   ///
   /// In en, this message translates to:
@@ -14166,6 +14172,18 @@ abstract class AppLocalizations {
     String viewer,
     String local,
     String target,
+    String pc,
+  );
+
+  /// No description provided for @evForwardStartedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} forwarded port {local} to {target} ({addresses}) on {pc}'**
+  String evForwardStartedAt(
+    String viewer,
+    String local,
+    String target,
+    String addresses,
     String pc,
   );
 
