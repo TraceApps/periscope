@@ -32,6 +32,11 @@
 //! {"path"}, written to as any other), then onto this computer's clipboard
 //! as a file manager's copy: {"op":"paste","paths":[...]}: {"ok":true}.
 //!
+//! Printouts (Remote Printing, crate::print), to a viewer that asked
+//! ({"op":"printing","on":true}; false stops them): {"op":"printed","id",
+//! "name","pages","size"} from the agent (an id from [PUSHED] on), the PDF
+//! in binary messages, then {"id","done":true}.
+//!
 //! Anything that fails is answered {"error"}. Files are read and written as
 //! the agent's user, as someone at the keyboard would.
 //!
@@ -76,6 +81,12 @@ pub struct Files {
     /// The viewer takes pictures copied here, and hears of files copied.
     images: Arc<AtomicBool>,
     copied: Arc<AtomicBool>,
+    /// The viewer takes printouts (Remote Printing, see crate::print).
+    printing: Arc<AtomicBool>,
+    /// Printouts on their way to it, one after another, on a thread of
+    /// their own (made with the first), sent beside the answers.
+    prints: Option<Sender<(crate::print::Job, u32, String)>>,
+    print_out: SyncSender<Out>,
     /// Answers and file data, for the viewer: a few at a time, so a file
     /// is read no faster than the network takes it.
     pub out: Receiver<Out>,
@@ -285,6 +296,7 @@ struct Request {
     #[serde(rename = "type")]
     kind: Option<String>,
     paths: Option<Vec<String>>,
+    on: Option<bool>,
 }
 
 /// A file being written: where it goes, and the part written so far.
@@ -310,13 +322,52 @@ impl Files {
         let (out, out_rx) = sync_channel(32);
         let images = Arc::new(AtomicBool::new(false));
         let copied = Arc::new(AtomicBool::new(false));
-        let wants = (images.clone(), copied.clone());
+        let printing = Arc::new(AtomicBool::new(false));
+        let wants = (images.clone(), copied.clone(), printing.clone());
         let me = Arc::downgrade(&requests);
+        let print_out = out.clone();
         std::thread::Builder::new()
             .name("files".into())
-            .spawn(move || work(rx, &me, out, clip, &wants.0, &wants.1))
+            .spawn(move || work(rx, &me, out, clip, &wants.0, &wants.1, &wants.2))
             .expect("a thread for files");
-        Self { requests, pushed: PUSHED, images, copied, out: out_rx }
+        Self { requests, pushed: PUSHED, images, copied, printing, prints: None, print_out, out: out_rx }
+    }
+
+    /// Whether the viewer takes printouts.
+    pub fn wants_printing(&self) -> bool {
+        self.printing.load(Ordering::Relaxed)
+    }
+
+    /// A printout for the viewer ([by]: who it is, for Activity): sent
+    /// after any before it; one that can't be (the viewer went) waits for
+    /// another (crate::print::again).
+    pub fn push_print(&mut self, job: crate::print::Job, by: String) {
+        self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
+        let prints = self.prints.get_or_insert_with(|| {
+            let (tx, rx) = channel::<(crate::print::Job, u32, String)>();
+            let out = self.print_out.clone();
+            std::thread::Builder::new()
+                .name("printouts".into())
+                .spawn(move || {
+                    while let Ok((job, id, by)) = rx.recv() {
+                        if send_print(&out, id, &job) {
+                            crate::print::delivered(&job, &by);
+                        } else {
+                            crate::print::again(job);
+                            // What's left goes back too, in order.
+                            for (job, _, _) in rx.try_iter() {
+                                crate::print::again(job);
+                            }
+                            return;
+                        }
+                    }
+                })
+                .expect("a thread for printouts");
+            tx
+        });
+        if let Err(std::sync::mpsc::SendError((job, _, _))) = prints.send((job, self.pushed, by)) {
+            crate::print::again(job);
+        }
     }
 
     /// Whether the viewer hears of files copied here.
@@ -360,6 +411,20 @@ impl Files {
     }
 }
 
+/// A printout to the viewer as [id]: what it is, the PDF, its end. False
+/// if the viewer went.
+fn send_print(out: &SyncSender<Out>, id: u32, job: &crate::print::Job) -> bool {
+    let head = json!({ "op": "printed", "id": id, "name": job.name, "pages": job.pages, "size": job.pdf.len() });
+    give(out, Out::Text(head.to_string())).is_ok()
+        && job.pdf.chunks(CHUNK).all(|part| {
+            let mut msg = Vec::with_capacity(4 + part.len());
+            msg.extend_from_slice(&id.to_be_bytes());
+            msg.extend_from_slice(part);
+            give(out, Out::Binary(msg)).is_ok()
+        })
+        && give(out, Out::Text(json!({ "id": id, "done": true }).to_string())).is_ok()
+}
+
 fn work(
     requests: Receiver<In>,
     me: &Weak<Sender<In>>,
@@ -367,6 +432,7 @@ fn work(
     clip: Option<Sender<Clip>>,
     images: &AtomicBool,
     copied: &AtomicBool,
+    printing: &AtomicBool,
 ) {
     // Files are the person's at the computer, never SYSTEM's (see os.rs).
     let person = crate::os::act_as_person();
@@ -528,6 +594,12 @@ fn work(
                     }
                     "clipboard-files" => {
                         copied.store(true, Ordering::Relaxed);
+                        continue;
+                    }
+                    // Remote Printing on or off for this viewer (on unless
+                    // it says "on": false); never answered, as the above.
+                    "printing" => {
+                        printing.store(r.on != Some(false), Ordering::Relaxed);
                         continue;
                     }
                     "temp" => temp_folder().map(|p| json!({ "path": p.display().to_string() })),

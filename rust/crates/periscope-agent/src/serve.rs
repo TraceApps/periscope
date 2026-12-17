@@ -92,6 +92,9 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint(), chat.clone()));
     // Never a forward's target: its settings page trusts this computer's own.
     crate::forward::set_own_port(port);
+    // Remote Printing: the printer as the settings say, and its printouts
+    // listened for (see crate::print).
+    crate::print::start();
     let status = settings.status.clone();
     let (tx, rx) = channel();
     let door = Door {
@@ -2265,6 +2268,40 @@ fn stream(
         let on: Vec<(String, bool)> = viewers.iter().map(|v| (v.name.clone(), locks_for(v))).collect();
         notices.follow(&on, approvals.as_ref());
         file_notices.follow(&status, approvals.as_ref(), talk.terminal);
+        // Printouts (crate::print): to whoever's in control and asked for
+        // them, if they may use files here; kept a while for one otherwise.
+        if crate::print::any_waiting() {
+            use crate::joining::rights::{CONTROL, FILES};
+            let taker = viewers.iter_mut().find(|v| {
+                Some(v.person) == room.control && v.rights & FILES != 0 && v.rights & CONTROL != 0 && v.files.as_ref().is_some_and(Files::wants_printing)
+            });
+            match taker {
+                Some(v) => {
+                    let by = v.name.clone();
+                    if let Some(work) = v.files.as_mut() {
+                        for job in crate::print::take(true, Instant::now()) {
+                            work.push_print(job, by.clone());
+                        }
+                    }
+                }
+                None => {
+                    crate::print::take(false, Instant::now());
+                }
+            }
+        }
+        for t in crate::print::told() {
+            let (title, body) = t.words();
+            logln!("told the computer: {body}");
+            if let Some(a) = approvals.as_ref() {
+                a.tell(title, body);
+            }
+        }
+        // Allow Remote Printing changed: everyone's told afresh.
+        if crate::print::CHANGED.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            for v in viewers.iter_mut() {
+                v.about_sent = false;
+            }
+        }
         // The keyboard and mouse at the computer, as the platform says:
         // told to the viewer it's about, whoever's here, and the server.
         for said in crate::block::take() {
@@ -3964,6 +4001,9 @@ fn about_for(about: &input::About, v: &Viewer, in_control: bool, no_chat: bool) 
     // Port Forwarding: to its owner or an admin, as the server vouched,
     // outside a help session, as the settings here allow; why not otherwise.
     mine.forwards = Some(crate::forward::verdict(v.rights, crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed)));
+    // Remote Printing: "on" for one who may use files here, or why not
+    // (see crate::print).
+    mine.printing = Some(crate::print::verdict(v.rights));
     // Privacy Mode: offered to one with control outside a help session, on
     // or with why not (see crate::privacy); to one watching, why not.
     if !crate::lock_leave::HELP.load(std::sync::atomic::Ordering::Relaxed) && v.rights & rights::CONTROL != 0 {

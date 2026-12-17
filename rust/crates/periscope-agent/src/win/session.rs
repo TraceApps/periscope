@@ -161,6 +161,30 @@ pub fn person_folder(id: &windows::core::GUID) -> Option<std::path::PathBuf> {
     }
 }
 
+/// The process on the other end of a loopback connection to
+/// [server_port], from [peer_port] (IPv4).
+pub fn loopback_peer_pid(peer_port: u16, server_port: u16) -> Option<u32> {
+    use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL};
+    use windows::Win32::Networking::WinSock::AF_INET;
+    // SAFETY: the table is read within the size Windows reported.
+    unsafe {
+        let mut size = 0u32;
+        let _ = GetExtendedTcpTable(None, &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0);
+        let mut buf = vec![0u8; size as usize + 4096];
+        size = buf.len() as u32;
+        if GetExtendedTcpTable(Some(buf.as_mut_ptr().cast()), &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0) != 0 {
+            return None;
+        }
+        let table = &*(buf.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
+        let rows = std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize);
+        // The client's end: its local port is the peer's, its remote the server's.
+        rows.iter().find_map(|r| {
+            let (local, remote) = (u16::from_be(r.dwLocalPort as u16), u16::from_be(r.dwRemotePort as u16));
+            (local == peer_port && remote == server_port && r.dwLocalAddr == u32::from_le_bytes([127, 0, 0, 1])).then_some(r.dwOwningPid)
+        })
+    }
+}
+
 /// Whether the program on the other end of a loopback connection to
 /// [server_port], from [peer_port], is run by an administrator (elevated,
 /// or a member of Administrators whose token UAC has filtered). The
@@ -169,31 +193,14 @@ pub fn person_folder(id: &windows::core::GUID) -> Option<std::path::PathBuf> {
 /// this agent's own connection.
 pub fn loopback_peer_is_admin(peer_port: u16, server_port: u16) -> bool {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL};
-    use windows::Win32::Networking::WinSock::AF_INET;
     use windows::Win32::Security::{
         CheckTokenMembership, CreateWellKnownSid, GetTokenInformation, PSID, TOKEN_ELEVATION, TOKEN_LINKED_TOKEN, TOKEN_QUERY,
         TokenElevation, TokenLinkedToken, WinBuiltinAdministratorsSid,
     };
     use windows::Win32::System::Threading::{OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION};
-    // SAFETY: the table is read within the size Windows reported; handles
-    // opened here are closed here.
+    let pid = loopback_peer_pid(peer_port, server_port);
+    // SAFETY: handles opened here are closed here.
     unsafe {
-        let mut size = 0u32;
-        let _ = GetExtendedTcpTable(None, &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0);
-        let mut buf = vec![0u8; size as usize + 4096];
-        size = buf.len() as u32;
-        if GetExtendedTcpTable(Some(buf.as_mut_ptr().cast()), &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0) != 0 {
-            return false;
-        }
-        let table = &*(buf.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
-        let rows = std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize);
-        // The client's end: its local port is the peer's, its remote the server's.
-        let pid = rows.iter().find_map(|r| {
-            let (local, remote) = (u16::from_be(r.dwLocalPort as u16), u16::from_be(r.dwRemotePort as u16));
-            (local == peer_port && remote == server_port && r.dwLocalAddr == u32::from_le_bytes([127, 0, 0, 1]))
-                .then_some(r.dwOwningPid)
-        });
         // Never this agent itself (a port forward connecting here for a
         // viewer), though it runs as SYSTEM.
         let Some(pid) = pid.filter(|p| *p != std::process::id()) else { return false };
