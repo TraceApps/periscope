@@ -40,7 +40,7 @@ body:
     label: Operating System and Device
     description: For each end you used. On Linux, the desktop and whether it's Wayland or X11.
     placeholder: |
-      Viewing from: Galaxy Tab S9 on Android 15
+      Viewing from: Galaxy Tab A9 on Android 15
       Computer: Windows 11 24H2 on a desktop PC, agent as the service
   validations:
     required: true

@@ -33,7 +33,7 @@
         <ImageView android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/widget_dot_online" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:text="Desktop" android:textColor="@color/widget_text" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="192.0.2.20 · RDP" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="203.0.113.20 · RDP" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
         </LinearLayout>
         <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_wake_button" android:scaleType="center" android:src="@drawable/ic_widget_wake" android:visibility="gone" />
     </LinearLayout>
@@ -49,7 +49,7 @@
         <ImageView android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/widget_dot_online" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:text="Home Server" android:textColor="@color/widget_text" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="192.0.2.4 · SSH" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="203.0.113.40 · SSH" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
         </LinearLayout>
         <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_wake_button" android:scaleType="center" android:src="@drawable/ic_widget_wake" android:visibility="gone" />
     </LinearLayout>
@@ -65,7 +65,7 @@
         <ImageView android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/widget_dot_asleep" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:text="Laptop" android:textColor="@color/widget_text" android:textSize="14sp" android:textStyle="bold" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="192.0.2.31 · RDP" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="monospace" android:maxLines="1" android:text="203.0.113.31 · RDP" android:textColor="@color/widget_text_secondary" android:textSize="11sp" />
         </LinearLayout>
         <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_wake_button" android:scaleType="center" android:src="@drawable/ic_widget_wake" android:visibility="visible" />
     </LinearLayout>

@@ -29,7 +29,7 @@ services:
       # How people reach the server: https://periscope.example.com
       PERISCOPE_PUBLIC_URL: ${PERISCOPE_PUBLIC_URL}
       # How the relay is reached from outside: your home's address and the
-      # UDP port forwarded to this machine, e.g. yourname.asuscomm.com:28740;
+      # UDP port forwarded to this machine, e.g. home.example.com:28740;
       # or off, until a port is forwarded
       PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
 

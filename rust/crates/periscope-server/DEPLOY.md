@@ -34,14 +34,14 @@ Put `compose.yml` in a folder on the server, and beside it a `.env`:
 
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
-PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
+PERISCOPE_RELAY_ADDRESS=home.example.com:28740
 ```
 
 - `PERISCOPE_PUBLIC_URL` is the tunnel's public hostname.
 - `PERISCOPE_RELAY_ADDRESS` is your home's address from outside and the
   forwarded UDP port, or `off` until you forward one (then connections from
-  outside work only where the two ends can reach each other directly). A hostname that follows your IP is best: ASUS routers
-  have one free (WAN > DDNS, `yourname.asuscomm.com`). It's looked up at
+  outside work only where the two ends can reach each other directly). A hostname that follows your IP is best: many routers
+  have one free (often under WAN > DDNS), such as `home.example.com`. It's looked up at
   each connection, so a changed IP is picked up by itself.
 
 Email and single sign-on can go in the same `.env` (see `.env.example`, and
