@@ -293,7 +293,7 @@ point at it:
 |---|---|
 | No dot | Nobody is connected |
 | Green dot | Someone is connected |
-| Red dot | Someone is connected and recording the screen |
+| Red dot | Someone is connected and recording the screen, or the session is recorded for the server ([Recordings](server.md#recordings)) |
 | Brass dot | Someone is asking to connect, waiting for an answer here |
 | Faded | Nobody is connected, and the agent can't reach its Periscope Server |
 
@@ -306,7 +306,7 @@ being helped on the computer); a change from there is in the server's
 Activity.
 
 A click on the icon opens the settings page. Its menu starts with what's
-going on, in words ("Jay is connected and recording", "Nobody is connected;
+going on, in words ("Jay is connected and recording", "Jay is connected; the session is recorded", "Nobody is connected;
 can't reach the Periscope Server"), then:
 
 - **Chat…** (while someone's connected) opens the chat card (see

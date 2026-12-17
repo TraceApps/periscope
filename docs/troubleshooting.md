@@ -674,6 +674,37 @@ offline, restarted, or the server restarted) and didn't report how it ended
 within 30 seconds of its time limit. What it printed before then is kept.
 What it started may still have finished at the computer.
 
+## Recordings
+
+**A session isn't in Recordings.** It shows once everyone has left the
+computer and the agent has sent it, which waits while anyone is connected
+(the list says "Arriving from the computer, 40%" meanwhile). Check that
+**Server > Features > Record Sessions** is on, that it wasn't a help session
+(those aren't recorded), and that the computer's agent is this version or
+newer: an older one isn't recorded, and Activity says "A session on Desk
+wasn't recorded: its agent is older." A computer that's offline sends its
+recordings when it's back, from where it stopped. You see a computer's
+recordings only as an admin or its owner.
+
+**A recording is cut short.** "the computer restarted or its agent stopped"
+keeps what was written up to a second or two before; "the computer's disk
+was full" stops recording there and the session goes on. A recording that
+can't be sent within the server's **Most Space** is dropped first by the
+server's limits, oldest first. The agent keeps its waiting recordings in its
+data folder (`recordings`, next to its settings: `/var/lib/periscope-agent`
+for the Linux system service, `~/.config/periscope-agent` run as yourself,
+`C:\ProgramData\Periscope Agent` on Windows), at most 20 GB.
+
+**The browser won't play a recording.** Recordings of H.265 sessions play
+only where the browser can decode H.265 (Safari, and Chrome or Edge with
+hardware that does it); the page says so and offers **Download**. The app
+opens recordings in the device's own player: install one (VLC, mpv) if
+nothing opens them.
+
+**The server is filling up.** Lower **Keep For** or **Most Space** under
+Record Sessions; the oldest go at once. The recordings are in the server's
+data folder, `recordings/` (`/data/recordings` in Docker).
+
 ## Port Forwarding
 
 **Port Forwarding is greyed out.** It's for a computer's owner and admins,

@@ -262,7 +262,7 @@ The other tabs, in order, and what each holds:
 | **General** | **Server Name** |
 | **Sign-In** | **Passwords** (the [password policy](#people)) and [**Single Sign-On**](#single-sign-on) with the **Password Sign-In** switch |
 | **Notifications** | [**Email**](#email) and [**Alerts**](#alerts) |
-| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions), [**Privacy Mode**](#sessions) and [**Run Command**](#run-command) |
+| **Features** | [**Web Terminal and Remote Desktops**](#hosts-and-the-web-terminal), [**Computer Pictures**](#computer-pictures), [**Block Keyboard and Mouse**](#sessions), [**Privacy Mode**](#sessions), [**Run Command**](#run-command) and [**Record Sessions**](#recordings) |
 | **Connection** | **Address** and **Relay** (see [Connections](#connections-direct-or-relayed)) |
 | **Server Backups** | [Backups](#backups-and-updates): the schedule, the list, Back Up Now, Restore from File and Copies Elsewhere |
 | **Diagnostics** | **Where It Keeps Its Files** (the data folder, with its size, and the agent builds folder) and the [**Server Log**](#server-log) |
@@ -979,6 +979,73 @@ the desktop, its keyboard, mouse and sound are held, and it locks when they
 leave (on Windows 10 version 2004 and later, with the agent installed as the
 service). **Server > Features > Privacy Mode** turns it off for everyone;
 it's on to start. See [Privacy Mode](agent.md#privacy-mode).
+
+## Recordings
+
+**Server > Features > Record Sessions** (off to start) has every session on
+a joined computer recorded and kept on the server. Each computer's agent
+records what it sends, the very pictures (H.264 or H.265, as the session
+was) and the computer's sound while anyone has Play Sound on, without
+encoding anything twice, so a recorded session looks and moves as any
+other. It keeps the recording on the computer's own disk while the session
+goes on and sends it to the server once everyone has left (a little after,
+so a reconnect stays in the same recording), in pieces that pick up where
+they stopped if the server or the network goes away; it waits while
+someone is connected, so it never takes from a session. A session several
+people are in ([Together](browser.md#together)) is one recording, with
+everyone who was in it. Every way of connecting is recorded: the app, the
+browser viewer, the web console, straight to the agent or through the
+server's relay.
+
+Everyone is told. The person at the computer gets a notification
+("Session Recorded"), and the agent's tray says "the session is recorded";
+in the app, the browser viewer and the web console, a **Recorded** badge
+sits at the top left of the session, and a notice says "This session is
+recorded, and the recording is kept on the Periscope Server." the first
+time. **Help sessions aren't recorded**: the computer is someone else's,
+lent for a moment, and the [Session Report](#session-reports) is that
+session's record. **Record Session** in a session's menu still saves a
+recording to your own device, as before, whether or not the server records
+too.
+
+**Recordings** (at the top of Activity, beside a computer's History, and
+in Server > Features, in the web console and the app alike) lists them,
+newest first: the computer, who was in it, when, how long and how big,
+with **Computer** and **Person** to narrow it down. Open one for
+**Play**, **Download** and, for an admin, **Delete** (after a confirm; Activity
+keeps that it was). The web console plays it in the page; a browser that
+can't play H.265 (most, other than Safari and Chrome or Edge with hardware
+that decodes it) says so and offers Download. The app opens it in the
+device's own video player. A file downloaded is an ordinary MP4 file named
+for the computer and the time, which VLC, mpv and other players play.
+
+**Who sees them:** admins see every recording; a computer's owner sees the
+recordings of that computer (from when it was theirs). Nobody else does,
+not even someone it's shared with or who was in the session. Only admins
+delete. Activity records each recording kept ("A recording of Desk was
+kept: 13 min, 140 MB, with Sam Rivera"), played, downloaded and deleted,
+and turning Record Sessions on or off; a kept one has **Play Recording**.
+
+**How long they're kept:** **Keep For** (30 days to start) and **Most
+Space** (10 GB to start), under Record Sessions. A recording goes once it's
+older than Keep For, and once they take more than Most Space, the oldest go
+first, checked as each one arrives and every day. The page says how much
+they take and where: the `recordings` folder in the server's data folder
+(`/data/recordings` in Docker, so in the `periscope-data` volume; plan
+space for it). A recording takes what the session sent: about 1 GB an
+hour for a busy 720p screen (more at higher resolutions and for video),
+far less for a still desktop. While it's still arriving a
+recording says how far along it is.
+
+**When something goes wrong** the recording says so: "Cut short: the
+computer restarted or its agent stopped." (what was written before is kept),
+"Cut short: the computer's disk was full.", or nothing at all could be kept.
+The agent keeps at most 20 GB of recordings waiting to be sent, dropping
+the oldest beyond that. A computer whose agent is from before this version
+can't record: admins are told "Update the agent on Desk to record its
+sessions." when connecting, its sessions go on unrecorded, and Activity says
+so once an hour per computer. Remote desktops (RDP, VNC) and SSH sessions
+through the server aren't recorded by it yet.
 
 ## Help Someone
 
