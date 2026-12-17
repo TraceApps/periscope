@@ -16,25 +16,26 @@
   import { activityExtras } from '../lib/admin-words.js';
   import ExportActivity from '../lib/ExportActivity.svelte';
   import { hasReport, openReports } from '../lib/help-report.js';
+  import { hasRecording, openRecordings } from '../lib/recordings.js';
 
   const FILTERS = [
     { key: 'all', label: t('activityAll'), kinds: [] },
     {
       key: 'connections',
       label: t('activityConnections'),
-      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'session_joined', 'control_asked', 'control_given', 'control_taken', 'control_released', 'viewer_removed', 'help_link_made', 'helper_invited', 'helper_invite_used', 'handed_over', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'privacy_started', 'privacy_ended', 'computer_locked', 'forward_started', 'forward_stopped'],
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'session_ended', 'session_joined', 'control_asked', 'control_given', 'control_taken', 'control_released', 'viewer_removed', 'help_link_made', 'helper_invited', 'helper_invite_used', 'handed_over', 'help_link_canceled', 'help_started', 'help_ended', 'input_blocked', 'input_unblocked', 'privacy_started', 'privacy_ended', 'computer_locked', 'forward_started', 'forward_stopped', 'recording_saved', 'recording_missed'],
     },
     { key: 'sign-ins', label: t('activitySignIns'), kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'device_signed_out', 'devices_signed_out', 'password_changed', 'password_set', 'password_reset',
       'email_changed', 'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes', 'sso_provider_added', 'sso_provider_changed', 'sso_provider_removed', 'sso_linked', 'sso_unlinked', 'password_login_on', 'password_login_off', 'reset_link_emailed'] },
     {
       key: 'computers',
       label: t('activityComputers'),
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'command_run', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'lock_on_disconnect', 'note_left', 'note_read', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'host_wake_sent', 'host_power', 'computer_power', 'computer_power_failed', 'command_run', 'diagnostics_on', 'diagnostics_off', 'connection_notices', 'lock_on_disconnect', 'note_left', 'note_read', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed', 'controller_support', 'controller_support_done', 'controller_support_failed', 'display_support', 'display_support_done', 'display_support_failed', 'share_link_made', 'share_link_revoked', 'file_downloaded', 'file_uploaded', 'folder_made', 'file_renamed', 'file_deleted', 'recording_viewed', 'recording_downloaded', 'recording_deleted'],
     },
     {
       key: 'people',
       label: t('activityPeople'),
-      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'privacy_mode_on', 'privacy_mode_off', 'run_command_on', 'run_command_off', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'backup_made', 'backup_schedule', 'backup_deleted', 'backup_downloaded', 'backup_restored', 'backup_token_made', 'backup_token_off', 'backup_pulled', 'web_terminal_on', 'web_terminal_off', 'block_input_on', 'block_input_off', 'privacy_mode_on', 'privacy_mode_off', 'run_command_on', 'run_command_off', 'recording_on', 'recording_off', 'recordings_kept', 'terminal_opened', 'files_opened', 'remote_desktop_opened', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 
@@ -125,7 +126,7 @@
       const rows = out.at(-1).events;
       // The same thing again straight after (a run of sign-ins, say) is one
       // row with a count, unless it can be undone or has changes to show.
-      const plain = !e.undoable && !e.undone && !hasReport(e) && diffLines(e).length === 0;
+      const plain = !e.undoable && !e.undone && !hasReport(e) && !hasRecording(e) && diffLines(e).length === 0;
       const sig = plain ? `${e.kind}|${e.ip ?? ''}|${describe(e).text}` : null;
       const last = rows.at(-1);
       if (sig && last?.sig === sig) {
@@ -142,6 +143,7 @@
 <PageHead title={t('manageActivity')} intro={t('activityIntro')}>
   {#snippet actions()}
     <button class="button label-wide" type="button" aria-label={t('reportsTitle')} title={t('reportsTitle')} onclick={() => openReports(null, '/activity')}><Icon name="notebook" size={18} /><span class="label">{t('reportsTitle')}</span></button>
+    <button class="button label-wide" type="button" aria-label={t('recordingsTitle')} title={t('recordingsTitle')} onclick={() => openRecordings(null, '/activity')}><Icon name="video-camera" size={18} /><span class="label">{t('recordingsTitle')}</span></button>
     <button class="button label-wide" type="button" aria-label={t('activityExport')} title={t('activityExportTitle')} onclick={openExport}><Icon name="tray-arrow-up" size={18} /><span class="label">{t('activityExport')}</span></button>
   {/snippet}
 </PageHead>
@@ -194,6 +196,7 @@
           <span class="meta">
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>{t('activityUndo')}</button>{/if}
             {#if hasReport(e)}<button class="button small" type="button" onclick={() => openReports(e.device_id, '/activity')}>{t('reportView')}</button>{/if}
+            {#if hasRecording(e)}<button class="button small" type="button" onclick={() => openRecordings(e.detail.recording, '/activity')}>{t('activityPlayRecording')}</button>{/if}
             {#each xs.slice(0, -1) as x (x)}<span class="ip">{x}</span>{/each}
             <time datetime={new Date(e.at * 1000).toISOString()}>{xs.at(-1)}</time>
           </span>

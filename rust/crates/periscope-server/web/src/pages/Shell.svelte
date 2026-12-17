@@ -37,6 +37,9 @@
   import HostFiles from './HostFiles.svelte';
   import HelpReports from './HelpReports.svelte';
   import HelpReport from './HelpReport.svelte';
+  import Recordings from './Recordings.svelte';
+  import Recording from './Recording.svelte';
+  import { listFilters } from '../lib/recordings.js';
   import ShortcutsDialog from '../lib/ShortcutsDialog.svelte';
   import CommandBar from '../lib/CommandBar.svelte';
   import { commandIntent } from '../lib/command-intent.svelte.js';
@@ -202,6 +205,11 @@
   // Session Reports (Help Someone's, or Activity's), and one report.
   const reportsList = $derived(path === '/help-reports');
   const reportId = $derived(Number(/^\/help-reports\/(\d+)$/.exec(path)?.[1]) || null);
+  // Recordings (Activity's, Server > Features', or a computer's page's),
+  // and one recording.
+  const recordingsList = $derived(path === '/recordings');
+  const recordingId = $derived(Number(/^\/recordings\/(\d+)$/.exec(path)?.[1]) || null);
+  const recordingsFrom = $derived(filesFrom === '/server' || /^\/devices\/\d+$/.test(filesFrom) ? filesFrom : '/activity');
   // A computer's files, opened from Files.
   const computerFilesId = $derived(Number(/^\/devices\/(\d+)\/files$/.exec(path)?.[1]) || null);
   // Where a saved host's files were opened from: Files, or Computers. Kept
@@ -215,6 +223,7 @@
     mine.find((m) => m.path === path) ??
       (shown.find((p) => p.path === (((computerFilesId || filesId) && filesFrom === '/files') ? '/files'
         : (reportsList || reportId) ? (filesFrom === '/activity' ? '/activity' : '/devices')
+        : (recordingsList || recordingId) ? (recordingsFrom.startsWith('/devices/') ? '/devices' : recordingsFrom)
         : deviceId || terminalId || screenId || filesId || computerFilesId ? '/devices' : personId ? '/people' : path)) ?? shown[0]),
   );
 
@@ -239,7 +248,9 @@
       if (from) filesFrom = from;
       pageState = from ? { from } : null;
       history.pushState(pageState, '', to);
-      path = to;
+      // A Server section (#features) and a filter (?device=) are the
+      // page's own to read.
+      path = to.split(/[?#]/)[0];
     };
     // A saved host's desktop or terminal, from its card: the lens grows
     // into it.
@@ -307,7 +318,7 @@
   // place, for a member) becomes the one they get, and You, wider than a
   // phone, is your name's menu, so Account.
   const known = $derived(!!(mine.some((m) => m.path === path) || shown.some((p) => p.path === path)
-    || deviceId || terminalId || screenId || filesId || computerFilesId || reportsList || reportId || (personId && shown.some((p) => p.path === '/people'))));
+    || deviceId || terminalId || screenId || filesId || computerFilesId || reportsList || reportId || recordingsList || recordingId || (personId && shown.some((p) => p.path === '/people'))));
   let phone = $state(matchMedia('(max-width: 760px)').matches);
   $effect(() => {
     const q = matchMedia('(max-width: 760px)');
@@ -406,6 +417,16 @@
       <!-- Back where they were opened from: Computers (Help Someone) or Activity. -->
       <HelpReports backLabel={filesFrom === '/activity' ? t('manageActivity') : t('navHosts')} onBack={() => go(null, filesFrom === '/activity' ? '/activity' : '/devices')}
         onOpen={(id) => go(null, `/help-reports/${id}`, filesFrom === '/activity' ? '/activity' : '/devices')} />
+    {:else if recordingsList}
+      <!-- Back where they were opened from: Activity, Server > Features,
+           or the computer's page (kept to that computer, ?device=). -->
+      <Recordings backLabel={recordingsFrom === '/server' ? t('navServer') : recordingsFrom === '/activity' ? t('manageActivity') : t('hostComputerPage')}
+        onBack={() => go(null, recordingsFrom === '/server' ? '/server#features' : recordingsFrom)}
+        onOpen={(id) => go(null, `/recordings/${id}`, recordingsFrom)} />
+    {:else if recordingId}
+      {#key recordingId}
+        <Recording id={recordingId} backLabel={t('recordingsTitle')} onBack={() => go(null, `/recordings${listFilters.query}`, recordingsFrom)} />
+      {/key}
     {:else if reportId}
       {#key reportId}
         <HelpReport id={reportId} backLabel={t('reportsTitle')} onBack={() => go(null, '/help-reports', filesFrom === '/activity' ? '/activity' : '/devices')} />
@@ -413,6 +434,7 @@
     {:else if current.path === '/devices' && deviceId}
       {#key deviceId}
         <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')}
+          onOpenRecordings={() => go(null, `/recordings?device=${deviceId}`, `/devices/${deviceId}`)}
           onOpenFiles={() => go(null, `/devices/${deviceId}/files`, `/devices/${deviceId}`)} />
       {/key}
     {:else if current.path === '/devices' && terminalId}

@@ -3,6 +3,8 @@
 // manage/events.dart, describeEvent), so the two read the same.
 import { t } from './i18n.js';
 import { deviceName } from './signed-in.js';
+import { bytes } from './health.js';
+import { peopleLine, savedLine } from './recordings.js';
 
 export const duration = (s) => {
   if (s < 60) return t('evSeconds', { n: s });
@@ -316,6 +318,28 @@ export function describe(e) {
         : t('evForwardStarted', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
     case 'forward_stopped':
       return { icon: 'arrows-left-right', text: t('evForwardStopped', { viewer: s('viewer'), local: s('local'), target: s('target'), pc }) };
+    // Record Sessions (the server's recordings.rs): turned on or off, how
+    // long they're kept, and each recording kept, played, saved, deleted
+    // or missed (an older agent).
+    case 'recording_on':
+      return { icon: 'video-camera', text: t('evRecordingOn', { who }) };
+    case 'recording_off':
+      return { icon: 'video-camera-slash', text: t('evRecordingOff', { who }) };
+    case 'recordings_kept':
+      return { icon: 'video-camera', text: t('evRecordingsKept', { who, days: String(d.days ?? ''), gb: String(d.gb ?? '') }) };
+    case 'recording_saved': {
+      const kept = !!d.size;
+      return { icon: kept ? 'video-camera' : 'video-camera-slash', warn: !kept,
+        text: savedLine(d, pc, { length: duration(d.seconds ?? 0), size: bytes(d.size ?? 0), people: peopleLine(d.people) }) };
+    }
+    case 'recording_viewed':
+      return { icon: 'video-camera', text: t('evRecordingViewed', { who, pc }) };
+    case 'recording_downloaded':
+      return { icon: 'download-simple', text: t('evRecordingDownloaded', { who, pc }) };
+    case 'recording_deleted':
+      return { icon: 'trash', text: t('evRecordingDeleted', { who, pc, length: duration(d.seconds ?? 0) }) };
+    case 'recording_missed':
+      return { icon: 'video-camera-slash', warn: true, text: t('evRecordingMissed', { pc }) };
     case 'privacy_mode_on':
       return { icon: 'detective', text: t('evPrivacyModeOn', { who }) };
     case 'privacy_mode_off':

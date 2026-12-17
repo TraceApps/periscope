@@ -18,6 +18,7 @@
   import Modal from '../lib/Modal.svelte';
   import Icon from '../lib/Icon.svelte';
   import { healthLines } from '../lib/health.js';
+  import { openRecordings } from '../lib/recordings.js';
   import { toast } from '../lib/toast.svelte.js';
 
   let { onGo } = $props();
@@ -42,6 +43,9 @@
   let blockInput = $state(true);
   let privacyMode = $state(true);
   let runCommand = $state(true);
+  let recordSessions = $state(false);
+  let keepDays = $state(30);
+  let mostGb = $state(50);
   let terminal = $state(false);
 
   // The page is a few short tabs rather than one long stack; the choice is
@@ -123,6 +127,9 @@
         blockInput = s.block_input !== false;
         privacyMode = s.privacy_mode !== false;
         runCommand = s.run_command !== false;
+        recordSessions = s.record_sessions === true;
+        keepDays = s.recordings?.keep_days ?? 30;
+        mostGb = s.recordings?.most_gb ?? 50;
         terminal = s.web_terminal === true;
       })
       .catch((e) => (loadError = e.message));
@@ -191,6 +198,44 @@
     } catch (err) {
       error = err.message;
       runCommand = info.run_command !== false;
+    }
+  }
+
+  async function saveRecordSessions() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { record_sessions: recordSessions });
+      info.record_sessions = recordSessions;
+      toast(t('manageSaved'));
+    } catch (err) {
+      error = err.message;
+      recordSessions = info.record_sessions === true;
+    }
+  }
+
+  // Keep For and Most Space: saved once changed (on leaving the box), a
+  // whole number in the server's range, or put back.
+  async function saveRecordingLimits() {
+    const was = info.recordings ?? {};
+    const days = Math.round(Number(keepDays));
+    const gb = Math.round(Number(mostGb));
+    if (days === was.keep_days && gb === was.most_gb) return;
+    error = '';
+    if (!(days >= 1 && days <= 3650) || !(gb >= 1 && gb <= 100000)) {
+      keepDays = was.keep_days ?? 30;
+      mostGb = was.most_gb ?? 50;
+      return;
+    }
+    try {
+      await api('PUT', '/settings', { recordings_keep_days: days, recordings_most_gb: gb });
+      info.recordings = { ...was, keep_days: days, most_gb: gb };
+      keepDays = days;
+      mostGb = gb;
+      toast(t('manageSaved'));
+    } catch (err) {
+      error = err.message;
+      keepDays = was.keep_days ?? 30;
+      mostGb = was.most_gb ?? 50;
     }
   }
 
@@ -329,7 +374,7 @@
     {:else if tab === 'features'}
     <section class="card panel" aria-labelledby="features">
       <h2 id="features">{t('serverSectionFeatures')}</h2>
-      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse, Privacy Mode, Run Command. -->
+      <!-- In the app's order: Web Terminal, Computer Pictures, Block Keyboard and Mouse, Privacy Mode, Run Command, Record Sessions. -->
       <label class="switch">
         <input type="checkbox" role="switch" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
         <span><b>{t('adminWebTerminal')}</b><span class="muted">{t('adminWebTerminalBody')}{info.web_terminal_locked ? ` ${t('adminWebTerminalLocked')}` : ''}</span></span>
@@ -350,6 +395,29 @@
         <input type="checkbox" role="switch" class="toggle" bind:checked={runCommand} onchange={saveRunCommand}>
         <span><b>{t('adminRunCommand')}</b><span class="muted">{t('adminRunCommandBody')}</span></span>
       </label>
+      <label class="switch">
+        <input type="checkbox" role="switch" class="toggle" bind:checked={recordSessions} onchange={saveRecordSessions}>
+        <span><b>{t('adminRecordSessions')}</b><span class="muted">{t('adminRecordSessionsBody')}</span></span>
+      </label>
+      {#if recordSessions}
+        <div class="recordings">
+          <div class="limits">
+            <div class="field">
+              <label for="rec-days">{t('adminRecordingsKeepFor')}</label>
+              <span class="unit"><input id="rec-days" type="number" min="1" max="3650" step="1" bind:value={keepDays} onchange={saveRecordingLimits} aria-describedby="rec-limits"><span>{t('adminRecordingsDays')}</span></span>
+            </div>
+            <div class="field">
+              <label for="rec-gb">{t('adminRecordingsMostSpace')}</label>
+              <span class="unit"><input id="rec-gb" type="number" min="1" max="100000" step="1" bind:value={mostGb} onchange={saveRecordingLimits} aria-describedby="rec-limits"><span>{t('adminRecordingsGb')}</span></span>
+            </div>
+          </div>
+          <p class="muted small" id="rec-limits">{t('adminRecordingsLimitsBody')}</p>
+          {#if info.recordings}
+            <p class="muted small">{t('adminRecordingsUsed', { used: bytes(info.recordings.used ?? 0), most: bytes((info.recordings.most_gb ?? mostGb) * 2 ** 30), folder: info.recordings.folder ?? '' })}</p>
+          {/if}
+          <div><button class="button small" type="button" onclick={() => openRecordings(null, '/server')}><Icon name="video-camera" size={16} />{t('recordingsTitle')}</button></div>
+        </div>
+      {/if}
     </section>
     {:else if tab === 'backups'}
     <BackupSettings />
@@ -466,4 +534,12 @@
   .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-body); }
+  /* Record Sessions' limits, under its switch. */
+  .recordings { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
+  .limits { display: flex; gap: var(--s4); flex-wrap: wrap; }
+  .limits .field { width: 180px; }
+  .unit { display: flex; align-items: center; gap: var(--s2); }
+  .unit input { flex: 1; min-width: 0; }
+  .unit > span { font-size: var(--fs-body); color: var(--text-2); }
+  .small { margin: 0; font-size: var(--fs-meta); }
 </style>

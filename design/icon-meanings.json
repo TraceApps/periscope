@@ -512,7 +512,7 @@
    ]
   },
   {
-   "meaning": "Record session",
+   "meaning": "Record session (on this device, or kept on the server: Recordings)",
    "glyph": "video-camera",
    "states": [
     "video-camera-slash"
@@ -1241,7 +1241,7 @@
    "glyph": "stop-circle"
   },
   {
-   "meaning": "Start / stop test",
+   "meaning": "Start / stop test, play a recording",
    "glyph": "play",
    "states": [
     "stop"

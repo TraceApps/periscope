@@ -45,7 +45,7 @@
   import RunCommand from '../lib/RunCommand.svelte';
   import { runMay, runStateLabel, runTone } from '../lib/run-command.js';
 
-  let { id, user, onBack, onOpenFiles } = $props();
+  let { id, user, onBack, onOpenFiles, onOpenRecordings } = $props();
   // A phone: settings that need typing are rows that open them, as the
   // app's; wider, the fields in place.
   let narrow = $state(matchMedia('(max-width: 760px)').matches);
@@ -791,7 +791,12 @@
 
   {#if d.manage}
     <section>
-      <h2>{t('deviceHistory')}</h2>
+      <!-- Its recordings beside its history, for its owner and admins
+           (the list says when Record Sessions is off), as the app's. -->
+      <div class="section-head">
+        <h2>{t('deviceHistory')}</h2>
+        <button class="button small" type="button" onclick={onOpenRecordings}><Icon name="video-camera" size={16} />{t('recordingsTitle')}</button>
+      </div>
       {#if d.history?.length}
         <ol class="history">
           {#each allHistory ? d.history : d.history.slice(0, 8) as e, i (i)}
@@ -1009,6 +1014,8 @@
   .what { color: var(--text); }
   .danger-zone { margin-top: 40px; }
   .danger-zone h2 { color: var(--danger); }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+  .section-head h2 { margin: 0; }
   .dz { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; justify-content: space-between; padding: 14px var(--s4);
     border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: var(--r-md); }
   .dz p { margin: 0; flex: 1 1 260px; }
