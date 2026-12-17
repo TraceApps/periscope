@@ -8,8 +8,9 @@ import 'package:periscope/l10n/l10n.dart';
 
 import 'harness.dart';
 
-/// Remote Printing's card over a session's picture (a phone's 390 and a
-/// desktop's 1280), light and dark: one printout with its pages, and one
+/// Remote Printing's card over a session's picture (a phone's 390, as on
+/// Android: Save, Open, Print; and a desktop's 1280: Save, Print, which
+/// opens the PDF app), light and dark: one printout with its pages, and one
 /// with more waiting behind it.
 
 Future<void> _render(WidgetTester tester, String name, Size size, Brightness brightness, {int waiting = 0, int? pages = 3}) async {
@@ -37,7 +38,10 @@ Future<void> _render(WidgetTester tester, String name, Size size, Brightness bri
                   printout: Printout(name: 'Quarterly Report 2026.pdf', pages: pages, pdf: Uint8List(1258291)),
                   waiting: waiting,
                   onPrint: () {},
-                  onOpen: () {},
+                  // A phone's card (Android) opens and prints; a desktop's
+                  // Print opens the PDF app.
+                  onOpen: phone ? () {} : null,
+                  printTooltip: phone ? null : 'Opens it in your PDF app, to print it.',
                   onSave: () {},
                   onDismiss: () {},
                 ),

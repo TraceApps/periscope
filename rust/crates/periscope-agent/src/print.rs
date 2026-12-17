@@ -26,14 +26,24 @@
 //!   root: `sudo periscope-agent printer install`.
 //!
 //! What goes to the viewer, on the files channel (see crate::files): a
-//! printout ({"op":"printed","id","name","pages","size"}, the PDF in
+//! printout ({"op":"printed","id","name","pages","size","key"}, the PDF in
 //! binary messages, then {"id","done":true}), to one that asked
-//! ({"op":"printing","on":true}). It goes to whoever's in control and may
-//! use files there, as files do.
+//! ({"op":"printing","on":true}), which says it came when it asked with
+//! "acks". It goes to whoever's in control and may use files there, as
+//! files do, and only when it's theirs to see: a printout from the account
+//! whose session is the one being viewed ([viewed_user]), never another
+//! person's on the same computer.
+//!
+//! What it doesn't guard against: on Linux, CUPS doesn't vouch for the
+//! name a job says it's from (anyone on the computer can print as anyone,
+//! `lp -U`), and on Windows anyone may print to the printer. So a printout
+//! can be one someone else there made up. Viewers treat each as untrusted
+//! (a PDF only, a name they clean themselves, opened by the system's own
+//! PDF app or browser, never parsed by Periscope; see docs/security.md).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// The printer's name, on every system.
@@ -47,6 +57,30 @@ pub const KEEP: Duration = Duration::from_secs(30);
 
 /// The most printouts waiting at once (more are refused).
 const WAITING_MOST: usize = 16;
+
+/// The most printouts may take here at once, waiting and on their way to a
+/// viewer together (more are refused until some have gone).
+const BUDGET: usize = 256 << 20;
+
+/// What printouts take here now (see [BUDGET]).
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// A printout's share of [BUDGET], given back when it goes.
+#[derive(Debug)]
+struct Held(usize);
+
+impl Held {
+    fn take(bytes: usize) -> Option<Self> {
+        HELD.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |h| (h + bytes <= BUDGET).then_some(h + bytes)).ok()?;
+        Some(Self(bytes))
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        HELD.fetch_sub(self.0, Ordering::SeqCst);
+    }
+}
 
 /// Why a viewer can't have it, as About says (each viewer says it in its
 /// own words).
@@ -68,7 +102,7 @@ pub mod why {
 }
 
 /// A printout, ready to go.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub struct Job {
     /// Its file's name ("Report.pdf", see [file_name]).
     pub name: String,
@@ -76,6 +110,23 @@ pub struct Job {
     pub pdf: Vec<u8>,
     /// When it came, or came back (a send cut short).
     pub at: Instant,
+    /// The account that printed it, as the spooler or CUPS says.
+    pub owner: String,
+    /// The same each time it's sent, so a viewer that has it already
+    /// doesn't show it twice (see crate::files).
+    pub key: String,
+    _held: Held,
+}
+
+impl Job {
+    /// A printout of [pdf], if there's room for it (see [BUDGET]).
+    pub(crate) fn new(name: String, owner: String, pdf: Vec<u8>) -> Option<Self> {
+        let held = Held::take(pdf.len())?;
+        let mut raw = [0u8; 12];
+        getrandom::getrandom(&mut raw).expect("the system has no randomness");
+        let key = raw.iter().map(|b| format!("{b:02x}")).collect();
+        Some(Self { name, pages: pages(&pdf), pdf, at: Instant::now(), owner, key, _held: held })
+    }
 }
 
 /// Printouts waiting for someone to take them, in order.
@@ -93,6 +144,9 @@ pub enum Told {
     Nobody { name: String },
     /// Allow Remote Printing is off.
     Off { name: String },
+    /// The session being viewed isn't the account's that printed it (said
+    /// to that account, not here; see [arrived]).
+    NotYours { name: String },
 }
 
 impl Told {
@@ -102,6 +156,7 @@ impl Told {
             Told::Sent { name, by } => ("Remote Printing".into(), format!("{name} went to {by}'s device.")),
             Told::Nobody { name } => ("Nobody to Print For".into(), format!("{name} wasn't printed: nobody connected with Periscope can take it.")),
             Told::Off { name } => ("Remote Printing Is Off".into(), format!("{name} wasn't printed: Allow Remote Printing is off in Periscope's settings.")),
+            Told::NotYours { name } => ("Nobody to Print For".into(), format!("{name} wasn't printed: nobody connected with Periscope is viewing your session.")),
         }
     }
 }
@@ -131,6 +186,7 @@ pub fn file_name(title: &str) -> String {
     let last = title.rsplit(['/', '\\']).next().unwrap_or("");
     let mut name: String = last
         .chars()
+        .filter(|&c| !periscope_stream::files::hides_text(c))
         .map(|c| if c.is_control() || "<>:\"|?*".contains(c) { ' ' } else { c })
         .collect::<String>()
         .split_whitespace()
@@ -147,13 +203,20 @@ pub fn file_name(title: &str) -> String {
     let name = name.trim_matches(|c: char| c == '.' || c == ' ');
     let name: String = name.chars().take(120).collect();
     let name = name.trim_end_matches(['.', ' ']);
-    if name.is_empty() { "Printout.pdf".into() } else { format!("{name}.pdf") }
+    if name.is_empty() {
+        "Printout.pdf".into()
+    } else if periscope_stream::files::windows_device(name) {
+        // "CON.pdf" is a device on Windows, not a file.
+        format!("_{name}.pdf")
+    } else {
+        format!("{name}.pdf")
+    }
 }
 
-/// Whether [data] is a PDF (its header in its first kilobyte, as readers
-/// allow).
-pub fn is_pdf(data: &[u8]) -> bool {
-    data[..data.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+/// Where a PDF's header is, in its first kilobyte (as readers allow); None
+/// when it isn't a PDF.
+fn pdf_start(data: &[u8]) -> Option<usize> {
+    data[..data.len().min(1024)].windows(5).position(|w| w == b"%PDF-")
 }
 
 /// How many pages a PDF has, where it says so plainly: its page objects
@@ -190,9 +253,19 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// A printout came (from the spooler, or CUPS' backend): kept for someone
-/// to take, or refused with why.
-pub fn arrived(title: &str, pdf: Vec<u8>) -> Result<(), String> {
+/// Whether [owner] (the account a printout is from) is the one whose
+/// session is being viewed ([viewed]).
+pub fn owners_match(owner: &str, viewed: Option<&str>) -> bool {
+    let Some(viewed) = viewed.filter(|v| !v.is_empty()) else { return false };
+    // Windows' account names aren't case-sensitive; Linux's are.
+    if cfg!(windows) { owner.eq_ignore_ascii_case(viewed) } else { owner == viewed }
+}
+
+/// A printout came (from the spooler, or CUPS' backend) from [owner]: kept
+/// for someone to take, or refused with why. Only the account whose
+/// session is being viewed has its printouts taken ([viewed_user]); one
+/// from anyone else is refused, and they're told (crate::print::platform).
+pub fn arrived(title: &str, owner: &str, mut pdf: Vec<u8>) -> Result<(), String> {
     let name = file_name(title);
     if !allowed() {
         logln!("printing: {name} refused: Allow Remote Printing is off");
@@ -202,27 +275,66 @@ pub fn arrived(title: &str, pdf: Vec<u8>) -> Result<(), String> {
     if pdf.len() > MOST {
         return Err(format!("It's too big to send: the most is {}.", crate::files::amount(MOST as u64)));
     }
-    if !is_pdf(&pdf) {
-        return Err("It isn't a PDF.".into());
+    // Anything before the header (a printer language's preamble) isn't
+    // sent: a viewer takes a PDF from its first byte.
+    let Some(start) = pdf_start(&pdf) else { return Err("It isn't a PDF.".into()) };
+    pdf.drain(..start);
+    let viewed = platform::viewed_user();
+    if !owners_match(owner, viewed.as_deref()) {
+        logln!("printing: {name} refused: it's from {owner:?}, and the session here is {viewed:?}'s");
+        let (_, body) = Told::NotYours { name }.words();
+        platform::tell_owner(owner, &body);
+        return Err(body);
     }
-    let pages = pages(&pdf);
     let mut waiting = WAITING.lock().unwrap();
     if waiting.len() >= WAITING_MOST {
         return Err("Too many printouts are waiting already.".into());
     }
-    logln!("printing: {name} ({}, {}) came", crate::files::amount(pdf.len() as u64), pages.map_or("pages not said".into(), |p| format!("{p} pages")));
-    waiting.push_back(Job { name, pages, pdf, at: Instant::now() });
+    let size = pdf.len();
+    let Some(job) = Job::new(name, owner.to_owned(), pdf) else {
+        return Err("Too many printouts are waiting already.".into());
+    };
+    logln!("printing: {} ({}, {}) came from {owner}", job.name, crate::files::amount(size as u64), job.pages.map_or("pages not said".into(), |p| format!("{p} pages")));
+    waiting.push_back(job);
     drop(waiting);
     crate::serve::ring();
     Ok(())
 }
 
-/// A printout whose send was cut short (the viewer went): first in line
-/// again, for [KEEP] more.
+/// A printout whose send was cut short (the viewer went, or didn't say it
+/// came): first in line again, for [KEEP] more, unless Allow Remote
+/// Printing was turned off since.
 pub fn again(mut job: Job) {
+    if !allowed() {
+        refused_off(job);
+        return;
+    }
     job.at = Instant::now();
     logln!("printing: {} didn't reach the viewer; it waits for one again", job.name);
     WAITING.lock().unwrap().push_front(job);
+}
+
+/// A printout let go because Allow Remote Printing was turned off before
+/// it went; the person at the computer is told.
+pub fn refused_off(job: Job) {
+    logln!("printing: {} let go: Allow Remote Printing was turned off", job.name);
+    tell(Told::Off { name: job.name });
+}
+
+/// A printout the viewer wouldn't take (it isn't a PDF, as it sees it).
+pub fn refused_by_viewer(job: Job) {
+    logln!("printing: the viewer refused {} (not a PDF)", job.name);
+    tell(Told::Nobody { name: job.name });
+}
+
+/// Tests that use what's waiting, one at a time.
+#[cfg(test)]
+pub(crate) static TESTS: Mutex<()> = Mutex::new(());
+
+/// What's waiting, taken (tests).
+#[cfg(test)]
+pub(crate) fn drain_waiting() -> Vec<Job> {
+    WAITING.lock().unwrap().drain(..).collect()
 }
 
 /// Whether a printout is waiting.
@@ -234,16 +346,39 @@ pub fn any_waiting() -> bool {
 /// asked for them), or, with nobody, those that waited long enough given
 /// up (and the person told).
 pub fn take(taker: bool, now: Instant) -> Vec<Job> {
-    let mut waiting = WAITING.lock().unwrap();
     if taker {
-        return waiting.drain(..).collect();
+        // Still the account being viewed (a Linux service's seat can change
+        // hands while one waits): another's is let go, unseen here.
+        let viewed = platform::viewed_user();
+        return take_for(viewed.as_deref());
     }
-    while waiting.front().is_some_and(|j| now.duration_since(j.at) >= KEEP) {
-        let job = waiting.pop_front().unwrap();
-        logln!("printing: nobody took {} in {} s; let go", job.name, KEEP.as_secs());
-        tell(Told::Nobody { name: job.name });
+    let mut waiting = WAITING.lock().unwrap();
+    let mut kept = VecDeque::new();
+    for job in waiting.drain(..) {
+        if now.duration_since(job.at) >= KEEP {
+            logln!("printing: nobody took {} in {} s; let go", job.name, KEEP.as_secs());
+            tell(Told::Nobody { name: job.name });
+        } else {
+            kept.push_back(job);
+        }
     }
+    *waiting = kept;
     Vec::new()
+}
+
+/// What's waiting, for one viewing [viewed]'s session.
+fn take_for(viewed: Option<&str>) -> Vec<Job> {
+    let mut waiting = WAITING.lock().unwrap();
+    waiting
+        .drain(..)
+        .filter(|job| {
+            let theirs = owners_match(&job.owner, viewed);
+            if !theirs {
+                logln!("printing: {} let go: it's from {:?}, and the session here is {viewed:?}'s now", job.name, job.owner);
+            }
+            theirs
+        })
+        .collect()
 }
 
 /// A printout that reached [by] (their full name), for Activity and the
@@ -339,7 +474,7 @@ pub fn state_words() -> String {
                 format!("The {PRINTER} printer couldn't be added. The agent's log says why.")
             }
         }
-        State::Missing(_) => "Remote Printing isn't available on this computer yet.".into(),
+        State::Missing(_) => "Remote Printing isn't available on this computer.".into(),
     }
 }
 
@@ -358,10 +493,13 @@ pub fn start() {
     std::thread::Builder::new()
         .name("printing".into())
         .spawn(|| {
-            platform::sync(allowed());
-            forget_state();
-            CHANGED.store(true, Ordering::Relaxed);
-            platform::listen();
+            // The printer as the setting says, once what it prints can be
+            // taken (on Windows, the port listened on first).
+            platform::listen(|| {
+                platform::sync(allowed());
+                forget_state();
+                CHANGED.store(true, Ordering::Relaxed);
+            });
         })
         .expect("a thread for printing");
 }
@@ -369,6 +507,14 @@ pub fn start() {
 /// Allow Remote Printing changed at the computer: the printer follows,
 /// where this agent can add and remove it.
 pub fn setting_changed(on: bool) {
+    // Off: what's waiting goes now, never to a viewer (and what's on its
+    // way stops before it's sent; see crate::files).
+    if !on {
+        let gone: Vec<Job> = WAITING.lock().unwrap().drain(..).collect();
+        for job in gone {
+            refused_off(job);
+        }
+    }
     let done = std::thread::spawn(move || {
         platform::sync(on);
         // Looked at again, not as it was a moment ago.
@@ -428,7 +574,13 @@ mod platform {
         State::Missing(why::OTHER)
     }
     pub fn sync(_on: bool) {}
-    pub fn listen() {}
+    pub fn listen(ready: impl FnOnce()) {
+        ready();
+    }
+    pub fn viewed_user() -> Option<String> {
+        None
+    }
+    pub fn tell_owner(_owner: &str, _body: &str) {}
     pub fn install() -> anyhow::Result<()> {
         anyhow::bail!("Remote Printing isn't available on this system yet.")
     }
@@ -442,7 +594,7 @@ pub mod linux {
     //! CUPS: the queue, its backend, and the socket between it and the agent.
 
     use std::io::{BufRead, BufReader, Read, Write};
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -583,17 +735,27 @@ pub mod linux {
             return Ok(());
         }
         let locale = ["LC_ALL", "LC_PAPER", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default();
-        let ppd = std::env::temp_dir().join(format!("periscope-{}.ppd", std::process::id()));
-        std::fs::write(&ppd, ppd_text(super::letter_paper(&locale)))?;
-        let lpadmin = on_path("lpadmin").context("lpadmin isn't there")?;
-        let out = Command::new(lpadmin)
-            .args(["-p", PRINTER, "-E", "-v", &format!("{BACKEND}:/"), "-P"])
-            .arg(&ppd)
-            .args(["-D", "Periscope Remote Printing", "-L", "Prints on the device of whoever's connected with Periscope"])
-            .args(["-o", "printer-error-policy=abort-job", "-o", "printer-is-shared=false"])
-            .env("LC_ALL", "C")
-            .output();
-        let _ = std::fs::remove_file(&ppd);
+        // The description in a folder of root's own, made new here (never
+        // one someone else made first, nor a link), for lpadmin to read.
+        let dir = private_dir()?;
+        let ppd = dir.join("periscope.ppd");
+        let written = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&ppd)
+            .and_then(|mut f| f.write_all(ppd_text(super::letter_paper(&locale)).as_bytes()));
+        let out = written.map_err(anyhow::Error::from).and_then(|()| {
+            let lpadmin = on_path("lpadmin").context("lpadmin isn't there")?;
+            Ok(Command::new(lpadmin)
+                .args(["-p", PRINTER, "-E", "-v", &format!("{BACKEND}:/"), "-P"])
+                .arg(&ppd)
+                .args(["-D", "Periscope Remote Printing", "-L", "Prints on the device of whoever's connected with Periscope"])
+                .args(["-o", "printer-error-policy=abort-job", "-o", "printer-is-shared=false"])
+                .env("LC_ALL", "C")
+                .output()?)
+        });
+        let _ = std::fs::remove_dir_all(&dir);
         let out = out?;
         // Deprecation warnings (CUPS 2.5 on PPDs) aren't failures.
         anyhow::ensure!(out.status.success(), "lpadmin: {}", String::from_utf8_lossy(&out.stderr).trim());
@@ -603,6 +765,18 @@ pub mod linux {
 
     fn ppd_text(letter: bool) -> String {
         ppd(letter)
+    }
+
+    /// A new folder only its maker can open (0700), with a name nobody
+    /// could have guessed to make first.
+    pub fn private_dir() -> Result<PathBuf> {
+        use std::os::unix::fs::DirBuilderExt;
+        let mut raw = [0u8; 8];
+        getrandom::getrandom(&mut raw).context("no randomness")?;
+        let name: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        let dir = std::env::temp_dir().join(format!("periscope-printer-{name}"));
+        std::fs::DirBuilder::new().mode(0o700).create(&dir).with_context(|| format!("couldn't make {}", dir.display()))?;
+        Ok(dir)
     }
 
     pub fn take_down() -> Result<()> {
@@ -657,7 +831,26 @@ pub mod linux {
     /// ({"ok":true} or {"error"}). Only the person and root reach the
     /// socket: it's in their runtime folder (the system service's is
     /// root's alone).
-    pub fn listen() {
+    /// The account whose session is being viewed: the system service's,
+    /// the one in front on the computer's screen (nobody at the sign-in
+    /// screen); a person's own agent's, theirs.
+    pub fn viewed_user() -> Option<String> {
+        if crate::hostd::system_mode() {
+            return crate::hostd::active_session().filter(|s| s.class != "greeter").map(|s| s.user).filter(|u| !u.is_empty());
+        }
+        // SAFETY: getpwuid's answer is read before anything else could change it.
+        unsafe {
+            let pw = libc::getpwuid(libc::getuid());
+            (!pw.is_null() && !(*pw).pw_name.is_null()).then(|| std::ffi::CStr::from_ptr((*pw).pw_name).to_string_lossy().into_owned())
+        }
+    }
+
+    /// One whose printout isn't taken is told by CUPS (the backend's
+    /// answer is the job's error, in their print queue).
+    pub fn tell_owner(_owner: &str, _body: &str) {}
+
+    pub fn listen(ready: impl FnOnce()) {
+        ready();
         let path = socket();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -697,7 +890,7 @@ pub mod linux {
         }
         let mut pdf = vec![0u8; size];
         reader.read_exact(&mut pdf).map_err(|e| format!("the printout was cut short: {e}"))?;
-        super::arrived(head["title"].as_str().unwrap_or(""), pdf)
+        super::arrived(head["title"].as_str().unwrap_or(""), head["user"].as_str().unwrap_or(""), pdf)
     }
 
     /// Whether this program was started by CUPS as its backend.
@@ -759,11 +952,14 @@ pub mod linux {
             eprintln!("ERROR: The printout is too big to send to Periscope (the most is {}).", crate::files::amount(MOST as u64));
             return CANCEL;
         }
+        // The person's own agent first, then the system service's (which
+        // takes it only while that person's session is the one in front).
         let owner = uid_of(user);
-        let mut places = vec![(PathBuf::from(SYSTEM_SOCKET), 0)];
+        let mut places = Vec::new();
         if let Some(uid) = owner {
             places.push((PathBuf::from(format!("/run/user/{uid}/{USER_SOCKET}")), uid));
         }
+        places.push((PathBuf::from(SYSTEM_SOCKET), 0));
         for (path, want) in places {
             let Ok(mut conn) = UnixStream::connect(&path) else { continue };
             if peer_uid(&conn) != Some(want) {
@@ -800,15 +996,16 @@ pub mod windows {
     //! printing, and only to files.)
 
     use std::io::Read;
-    use std::net::{Ipv4Addr, TcpListener, TcpStream};
+    use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
     use anyhow::Result;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Graphics::Printing::{
         AddPrinterW, ClosePrinter, DELETE_PORT_DATA_1, DeletePrinter, EnumJobsW, JOB_INFO_1W, JOB_STATUS_PRINTING, OpenPrinterW, PORT_DATA_1,
-        PRINTER_ACCESS_USE, PRINTER_ALL_ACCESS, PRINTER_DEFAULTSW, PRINTER_HANDLE, PRINTER_INFO_2W, PROTOCOL_RAWTCP_TYPE, SERVER_ACCESS_ADMINISTER,
-        XcvDataW,
+        PRINTER_ACCESS_USE, PRINTER_ALL_ACCESS, PRINTER_CONTROL_PAUSE, PRINTER_CONTROL_RESUME, PRINTER_DEFAULTSW, PRINTER_HANDLE, PRINTER_INFO_2W,
+        PROTOCOL_RAWTCP_TYPE, SERVER_ACCESS_ADMINISTER, SetPrinterW, XcvDataW,
     };
     use windows::core::{PCWSTR, PWSTR};
 
@@ -824,6 +1021,108 @@ pub mod windows {
 
     fn service() -> bool {
         crate::win::paths::service_mode()
+    }
+
+    /// Set once this agent listens on [PORT]: until then (and whenever it
+    /// isn't, the service sees to that) the printer is paused, so the
+    /// spooler keeps each job rather than handing it to whatever else
+    /// might listen there.
+    static BOUND: AtomicBool = AtomicBool::new(false);
+
+    /// The printer paused ([paused]), or printing again. Nothing when it
+    /// isn't there.
+    pub fn hold(paused: bool) {
+        let Some(p) = open(PRINTER, PRINTER_ALL_ACCESS) else { return };
+        // SAFETY: opened for all access just now.
+        let done = unsafe { SetPrinterW(p.0, 0, None, if paused { PRINTER_CONTROL_PAUSE } else { PRINTER_CONTROL_RESUME }) };
+        match done {
+            Ok(()) => logln!("printing: the {PRINTER} printer is {}", if paused { "paused (nothing listens for it)" } else { "printing" }),
+            Err(e) => logln!("printing: the {PRINTER} printer couldn't be {}: {e}", if paused { "paused" } else { "resumed" }),
+        }
+    }
+
+    /// [PORT] on loopback, ours alone: SO_EXCLUSIVEADDRUSE, so no other
+    /// program (whoever runs it) can listen there beside or after us.
+    fn bind_alone() -> std::io::Result<TcpListener> {
+        use std::os::windows::io::AsRawSocket;
+        use windows::Win32::Networking::WinSock::{SO_EXCLUSIVEADDRUSE, SOCKET, SOL_SOCKET, setsockopt};
+        let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, Some(socket2::Protocol::TCP))?;
+        // SAFETY: the socket is ours; the value is an int, as Winsock asks.
+        if unsafe { setsockopt(SOCKET(socket.as_raw_socket() as usize), SOL_SOCKET, SO_EXCLUSIVEADDRUSE, Some(&1i32.to_ne_bytes())) } != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        socket.bind(&SocketAddr::from((Ipv4Addr::LOCALHOST, PORT)).into())?;
+        socket.listen(16)?;
+        Ok(socket.into())
+    }
+
+    /// The account whose session this agent shows: the person signed in to
+    /// the session the service's worker runs in (nobody at the sign-in
+    /// screen).
+    pub fn viewed_user() -> Option<String> {
+        use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+        let mut session = 0u32;
+        // SAFETY: a plain query.
+        unsafe { ProcessIdToSessionId(std::process::id(), &mut session) }.ok()?;
+        Some(session_user(session)).filter(|u| !u.is_empty())
+    }
+
+    /// Who's signed in to [session] ("" when nobody is).
+    fn session_user(session: u32) -> String {
+        use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSQuerySessionInformationW, WTSUserName};
+        let mut buf = PWSTR::null();
+        let mut len = 0u32;
+        // SAFETY: Windows' own buffer, read once and freed.
+        unsafe {
+            if WTSQuerySessionInformationW(Some(WTS_CURRENT_SERVER_HANDLE), session, WTSUserName, &mut buf, &mut len).is_err() || buf.is_null() {
+                return String::new();
+            }
+            let name = buf.to_string().unwrap_or_default();
+            WTSFreeMemory(buf.0 as *mut _);
+            name
+        }
+    }
+
+    /// [body] said to [owner] in each session they're signed in to (a
+    /// message there, as Windows shows one from a service), so whoever
+    /// printed hears why nothing came of it.
+    pub fn tell_owner(owner: &str, body: &str) {
+        use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW, WTSEnumerateSessionsW, WTSFreeMemory, WTSSendMessageW};
+        use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MESSAGEBOX_RESULT};
+        if owner.is_empty() {
+            return;
+        }
+        let mut list: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
+        let mut count = 0u32;
+        // SAFETY: Windows fills the list and its length; freed below.
+        let sessions: Vec<u32> = unsafe {
+            if WTSEnumerateSessionsW(Some(WTS_CURRENT_SERVER_HANDLE), 0, 1, &mut list, &mut count).is_err() || list.is_null() {
+                return;
+            }
+            let ids = std::slice::from_raw_parts(list, count as usize).iter().map(|s| s.SessionId).collect();
+            WTSFreeMemory(list.cast());
+            ids
+        };
+        let (title, body) = (wide("Nobody to Print For"), wide(body));
+        for session in sessions.into_iter().filter(|s| super::owners_match(owner, Some(&session_user(*s)))) {
+            let mut answer = MESSAGEBOX_RESULT::default();
+            // SAFETY: the strings outlive the call (lengths in bytes, without
+            // their ends); it doesn't wait for an answer.
+            let _ = unsafe {
+                WTSSendMessageW(
+                    Some(WTS_CURRENT_SERVER_HANDLE),
+                    session,
+                    PCWSTR(title.as_ptr()),
+                    ((title.len() - 1) * 2) as u32,
+                    PCWSTR(body.as_ptr()),
+                    ((body.len() - 1) * 2) as u32,
+                    MB_OK | MB_ICONINFORMATION,
+                    60,
+                    &mut answer,
+                    false,
+                )
+            };
+        }
     }
 
     struct Printer(PRINTER_HANDLE);
@@ -911,6 +1210,13 @@ pub mod windows {
         };
         // SAFETY: info's strings outlive the call; the handle is closed.
         let h = unsafe { AddPrinterW(PCWSTR::null(), 2, (&raw const info).cast()) }?;
+        // Paused at once while nothing of ours listens on its port.
+        if !BOUND.load(Ordering::SeqCst) {
+            // SAFETY: the printer just added, opened with all access.
+            unsafe {
+                let _ = SetPrinterW(PRINTER_HANDLE { Value: h.0 }, 0, None, PRINTER_CONTROL_PAUSE);
+            }
+        }
         // SAFETY: the printer just added.
         unsafe {
             let _ = ClosePrinter(PRINTER_HANDLE { Value: h.0 });
@@ -925,7 +1231,7 @@ pub mod windows {
             // for deletion, and stays (with its port) until that job ends.
             // SAFETY: opened for all access just now.
             unsafe {
-                let _ = windows::Win32::Graphics::Printing::SetPrinterW(p.0, 0, None, windows::Win32::Graphics::Printing::PRINTER_CONTROL_PURGE);
+                let _ = SetPrinterW(p.0, 0, None, windows::Win32::Graphics::Printing::PRINTER_CONTROL_PURGE);
                 DeletePrinter(p.0)
             }?;
             logln!("printing: the {PRINTER} printer is removed");
@@ -951,8 +1257,10 @@ pub mod windows {
         Ok(())
     }
 
-    /// The job the spooler is printing now: its document's name.
-    fn printing_now() -> Option<String> {
+    /// The job the spooler is printing now: its document's name and who
+    /// printed it. The one marked printing, or the only one there; never a
+    /// guess among several.
+    fn printing_now() -> Option<(String, String)> {
         let p = open(PRINTER, PRINTER_ACCESS_USE)?;
         let (mut needed, mut count) = (0u32, 0u32);
         // SAFETY: asking the size first, then into a buffer of it.
@@ -964,27 +1272,36 @@ pub mod windows {
             let mut buf = vec![0u8; needed as usize];
             EnumJobsW(p.0, 0, 64, 1, Some(&mut buf), &mut needed, &mut count).ok()?;
             let jobs = std::slice::from_raw_parts(buf.as_ptr().cast::<JOB_INFO_1W>(), count as usize);
-            let job = jobs.iter().find(|j| j.Status & JOB_STATUS_PRINTING != 0).or_else(|| jobs.iter().min_by_key(|j| j.Position))?;
-            (!job.pDocument.is_null()).then(|| job.pDocument.to_string().unwrap_or_default())
+            let job = jobs.iter().find(|j| j.Status & JOB_STATUS_PRINTING != 0).or_else(|| (jobs.len() == 1).then(|| &jobs[0]))?;
+            let text = |p: PWSTR| if p.is_null() { String::new() } else { p.to_string().unwrap_or_default() };
+            Some((text(job.pDocument), text(job.pUserName)))
         }
     }
 
-    /// The port, on loopback: one job a connection, read to its end, then
-    /// the next; only from the print spooler itself.
-    pub fn listen() {
+    /// The port, on loopback, ours alone ([bind_alone]); then the printer
+    /// as the setting says ([ready]), printing again; then one job a
+    /// connection, read to its end, then the next; only from the print
+    /// spooler itself. While the port can't be had the printer stays
+    /// paused, its jobs waiting in the spooler.
+    pub fn listen(ready: impl FnOnce()) {
         if !service() {
+            ready();
             return;
         }
         let listener = loop {
-            match TcpListener::bind((Ipv4Addr::LOCALHOST, PORT)) {
+            match bind_alone() {
                 Ok(l) => break l,
                 Err(e) => {
+                    hold(true);
                     logln!("printing: can't listen on 127.0.0.1:{PORT} ({e}); trying again in 30 s");
                     std::thread::sleep(Duration::from_secs(30));
                 }
             }
         };
+        BOUND.store(true, Ordering::SeqCst);
         logln!("printing: listening for the {PRINTER} printer on 127.0.0.1:{PORT}");
+        ready();
+        hold(false);
         for conn in listener.incoming() {
             let Ok(conn) = conn else { continue };
             let peer = conn.peer_addr().map(|a| a.port()).unwrap_or(0);
@@ -992,10 +1309,10 @@ pub mod windows {
                 logln!("printing: something other than the print spooler connected to 127.0.0.1:{PORT}; not taken");
                 continue;
             }
-            let title = printing_now();
+            let (title, owner) = printing_now().unwrap_or_default();
             match read_all(conn) {
                 Some(pdf) if !pdf.is_empty() => {
-                    if let Err(e) = super::arrived(title.as_deref().unwrap_or(""), pdf) {
+                    if let Err(e) = super::arrived(&title, &owner, pdf) {
                         logln!("printing: a printout wasn't taken: {e}");
                     }
                 }
@@ -1078,6 +1395,13 @@ mod tests {
         let long = "x".repeat(300);
         assert_eq!(file_name(&long).chars().count(), 124);
         assert_eq!(file_name("Résumé.pdf"), "Résumé.pdf");
+        // Windows' device names, and characters that hide or turn text.
+        assert_eq!(file_name("CON"), "_CON.pdf");
+        assert_eq!(file_name("nul.txt"), "_nul.pdf");
+        assert_eq!(file_name("COM1"), "_COM1.pdf");
+        assert_eq!(file_name("Console"), "Console.pdf");
+        assert_eq!(file_name("Invoice\u{202e}fdp.exe"), "Invoicefdp.pdf");
+        assert_eq!(file_name("zero\u{200b}width"), "zerowidth.pdf");
     }
 
     #[test]
@@ -1092,10 +1416,10 @@ mod tests {
 
     #[test]
     fn a_pdf_is_known_by_its_header() {
-        assert!(is_pdf(b"%PDF-1.4\n..."));
-        assert!(is_pdf(b"\x1b%-12345X%PDF-1.7"));
-        assert!(!is_pdf(b"%!PS-Adobe-3.0"));
-        assert!(!is_pdf(b""));
+        assert!(pdf_start(b"%PDF-1.4\n...").is_some());
+        assert!(pdf_start(b"\x1b%-12345X%PDF-1.7").is_some());
+        assert!(pdf_start(b"%!PS-Adobe-3.0").is_none());
+        assert!(pdf_start(b"").is_none());
     }
 
     #[test]
@@ -1113,27 +1437,83 @@ mod tests {
     fn the_notifications_say_what_became_of_it() {
         assert_eq!(Told::Sent { name: "Report.pdf".into(), by: "Sam".into() }.words().1, "Report.pdf went to Sam's device.");
         assert_eq!(Told::Nobody { name: "Report.pdf".into() }.words().0, "Nobody to Print For");
+        assert_eq!(Told::NotYours { name: "Report.pdf".into() }.words(), ("Nobody to Print For".into(), "Report.pdf wasn't printed: nobody connected with Periscope is viewing your session.".into()));
+    }
+
+    fn job(name: &str, owner: &str, at: Instant) -> Job {
+        let mut j = Job::new(name.into(), owner.into(), b"%PDF-1.7".to_vec()).unwrap();
+        j.at = at;
+        j
     }
 
     #[test]
     fn printouts_wait_for_a_taker_then_go() {
+        let _one = TESTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let t0 = Instant::now();
         WAITING.lock().unwrap().clear();
         let _ = told();
-        WAITING.lock().unwrap().push_back(Job { name: "A.pdf".into(), pages: Some(1), pdf: b"%PDF-".to_vec(), at: t0 });
-        WAITING.lock().unwrap().push_back(Job { name: "B.pdf".into(), pages: None, pdf: b"%PDF-".to_vec(), at: t0 + Duration::from_secs(10) });
+        WAITING.lock().unwrap().push_back(job("A.pdf", "sam", t0));
+        WAITING.lock().unwrap().push_back(job("B.pdf", "sam", t0 + Duration::from_secs(10)));
         // Nobody yet: kept until KEEP has gone by, each in turn.
         assert!(take(false, t0 + Duration::from_secs(5)).is_empty());
         assert!(told().is_empty());
         assert!(take(false, t0 + KEEP).is_empty());
         assert_eq!(told(), vec![Told::Nobody { name: "A.pdf".into() }]);
         // Someone: whatever's still waiting, in order.
-        let got = take(true, t0 + KEEP);
+        let got = take_for(Some("sam"));
         assert_eq!(got.iter().map(|j| j.name.as_str()).collect::<Vec<_>>(), ["B.pdf"]);
         assert!(!any_waiting());
-        again(got.into_iter().next().unwrap());
-        assert!(any_waiting());
+        // One put back goes first, with a fresh time; one behind it that
+        // has waited long enough goes all the same.
+        WAITING.lock().unwrap().push_back(job("C.pdf", "sam", t0));
+        WAITING.lock().unwrap().push_front(job("D.pdf", "sam", t0 + KEEP));
+        assert!(take(false, t0 + KEEP + Duration::from_secs(1)).is_empty());
+        assert_eq!(told(), vec![Told::Nobody { name: "C.pdf".into() }]);
+        assert_eq!(WAITING.lock().unwrap().iter().map(|j| j.name.clone()).collect::<Vec<_>>(), ["D.pdf"]);
+        // Only the account whose session is viewed gets its printouts;
+        // another's are let go, unseen (and not said here).
+        WAITING.lock().unwrap().push_back(job("Mia's.pdf", "mia", t0));
+        let got = take_for(Some("sam"));
+        assert_eq!(got.iter().map(|j| j.name.as_str()).collect::<Vec<_>>(), ["D.pdf"]);
+        assert!(told().is_empty());
+        WAITING.lock().unwrap().push_back(job("E.pdf", "sam", t0));
+        assert!(take_for(None).is_empty(), "nobody signed in: nobody's printouts");
         WAITING.lock().unwrap().clear();
+    }
+
+    #[test]
+    fn whose_printout_it_is() {
+        assert!(owners_match("sam", Some("sam")));
+        assert!(!owners_match("mia", Some("sam")));
+        assert!(!owners_match("", Some("sam")));
+        assert!(!owners_match("sam", None));
+        assert!(!owners_match("", Some("")));
+        // Windows' account names don't care about case; Linux's do.
+        assert_eq!(owners_match("Sam", Some("sam")), cfg!(windows));
+    }
+
+    #[test]
+    fn printouts_held_here_have_a_budget() {
+        // Others' tests hold a little; this asks for the rest and more.
+        let big = Held::take(BUDGET / 2).expect("room for half");
+        assert!(Held::take(BUDGET / 2 + 4096).is_none(), "past the budget");
+        drop(big);
+        let again = Held::take(BUDGET / 2).expect("given back when it went");
+        drop(again);
+        // Each job keys itself afresh, and keeps its key when sent again.
+        let (a, b) = (job("A.pdf", "sam", Instant::now()), job("A.pdf", "sam", Instant::now()));
+        assert_eq!(a.key.len(), 24);
+        assert_ne!(a.key, b.key);
+    }
+
+    #[test]
+    fn what_comes_before_a_pdfs_header_isnt_sent() {
+        assert_eq!(pdf_start(b"\x1b%-12345X@PJL\n%PDF-1.7"), Some(14));
+        assert_eq!(pdf_start(b"%PDF-1.4"), Some(0));
+        assert_eq!(pdf_start(b"no pdf here"), None);
+        let mut far = vec![b' '; 1100];
+        far.extend_from_slice(b"%PDF-1.7");
+        assert_eq!(pdf_start(&far), None, "only in its first kilobyte");
     }
 
     #[cfg(target_os = "linux")]

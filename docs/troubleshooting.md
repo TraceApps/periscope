@@ -707,11 +707,12 @@ data folder, `recordings/` (`/data/recordings` in Docker).
 ## Remote Printing
 
 **Remote Printing is greyed out.** More says why: "Update the agent on
-Desk for Remote Printing." (an agent from before it); "Remote Printing is
-turned off on Desk." (**Allow Remote Printing** is off in the agent's
-settings); "The Periscope printer isn't set up on Desk." (Linux, an agent
-installed for one person: run `sudo periscope-agent printer install` there
-once); "Remote Printing needs CUPS, the printing system, on Desk." (install
+Desk for Remote Printing." (an agent from before it); "Allow Remote
+Printing is off at Desk. It's turned on in its agent's settings."
+(**Allow Remote Printing** is off in the agent's settings); "The Periscope
+printer isn't set up on Desk. Someone there can set it up in Periscope
+Agent's settings." (Linux, an agent installed for one person: run `sudo
+periscope-agent printer install` there once, as the settings page says); "Remote Printing needs CUPS, the printing system, on Desk." (install
 CUPS and cups-filters there); "Remote Printing needs the agent on Desk
 installed as a service." (Windows: only the service can add a printer). It
 isn't shown at all to someone who may not use files on that computer.
@@ -720,13 +721,36 @@ isn't shown at all to someone who may not use files on that computer.
 with **Remote Printing** checked in More and you in control (someone only
 watching doesn't get printouts). At the computer, "Nobody to Print For"
 means nobody who takes printouts was connected within 30 seconds of it.
+A printout goes only to someone viewing the session of the account that
+printed it: printing from another account's session (another Remote
+Desktop session on Windows, or another person's login on Linux) isn't
+sent, and whoever printed is told "nobody connected with Periscope is
+viewing your session" (on Windows a message in their session, on Linux
+the job's error in their print queue). On Windows, a job printed while the
+agent isn't running (the service stopped or updating) waits in the
+printer's queue, which shows the printer paused, and goes once the agent
+is back.
 On Linux, `lpstat -p Periscope` shows the queue, and a job CUPS couldn't
 hand over says why in `lpstat -l -o` (for example "Periscope Agent isn't
 running for sam"). On Windows, the printer's queue shows a job that's
 stuck; the agent's log says each printout that came and where it went.
 
 **It says the printout is too big.** A printout is at most 100 MB; print
-fewer pages, or send the file with Send Files.
+fewer pages, or send the file with Send Files. The computer holds at most
+256 MB of printouts at once (waiting or on their way), and a viewer shows
+at most 10 (and 256 MB): past that, "Report.pdf wasn't kept: too many
+printouts are waiting." Print, save or close the ones shown first.
+
+**Print opens a PDF app instead of printing (Windows, Linux).** That's on
+purpose: the app hands the printout to the system's own PDF app, which
+prints it with your printers and settings, rather than reading a PDF from
+another computer itself. On Android, Print is Android's own print dialog;
+in the browser viewer, the browser's PDF viewer opens it.
+
+**Fedora and other SELinux systems.** CUPS runs its backends confined;
+whether it may reach the agent's socket there hasn't been tried yet. If
+`lpstat -l -o` says the backend couldn't connect, `ausearch -m avc` says
+whether SELinux stopped it.
 
 **The page count is missing.** The agent counts pages where the PDF says
 so plainly; a PDF that packs its pages away (object streams) shows its

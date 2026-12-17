@@ -101,14 +101,38 @@
 - **Remote Printing** sends what's printed to the computer's **Periscope**
   printer to whoever's in control there with files allowed, never to
   someone watching or a guest without files, and tells the person at the
-  computer of each printout. On Windows its port sends each job to the
-  agent on 127.0.0.1, which takes it only from Windows' print spooler
-  (the connection's process is `System32\spoolsv.exe`); on Linux the
-  CUPS backend hands a job only to a listener that is the printing
-  person's own agent or the system service (checked by its user id), over
-  a socket in their own runtime folder (or root's). **Allow Remote
-  Printing** off removes the printer where the agent installed it, and
-  refuses printouts otherwise. See [Remote Printing](agent.md#remote-printing).
+  computer of each printout. A printout goes only to someone viewing the
+  session of the account that printed it: on a computer several people
+  use at once (Remote Desktop sessions, or several accounts on Linux), one
+  person's printout never reaches whoever is viewing another's session,
+  and they're told it wasn't printed. In a help session, the person being
+  helped prints on purpose and is told of each printout. On Windows its
+  port sends each job to the agent on 127.0.0.1, which takes it only from
+  Windows' print spooler (the connection's process is
+  `System32\spoolsv.exe`); the agent holds that port alone
+  (`SO_EXCLUSIVEADDRUSE`), and the printer is paused whenever the agent
+  isn't listening (the service stopped or updating, the agent starting),
+  so jobs wait in the spooler rather than going to another program that
+  took the port. On Linux the CUPS backend hands a job only to a listener
+  that is the printing person's own agent or the system service (checked
+  by its user id), over a socket in their own runtime folder (or root's).
+  **Allow Remote Printing** off removes the printer where the agent
+  installed it, refuses printouts otherwise, and lets go of any waiting.
+  See [Remote Printing](agent.md#remote-printing).
+- **A printout is untrusted.** CUPS doesn't vouch for the account a job
+  says it's from (`lp -U` names anyone), and on Windows anyone signed in
+  may print to the printer, so anyone on the computer can send a PDF to
+  whoever is in control there. Viewers treat every printout as coming from
+  a stranger: it must be a PDF from its first byte; its name is cleaned
+  on the viewer's side, whatever the computer said (always ending `.pdf`,
+  without characters that hide or reorder text, never a Windows device
+  name such as `CON`); and Periscope never reads the PDF itself. Android
+  hands it to the system's print service as it is; the Windows and Linux
+  app opens it in the system's own PDF app (on Windows marked as from the
+  Internet zone, so PDF apps that sandbox such files do); the browser
+  viewer opens it in the browser's PDF viewer. The app writes printouts to
+  a folder of the session's own that only your account can open, and
+  deletes it after the session.
 - **Port Forwarding** (an agent session's More, in the app) is only for a
   computer's owner and admins, as the server says when they connect, never
   in a help session, for a share or for someone connecting straight to the

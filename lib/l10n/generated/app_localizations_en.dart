@@ -4908,12 +4908,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String printWhyOff(String host) {
-    return 'Remote Printing is turned off on $host.';
+    return 'Allow Remote Printing is off at $host. It\'s turned on in its agent\'s settings.';
   }
 
   @override
   String printWhySetup(String host) {
-    return 'The Periscope printer isn\'t set up on $host.';
+    return 'The Periscope printer isn\'t set up on $host. Someone there can set it up in Periscope Agent\'s settings.';
   }
 
   @override
@@ -4966,6 +4966,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get printedSave => 'Save';
+
+  @override
+  String get printedPrintOpensTip => 'Opens it in your PDF app, to print it.';
+
+  @override
+  String printedTooMany(String name) {
+    return '$name wasn\'t kept: too many printouts are waiting. Print, save or close the ones here first.';
+  }
 
   @override
   String printedCouldntPrint(String name, String error) {

@@ -1184,7 +1184,7 @@ function motionCurve(name) {
 <div id="printed" role="status" hidden><span id="printedIcon"></span>
   <span class="what"><span id="printedText"></span><span id="printedDetail"></span></span>
   <button type="button" class="textbtn" id="printedSave">Save</button>
-  <button type="button" class="textbtn solid" id="printedPrint">Print</button>
+  <button type="button" class="textbtn solid" id="printedPrint" title="Opens it in this browser's PDF viewer, to print it.">Print</button>
   <button type="button" class="icon" id="printedClose" title="Dismiss" aria-label="Dismiss"></button></div>
 <!-- Someone helped from a browser started Periscope Help: control is a
      Connect away, on their computer's own entry. -->
@@ -4344,8 +4344,8 @@ function printMenu({ agent, phone, heard, printing }) {
 function printWhyText(why, host) {
   return {
     update: `Update the agent on ${host} for Remote Printing.`,
-    off: `Remote Printing is turned off on ${host}.`,
-    setup: `The Periscope printer isn't set up on ${host}.`,
+    off: `Allow Remote Printing is off at ${host}. It's turned on in its agent's settings.`,
+    setup: `The Periscope printer isn't set up on ${host}. Someone there can set it up in Periscope Agent's settings.`,
     cups: `Remote Printing needs CUPS, the printing system, on ${host}.`,
     service: `Remote Printing needs the agent on ${host} installed as a service.`,
   }[why] ?? `Remote Printing isn't available on ${host}.`;
@@ -4357,6 +4357,77 @@ function printedDetail({ pages, size, more }) {
     ...(more > 0 ? [more === 1 ? '1 more printout' : `${more} more printouts`] : []),
   ].join(', ');
 }
+// A printout's name as this browser keeps it, whatever the computer said
+// (the stream crate's printout_name for the app; design/print-cases.json
+// names): the name alone, without characters that hide or reorder text,
+// never a Windows device name, at most 120 characters, always ".pdf" in
+// place of any kind it claimed.
+const HIDES_TEXT = /[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]|\u{110bd}|\u{110cd}|[\u{13430}-\u{1343f}]|[\u{1bca0}-\u{1bca3}]|[\u{1d173}-\u{1d17a}]|\u{e0001}|[\u{e0020}-\u{e007f}]/gu;
+function windowsDevice(name) {
+  const stem = name.split('.')[0].trimEnd().toUpperCase();
+  return ['CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$'].includes(stem) || /^(COM|LPT)[0-9\u00b9\u00b2\u00b3]$/.test(stem);
+}
+function printoutName(said) {
+  const last = String(said ?? '').split(/[\/\\]/).pop();
+  const trim = n => n.replace(/^[. ]+|[. ]+$/g, '');
+  let name = trim(last.replace(HIDES_TEXT, '').replace(/[\u0000-\u001f\u007f-\u009f<>:"|?*]/g, ' ').split(/\s+/).filter(Boolean).join(' '));
+  const dot = name.lastIndexOf('.');
+  if (dot > 0 && !name.slice(dot + 1).includes(' ')) name = name.slice(0, dot);
+  name = trim(trim(name));
+  name = trim([...name].slice(0, 120).join(''));
+  if (!name) return 'Printout.pdf';
+  return `${windowsDevice(name) ? '_' : ''}${name}.pdf`;
+}
+// Printouts as they come, for every connection of this page: one at a
+// time, never past the size it said, a PDF from its first byte. Each with
+// a key is acknowledged once whole (the computer sends it again until it
+// is), and one taken before (its acknowledgment lost) isn't shown twice.
+// done() answers { ack: the message for the computer or null, printout:
+// { name, pages, parts, size } to show or null }.
+const PRINT_MOST = 100 << 20;
+function printIn() {
+  let now = null;
+  const keys = [];
+  return {
+    // [from]: the connection it comes on (only that one's end cuts it).
+    head(m, from) {
+      now = null;
+      const size = Number(m.size);
+      if (!Number.isInteger(m.id) || !Number.isInteger(size) || size < 0 || size > PRINT_MOST) return;
+      const key = typeof m.key === 'string' && m.key && m.key.length <= 64 ? m.key : null;
+      now = { id: m.id, name: printoutName(m.name), pages: Number.isInteger(m.pages) ? m.pages : null, size, key, parts: [], got: 0, from };
+    },
+    has: id => now?.id === id,
+    chunk(id, bytes) {
+      if (now?.id !== id) return;
+      if (now.got + bytes.byteLength > now.size) { now = null; return; }
+      now.parts.push(bytes);
+      now.got += bytes.byteLength;
+    },
+    done(id) {
+      if (now?.id !== id) return { ack: null, printout: null };
+      const p = now;
+      now = null;
+      if (p.got !== p.size) return { ack: null, printout: null };
+      const head = new Uint8Array(5);
+      let at = 0;
+      for (const part of p.parts) for (const b of part) { if (at >= 5) break; head[at++] = b; }
+      const ok = at === 5 && String.fromCharCode(...head) === '%PDF-';
+      const ack = p.key ? { op: 'printed', id: p.id, ok } : null;
+      if (!ok) return { ack, printout: null };
+      if (p.key) {
+        if (keys.includes(p.key)) return { ack, printout: null };
+        keys.push(p.key);
+        if (keys.length > 32) keys.shift();
+      }
+      return { ack, printout: { name: p.name, pages: p.pages, parts: p.parts, size: p.size } };
+    },
+    cut(from) { if (now?.from === from) now = null; },
+  };
+}
+// The most printouts shown here at once, and what they may take.
+const PRINTOUTS_MOST = 10;
+const PRINTOUTS_BYTES = 256 << 20;
 // </print-logic>
 
 // Leave a Note, as the app's note_logic.dart and the web console's notes.js
@@ -5156,6 +5227,9 @@ function joinPath(dir, name) {
 function parentPath(p) { const c = crumbsOf(p).crumbs; return c.length > 1 ? c[c.length - 2].to : p; }
 // </file-rows>
 
+// Printouts coming, across connections (see printIn).
+const printsComing = printIn();
+
 // The requests and answers (see the agent's files.rs).
 class FileLink {
   constructor(dc) {
@@ -5168,6 +5242,8 @@ class FileLink {
     dc.bufferedAmountLowThreshold = 1 << 20;
     dc.onmessage = e => this.got(e.data);
     dc.onclose = () => {
+      // A printout cut short comes again on the next connection.
+      printsComing.cut(this);
       const gone = new Error('The session has ended');
       for (const w of this.waiting.values()) w.fail(gone);
       for (const r of this.reads.values()) r.fail(gone.message);
@@ -5184,23 +5260,22 @@ class FileLink {
   got(data) {
     if (typeof data !== 'string') {
       const id = new DataView(data).getUint32(0);
-      this.reads.get(id)?.chunk(new Uint8Array(data, 4));
+      if (printsComing.has(id)) printsComing.chunk(id, new Uint8Array(data, 4));
+      else this.reads.get(id)?.chunk(new Uint8Array(data, 4));
       return;
     }
     let m;
     try { m = JSON.parse(data); } catch { return; }
     // Files copied on the computer: said, for saving here if wanted.
     if (m.op === 'copied') { this.oncopied?.(m.files || []); return; }
-    // A printout from the computer (Remote Printing), as it comes; one that
-    // comes short of its size, or past it, is let go.
-    if (m.op === 'printed') {
-      const parts = [];
-      let got = 0;
-      const size = Number(m.size) || 0;
-      this.reads.set(m.id, {
-        size: () => {}, chunk: b => { got += b.byteLength; parts.push(b); }, fail: () => {},
-        done: () => { if (got === size) this.onprinted?.({ name: m.name || 'Printout.pdf', pages: m.pages ?? null, blob: new Blob(parts, { type: 'application/pdf' }) }); },
-      });
+    // A printout from the computer (Remote Printing), as it comes (see
+    // printIn): one that comes short of its size, or past it, is let go;
+    // one whole is said to have come.
+    if (m.op === 'printed') { printsComing.head(m, this); return; }
+    if (m.done && printsComing.has(m.id)) {
+      const { ack, printout } = printsComing.done(m.id);
+      if (ack && this.dc.readyState === 'open') this.dc.send(JSON.stringify(ack));
+      if (printout) this.onprinted?.({ name: printout.name, pages: printout.pages, blob: new Blob(printout.parts, { type: 'application/pdf' }) });
       return;
     }
     // A picture copied on the computer, as it comes.
@@ -6884,7 +6959,7 @@ function wireFiles() {
       link.dc.send(JSON.stringify({ op: 'clipboard-images' }));
       link.dc.send(JSON.stringify({ op: 'clipboard-files' }));
       // Printouts, unless Remote Printing is off here.
-      if (printOn) link.dc.send(JSON.stringify({ op: 'printing', on: true }));
+      if (printOn) link.dc.send(JSON.stringify({ op: 'printing', on: true, acks: true }));
       places().catch(() => {});
     });
   };
@@ -7818,6 +7893,12 @@ function wireFiles() {
   const printedCard = document.getElementById('printed');
   const printouts = [];
   function showPrinted(p) {
+    // Never more than a few held here, nor more than so much.
+    const held = printouts.reduce((n, q) => n + q.blob.size, 0);
+    if (printouts.length >= PRINTOUTS_MOST || held + p.blob.size > PRINTOUTS_BYTES) {
+      notice(`${p.name} wasn't kept: too many printouts are waiting. Print, save or close the ones here first.`);
+      return;
+    }
     printouts.push({ ...p, url: URL.createObjectURL(p.blob) });
     shownPrintout();
   }
@@ -7913,7 +7994,7 @@ function wireFiles() {
   });
   return { show, pick: () => pick.click(), attach, get ready() { return !!link; },
     // Remote Printing on or off for this session (More), said at once.
-    printing: on => { if (link?.dc.readyState === 'open') link.dc.send(JSON.stringify({ op: 'printing', on })); },
+    printing: on => { if (link?.dc.readyState === 'open') link.dc.send(JSON.stringify({ op: 'printing', on, acks: true })); },
     // A question on the page's card (a recording left unsaved).
     question,
     clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')),

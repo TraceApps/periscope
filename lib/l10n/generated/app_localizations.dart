@@ -8005,13 +8005,13 @@ abstract class AppLocalizations {
   /// No description provided for @printWhyOff.
   ///
   /// In en, this message translates to:
-  /// **'Remote Printing is turned off on {host}.'**
+  /// **'Allow Remote Printing is off at {host}. It\'s turned on in its agent\'s settings.'**
   String printWhyOff(String host);
 
   /// No description provided for @printWhySetup.
   ///
   /// In en, this message translates to:
-  /// **'The Periscope printer isn\'t set up on {host}.'**
+  /// **'The Periscope printer isn\'t set up on {host}. Someone there can set it up in Periscope Agent\'s settings.'**
   String printWhySetup(String host);
 
   /// No description provided for @printWhyCups.
@@ -8067,6 +8067,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get printedSave;
+
+  /// No description provided for @printedPrintOpensTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens it in your PDF app, to print it.'**
+  String get printedPrintOpensTip;
+
+  /// No description provided for @printedTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t kept: too many printouts are waiting. Print, save or close the ones here first.'**
+  String printedTooMany(String name);
 
   /// No description provided for @printedCouldntPrint.
   ///
