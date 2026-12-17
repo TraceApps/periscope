@@ -1,0 +1,45 @@
+name: Docs
+
+# Builds the MkDocs Material site from docs/ and publishes it with `mkdocs
+# gh-deploy`, which pushes the built HTML to the gh-pages branch; Pages
+# serves that branch at traceapps.github.io/periscope (Settings > Pages >
+# Deploy from a branch > gh-pages), once the repository is public. From dev,
+# as the releases are (the docs describe the newest test release); the same
+# MkDocs Material the local strict build uses.
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install mkdocs-material==9.6.21
+      - name: Configure git identity
+        run: |
+          git config user.name "thebigjoe1"
+          git config user.email "26659217+thebigjoe1@users.noreply.github.com"
+      # The token lets MkDocs Material fetch the repository's stars and forks
+      # without hitting the shared runners' rate limit.
+      - name: Build and publish to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mkdocs gh-deploy --force --strict
