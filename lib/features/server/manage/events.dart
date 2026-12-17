@@ -2,6 +2,7 @@ import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import 'recordings.dart' show recordingWhy, savedArgs;
 import 'signed_in.dart';
 
 /// What an activity entry says, its icon, and whether it's a warning.
@@ -305,6 +306,28 @@ EventLine _describeEvent(
         PsIcons.arrowsLeftRight,
         l.evForwardStopped(s('viewer'), s('local'), s('target'), pc),
       );
+    // Recordings kept on the server (the server's recordings.rs).
+    case 'recording_on':
+      return EventLine(PsIcons.videoCamera, l.evRecordingOn(who));
+    case 'recording_off':
+      return EventLine(PsIcons.videoCameraSlash, l.evRecordingOff(who));
+    case 'recordings_kept':
+      return EventLine(PsIcons.videoCamera, l.evRecordingsKept(who, s('days'), s('gb')));
+    case 'recording_saved':
+      final a = savedArgs(l, d);
+      return switch (a.key) {
+        'evRecordingNotKept' => EventLine(PsIcons.videoCameraSlash, l.evRecordingNotKept(pc, recordingWhy(l, d['cut'])), warn: true),
+        'evRecordingSavedCut' => EventLine(PsIcons.videoCamera, l.evRecordingSavedCut(pc, a.length, a.size, a.people)),
+        _ => EventLine(PsIcons.videoCamera, l.evRecordingSaved(pc, a.length, a.size, a.people)),
+      };
+    case 'recording_viewed':
+      return EventLine(PsIcons.videoCamera, l.evRecordingViewed(who, pc));
+    case 'recording_downloaded':
+      return EventLine(PsIcons.downloadSimple, l.evRecordingDownloaded(who, pc));
+    case 'recording_deleted':
+      return EventLine(PsIcons.trash, l.evRecordingDeleted(who, pc, _duration(l, (d['seconds'] as num?)?.toInt() ?? 0)));
+    case 'recording_missed':
+      return EventLine(PsIcons.videoCameraSlash, l.evRecordingMissed(pc), warn: true);
     case 'privacy_mode_on':
       return EventLine(PsIcons.detective, l.evPrivacyModeOn(who));
     case 'privacy_mode_off':

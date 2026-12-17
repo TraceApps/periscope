@@ -21006,6 +21006,371 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Details'**
   String get reportColDetails;
+
+  /// No description provided for @adminRecordSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Sessions'**
+  String get adminRecordSessions;
+
+  /// No description provided for @adminRecordSessionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every session on a joined computer is recorded by that computer and kept on this server, for admins and the computer\'s owner. The person at the computer and everyone connected are told. Help sessions aren\'t recorded.'**
+  String get adminRecordSessionsBody;
+
+  /// No description provided for @adminRecordingsKeepFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep For'**
+  String get adminRecordingsKeepFor;
+
+  /// No description provided for @adminRecordingsDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get adminRecordingsDays;
+
+  /// No description provided for @adminRecordingsMostSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Most Space'**
+  String get adminRecordingsMostSpace;
+
+  /// No description provided for @adminRecordingsGb.
+  ///
+  /// In en, this message translates to:
+  /// **'GB'**
+  String get adminRecordingsGb;
+
+  /// No description provided for @adminRecordingsLimitsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings go once they\'re older than this, and the oldest go first once they take more space than this.'**
+  String get adminRecordingsLimitsBody;
+
+  /// No description provided for @adminRecordingsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings take {used} of {most}, in {folder}.'**
+  String adminRecordingsUsed(String used, String most, String folder);
+
+  /// No description provided for @recordingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings'**
+  String get recordingsTitle;
+
+  /// No description provided for @recordingsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions recorded by their computers, kept {days} days and within {space}.'**
+  String recordingsIntro(String days, String space);
+
+  /// No description provided for @recordingsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Sessions is off, so new sessions aren\'t recorded. An admin turns it on in Server > Features.'**
+  String get recordingsOff;
+
+  /// No description provided for @recordingsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Recordings Yet'**
+  String get recordingsEmptyTitle;
+
+  /// No description provided for @recordingsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'With Record Sessions on, each session on a joined computer shows here once it ends.'**
+  String get recordingsEmptyBody;
+
+  /// No description provided for @recordingsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No recordings match these filters.'**
+  String get recordingsNoMatch;
+
+  /// No description provided for @recordingsComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get recordingsComputer;
+
+  /// No description provided for @recordingsAllComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'All Computers'**
+  String get recordingsAllComputers;
+
+  /// No description provided for @recordingsPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get recordingsPerson;
+
+  /// No description provided for @recordingsEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get recordingsEveryone;
+
+  /// No description provided for @recordingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recordingTitle;
+
+  /// No description provided for @recordingPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {n}'**
+  String recordingPart(String n);
+
+  /// No description provided for @recordingArriving.
+  ///
+  /// In en, this message translates to:
+  /// **'Arriving from the computer, {percent}%'**
+  String recordingArriving(String percent);
+
+  /// No description provided for @recordingCutRestarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut short: the computer restarted or its agent stopped.'**
+  String get recordingCutRestarted;
+
+  /// No description provided for @recordingCutDiskFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut short: the computer\'s disk was full.'**
+  String get recordingCutDiskFull;
+
+  /// No description provided for @recordingCutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut short: the computer couldn\'t write it.'**
+  String get recordingCutFailed;
+
+  /// No description provided for @recordingNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing of this session could be kept.'**
+  String get recordingNotKept;
+
+  /// No description provided for @recordingWhyRestarted.
+  ///
+  /// In en, this message translates to:
+  /// **'the computer restarted or its agent stopped'**
+  String get recordingWhyRestarted;
+
+  /// No description provided for @recordingWhyDiskFull.
+  ///
+  /// In en, this message translates to:
+  /// **'the computer\'s disk was full'**
+  String get recordingWhyDiskFull;
+
+  /// No description provided for @recordingWhyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'the computer couldn\'t write it'**
+  String get recordingWhyFailed;
+
+  /// No description provided for @recordingPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get recordingPeople;
+
+  /// No description provided for @recordingStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get recordingStarted;
+
+  /// No description provided for @recordingLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get recordingLength;
+
+  /// No description provided for @recordingSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get recordingSize;
+
+  /// No description provided for @recordingPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get recordingPicture;
+
+  /// No description provided for @recordingPictureValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{codec} at {width} × {height}'**
+  String recordingPictureValue(String codec, String width, String height);
+
+  /// No description provided for @recordingSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get recordingSound;
+
+  /// No description provided for @recordingSoundYes.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer\'s sound is in it'**
+  String get recordingSoundYes;
+
+  /// No description provided for @recordingSoundNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No sound (nobody had it on)'**
+  String get recordingSoundNo;
+
+  /// No description provided for @recordingPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get recordingPlay;
+
+  /// No description provided for @recordingDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get recordingDownload;
+
+  /// No description provided for @recordingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get recordingDelete;
+
+  /// No description provided for @recordingDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Recording?'**
+  String get recordingDeleteTitle;
+
+  /// No description provided for @recordingDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording of {pc} from {when} is deleted from the server for good. Activity keeps that it was.'**
+  String recordingDeleteBody(String pc, String when);
+
+  /// No description provided for @recordingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording deleted'**
+  String get recordingDeleted;
+
+  /// No description provided for @recordingH265Browser.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser can\'t play H.265. Download it to watch it in a player that can.'**
+  String get recordingH265Browser;
+
+  /// No description provided for @recordingPlayApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in this device\'s video player.'**
+  String get recordingPlayApp;
+
+  /// No description provided for @recordingPlayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the recording: {why}'**
+  String recordingPlayFailed(String why);
+
+  /// No description provided for @sessionRecordedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get sessionRecordedBadge;
+
+  /// No description provided for @sessionRecordedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'This session is recorded, and the recording is kept on the Periscope Server.'**
+  String get sessionRecordedTip;
+
+  /// No description provided for @sessionRecordedOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the agent on {host} to record its sessions.'**
+  String sessionRecordedOlder(String host);
+
+  /// No description provided for @activityPlayRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Recording'**
+  String get activityPlayRecording;
+
+  /// No description provided for @evRecordingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on Record Sessions'**
+  String evRecordingOn(String who);
+
+  /// No description provided for @evRecordingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off Record Sessions'**
+  String evRecordingOff(String who);
+
+  /// No description provided for @evRecordingsKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set recordings to be kept {days} days, within {gb} GB'**
+  String evRecordingsKept(String who, String days, String gb);
+
+  /// No description provided for @evRecordingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'A recording of {pc} was kept: {length}, {size}, with {people}'**
+  String evRecordingSaved(String pc, String length, String size, String people);
+
+  /// No description provided for @evRecordingSavedCut.
+  ///
+  /// In en, this message translates to:
+  /// **'A recording of {pc} was kept, cut short: {length}, {size}, with {people}'**
+  String evRecordingSavedCut(
+    String pc,
+    String length,
+    String size,
+    String people,
+  );
+
+  /// No description provided for @evRecordingNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'A session on {pc} couldn\'t be recorded: {why}'**
+  String evRecordingNotKept(String pc, String why);
+
+  /// No description provided for @evRecordingViewed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} played a recording of {pc}'**
+  String evRecordingViewed(String who, String pc);
+
+  /// No description provided for @evRecordingDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} downloaded a recording of {pc}'**
+  String evRecordingDownloaded(String who, String pc);
+
+  /// No description provided for @evRecordingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted a recording of {pc} ({length})'**
+  String evRecordingDeleted(String who, String pc, String length);
+
+  /// No description provided for @evRecordingMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'A session on {pc} wasn\'t recorded: its agent is older. Update the agent on {pc} to record its sessions.'**
+  String evRecordingMissed(String pc);
 }
 
 class _AppLocalizationsDelegate

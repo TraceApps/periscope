@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show CertificateException, TlsException;
+import 'dart:io' show CertificateException, File, TlsException;
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -1230,7 +1230,97 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       ),
     );
     if (r.statusCode != 200) throw ServerException(_why(r));
+    // Recorded on the server (Record Sessions): "on", or "older" when it
+    // should be and the computer's agent can't (said only to whoever
+    // manages it).
+    final recorded = r.headers['x-periscope-recording'];
+    if (recorded == null) {
+      _recorded.remove(device);
+    } else {
+      _recorded[device] = recorded;
+    }
     return r.body;
+  }
+
+  final Map<int, String> _recorded = <int, String>{};
+
+  /// What the server said of recording the last session it carried to
+  /// computer [device]: "on", "older", or null (not recorded).
+  String? recordedFor(int device) => _recorded[device];
+
+  /// The recordings this account may see (Recordings), a page at a time,
+  /// newest first, with what they can be filtered by.
+  Future<Map<String, Object?>> recordings({int? before, int? device, String? person}) async {
+    final body = await api(
+      'GET',
+      '/recordings',
+      query: <String, String>{
+        'before': ?before?.toString(),
+        'device': ?device?.toString(),
+        'person': ?person,
+      },
+    );
+    return (body! as Map).cast<String, Object?>();
+  }
+
+  /// One recording, as the list gives it, with whether this account may
+  /// delete it.
+  Future<Map<String, Object?>> recording(int id) async {
+    final body = await api('GET', '/recordings/$id');
+    return (body! as Map).cast<String, Object?>();
+  }
+
+  /// A link that plays recording [id] for a while without signing in (the
+  /// device's own player opens it), as a full address.
+  Future<String> recordingLink(int id) async {
+    final body = await api('POST', '/recordings/$id/play') as Map;
+    return '$url${body['url']}';
+  }
+
+  /// Deletes recording [id] (an admin).
+  Future<void> deleteRecording(int id) => api('DELETE', '/recordings/$id');
+
+  /// Saves recording [id] into [to], saying how far it's got (bytes, and
+  /// of how many) as it comes; stops (and removes what came) once
+  /// [canceled] says so, throwing [RecordingCanceled].
+  Future<void> downloadRecording(
+    int id,
+    File to, {
+    void Function(int got, int total)? progress,
+    bool Function()? canceled,
+  }) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final http.StreamedResponse r;
+    try {
+      r = await _client
+          .send(http.Request('GET', Uri.parse('$base/api/recordings/$id/video?download=1'))..headers.addAll(_auth))
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw ServerException(tr.serverNoAnswer);
+    } on Exception catch (e) {
+      throw ServerException(tr.serverUnreachable('$e'));
+    }
+    if (r.statusCode != 200) {
+      throw ServerException(_why(await http.Response.fromStream(r)), status: r.statusCode);
+    }
+    final total = r.contentLength ?? 0;
+    final sink = to.openWrite();
+    var got = 0;
+    try {
+      await for (final chunk in r.stream) {
+        if (canceled?.call() ?? false) throw const RecordingCanceled();
+        sink.add(chunk);
+        got += chunk.length;
+        progress?.call(got, total);
+      }
+      await sink.flush();
+      await sink.close();
+    } on Object {
+      await sink.close();
+      if (to.existsSync()) await to.delete();
+      rethrow;
+    }
   }
 
   /// Calls the server's API as this account: [method] [path] (under /api),
@@ -1769,4 +1859,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _client.close();
     super.dispose();
   }
+}
+
+/// A recording's download stopped with Cancel.
+class RecordingCanceled implements Exception {
+  const RecordingCanceled();
 }

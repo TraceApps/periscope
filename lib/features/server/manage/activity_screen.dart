@@ -19,6 +19,8 @@ import 'activity_export_dialog.dart';
 import 'admin_words.dart';
 import 'events.dart';
 import 'help_report.dart' show hasReport;
+import 'recordings.dart' show hasRecording;
+import 'recordings_screen.dart' show openRecordings;
 import 'help_reports_screen.dart';
 import 'manage_common.dart';
 import '../../../core/widgets/spinner.dart';
@@ -68,6 +70,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'computer_locked',
     'forward_started',
     'forward_stopped',
+    'recording_saved',
+    'recording_missed',
   ],
   'sign-ins': <String>[
     'sign_in',
@@ -131,6 +135,9 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'folder_made',
     'file_renamed',
     'file_deleted',
+    'recording_viewed',
+    'recording_downloaded',
+    'recording_deleted',
   ],
   'people': <String>[
     'setup',
@@ -154,6 +161,9 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'privacy_mode_off',
     'run_command_on',
     'run_command_off',
+    'recording_on',
+    'recording_off',
+    'recordings_kept',
     'terminal_opened',
     'files_opened',
     'remote_desktop_opened',
@@ -378,6 +388,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
               // Export: what the page shows now (its filter, search and
               // person), all of it, not only what's loaded.
               actions: <PageAction>[
+                // The sessions recorded on the server, as the web's.
+                PageAction(
+                  icon: PsIcons.videoCamera,
+                  label: l.recordingsTitle,
+                  tooltip: l.recordingsTitle,
+                  onPressed: () => unawaited(
+                    openRecordings(context, backLabel: l.manageActivity),
+                  ),
+                ),
                 // Every help session's report, as the web's.
                 PageAction(
                   icon: PsIcons.notebook,
@@ -549,6 +568,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           e['undoable'] != true &&
           e['undone'] != true &&
           !hasReport(e) &&
+          !hasRecording(e) &&
           diffLines(l, e).isEmpty;
       final sig = plain
           ? '${e['kind']}|${e['ip'] ?? ''}|${describeEvent(l, e).text}'
@@ -596,7 +616,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 backLabel: l.manageActivity,
               ),
             )
+          // A recording kept, still there for this reader: Play Recording.
+          : hasRecording(e)
+          ? () => unawaited(
+              openRecordings(
+                context,
+                id: ((e['detail']! as Map)['recording']! as num).toInt(),
+                backLabel: l.manageActivity,
+              ),
+            )
           : null,
+      reportLabel: hasRecording(e) ? l.activityPlayRecording : null,
     );
   }
 }
@@ -614,6 +644,7 @@ class _ActivityRow extends StatelessWidget {
     required this.extras,
     required this.onUndo,
     this.onReport,
+    this.reportLabel,
   });
 
   final IconData icon;
@@ -625,6 +656,9 @@ class _ActivityRow extends StatelessWidget {
 
   /// View Report, on a help session's start and end.
   final VoidCallback? onReport;
+
+  /// What it says (View Report; Play Recording on a recording kept).
+  final String? reportLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -656,7 +690,7 @@ class _ActivityRow extends StatelessWidget {
               visualDensity: VisualDensity.compact,
             ),
             onPressed: onReport,
-            child: Text(l.reportView),
+            child: Text(reportLabel ?? l.reportView),
           );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

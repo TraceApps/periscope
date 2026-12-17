@@ -37,6 +37,7 @@ import 'agent_update.dart';
 import 'about_facts.dart';
 import 'ping_view.dart';
 import 'manage_common.dart';
+import 'recordings_screen.dart' show RecordingsScreen;
 import 'computer_bulk.dart';
 import 'run_command.dart';
 import 'run_command_sheet.dart';
@@ -1346,6 +1347,22 @@ class _ComputerScreenState extends State<ComputerScreen>
       if (manage)
         SettingsGroup(
           title: l.deviceHistory,
+          // Its sessions recorded on the server (Record Sessions), for
+          // whoever sees its History, as the web's computer page.
+          action: OutlinedButton.icon(
+            onPressed: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RecordingsScreen(
+                    device: widget.id,
+                    backLabel: d['name'] as String? ?? '',
+                  ),
+                ),
+              ),
+            ),
+            icon: const Icon(PsIcons.videoCamera, size: 18),
+            label: Text(l.recordingsTitle),
+          ),
           children: <Widget>[
             if (history.isEmpty)
               SettingsRow(

@@ -21,6 +21,7 @@ import 'deploy_screen.dart';
 import 'manage_common.dart';
 import 'overview.dart';
 import 'people_screen.dart';
+import 'recordings_screen.dart' show openRecordings;
 import 'server_log_screen.dart';
 import 'sso.dart';
 import '../../../core/widgets/choice_cards.dart';
@@ -741,8 +742,23 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               value: s['run_command'] != false,
               onChanged: (v) => unawaited(_put({'run_command': v})),
             ),
+            SettingsSwitch(
+              icon: PsIcons.videoCamera,
+              title: l.adminRecordSessions,
+              subtitle: l.adminRecordSessionsBody,
+              value: s['record_sessions'] == true,
+              onChanged: (v) => unawaited(_put({'record_sessions': v})),
+            ),
           ],
         ),
+        // With Record Sessions on: how long and how much is kept, what
+        // they take now, and the recordings themselves (the web's page).
+        if (s['record_sessions'] == true)
+          RecordingLimits(
+            settings: (s['recordings'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{},
+            onSave: (days, gb) => _put({'recordings_keep_days': days, 'recordings_most_gb': gb}),
+            onOpen: () => unawaited(openRecordings(context, backLabel: l.navServer)),
+          ),
       ],
       'connection' => <Widget>[
         SettingsGroup(
@@ -2022,4 +2038,128 @@ String relayText(
       ? l.adminAboutRelayAt(host, port)
       : l.serverRelayPort(port);
   return relay['only'] == true ? '$where\n${l.serverRelayOnly}' : where;
+}
+
+/// Record Sessions' limits, under its switch: Keep For (days) and Most
+/// Space (GB), each saved once it's changed (Enter, or moving away), a
+/// value out of range put back; what the recordings take now and where;
+/// then Recordings. As the web console's Features page.
+@visibleForTesting
+class RecordingLimits extends StatefulWidget {
+  const RecordingLimits({required this.settings, required this.onSave, required this.onOpen, super.key});
+
+  /// GET /api/settings' recordings: keep_days, most_gb, used, folder.
+  final Map<String, Object?> settings;
+  final Future<void> Function(int days, int gb) onSave;
+  final VoidCallback onOpen;
+
+  @override
+  State<RecordingLimits> createState() => _RecordingLimitsState();
+}
+
+class _RecordingLimitsState extends State<RecordingLimits> {
+  late final TextEditingController _days = TextEditingController(text: _savedDays);
+  late final TextEditingController _gb = TextEditingController(text: _savedGb);
+
+  String get _savedDays => '${widget.settings['keep_days'] ?? 30}';
+  String get _savedGb => '${widget.settings['most_gb'] ?? 50}';
+
+  @override
+  void didUpdateWidget(RecordingLimits old) {
+    super.didUpdateWidget(old);
+    // Saved (or changed elsewhere): the fields say what the server has.
+    if (old.settings['keep_days'] != widget.settings['keep_days']) _days.text = _savedDays;
+    if (old.settings['most_gb'] != widget.settings['most_gb']) _gb.text = _savedGb;
+  }
+
+  @override
+  void dispose() {
+    _days.dispose();
+    _gb.dispose();
+    super.dispose();
+  }
+
+  /// As the web's onchange: nothing changed, nothing sent; out of range,
+  /// what's saved is put back.
+  Future<void> _save() async {
+    final days = int.tryParse(_days.text.trim());
+    final gb = int.tryParse(_gb.text.trim());
+    if ('$days' == _savedDays && '$gb' == _savedGb) return;
+    if (days == null || days < 1 || days > 3650 || gb == null || gb < 1 || gb > 100000) {
+      _days.text = _savedDays;
+      _gb.text = _savedGb;
+      return;
+    }
+    await widget.onSave(days, gb);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final s = widget.settings;
+    Widget field(String label, String unit, TextEditingController ctl, Key key) => LabeledField(
+      label: label,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 110,
+            child: Focus(
+              onFocusChange: (on) {
+                if (!on) unawaited(_save());
+              },
+              child: TextField(
+                key: key,
+                controller: ctl,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                onSubmitted: (_) => unawaited(_save()),
+                decoration: const InputDecoration(),
+              ),
+            ),
+          ),
+          const SizedBox(width: Tk.s2),
+          Text(unit, style: TypeRoles.body.style(c.textSecondary)),
+        ],
+      ),
+    );
+    final used = (s['used'] as num?)?.toInt() ?? 0;
+    final most = ((s['most_gb'] as num?)?.toInt() ?? 50) * 1024 * 1024 * 1024;
+    return SettingsGroup(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(Tk.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Wrap(
+                spacing: Tk.s5,
+                runSpacing: Tk.s3,
+                children: <Widget>[
+                  field(l.adminRecordingsKeepFor, l.adminRecordingsDays, _days, const ValueKey<String>('recordings-days')),
+                  field(l.adminRecordingsMostSpace, l.adminRecordingsGb, _gb, const ValueKey<String>('recordings-gb')),
+                ],
+              ),
+              const SizedBox(height: Tk.s3),
+              Text(l.adminRecordingsLimitsBody, style: TypeRoles.meta.style(c.textSecondary)),
+              if (s['folder'] is String) ...<Widget>[
+                const SizedBox(height: Tk.s1),
+                Text(
+                  l.adminRecordingsUsed(formatBytes(used), formatBytes(most), '${s['folder']}'),
+                  style: TypeRoles.meta.style(c.textSecondary),
+                ),
+              ],
+              const SizedBox(height: Tk.s3),
+              OutlinedButton.icon(
+                onPressed: widget.onOpen,
+                icon: const Icon(PsIcons.videoCamera, size: 16),
+                label: Text(l.recordingsTitle),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

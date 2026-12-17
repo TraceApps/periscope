@@ -1,0 +1,34 @@
+{
+ "_doc": "Recordings worded the same on both sides: web src/lib/recordings.js (tests/recordings.test.mjs) and the app lib/features/server/manage/recordings.dart (test/recordings_test.dart). notes: the string keys (lib/l10n/app_en.arb) said under a recording, in order. people: who was in it, each person once, without what they connected with. codec: the label. playable: whether the browser's player is offered (H.265 only where the browser says it plays it). activity: the evRecordingSaved / evRecordingSavedCut / evRecordingNotKept arguments from a recording_saved entry's detail (length as the shared duration words, size in powers of 1024).",
+ "notes": [
+  { "recording": { "state": "kept", "cut": null }, "keys": [] },
+  { "recording": { "state": "kept", "cut": "restarted" }, "keys": ["recordingCutRestarted"] },
+  { "recording": { "state": "kept", "cut": "disk_full" }, "keys": ["recordingCutDiskFull"] },
+  { "recording": { "state": "kept", "cut": "failed" }, "keys": ["recordingCutFailed"] },
+  { "recording": { "state": "empty", "cut": "disk_full" }, "keys": ["recordingNotKept", "recordingCutDiskFull"] },
+  { "recording": { "state": "empty", "cut": null }, "keys": ["recordingNotKept"] },
+  { "recording": { "state": "kept", "cut": "something new" }, "keys": [] }
+ ],
+ "people": [
+  { "in": ["Sam Rivera (Chrome on Linux)", "Kim Lee (Periscope for Android)", "Sam Rivera (Periscope for Linux)"], "out": "Sam Rivera, Kim Lee" },
+  { "in": ["Pat"], "out": "Pat" },
+  { "in": ["(odd)"], "out": "(odd)" },
+  { "in": [], "out": "" }
+ ],
+ "codec": [
+  { "in": "h264", "out": "H.264" },
+  { "in": "h265", "out": "H.265" },
+  { "in": "", "out": "H.264" }
+ ],
+ "playable": [
+  { "codec": "h264", "h265": false, "out": true },
+  { "codec": "h265", "h265": false, "out": false },
+  { "codec": "h265", "h265": true, "out": true }
+ ],
+ "activity": [
+  { "detail": { "recording": 3, "seconds": 754, "size": 146800640, "people": ["Sam Rivera (Chrome on Linux)", "Kim Lee (Periscope for Android)"], "cut": null }, "key": "evRecordingSaved", "length": "13 min", "size": "140 MB", "people": "Sam Rivera, Kim Lee" },
+  { "detail": { "recording": 4, "seconds": 45, "size": 5242880, "people": ["Pat"], "cut": "restarted" }, "key": "evRecordingSavedCut", "length": "45 s", "size": "5.0 MB", "people": "Pat" },
+  { "detail": { "recording": 5, "seconds": 0, "size": 0, "people": ["Pat"], "cut": "disk_full" }, "key": "evRecordingNotKept", "why": "recordingWhyDiskFull" },
+  { "detail": { "recording": 6, "seconds": 0, "size": 0, "people": [], "cut": null }, "key": "evRecordingNotKept", "why": "recordingWhyFailed" }
+ ]
+}

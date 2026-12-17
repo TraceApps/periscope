@@ -731,6 +731,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   bool? _agentPen;
   String? _penWhy;
 
+  /// The computer records this session and keeps it on the server (Record
+  /// Sessions): the Recorded pill; and whether that's been said.
+  bool _serverRecorded = false;
+  bool _recordedSaid = false;
+
   /// A pen has been used in this session: More offers Pen Pressure.
   bool _penSeen = false;
 
@@ -2903,8 +2908,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final forwards,
         :final pen,
         :final penWhy,
+        :final recorded,
       ):
         setState(() {
+          _serverRecorded = recorded == true;
           _agentPen = pen;
           _penWhy = penWhy;
           _agentNotes = notes;
@@ -2931,6 +2938,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _drawAbout(event);
         _togetherAbout(event);
         _lockOnLeaveSaid(lockOnDisconnect);
+        // Recorded and kept on the server: said once as it starts, then
+        // the Recorded pill stays.
+        if (recorded == true && !_recordedSaid && mounted) {
+          _recordedSaid = true;
+          _notices.showSnackBar(SnackBar(content: Text(context.l10n.sessionRecordedTip)));
+        }
         // Controllers touched before it said whether it takes them.
         if (_padsToSay.isNotEmpty) {
           final waiting = List<String>.of(_padsToSay);
@@ -3892,6 +3905,14 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
       final answer = await server.connect(device.id, sdp, await deviceName());
       if (_textureId == id) {
         agent.agentServerAnswer(textureId: id, answer: answer);
+      }
+      // Record Sessions is on, but this computer's agent can't record:
+      // said once, so someone can update it.
+      if (server.recordedFor(device.id) == 'older' && !_recordedSaid && mounted) {
+        _recordedSaid = true;
+        _notices.showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionRecordedOlder(_host.label))),
+        );
       }
     } on ServerException catch (e) {
       if (_textureId == id) {
@@ -7108,7 +7129,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                         ),
                       ),
                     ),
-                    // Recording: a badge in the corner, below the toolbar.
+                    // Recording: a badge in the corner, below the toolbar;
+                    // Recorded (kept on the server) under it, as the
+                    // browser viewer stacks them.
                     if (_recording)
                       Positioned(
                         left: Tk.s3,
@@ -7121,6 +7144,15 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                           ),
                         ),
                       ),
+                    if (_serverRecorded)
+                      Positioned(
+                        left: Tk.s3,
+                        top:
+                            MediaQuery.paddingOf(context).top +
+                            68 +
+                            (_recording ? 36 : 0),
+                        child: const RecordedBadge(),
+                      ),
                     if (_hasFrame && AppScope.of(context).settings.showStats)
                       Positioned(
                         left: Tk.s3,
@@ -7129,7 +7161,8 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
                         top:
                             MediaQuery.paddingOf(context).top +
                             68 +
-                            (_recording ? 36 : 0),
+                            (_recording ? 36 : 0) +
+                            (_serverRecorded ? 36 : 0),
                         child: IgnorePointer(
                           child: StatsOverlay(history: _stats),
                         ),

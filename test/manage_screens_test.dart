@@ -69,6 +69,9 @@ class _Fake {
   /// The server no longer knows this device's session.
   bool unauthorized = false;
 
+  /// Record Sessions, as GET /api/settings says it.
+  bool recordSessions = false;
+
   /// A provider the person could add (Account > Sign-In Methods).
   bool ssoToAdd = false;
 
@@ -222,6 +225,21 @@ class _Fake {
       );
     }
     switch ((r.method, r.url.path)) {
+      // Recordings (none kept yet), and what they can be filtered by.
+      case ('GET', '/api/recordings'):
+        return ok({
+          'recordings': <Object?>[],
+          'more': false,
+          'computers': [
+            {'id': 1, 'name': 'Desk'},
+          ],
+          'people': <String>[],
+          'keep_days': 30,
+          'most_gb': 100,
+          'used': 0,
+          'on': true,
+          'may_delete': true,
+        });
       // An install link (Add This Computer), not used yet.
       case ('POST', '/api/join-links'):
         return ok({
@@ -707,6 +725,8 @@ class _Fake {
           'agents_folder': '/opt/periscope/agents',
           'people': 2,
           'devices': 2,
+          'record_sessions': recordSessions,
+          'recordings': {'keep_days': 30, 'most_gb': 100, 'used': 1572864, 'folder': '/data/recordings'},
         });
       case ('GET', '/api/devices/2'):
         return ok({
@@ -2770,6 +2790,52 @@ void main() {
     ));
   });
 
+  testWidgets('Features: Record Sessions after Run Command, as the web\'s', (tester) async {
+    final fake = await open(tester, const ServerAdminScreen(), size: const Size(1400, 1800));
+    await tester.tap(find.text('Features'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Record Sessions')).dy,
+      greaterThan(tester.getTopLeft(find.text('Run Command')).dy),
+    );
+    // Off: no limits, no Recordings.
+    expect(find.text('Keep For'), findsNothing);
+    expect(find.text('Recordings'), findsNothing);
+    await tester.tap(find.text('Record Sessions'));
+    await settle(tester);
+    expect(fake.changes.last, ('PUT', '/api/settings', '{"record_sessions":true}'));
+  });
+
+  testWidgets('Features: with Record Sessions on, Keep For and Most Space '
+      'saved together, what they take, and Recordings', (tester) async {
+    final fake = await open(
+      tester,
+      const ServerAdminScreen(),
+      size: const Size(1400, 1800),
+      before: (f) => f.recordSessions = true,
+    );
+    await tester.tap(find.text('Features'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep For'), findsOneWidget);
+    expect(find.text('Days'), findsOneWidget);
+    expect(find.text('Most Space'), findsOneWidget);
+    expect(find.text('GB'), findsOneWidget);
+    expect(find.text('Recordings take 1.5 MB of 100 GB, in /data/recordings.'), findsOneWidget);
+    expect(find.text('Recordings'), findsOneWidget);
+    // Out of range: put back, nothing sent.
+    final sent = fake.changes.length;
+    await tester.enterText(find.byKey(const ValueKey<String>('recordings-days')), '0');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(fake.changes.length, sent);
+    expect(find.text('30'), findsOneWidget);
+    // Changed: saved, both together, as the web's.
+    await tester.enterText(find.byKey(const ValueKey<String>('recordings-days')), '14');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(fake.changes.last, ('PUT', '/api/settings', '{"recordings_keep_days":14,"recordings_most_gb":100}'));
+  });
+
   testWidgets('Alerts says who email goes to, and Send Test waits for a '
       'webhook or email, as the web\'s', (tester) async {
     // A wide page: tabs across the top, each form in its card.
@@ -2908,6 +2974,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('1 of 10 lost'), findsOneWidget);
+  });
+
+  testWidgets("a computer's Recordings, from its History's header, "
+      'filtered to it, Back to it', (tester) async {
+    final fake = await open(tester, const ComputerScreen(1));
+    final button = find.widgetWithText(OutlinedButton, 'Recordings');
+    await tester.ensureVisible(button);
+    // In the History section's head, beside its title.
+    expect(
+      (tester.getCenter(button).dy - tester.getCenter(find.text('History')).dy).abs(),
+      lessThan(24),
+    );
+    await tester.tap(button);
+    await settle(tester);
+    final asked = fake.requests.where((r) => r.url.path == '/api/recordings');
+    expect(asked.last.url.queryParameters['device'], '1');
+    expect(find.text('No recordings match these filters.'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BackLink), matching: find.text('Desk')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an offline computer is checked from its network', (

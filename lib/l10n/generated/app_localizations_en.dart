@@ -13461,4 +13461,240 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reportColDetails => 'Details';
+
+  @override
+  String get adminRecordSessions => 'Record Sessions';
+
+  @override
+  String get adminRecordSessionsBody =>
+      'Every session on a joined computer is recorded by that computer and kept on this server, for admins and the computer\'s owner. The person at the computer and everyone connected are told. Help sessions aren\'t recorded.';
+
+  @override
+  String get adminRecordingsKeepFor => 'Keep For';
+
+  @override
+  String get adminRecordingsDays => 'Days';
+
+  @override
+  String get adminRecordingsMostSpace => 'Most Space';
+
+  @override
+  String get adminRecordingsGb => 'GB';
+
+  @override
+  String get adminRecordingsLimitsBody =>
+      'Recordings go once they\'re older than this, and the oldest go first once they take more space than this.';
+
+  @override
+  String adminRecordingsUsed(String used, String most, String folder) {
+    return 'Recordings take $used of $most, in $folder.';
+  }
+
+  @override
+  String get recordingsTitle => 'Recordings';
+
+  @override
+  String recordingsIntro(String days, String space) {
+    return 'Sessions recorded by their computers, kept $days days and within $space.';
+  }
+
+  @override
+  String get recordingsOff =>
+      'Record Sessions is off, so new sessions aren\'t recorded. An admin turns it on in Server > Features.';
+
+  @override
+  String get recordingsEmptyTitle => 'No Recordings Yet';
+
+  @override
+  String get recordingsEmptyBody =>
+      'With Record Sessions on, each session on a joined computer shows here once it ends.';
+
+  @override
+  String get recordingsNoMatch => 'No recordings match these filters.';
+
+  @override
+  String get recordingsComputer => 'Computer';
+
+  @override
+  String get recordingsAllComputers => 'All Computers';
+
+  @override
+  String get recordingsPerson => 'Person';
+
+  @override
+  String get recordingsEveryone => 'Everyone';
+
+  @override
+  String get recordingTitle => 'Recording';
+
+  @override
+  String recordingPart(String n) {
+    return 'Part $n';
+  }
+
+  @override
+  String recordingArriving(String percent) {
+    return 'Arriving from the computer, $percent%';
+  }
+
+  @override
+  String get recordingCutRestarted =>
+      'Cut short: the computer restarted or its agent stopped.';
+
+  @override
+  String get recordingCutDiskFull =>
+      'Cut short: the computer\'s disk was full.';
+
+  @override
+  String get recordingCutFailed =>
+      'Cut short: the computer couldn\'t write it.';
+
+  @override
+  String get recordingNotKept => 'Nothing of this session could be kept.';
+
+  @override
+  String get recordingWhyRestarted =>
+      'the computer restarted or its agent stopped';
+
+  @override
+  String get recordingWhyDiskFull => 'the computer\'s disk was full';
+
+  @override
+  String get recordingWhyFailed => 'the computer couldn\'t write it';
+
+  @override
+  String get recordingPeople => 'People';
+
+  @override
+  String get recordingStarted => 'Started';
+
+  @override
+  String get recordingLength => 'Length';
+
+  @override
+  String get recordingSize => 'Size';
+
+  @override
+  String get recordingPicture => 'Picture';
+
+  @override
+  String recordingPictureValue(String codec, String width, String height) {
+    return '$codec at $width × $height';
+  }
+
+  @override
+  String get recordingSound => 'Sound';
+
+  @override
+  String get recordingSoundYes => 'The computer\'s sound is in it';
+
+  @override
+  String get recordingSoundNo => 'No sound (nobody had it on)';
+
+  @override
+  String get recordingPlay => 'Play';
+
+  @override
+  String get recordingDownload => 'Download';
+
+  @override
+  String get recordingDelete => 'Delete';
+
+  @override
+  String get recordingDeleteTitle => 'Delete Recording?';
+
+  @override
+  String recordingDeleteBody(String pc, String when) {
+    return 'The recording of $pc from $when is deleted from the server for good. Activity keeps that it was.';
+  }
+
+  @override
+  String get recordingDeleted => 'Recording deleted';
+
+  @override
+  String get recordingH265Browser =>
+      'This browser can\'t play H.265. Download it to watch it in a player that can.';
+
+  @override
+  String get recordingPlayApp => 'Opens in this device\'s video player.';
+
+  @override
+  String recordingPlayFailed(String why) {
+    return 'Couldn\'t open the recording: $why';
+  }
+
+  @override
+  String get sessionRecordedBadge => 'Recorded';
+
+  @override
+  String get sessionRecordedTip =>
+      'This session is recorded, and the recording is kept on the Periscope Server.';
+
+  @override
+  String sessionRecordedOlder(String host) {
+    return 'Update the agent on $host to record its sessions.';
+  }
+
+  @override
+  String get activityPlayRecording => 'Play Recording';
+
+  @override
+  String evRecordingOn(String who) {
+    return '$who turned on Record Sessions';
+  }
+
+  @override
+  String evRecordingOff(String who) {
+    return '$who turned off Record Sessions';
+  }
+
+  @override
+  String evRecordingsKept(String who, String days, String gb) {
+    return '$who set recordings to be kept $days days, within $gb GB';
+  }
+
+  @override
+  String evRecordingSaved(
+    String pc,
+    String length,
+    String size,
+    String people,
+  ) {
+    return 'A recording of $pc was kept: $length, $size, with $people';
+  }
+
+  @override
+  String evRecordingSavedCut(
+    String pc,
+    String length,
+    String size,
+    String people,
+  ) {
+    return 'A recording of $pc was kept, cut short: $length, $size, with $people';
+  }
+
+  @override
+  String evRecordingNotKept(String pc, String why) {
+    return 'A session on $pc couldn\'t be recorded: $why';
+  }
+
+  @override
+  String evRecordingViewed(String who, String pc) {
+    return '$who played a recording of $pc';
+  }
+
+  @override
+  String evRecordingDownloaded(String who, String pc) {
+    return '$who downloaded a recording of $pc';
+  }
+
+  @override
+  String evRecordingDeleted(String who, String pc, String length) {
+    return '$who deleted a recording of $pc ($length)';
+  }
+
+  @override
+  String evRecordingMissed(String pc) {
+    return 'A session on $pc wasn\'t recorded: its agent is older. Update the agent on $pc to record its sessions.';
+  }
 }

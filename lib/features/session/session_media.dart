@@ -195,3 +195,52 @@ class RecordingBadge extends StatelessWidget {
     );
   }
 }
+
+/// "Recorded": this session is recorded by the computer and kept on the
+/// Periscope Server (Record Sessions), for as long as it lasts. A dot and
+/// the word, beside [RecordingBadge] when both are so, as the web console
+/// and the browser viewer show it; what it means on hover.
+class RecordedBadge extends StatelessWidget {
+  const RecordedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = AppLocalizations.of(context);
+    return Tooltip(
+      message: l.sessionRecordedTip,
+      child: Semantics(
+        label: l.sessionRecordedTip,
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: c.surfaceRaised.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: c.danger.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: c.danger, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l.sessionRecordedBadge,
+                style: TextStyle(
+                  fontFamily: uiFont,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: c.danger,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

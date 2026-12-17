@@ -19,10 +19,13 @@ void main() {
   test('Performance and the recording badge sit below the toolbar at the left', () {
     // The app: 68 below the status bar, 12 in; Performance under the badge.
     expect(app, contains('top: MediaQuery.paddingOf(context).top + 68,'));
-    expect(app, contains('(_recording ? 36 : 0)'));
+    // Recorded (kept on the server) under Recording; Performance under both.
+    expect(app, contains('(_recording ? 36 : 0) +\n                            (_serverRecorded ? 36 : 0),'));
     expect(viewer, contains('#rec { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 68px); left: 12px;'));
     expect(viewer, contains('#stats { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 68px);'));
-    expect(viewer, contains('body.recording #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }'));
+    expect(viewer, contains('body.recording #stats, body.recorded #stats { top: calc(env(safe-area-inset-top, 0px) + 104px); }'));
+    expect(viewer, contains('body.recording.recorded #stats { top: calc(env(safe-area-inset-top, 0px) + 140px); }'));
+    expect(viewer, contains('body.recording #recorded { top: calc(env(safe-area-inset-top, 0px) + 104px); }'));
     expect(viewer, isNot(contains('bottom: 59px')));
     // The web page's, the same 68 (its toolbar 8 down, as the others').
     expect(web, contains('.rec { position: absolute; top: 68px; left: 12px;'));
