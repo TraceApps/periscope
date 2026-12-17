@@ -674,6 +674,34 @@ offline, restarted, or the server restarted) and didn't report how it ended
 within 30 seconds of its time limit. What it printed before then is kept.
 What it started may still have finished at the computer.
 
+## Remote Printing
+
+**Remote Printing is greyed out.** More says why: "Update the agent on
+Desk for Remote Printing." (an agent from before it); "Remote Printing is
+turned off on Desk." (**Allow Remote Printing** is off in the agent's
+settings); "The Periscope printer isn't set up on Desk." (Linux, an agent
+installed for one person: run `sudo periscope-agent printer install` there
+once); "Remote Printing needs CUPS, the printing system, on Desk." (install
+CUPS and cups-filters there); "Remote Printing needs the agent on Desk
+installed as a service." (Windows: only the service can add a printer). It
+isn't shown at all to someone who may not use files on that computer.
+
+**Nothing comes when I print.** Print to the printer named **Periscope**,
+with **Remote Printing** checked in More and you in control (someone only
+watching doesn't get printouts). At the computer, "Nobody to Print For"
+means nobody who takes printouts was connected within 30 seconds of it.
+On Linux, `lpstat -p Periscope` shows the queue, and a job CUPS couldn't
+hand over says why in `lpstat -l -o` (for example "Periscope Agent isn't
+running for sam"). On Windows, the printer's queue shows a job that's
+stuck; the agent's log says each printout that came and where it went.
+
+**It says the printout is too big.** A printout is at most 100 MB; print
+fewer pages, or send the file with Send Files.
+
+**The page count is missing.** The agent counts pages where the PDF says
+so plainly; a PDF that packs its pages away (object streams) shows its
+size alone.
+
 ## Port Forwarding
 
 **Port Forwarding is greyed out.** It's for a computer's owner and admins,

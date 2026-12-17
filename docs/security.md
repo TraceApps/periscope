@@ -98,6 +98,17 @@
   Run Command**, and **Allow Run Command** in a computer's agent settings
   turns it off there whatever the server says. See
   [Run Command](server.md#run-command).
+- **Remote Printing** sends what's printed to the computer's **Periscope**
+  printer to whoever's in control there with files allowed, never to
+  someone watching or a guest without files, and tells the person at the
+  computer of each printout. On Windows its port sends each job to the
+  agent on 127.0.0.1, which takes it only from Windows' print spooler
+  (the connection's process is `System32\spoolsv.exe`); on Linux the
+  CUPS backend hands a job only to a listener that is the printing
+  person's own agent or the system service (checked by its user id), over
+  a socket in their own runtime folder (or root's). **Allow Remote
+  Printing** off removes the printer where the agent installed it, and
+  refuses printouts otherwise. See [Remote Printing](agent.md#remote-printing).
 - **Port Forwarding** (an agent session's More, in the app) is only for a
   computer's owner and admins, as the server says when they connect, never
   in a help session, for a share or for someone connecting straight to the
