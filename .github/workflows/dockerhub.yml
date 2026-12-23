@@ -1,0 +1,49 @@
+# Copies the Periscope Server image from GitHub's registry to Docker Hub
+# (traceapps/periscope-server), the same image under the same tags, so
+# `docker pull traceapps/periscope-server:<version>` works too. The image
+# itself is built and pushed by tool/build_server_image.sh; this only
+# mirrors it. Run by hand after a release's image is pushed:
+#
+#   gh workflow run dockerhub.yml -f tags="1.0.0-preview.1 dev"
+#
+# Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a
+# Docker Hub access token that may write), and the GitHub package to be
+# public.
+name: Docker Hub
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Tags to copy, separated by spaces
+        required: true
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Copy the image to Docker Hub
+    runs-on: ubuntu-24.04
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      TAGS: ${{ inputs.tags }}
+    steps:
+      - name: Sign in to Docker Hub
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Add the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets first."
+            exit 1
+          fi
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Copy each tag
+        run: |
+          for tag in $TAGS; do
+            case "$tag" in *[!A-Za-z0-9._-]*) echo "::error::Not a tag: $tag"; exit 1;; esac
+            docker buildx imagetools create --tag "traceapps/periscope-server:$tag" "ghcr.io/traceapps/periscope-server:$tag"
+          done
+      - name: Sign out
+        if: always()
+        run: docker logout
