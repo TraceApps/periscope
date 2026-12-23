@@ -19,6 +19,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
   <br/>
   <a href="https://traceapps.github.io/periscope/"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/traceapps/periscope/pkgs/container/periscope-server"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-traceapps%2Fperiscope--server-181717?logo=github&logoColor=white"></a>
+  <a href="https://hub.docker.com/r/traceapps/periscope-server"><img alt="Docker Hub pulls" src="https://img.shields.io/docker/pulls/traceapps/periscope-server?logo=docker&logoColor=white&label=docker%20pulls&color=2496ED"></a>
   <a href="https://hosted.weblate.org/engage/periscope/"><img alt="Translation status" src="https://hosted.weblate.org/widget/periscope/svg-badge.svg"></a>
 </p>
 
@@ -304,7 +305,7 @@ feature.
 
 **The app** needs nothing else: point it at an RDP, VNC or SSH host and go. See [Install](docs/install.md).
 
-**Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to `ghcr.io/traceapps/periscope-server` for x86_64 (amd64) machines; the `dev` tag follows the pre-releases, this preview included. Minimal `compose.yml`:
+**Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to two registries with the same tags, for x86_64 (amd64) machines: `ghcr.io/traceapps/periscope-server` (primary) and `traceapps/periscope-server` on [Docker Hub](https://hub.docker.com/r/traceapps/periscope-server) (mirror). The `dev` tag follows the pre-releases, this preview included. The snippet below uses GHCR; swap in `traceapps/periscope-server:dev` if that suits your setup. Minimal `compose.yml`:
 
 ```yaml
 services:

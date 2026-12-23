@@ -6,6 +6,7 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ### Changed
 
+- **The server image is on Docker Hub too,** as `traceapps/periscope-server`, the same image under the same tags as on GitHub's registry.
 - **Periscope can be translated on [Weblate](https://hosted.weblate.org/engage/periscope/).** Help Translate, in the app and the web console, opens it.
 
 ## [1.0.0-preview.1] - 2026-12-23

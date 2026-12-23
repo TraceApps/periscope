@@ -18,6 +18,11 @@ to reach it over HTTPS from outside (a Cloudflare Tunnel, or any reverse
 proxy with a certificate), and one UDP port forwarded on your router for
 the relay.
 
+The image is published to two registries with the same tags:
+`ghcr.io/traceapps/periscope-server` (primary) and `traceapps/periscope-server`
+on [Docker Hub](https://hub.docker.com/r/traceapps/periscope-server) (mirror).
+Use whichever suits your setup.
+
 The short version, with a `compose.yml` and a `.env` beside it:
 
 ```yaml

@@ -12,6 +12,10 @@
 #
 #   TAG=1.0.0-preview.1 ALSO=dev tool/build_server_image.sh --push
 #
+# Then copy it to Docker Hub (traceapps/periscope-server), same tags:
+#
+#   gh workflow run dockerhub.yml -f tags="1.0.0-preview.1 dev"
+#
 # Quick after the first time: the web interface is built here, the server
 # and agent in a Debian 12 container that keeps its compile cache (so only
 # what changed is compiled again, see build_agent.sh), and the image only
