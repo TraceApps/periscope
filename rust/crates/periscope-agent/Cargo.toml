@@ -146,7 +146,7 @@ vigem-client = "0.1"
 # bitmaps Windows programs copy.
 png = "0.18"
 # The Virtual Display Driver comes as a zip (display_support.rs).
-zip = { version = "8.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 # The chat card's window (src/card).
 winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }

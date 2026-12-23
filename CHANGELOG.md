@@ -4,6 +4,10 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+### Changed
+
+- The agent's zip library is updated to 9.10 (it only ever opens the pinned Virtual Display Driver download, after its checksum matches).
+
 ## [1.0.0-preview.1] - 2026-12-23
 
 ### Changed
