@@ -442,6 +442,10 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   String? _name;
   List<ServerDevice> _devices = const <ServerDevice>[];
 
+  /// The server's public address services, as its list of computers last
+  /// named them; see [stun].
+  List<String>? _stun;
+
   /// Help sessions this account was invited to (Invite a Helper), by
   /// computer id: not on its list, as they aren't its, but kept beside it
   /// (so [deviceFor] finds them) with the invite's code, which [connect]
@@ -597,6 +601,25 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   String? get username => settings.serverUsername;
 
   List<ServerDevice> get devices => _devices;
+
+  /// The public address services (STUN) a session through this server asks,
+  /// as the server names them with its list of computers: its own
+  /// (PERISCOPE_STUN), and none when it has them off or relays every
+  /// connection. The session asks exactly these, as the agent and the
+  /// browser viewer do. Null when the server named none (one from before it
+  /// did): the session then asks the built-in ones, as it always has.
+  List<String>? get stun => _stun;
+
+  /// [stun] as a list of computers ([body], decoded) names it.
+  @visibleForTesting
+  static List<String>? stunFrom(Object? body) {
+    final named = body is Map ? body['stun'] : null;
+    if (named is! List) return null;
+    return <String>[
+      for (final s in named)
+        if (s is String && s.trim().isNotEmpty) s.trim(),
+    ];
+  }
 
   /// Why the list couldn't be fetched last time, if it couldn't.
   String? get error => _error;
@@ -767,6 +790,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       _readMe(m);
     }
     _devices = const <ServerDevice>[];
+    _stun = null;
     _invited.clear();
     _loaded = false;
     notifyListeners();
@@ -1075,6 +1099,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _accountId = null;
     _accountPicture = null;
     _devices = const <ServerDevice>[];
+    _stun = null;
     _invited.clear();
     _error = null;
     _loaded = false;
@@ -1112,11 +1137,13 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         unawaited(_fetchName(base));
         unawaited(_fetchRole(base));
-        final list = (jsonDecode(r.body) as Map)['devices'] as List;
+        final body = jsonDecode(r.body) as Map;
+        final list = body['devices'] as List;
         _devices = <ServerDevice>[
           for (final d in list)
             ServerDevice.fromJson((d as Map).cast<String, Object?>()),
         ];
+        _stun = stunFrom(body);
         _error = null;
         _signedOut = false;
         if (_invited.isNotEmpty) unawaited(_refreshInvited(base));

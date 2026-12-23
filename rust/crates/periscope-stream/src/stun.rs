@@ -12,14 +12,37 @@ use std::time::{Duration, Instant};
 /// answering from near everywhere.
 pub const DEFAULT_SERVERS: &[&str] = &["stun.cloudflare.com:3478", "stun.l.google.com:19302"];
 
-/// The services a viewer asks: [DEFAULT_SERVERS], or none when
-/// PERISCOPE_STUN=off (the server's own switch, for a test rig that must
-/// not reach the internet).
+/// The services a viewer asks when its Periscope Server names none (one
+/// from before servers told the app their list): [DEFAULT_SERVERS], or none
+/// when PERISCOPE_STUN=off in this device's own environment (the server's
+/// own switch, for a test rig that must not reach the internet). A server
+/// that names its list is followed instead: see [viewer_servers].
 pub fn default_servers() -> Vec<String> {
-    if std::env::var("PERISCOPE_STUN").is_ok_and(|v| v.eq_ignore_ascii_case("off")) {
-        return Vec::new();
+    viewer_servers_with(None, off_here())
+}
+
+/// The services a viewer asks in a session through a Periscope Server:
+/// exactly the server's own list ([named]: its PERISCOPE_STUN, empty when
+/// that's off or every connection is relayed), as the agent and the browser
+/// viewer follow it; [default_servers] when the server named none (None: a
+/// server from before it did). None at all with PERISCOPE_STUN=off in this
+/// device's own environment, whatever the server names.
+pub fn viewer_servers(named: Option<&[String]>) -> Vec<String> {
+    viewer_servers_with(named, off_here())
+}
+
+/// PERISCOPE_STUN=off in this device's own environment.
+fn off_here() -> bool {
+    std::env::var("PERISCOPE_STUN").is_ok_and(|v| v.eq_ignore_ascii_case("off"))
+}
+
+/// [viewer_servers], with this device's own switch ([off]) given.
+fn viewer_servers_with(named: Option<&[String]>, off: bool) -> Vec<String> {
+    match named {
+        _ if off => Vec::new(),
+        Some(named) => named.to_vec(),
+        None => DEFAULT_SERVERS.iter().map(|s| (*s).to_owned()).collect(),
     }
-    DEFAULT_SERVERS.iter().map(|s| (*s).to_owned()).collect()
 }
 
 const COOKIE: u32 = 0x2112_a442;
@@ -303,6 +326,20 @@ mod tests {
         let found = find(&servers, Duration::from_secs(5), slow);
         assert!(began.elapsed() < Duration::from_millis(500), "took {:?}", began.elapsed());
         assert_eq!(found.iter().map(Vec::len).collect::<Vec<_>>(), [1, 1]);
+    }
+
+    #[test]
+    fn a_viewer_asks_the_servers_list_and_the_defaults_only_when_it_names_none() {
+        let own = vec!["192.0.2.53:3478".to_owned()];
+        // The server's list, and nothing beside it.
+        assert_eq!(viewer_servers_with(Some(&own), false), own);
+        // Off on the server, or every connection relayed: nobody is asked.
+        assert_eq!(viewer_servers_with(Some(&[]), false), Vec::<String>::new());
+        // A server from before it named its list: the defaults, as before.
+        assert_eq!(viewer_servers_with(None, false), DEFAULT_SERVERS);
+        // Off in this device's own environment: none, whatever the server names.
+        assert_eq!(viewer_servers_with(Some(&own), true), Vec::<String>::new());
+        assert_eq!(viewer_servers_with(None, true), Vec::<String>::new());
     }
 
     #[test]

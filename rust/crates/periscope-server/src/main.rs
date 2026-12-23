@@ -138,6 +138,25 @@ fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
+/// PERISCOPE_STUN as set: its list, none for "off", Cloudflare's and
+/// Google's when it isn't set.
+fn stun_setting(set: Option<String>) -> Vec<String> {
+    match set {
+        Some(s) if s.trim().eq_ignore_ascii_case("off") => Vec::new(),
+        Some(s) => s.split(',').map(|x| x.trim().to_owned()).filter(|x| !x.is_empty()).collect(),
+        None => vec!["stun.cloudflare.com:3478".into(), "stun.l.google.com:19302".into()],
+    }
+}
+
+impl App {
+    /// The public address services each end of a connection asks: the
+    /// agent, the browser viewer and the app all follow this one list. None
+    /// when every connection is relayed (PERISCOPE_RELAY_ONLY).
+    pub fn connection_stun(&self) -> Vec<String> {
+        if self.relay_only { Vec::new() } else { self.stun.clone() }
+    }
+}
+
 /// A server for a handler's test: a fresh database in [dir], nothing else
 /// running (no relay, no STUN, no computers).
 #[cfg(test)]
@@ -240,11 +259,7 @@ async fn main() -> Result<()> {
         relay: relay.clone(),
         relay_address: env("PERISCOPE_RELAY_ADDRESS"),
         relay_only: env("PERISCOPE_RELAY_ONLY").is_some(),
-        stun: match env("PERISCOPE_STUN") {
-            Some(s) if s.eq_ignore_ascii_case("off") => Vec::new(),
-            Some(s) => s.split(',').map(|x| x.trim().to_owned()).filter(|x| !x.is_empty()).collect(),
-            None => vec!["stun.cloudflare.com:3478".into(), "stun.l.google.com:19302".into()],
-        },
+        stun: stun_setting(env("PERISCOPE_STUN")),
         builds: deploy::Builds::default(),
         limits: guard::Limits::default(),
         setup_code: Mutex::default(),
@@ -636,5 +651,14 @@ mod command_tests {
             assert!(said.contains("Unknown command") && said.contains("health"), "{said}");
         }
         assert!(known_command(&args(&["--help"])).unwrap_err().contains("reset-password"));
+    }
+
+    #[test]
+    fn the_stun_setting_is_a_list_off_or_the_defaults() {
+        let set = |s: &str| super::stun_setting(Some(s.to_owned()));
+        assert_eq!(set("off"), Vec::<String>::new());
+        assert_eq!(set("OFF"), Vec::<String>::new());
+        assert_eq!(set("192.0.2.53:3478, stun.example.com:3478"), ["192.0.2.53:3478", "stun.example.com:3478"]);
+        assert_eq!(super::stun_setting(None), ["stun.cloudflare.com:3478", "stun.l.google.com:19302"]);
     }
 }

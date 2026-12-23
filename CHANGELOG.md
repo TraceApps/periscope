@@ -19,6 +19,10 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 - **Updated Svelte, which the web console is built with, to 5.61.1,** with rollup 4.71.1, postcss 8.5.35 and acorn 8.19.2 (semver-compatible, `npm audit` clean). Proven by the web console's 516 tests, its build, and every page (Computers, a computer's page, Activity, Account, Settings and Server) signed in through a real server in headless Chromium in both themes, with no page errors.
 - **Updated the app's Flutter packages (semver-compatible, 46 in the lock) and its Flutter to 3.47.9,** the last patch of the 3.47 line, in the Linux and Windows builds; among them http 1.7.0, local_auth 3.0.4, flutter_svg 2.6.0, uuid 4.7.0 and path_provider 2.1.7. Proven by `flutter analyze`, the app's 1,458 tests and all 361 visual shots, byte for byte the same as before the update.
 
+### Fixed
+
+- **The app asks the public address services your server names, and none when they're off.** Viewing a computer through a Periscope Server, the app always asked Cloudflare's and Google's services (STUN) for its own public address, whatever the server's `PERISCOPE_STUN` said; the agent, the browser viewer and Get Help already followed it. Now the server names its services with the list of computers and the app asks exactly those: your own, or none with `PERISCOPE_STUN=off` or `PERISCOPE_RELAY_ONLY`. An app signed in to a server older than this release still asks the two default services, so update the server too.
+
 ## [1.0.0-dev25] - 2026-12-17
 
 ### Added

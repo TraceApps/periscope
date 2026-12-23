@@ -245,13 +245,15 @@ contacts that aren't yours:
   came from, and nothing of the session. `PERISCOPE_STUN` on the server
   names your own services instead, or `off` for none (see
   [Settings from the environment](server.md#settings-from-the-environment)):
-  the agent, the browser viewer and a phone or browser being helped follow
-  it. The Periscope app as the viewer doesn't follow the server's setting:
-  it asks the two default services unless it's started with
-  `PERISCOPE_STUN=off` in its own environment, which Linux and Windows
-  allow and Android doesn't. With none, the two ends connect directly only
-  where they can already reach each other, and otherwise through your
-  relay. A session straight to an agent, with no server, asks none.
+  the agent, the browser viewer, the Periscope app and a phone or browser
+  being helped all follow it. The app learns the server's services with its
+  list of computers; signed in to a server older than this release, which
+  doesn't name them, it still asks the two default services (unless it's
+  started with `PERISCOPE_STUN=off` in its own environment, which Linux and
+  Windows allow and Android doesn't), so update the server first. With
+  none, the two ends connect directly only where they can already reach
+  each other, and otherwise through your relay. A session straight to an
+  agent, with no server, asks none.
 - **GitHub, for the app's updates.** The app asks GitHub
   (`api.github.com`) for Periscope's releases, at every launch by default,
   and downloads an update from GitHub when you press **Download &

@@ -456,16 +456,21 @@ void agentServerAnswer({
 /// computer shows when it asks about this device. With `via_server`, the
 /// request's host is a Periscope Server's: the session sends an
 /// `AgentOffer` event for the app to take there, and waits for
-/// [agent_server_answer]. `instance` names this session to the agent (kept
-/// by the app for as long as the session's screen is open, so a reconnect
-/// is the same session back); `take` says the person chose to take over
-/// from whoever is watching (Connect Here, Connect Anyway).
+/// [agent_server_answer]; `stun` is then the server's own list of public
+/// address services (from its list of computers; empty when it has them
+/// off), asked instead of the defaults, or None when the server named none
+/// (an older one), which asks the defaults. `instance` names this session
+/// to the agent (kept by the app for as long as the session's screen is
+/// open, so a reconnect is the same session back); `take` says the person
+/// chose to take over from whoever is watching (Connect Here, Connect
+/// Anyway).
 Stream<BridgeEvent> openAgentSession({
   required SessionRequest request,
   required PlatformInt64 textureId,
   required String identity,
   required String deviceName,
   required bool viaServer,
+  List<String>? stun,
   required String instance,
   required bool take,
 }) => RustLib.instance.api.crateApiAgentOpenAgentSession(
@@ -474,6 +479,7 @@ Stream<BridgeEvent> openAgentSession({
   identity: identity,
   deviceName: deviceName,
   viaServer: viaServer,
+  stun: stun,
   instance: instance,
   take: take,
 );

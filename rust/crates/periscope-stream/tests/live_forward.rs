@@ -108,6 +108,7 @@ fn forwards_through_a_running_agent() {
                     identity: None,
                     name: "Periscope forward test".into(),
                     via_server: true,
+                    stun: None,
                     files: None,
                     forwards: Some(link),
                     bell: Default::default(),

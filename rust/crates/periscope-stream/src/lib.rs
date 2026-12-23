@@ -285,6 +285,13 @@ pub struct Me {
     /// and the server's relay stands in when there's no direct way. The
     /// config's host is then the server's.
     pub via_server: bool,
+    /// The server's public address services (its PERISCOPE_STUN; empty when
+    /// that's off or it relays every connection), asked instead of the
+    /// defaults in a session through it; None when the server named none
+    /// (one from before it did), and the defaults are asked (see
+    /// [stun::viewer_servers]). Nothing is asked in a session straight to
+    /// an agent.
+    pub stun: Option<Vec<String>>,
     /// Where the app's file requests come from and their answers go (see
     /// [files]); none, and the session offers no files.
     pub files: Option<Arc<files::FilesLink>>,
@@ -568,7 +575,8 @@ fn session(
     }
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
-    let servers = stun::default_servers();
+    // Asked of the services the server names, as the agent and a browser do.
+    let servers = stun::viewer_servers(me.stun.as_deref());
     if me.via_server && !servers.is_empty() {
         match peer.learn_public_address(&servers) {
             Some(public) => tracing::info!("agent session: public address {public}"),
@@ -2607,5 +2615,122 @@ mod tests {
         assert!(pictures.len() >= 50, "only {} pictures on the card", pictures.len());
         assert!(pictures.iter().all(|(w, h, p)| (*w, *h) == (640, 360) && p.len() == 640 * 360 * 4));
         assert!(sink.commits.load(Ordering::Relaxed) >= 1, "no copy reached memory when one was wanted");
+    }
+
+    /// A sink for a session that never gets to a picture.
+    struct NoPicture;
+
+    impl FrameSink for NoPicture {
+        fn resize(&self, _: u16, _: u16) {}
+        fn blit(&self, _: u16, _: u16, _: u16, _: u16, _: &[u8]) {}
+        fn copy_rect(&self, _: u16, _: u16, _: u16, _: u16, _: u16, _: u16) {}
+        fn commit(&self) {}
+    }
+
+    /// A stand-in public address service on this machine: counts what it's
+    /// asked, and answers each with 192.0.2.7:40000. Gone with [stop].
+    fn stand_in_stun(stop: Arc<std::sync::atomic::AtomicBool>) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+        const COOKIE: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+        let at = socket.local_addr().unwrap().to_string();
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = asked.clone();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 576];
+            while !stop.load(Ordering::Relaxed) {
+                let Ok((n, from)) = socket.recv_from(&mut buf) else { continue };
+                if n < 20 || buf[0..2] != [0x00, 0x01] || buf[4..8] != COOKIE {
+                    continue;
+                }
+                count.fetch_add(1, Ordering::Relaxed);
+                let mut answer = vec![0x01, 0x01, 0x00, 0x0c];
+                answer.extend_from_slice(&buf[4..20]);
+                answer.extend_from_slice(&[0x00, 0x20, 0x00, 0x08, 0x00, 0x01]);
+                answer.extend_from_slice(&(40000u16 ^ 0x2112).to_be_bytes());
+                answer.extend([192u8, 0, 2, 7].iter().zip(COOKIE).map(|(a, c)| a ^ c));
+                let _ = socket.send_to(&answer, from);
+            }
+        });
+        (at, asked)
+    }
+
+    /// A session through a server (a stand-in: nothing listens at the
+    /// address, and the answer to the offer is a refusal), told [stun] as the
+    /// server's list: the offer it made.
+    fn offer_through_a_server(stun: Option<Vec<String>>) -> String {
+        let config = ConnectionConfig {
+            host: "127.0.0.1".into(),
+            port: 9,
+            credentials: periscope_core::Credentials { username: String::new(), password: String::new(), domain: None },
+            auth_mode: periscope_core::AuthMode::Auto,
+            desktop_size: (1280, 720),
+            certificate_pin: None,
+            play_audio: false,
+            scale_factor: None,
+            quality: Default::default(),
+            keyboard_layout: 0,
+            shared_folder: None,
+            microphone: false,
+            hardware_decode: false,
+            gateway: None,
+            effects: Default::default(),
+            monitors: Vec::new(),
+        };
+        let (_input, input) = tokio::sync::mpsc::unbounded_channel();
+        let (control, controls) = tokio::sync::mpsc::unbounded_channel();
+        let mut offer = String::new();
+        run_session(
+            &config,
+            Arc::new(NoPicture),
+            |u| {
+                if let StreamUpdate::Offer(sdp) = u {
+                    offer = sdp;
+                    let _ = control.send(Control::Answer(Err("the test ends here".into())));
+                }
+            },
+            input,
+            controls,
+            false,
+            Me {
+                identity: None,
+                name: "Periscope test".into(),
+                via_server: true,
+                stun,
+                files: None,
+                forwards: None,
+                bell: Default::default(),
+                instance: String::new(),
+                take: false,
+            },
+        );
+        offer
+    }
+
+    #[test]
+    fn a_viewer_through_a_server_asks_only_the_services_the_server_names() {
+        // Off in this device's own environment, nothing is asked at all:
+        // not what this test is about.
+        if std::env::var("PERISCOPE_STUN").is_ok_and(|v| v.eq_ignore_ascii_case("off")) {
+            return;
+        }
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (named, named_asked) = stand_in_stun(stop.clone());
+        let (other, other_asked) = stand_in_stun(stop.clone());
+        // The server has them off (or relays everything): an empty list, and
+        // nobody is asked; the offer carries no public address.
+        let offer = offer_through_a_server(Some(Vec::new()));
+        assert!(offer.contains("m=video"), "no offer was made: {offer:?}");
+        assert!(!offer.contains("a=candidate:"), "{offer}");
+        assert_eq!((named_asked.load(Ordering::Relaxed), other_asked.load(Ordering::Relaxed)), (0, 0));
+        // The server names one: that one is asked, and no other.
+        let offer = offer_through_a_server(Some(vec![named.clone()]));
+        assert!(offer.contains("m=video"), "no offer was made: {offer:?}");
+        assert!(named_asked.load(Ordering::Relaxed) >= 1, "the server's own service wasn't asked");
+        assert_eq!(other_asked.load(Ordering::Relaxed), 0, "{other} was asked too");
+        // What it answered is the one public address the offer carries.
+        let candidates: Vec<&str> = offer.lines().filter(|l| l.starts_with("a=candidate:")).collect();
+        assert!(candidates.len() == 1 && candidates[0].contains(" 192.0.2.7 40000 typ srflx"), "{candidates:?}");
+        stop.store(true, Ordering::Relaxed);
     }
 }

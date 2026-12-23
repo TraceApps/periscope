@@ -96,6 +96,7 @@ fn printouts_from_a_running_agent() {
                     identity: None,
                     name: "Periscope print test".into(),
                     via_server: true,
+                    stun: None,
                     files: Some(files),
                     forwards: None,
                     bell: Default::default(),

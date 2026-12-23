@@ -2707,6 +2707,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               identity: await _agentIdentity(),
               deviceName: await deviceName(),
               viaServer: host.fromServer,
+              // The server's own public address services (none when it
+              // has them off); an older server names none, and the
+              // built-in ones are asked.
+              stun: host.fromServer ? scope.server?.stun : null,
               instance: _agentInstance,
               take: take,
             )

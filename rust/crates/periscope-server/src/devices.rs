@@ -598,7 +598,11 @@ pub const REACHABLE: &str = "(?1 OR d.owner_id = ?2 OR EXISTS
 /// The computers this person may see: an admin all of them, a member
 /// their own and the ones shared with them.
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
-    Ok(Json(json!({ "devices": listed(&app, &user, None)? })))
+    // With the public address services a session through this server asks
+    // (none when they're off, or every connection is relayed): the app
+    // follows the list, as the agent and the browser viewer do. An app that
+    // gets none here (from a server before this) asks its defaults.
+    Ok(Json(json!({ "devices": listed(&app, &user, None)?, "stun": app.connection_stun() })))
 }
 
 /// The computers [user] may see, or just computer [only].
@@ -3949,5 +3953,28 @@ mod power_tests {
             assert_eq!(action.word(), word);
         }
         assert_eq!(PowerAction::parse("hibernate"), None);
+    }
+
+    /// The list of computers carries the public address services a session
+    /// through this server asks, for the app to follow: the server's own,
+    /// and none when they're off or every connection is relayed.
+    #[tokio::test]
+    async fn the_list_names_the_public_address_services_to_ask() {
+        let mut app = crate::test_app(&std::env::temp_dir().join(format!("periscope-list-stun-{}", std::process::id())));
+        app.db.lock().unwrap().execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Ada', 'ada', 'x', 'admin', 0)", []).unwrap();
+        let ada = || User { id: 1, name: "Ada".into(), username: "ada".into(), role: "admin".into(), two_step: false };
+        // PERISCOPE_STUN=off: an empty list (said, not left out).
+        let off = list(State(app.clone()), ada()).await.ok().unwrap().0;
+        assert_eq!(off["stun"], json!([]));
+        assert_eq!(off["devices"], json!([]));
+        // Its own services: exactly those.
+        Arc::get_mut(&mut app).unwrap().stun = vec!["192.0.2.53:3478".into(), "stun.example.com:3478".into()];
+        let own = list(State(app.clone()), ada()).await.ok().unwrap().0;
+        assert_eq!(own["stun"], json!(["192.0.2.53:3478", "stun.example.com:3478"]));
+        // Every connection relayed: none, whatever the list.
+        Arc::get_mut(&mut app).unwrap().relay_only = true;
+        let relayed = list(State(app.clone()), ada()).await.ok().unwrap().0;
+        assert_eq!(relayed["stun"], json!([]));
+        let _ = std::fs::remove_dir_all(&app.data_dir);
     }
 }

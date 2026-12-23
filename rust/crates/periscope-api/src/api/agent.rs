@@ -664,10 +664,14 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
 /// computer shows when it asks about this device. With `via_server`, the
 /// request's host is a Periscope Server's: the session sends an
 /// `AgentOffer` event for the app to take there, and waits for
-/// [agent_server_answer]. `instance` names this session to the agent (kept
-/// by the app for as long as the session's screen is open, so a reconnect
-/// is the same session back); `take` says the person chose to take over
-/// from whoever is watching (Connect Here, Connect Anyway).
+/// [agent_server_answer]; `stun` is then the server's own list of public
+/// address services (from its list of computers; empty when it has them
+/// off), asked instead of the defaults, or None when the server named none
+/// (an older one), which asks the defaults. `instance` names this session
+/// to the agent (kept by the app for as long as the session's screen is
+/// open, so a reconnect is the same session back); `take` says the person
+/// chose to take over from whoever is watching (Connect Here, Connect
+/// Anyway).
 #[allow(clippy::too_many_arguments)]
 pub fn open_agent_session(
     request: SessionRequest,
@@ -675,6 +679,7 @@ pub fn open_agent_session(
     identity: String,
     device_name: String,
     via_server: bool,
+    stun: Option<Vec<String>>,
     instance: String,
     take: bool,
     sink: StreamSink<BridgeEvent>,
@@ -687,6 +692,7 @@ pub fn open_agent_session(
         identity: Identity::from_text(&identity),
         name: device_name,
         via_server,
+        stun,
         files: Some(files),
         forwards: Some(forwards),
         bell: Default::default(),

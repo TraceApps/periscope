@@ -313,7 +313,7 @@ pub(crate) async fn open_session(
         "relay": addr.map(|a| a.to_string()),
         "token": token,
         // Relay-only testing keeps the agent from going direct.
-        "stun": if app.relay_only { Vec::new() } else { app.stun.clone() },
+        "stun": app.connection_stun(),
     });
     let _ = agent.send(message.to_string());
     let answer = tokio::time::timeout(ANSWER_WITHIN, rx).await;
@@ -424,7 +424,7 @@ pub(crate) fn bridge_url(offer: &str) -> Option<String> {
 pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String, device: Option<i64>, guest: serde_json::Value) -> Response {
     // Safe inside a <script>: JSON, with "</" kept from closing it.
     // The browser asks the same public address services, to go direct.
-    let ice: Vec<String> = if app.relay_only { Vec::new() } else { app.stun.iter().map(|s| format!("stun:{s}")).collect() };
+    let ice: Vec<String> = app.connection_stun().iter().map(|s| format!("stun:{s}")).collect();
     let config = json!({
         "offer": offer,
         // The picture over HTTPS beside it, where the browser's own

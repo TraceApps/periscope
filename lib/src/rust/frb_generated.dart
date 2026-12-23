@@ -417,6 +417,7 @@ abstract class RustLibApi extends BaseApi {
     required String identity,
     required String deviceName,
     required bool viaServer,
+    List<String>? stun,
     required String instance,
     required bool take,
   });
@@ -2904,6 +2905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String identity,
     required String deviceName,
     required bool viaServer,
+    List<String>? stun,
     required String instance,
     required bool take,
   }) {
@@ -2918,6 +2920,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             sse_encode_String(identity, serializer);
             sse_encode_String(deviceName, serializer);
             sse_encode_bool(viaServer, serializer);
+            sse_encode_opt_list_String(stun, serializer);
             sse_encode_String(instance, serializer);
             sse_encode_bool(take, serializer);
             sse_encode_StreamSink_bridge_event_Sse(sink, serializer);
@@ -2939,6 +2942,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             identity,
             deviceName,
             viaServer,
+            stun,
             instance,
             take,
             sink,
@@ -2959,6 +2963,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "identity",
           "deviceName",
           "viaServer",
+          "stun",
           "instance",
           "take",
           "sink",
@@ -4869,6 +4874,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_String(raw);
+  }
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
@@ -5977,6 +5988,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_String(deserializer));
     } else {
       return null;
     }
@@ -7110,6 +7132,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_String(
+    List<String>? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_String(self, serializer);
     }
   }
 

@@ -45,6 +45,10 @@ class _Server {
   /// A new server, with no admin yet.
   bool setupNeeded = false;
 
+  /// The public address services the list of computers names; null for a
+  /// server from before it named any.
+  List<String>? stun;
+
   /// Restores from a backup sent at setup: code, passphrase, the file.
   final List<(String?, String?, String)> restores =
       <(String?, String?, String)>[];
@@ -98,6 +102,7 @@ class _Server {
         expect(r.headers['Authorization'], 'Bearer t0k3n');
         return http.Response(
           jsonEncode(<String, Object?>{
+            'stun': ?stun,
             'devices': <Object?>[
               <String, Object?>{
                 'id': 1,
@@ -317,6 +322,43 @@ void main() {
     expect(server.signedIn, isFalse);
     expect(settings.serverUrl, isNull);
     expect(await Vault().secret('server.token'), isNull);
+  });
+
+  test('a session asks the public address services the server names, and '
+      'the built-in ones only for a server that names none', () async {
+    final (server, fake, _) = await make();
+    // Not signed in: nothing known, as with an older server.
+    expect(server.stun, isNull);
+    // An older server: its list of computers names none.
+    await server.signIn('http://srv:8090', 'jay', 'correct horse battery');
+    expect(server.devices, hasLength(2));
+    expect(server.stun, isNull);
+    // Its own services: exactly those.
+    fake.stun = <String>['192.0.2.53:3478', 'stun.example.com:3478'];
+    await server.refresh();
+    expect(server.stun, <String>['192.0.2.53:3478', 'stun.example.com:3478']);
+    // Off on the server (or every connection relayed): an empty list, which
+    // is not the same as none named.
+    fake.stun = <String>[];
+    await server.refresh();
+    expect(server.stun, isEmpty);
+    expect(server.stun, isNotNull);
+    // Signed out: forgotten, with the computers.
+    await server.signOut();
+    expect(server.stun, isNull);
+
+    // As the list's body says it; anything that isn't a list of names is
+    // none named.
+    expect(PeriscopeServer.stunFrom(<String, Object?>{'devices': <Object?>[]}), isNull);
+    expect(PeriscopeServer.stunFrom(<String, Object?>{'stun': 'off'}), isNull);
+    expect(PeriscopeServer.stunFrom(<String, Object?>{'stun': null}), isNull);
+    expect(PeriscopeServer.stunFrom(<String, Object?>{'stun': <Object?>[]}), isEmpty);
+    expect(
+      PeriscopeServer.stunFrom(<String, Object?>{
+        'stun': <Object?>[' 192.0.2.53:3478 ', 7, '', 'stun.example.com:3478'],
+      }),
+      <String>['192.0.2.53:3478', 'stun.example.com:3478'],
+    );
   });
 
   test('asks for the two-step code once the password is right', () async {
