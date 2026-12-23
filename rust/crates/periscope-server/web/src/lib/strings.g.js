@@ -2046,7 +2046,7 @@ export const STRINGS = {
   "settingsGrid": "Grid",
   "settingsHex": "Hex",
   "settingsHue": "Hue",
-  "settingsKeywordsAbout": "version update channel dev stable beta github token automatic logs diagnostics licenses open source engine rust input log traceapps",
+  "settingsKeywordsAbout": "version update channel dev stable beta github automatic logs diagnostics licenses open source engine rust input log traceapps",
   "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation recent animation motion",
   "settingsKeywordsDesktop": "rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files send save downloads destination drag drop microphone full screen immersive screen on",
   "settingsKeywordsInput": "touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz shortcuts hotkeys",

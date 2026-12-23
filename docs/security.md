@@ -300,8 +300,7 @@ guide](server.md#syncing-connections).
 
 **Restore a Backup File** brings the hosts in on this or another device,
 alongside what's there or replacing it. A file saved by a newer Periscope
-says to update the app first, before asking for its password. The app lock and the updater's
-GitHub token are never included.
+says to update the app first, before asking for its password. The app lock is never included.
 
 ## Reporting a vulnerability
 

@@ -16,6 +16,11 @@ on:
     # to the build is tried out before a tag depends on it.
     branches: ['ci/**']
 
+# Read-only unless a job says otherwise: only the job that attaches files
+# to the release may write.
+permissions:
+  contents: read
+
 jobs:
   # The app's hardware decoder (periscope-hwdec, FFmpeg on Direct3D 11): a
   # DLL cross-built with MinGW beside the Windows agent's FFmpeg
@@ -24,10 +29,12 @@ jobs:
     name: Hardware decoder (x64)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Build the DLL
         run: ./tool/build_agent_windows.sh hwdec
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: periscope-hwdec-windows-x64
           path: build/periscope_hwdec.dll
@@ -44,11 +51,13 @@ jobs:
       # a short path outside it avoids that.
       PUB_CACHE: C:\tmp\pubcache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: rust
 
@@ -62,7 +71,7 @@ jobs:
         shell: bash
         run: command -v unzip || choco install unzip --no-progress -y
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: 3.47.9
           cache: false
@@ -88,7 +97,7 @@ jobs:
           flutter build windows --release
 
       # The hardware decoder beside the exe, where the app looks for it.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: periscope-hwdec-windows-x64
           path: build/windows/x64/runner/Release
@@ -129,7 +138,7 @@ jobs:
 
       # A build for a release attaches its files to the release instead (and a
       # full artifact quota never stops one).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.ref_type != 'tag' && inputs.version == ''
         continue-on-error: true
         with:
@@ -143,7 +152,7 @@ jobs:
       # On its tag, or a manual run for a version (its release made already).
       - name: Attach to the release
         if: github.ref_type == 'tag' || inputs.version != ''
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           files: |

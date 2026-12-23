@@ -27,7 +27,20 @@ platforms=android-arm64,android-arm
 [ "${2:-}" = --arm64 ] && platforms=android-arm64
 
 rm -rf build/periscope_api/jniLibs build/irondash_engine_context/jniLibs
-flutter build apk --release \
+
+# The folders a build runs in end up inside the APK (the Rust libraries keep
+# their sources' paths for panic messages, Dart its plugin registrant's), so
+# the build sees this checkout and Cargo's home at neutral paths instead of
+# wherever they are on the builder's disk. Checked below.
+neutral=/tmp/periscope-build
+mkdir -p "$neutral/src" "$neutral/cargo"
+command -v bwrap >/dev/null || { echo "bubblewrap (bwrap) is needed to build at a neutral path"; exit 1; }
+bwrap --dev-bind / / \
+  --bind "$PWD" "$neutral/src" \
+  --bind "${CARGO_HOME:-$HOME/.cargo}" "$neutral/cargo" \
+  --setenv CARGO_HOME "$neutral/cargo" \
+  --chdir "$neutral/src" \
+  flutter build apk --release \
   --target-platform "$platforms" \
   --build-name="$version" --build-number="$code"
 
@@ -37,6 +50,15 @@ tool/check_android_libs.sh "$apk"
 grep -q '^io.flutter.view.TextureRegistry -> io.flutter.view.TextureRegistry:' \
   build/app/outputs/mapping/release/mapping.txt ||
   { echo "R8 renamed TextureRegistry: every connection would crash"; exit 1; }
+
+# Nothing in the APK names the builder's home folder or this checkout's.
+leaks=$(mktemp -d)
+unzip -q -o "$apk" -d "$leaks"
+if grep -rlaF -e "$HOME/" -e "$(dirname "$PWD")/" "$leaks" | head -5 | grep .; then
+  rm -rf "$leaks"
+  echo "The APK carries this computer's folder paths (see the files above)"; exit 1
+fi
+rm -rf "$leaks"
 
 apksigner=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/apksigner | sort -V | tail -1)
 # The TraceApps family key, the one NutriTrace, CookTrace and LiftTrace sign

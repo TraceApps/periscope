@@ -3918,7 +3918,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'version update channel dev stable beta github token automatic logs diagnostics licenses open source engine rust input log traceapps';
+      'version update channel dev stable beta github automatic logs diagnostics licenses open source engine rust input log traceapps';
 
   @override
   String get settingsKeywordsSupport =>

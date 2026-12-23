@@ -1388,7 +1388,7 @@ mod tests {
             let live = &agents[&7];
             assert_eq!(live.viewer.as_deref(), Some("Jodie (Periscope for Android)"));
             assert!(live.together);
-            // Jodie's access taken away: his session alone ends.
+            // Jodie's access taken away: that session alone ends.
             live.end_for("Jodie (Periscope for Android)");
         }
         let sent: Value = serde_json::from_str(&told.try_recv().unwrap()).unwrap();

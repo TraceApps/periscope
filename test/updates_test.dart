@@ -300,13 +300,14 @@ void main() {
       expect(older.updateAvailable, isFalse, reason: 'a dev build is older');
     });
 
-    test('a token kept from the private days is never sent', () async {
+    test('a token kept from the private days is never sent, and is deleted', () async {
       final vault = _MemoryVault();
       await vault.setSecret(updateTokenSecret, 'expired');
       final tokens = <String?>[];
       final c = controller('1.0.0-dev25', <String>[], vault: vault, tokens: tokens);
       await c.check();
       expect(tokens, <String?>[null]);
+      expect(await vault.secret(updateTokenSecret), isNull);
     });
 
     test('the same version is not an update', () async {

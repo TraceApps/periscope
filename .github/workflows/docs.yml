@@ -8,7 +8,7 @@ name: Docs
 # MkDocs Material the local strict build uses.
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
@@ -26,17 +26,17 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.x'
       - run: pip install mkdocs-material==9.6.21
       - name: Configure git identity
         run: |
-          git config user.name "thebigjoe1"
-          git config user.email "26659217+thebigjoe1@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       # The token lets MkDocs Material fetch the repository's stars and forks
       # without hitting the shared runners' rate limit.
       - name: Build and publish to gh-pages

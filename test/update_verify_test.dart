@@ -47,10 +47,13 @@ void main() {
     expect(file.existsSync(), isFalse);
   });
 
-  test('without a digest only the size is checked', () async {
+  test('without a digest the file is turned away, never trusted on its size', () async {
     final file = File('${dir.path}/old')..writeAsBytesSync(<int>[1, 2, 3]);
-    await verifyDownload(file, asset(<int>[1, 2, 3]));
-    expect(file.existsSync(), isTrue);
+    await expectLater(
+      verifyDownload(file, asset(<int>[1, 2, 3])),
+      throwsStateError,
+    );
+    expect(file.existsSync(), isFalse);
   });
 
   group('an update that is already downloaded', () {
@@ -77,12 +80,12 @@ void main() {
       expect(await fileMatchesAsset(damaged, apk(bytes)), isFalse);
     });
 
-    test('falls back to the size without a published checksum', () async {
+    test('is never reused without a published checksum', () async {
       final file = File('${dir.path}/periscope-1.0.0.apk')
         ..writeAsBytesSync(bytes);
       expect(
         await fileMatchesAsset(file, apk(bytes, withDigest: false)),
-        isTrue,
+        isFalse,
       );
       expect(
         await fileMatchesAsset(File('${dir.path}/none.apk'), apk(bytes)),

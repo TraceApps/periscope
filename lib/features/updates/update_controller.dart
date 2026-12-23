@@ -187,9 +187,15 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// The token to sign in to GitHub with: none once the repository is
-  /// public.
-  Future<String?> _token() async =>
-      repoPublic ? null : vault.secret(updateTokenSecret);
+  /// public, and one kept from the private days is deleted, since nothing
+  /// uses it and its setting is gone.
+  Future<String?> _token() async {
+    if (!repoPublic) return vault.secret(updateTokenSecret);
+    if (await vault.secret(updateTokenSecret) != null) {
+      await vault.setSecret(updateTokenSecret, null);
+    }
+    return null;
+  }
 
   Future<void> _refreshStaged() async {
     final latest = _latest;

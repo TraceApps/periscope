@@ -99,7 +99,7 @@ Future<bool> fileMatchesAsset(File file, ReleaseAsset asset) async {
     if (!await file.exists()) return false;
     if (asset.size > 0 && await file.length() != asset.size) return false;
     final want = asset.sha256;
-    if (want == null) return asset.size > 0;
+    if (want == null) return !repoPublic && asset.size > 0;
     return (await sha256.bind(file.openRead()).first).toString() == want;
   } catch (_) {
     return false;
@@ -266,10 +266,14 @@ Future<void> verifyDownload(File file, ReleaseAsset asset) async {
     await reject(tr.updateErrorIncomplete('$length', '${asset.size}'));
   }
   final want = asset.sha256;
-  if (want != null) {
-    final got = (await sha256.bind(file.openRead()).first).toString();
-    if (got != want) await reject(tr.updateErrorChecksum);
+  // A public release always carries GitHub's checksum for each file: one
+  // without it is turned away, never installed on its size alone.
+  if (want == null) {
+    if (repoPublic) await reject(tr.updateErrorChecksum);
+    return;
   }
+  final got = (await sha256.bind(file.openRead()).first).toString();
+  if (got != want) await reject(tr.updateErrorChecksum);
 }
 
 /// Linux: the new AppImage goes beside the running one, is checked, and is
