@@ -1056,6 +1056,9 @@ mod tests {
     fn sessions_open_and_end_and_are_listed_and_read() {
         // One test for the process-wide store (tests run in parallel).
         let dir = temp("store");
+        // Other tests' lines from before any log don't count toward the few
+        // kept (they run beside this one, and may have filled it).
+        EARLY_LINES.lock().unwrap_or_else(|e| e.into_inner()).clear();
         line("before the log");
         start_in(dir.clone());
         line("in the run's log");
