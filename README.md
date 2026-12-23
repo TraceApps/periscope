@@ -17,7 +17,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
   <a href="https://github.com/traceapps/periscope/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/traceapps/periscope?style=social"></a>
   <a href="docs/install.md"><img alt="Platform" src="https://img.shields.io/badge/platform-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20Docker-lightgrey"></a>
   <br/>
-  <a href="docs/index.md"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
+  <a href="https://traceapps.github.io/periscope/"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/traceapps/periscope/pkgs/container/periscope-server"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-traceapps%2Fperiscope--server-181717?logo=github&logoColor=white"></a>
 </p>
 
@@ -36,7 +36,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
 > what works as much as what doesn't. [Tested On](docs/tested-on.md) says
 > what has been proven where.
 
-**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Tested On](docs/tested-on.md) · [Install](#install) · [Env vars](#env-vars) · [Docs](docs/index.md)
+**Jump to:** [What it is](#what-periscope-is) · [Status](#status) · [Tested On](docs/tested-on.md) · [Install](#install) · [Env vars](#env-vars) · [Docs](https://traceapps.github.io/periscope/)
 
 ---
 
@@ -123,7 +123,10 @@ between device and computer whenever they can.
 
 - **Self-hosting is and will remain free.** The app, the agent, the server
   and their source code will never be paywalled.
-- **No trackers, no analytics, no telemetry.** Nothing phones home.
+- **No trackers, no analytics, no telemetry.** The only things Periscope
+  contacts outside your own server are listed in
+  [What Periscope Contacts Outside Your Server](docs/security.md#what-periscope-contacts-outside-your-server),
+  each with how to turn it off.
 - **Your connections are yours.** Every agent connection is encrypted end to
   end (WebRTC, DTLS) between the device and the computer; each side's
   identity is pinned, so not even your own server can read or alter a
@@ -153,7 +156,7 @@ feature.
 | Area | State |
 |---|---|
 | Host manager, tags, search, reachability | Working |
-| Wake-on-LAN | Working |
+| Wake-on-LAN | Working in test setups (simulated networks and routers) |
 | Several Wake-on-LAN routers, each for its own networks and VLANs | Written; tested against simulated routers only |
 | SSH terminal with host key verification | Working |
 | Find in the terminal, scrollback included | Working |
@@ -164,9 +167,9 @@ feature.
 | SSH keys: generate, import, install on host | Working |
 | SFTP file browser: upload, download, rename, delete | Working |
 | Two-pane file browser on wide screens; Files from RDP and VNC hosts | Working |
-| RDP clipboard files, both directions | Working, tested against Windows 11 |
-| Copy files on Linux, paste on the remote; drag and drop onto a session | Working, tested against Windows 11 |
-| Copy files on the remote, paste on Linux, fetched only as they're pasted (FUSE) | Working, tested against Windows 11 |
+| RDP clipboard files, both directions | Working, tested against a Windows 11 virtual machine |
+| Copy files on Linux, paste on the remote; drag and drop onto a session | Working, tested against a Windows 11 virtual machine |
+| Copy files on the remote, paste on Linux, fetched only as they're pasted (FUSE) | Working, tested against a Windows 11 virtual machine |
 | Operating system detection and logos | Working (SSH, SSH banner, VNC version); machines behind one address told apart by their trusted keys |
 | Diagnostic logging, shared, copied or saved | Working |
 | SSH port forwarding: local, remote, SOCKS | Working |
@@ -177,9 +180,9 @@ feature.
 | Several sessions at once, as tabs | Working |
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
-| VNC | Working (Tight with JPEG by quality, ZRLE, CopyRect, Raw) |
+| VNC | Working, tested against TigerVNC and libvncserver in containers (Tight with JPEG by quality, ZRLE, CopyRect, Raw) |
 | VNC sign-in with a Mac's own account (Apple Remote Desktop auth) | Written; tested against a simulated Mac only |
-| Encrypted VNC (TLS, RealVNC's RSA-AES) and UltraVNC's Windows sign-in (MS-Logon II) | Working |
+| Encrypted VNC (TLS, RealVNC's RSA-AES) and UltraVNC's Windows sign-in (MS-Logon II) | Working in test setups only |
 | RDP | Working (EGFX: RemoteFX Progressive, H.264 AVC420, planar, ClearCodec; keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Remote pointer shapes (VNC and RDP) | Working |
@@ -211,10 +214,10 @@ feature.
 | Area | State |
 |---|---|
 | Agent on Linux (Wayland, KDE Plasma tested; the desktop's remote desktop portal) | Working |
-| Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working, 60 fps at 1080p and up to the monitor's rate (120 Hz tested) |
+| Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working on AMD, 60 fps at 1080p; more than 60 frames a second proven in test setups only; Intel unchecked |
 | H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines), or on Windows no encoder of its own (Safe Mode) | Working (OpenH264) |
 | Every monitor, or one at a time, picked while connected | Working |
-| Follow Remote Cursor and Follow Remote Window Focus (the view goes to the monitor the pointer or window in use goes to) | Working (window focus: Windows and X11) |
+| Follow Remote Cursor and Follow Remote Window Focus (the view goes to the monitor the pointer or window in use goes to) | Working in test setups (Linux, a one-monitor Windows 11 virtual machine); two real monitors unchecked; window focus on Windows and X11 only |
 | Sound, with mute | Working |
 | Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; not on GNOME |
 | Files: browse, send, fetch, drag and drop, copy and paste | Working |
@@ -223,53 +226,53 @@ feature.
 | Connection quality shown (green, amber, red) with round trip and path | Working |
 | Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
 | Connecting where only web traffic gets through (UDP blocked, or the server behind a Cloudflare Tunnel): through the server over HTTPS | Working; the server can see that session, and the viewer says so |
-| Ways in: pairing with a typed code, allow once, password, one-time code, ask every time (Allow, Allow 10 Min, View Only or Deny at the computer) | Working; the Windows question tried on Windows 11 (VM) |
+| Ways in: pairing with a typed code, allow once, password, one-time code, ask every time (Allow, Allow 10 Min, View Only or Deny at the computer) | Working; the Windows question tried on a Windows 11 virtual machine |
 | Tray icon and a settings page on the computer | Working |
 | Connection Notices at the computer when someone connects and leaves | Working |
 | Uninstall from the computer, or by an admin from the server | Working |
 | Server in Docker: accounts, roles, invites, password policy, a health check | Working |
-| Signed-In Devices (End, End All Others), and `periscope-server reset-password` for a locked-out admin | New |
-| Alerts: a computer offline, failing backups, a filling disk (webhook or email) | Offline alerts working; backup and disk alerts new |
+| Signed-In Devices (End, End All Others), and `periscope-server reset-password` for a locked-out admin | Built; proven by automated tests only |
+| Alerts: a computer offline, failing backups, a filling disk (webhook or email) | Offline alerts working; backup and disk alerts proven by automated tests only |
 | Two-step verification (authenticator codes, recovery codes) | Working |
-| Single sign-on (OpenID Connect: Authentik, Authelia, Keycloak, Pocket ID, Google; tested against Dex) | Working |
+| Single sign-on (OpenID Connect: Authentik, Authelia, Keycloak, Pocket ID, Google; tested against Dex) | Working against Dex in a test setup; the named providers unchecked |
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
-| Help Someone: a one-off link or QR code, nothing left installed | Working |
-| Session Reports for help sessions: who helped, what was asked and answered, the chat, files and the agent's log, kept 90 days, export to text, CSV or JSON | New; proven on Linux |
-| Recordings kept on the server (Record Sessions): every session on a joined computer recorded by its agent without re-encoding, played in the browser, downloaded as MP4, kept 30 days within 10 GB by default, for admins and the computer's owner | New; proven on Linux and Windows 11 (VM) |
+| Help Someone: a one-off link or QR code, nothing left installed | Proven in test setups only (Chromium's stand-in screen on Linux) |
+| Session Reports for help sessions: who helped, what was asked and answered, the chat, files and the agent's log, kept 90 days, export to text, CSV or JSON | Proven in test setups only (Linux) |
+| Recordings kept on the server (Record Sessions): every session on a joined computer recorded by its agent without re-encoding, played in the browser, downloaded as MP4, kept 30 days within 10 GB by default, for admins and the computer's owner | Proven in test setups only (Linux, a Windows 11 virtual machine) |
 | Share links: watch one computer for 15 minutes to 7 days, optionally a number of opens, asked at the computer first | Working |
 | Sessions (who is connected where, with End Session) and Server Overview (what's worth checking) | Working |
-| Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | New; tested in Chromium |
-| Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | New; tried on Windows 11 (VM); unsigned |
-| Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | New |
-| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | New; proven in test setups only (a stand-in for the phone on a Linux desktop), not on a real phone |
-| Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Working on Linux (X11); Windows built, not tried on a PC |
-| Privacy Mode: the computer's screens hidden behind a page saying who's working on it while you see the desktop, its keyboard, mouse and sound held, locked when you leave (owners and admins; Ctrl+Alt+Del ends it) | New; Windows 10 (2004) and later with the agent as the service, tried on a Windows 11 virtual machine, not on a PC; not on Linux |
-| Run Command on one computer or many (owners and admins; as the agent's account or the signed-in person, PowerShell or sh, live results, Stop, kept 7 days; off for the server or at a computer) | New; tested on Linux (rig, 2 agents and an older one) and Windows 11 (VM, the service: as SYSTEM and as the signed-in person); not on a PC |
-| Port Forwarding in an agent session: a port on your device (127.0.0.1 only) reaches a service on the computer, or with its permission another computer near it, with no SSH (owners and admins; off at the computer in the agent's settings; Activity records each) | New; app on Linux, Windows and Android; tested on Linux (rig, direct and through the relay); the browser viewer and web console show it as app-only |
-| Remote Printing: what a program on the computer prints to its Periscope printer comes to you as a PDF, to print (in the system's own print dialog or PDF app, never read by Periscope itself) or save; only from the account whose session you're viewing (Windows on the built-in Microsoft Print To PDF driver, Linux through CUPS; Activity records each) | New; app and browser viewer; tested on Linux (CUPS in a rig) and Windows 11 |
-| Sleep, Restart and Shut Down through the agent, no SSH login needed | New; Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not tried on a PC |
-| Restart and Reconnect: the session waits through a restart and connects again by itself, for every viewer that was on it (app, browser viewer, web console card and page) | New; tried on Linux and on a Windows 11 virtual machine |
-| Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | New; tried on a Windows 11 virtual machine, not on a PC |
-| Lock on Disconnect (the computer locks when the last person controlling it leaves) | New; Linux tried without locking (a dry run); Windows built, not tried on a PC |
-| Together: up to 6 people on one computer from one picture, one in control and the rest watching (Join from In Use, Ask, Give and Take Control, Remove, Invite), everyone's named pointer at the computer and on every viewer, the person at the computer winning, a slow watcher never slowing the others (app, browser viewer, web console) | New; tested on Linux (rig, 3 browser viewers) and Windows 11 (VM, the service: three browsers, pointers on the console and not in the picture, the person's own mouse and keyboard winning, Privacy Mode with three on); on Wayland the person's own mouse can't be told from Periscope's |
-| Get Help with more than one helper: Invite a Helper (a one-time link, asked of the person being helped, opened in a browser or pasted into the Periscope app) and Hand Over, on a Windows or Linux computer being helped (a phone or browser being helped keeps one helper) | New; tested on Linux (rig, 3 browser viewers) and Windows 11 (VM: three browsers on the service, Get Help with Invite a Helper and Hand Over); the app's invite on the Linux rig (its sign-in, its offer and session, used and run-out invites) |
+| Get Help in any computer's browser: watch-only screen sharing with pointing and chat (Windows, Mac, Chromebook, Linux) | Proven in test setups only (Chromium's stand-in screen on Linux) |
+| Periscope Help for Windows: control for one session from a download, nothing installed, handed over from watching without a new code | Proven in test setups only (a Windows 11 virtual machine); unsigned |
+| Keep Periscope Agent after being helped (asks every time), and a tip on RDP and VNC hosts for adding it | Built; proven by automated tests only |
+| Get Help on an Android phone: its screen shared, taps and typing through Accessibility, files both ways, its sound | Proven in test setups only (a stand-in for the phone on a Linux desktop), not on a real phone |
+| Block Keyboard and Mouse while helping (owners and admins; Ctrl+Alt+Del takes them back) | Proven in a test setup on Linux (X11 in a container); Windows built, not tried on a PC |
+| Privacy Mode: the computer's screens hidden behind a page saying who's working on it while you see the desktop, its keyboard, mouse and sound held, locked when you leave (owners and admins; Ctrl+Alt+Del ends it) | Windows 10 (2004) and later with the agent as the service, tried on a Windows 11 virtual machine, not on a PC; not on Linux |
+| Run Command on one computer or many (owners and admins; as the agent's account or the signed-in person, PowerShell or sh, live results, Stop, kept 7 days; off for the server or at a computer) | Tested on Linux (a test setup, 2 agents and an older one) and a Windows 11 virtual machine (the service: as SYSTEM and as the signed-in person); not on a PC |
+| Port Forwarding in an agent session: a port on your device (127.0.0.1 only) reaches a service on the computer, or with its permission another computer near it, with no SSH (owners and admins; off at the computer in the agent's settings; Activity records each) | App on Linux, Windows and Android; tested on Linux (a test setup, direct and through the relay); the browser viewer and web console show it as app-only |
+| Remote Printing: what a program on the computer prints to its Periscope printer comes to you as a PDF, to print (in the system's own print dialog or PDF app, never read by Periscope itself) or save; only from the account whose session you're viewing (Windows on the built-in Microsoft Print To PDF driver, Linux through CUPS; Activity records each) | App and browser viewer; tested on Linux (CUPS in a test setup) and a Windows 11 virtual machine |
+| Sleep, Restart and Shut Down through the agent, no SSH login needed | Restart tried on a Windows 11 virtual machine, Sleep and Shut Down built, not tried on a PC |
+| Restart and Reconnect: the session waits through a restart and connects again by itself, for every viewer that was on it (app, browser viewer, web console card and page) | Tried on Linux (a test setup) and on a Windows 11 virtual machine |
+| Restart in Safe Mode (Windows, the agent installed as the service), with a Safe Mode chip and Restart Normally | Tried on a Windows 11 virtual machine, not on a PC |
+| Lock on Disconnect (the computer locks when the last person controlling it leaves) | Linux tried without locking (a dry run); Windows built, not tried on a PC |
+| Together: up to 6 people on one computer from one picture, one in control and the rest watching (Join from In Use, Ask, Give and Take Control, Remove, Invite), everyone's named pointer at the computer and on every viewer, the person at the computer winning, a slow watcher never slowing the others (app, browser viewer, web console) | Tested on Linux (a test setup, 3 browser viewers) and a Windows 11 virtual machine (the service: three browsers, pointers on the console and not in the picture, the person's own mouse and keyboard winning, Privacy Mode with three on); on Wayland the person's own mouse can't be told from Periscope's |
+| Get Help with more than one helper: Invite a Helper (a one-time link, asked of the person being helped, opened in a browser or pasted into the Periscope app) and Hand Over, on a Windows or Linux computer being helped (a phone or browser being helped keeps one helper) | Tested on Linux (a test setup, 3 browser viewers) and a Windows 11 virtual machine (three browsers on the service, Get Help with Invite a Helper and Hand Over); the app's invite in the Linux test setup (its sign-in, its offer and session, used and run-out invites) |
 | Activity log, with undo for what changed, and export to CSV or JSON | Working |
-| Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | New |
+| Server backups: scheduled in the server's own time zone, downloads locked with a passphrase (`age -d` opens them), fresh copies fetched from elsewhere with a token | Built; proven by automated tests only |
 | Web console: SSH terminals and RDP/VNC desktops in the browser (an admin turns it on), with the app's terminal settings, Trusted Servers and Files at the shell's folder | Working |
 | Web console: Wake-on-LAN and Wake Routers, Ctrl+K command bar, installs as an app from the browser | Working |
-| The web console learns what a host runs and its MAC over SSH, as the app does | New; tested against OpenSSH |
+| The web console learns what a host runs and its MAC over SSH, as the app does | Tested against OpenSSH in a test setup |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
-| Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
-| A pen as a pen at the computer: pressure, tilt, eraser and barrel button, for drawing programs (app and browser viewer; Windows 10 1809 or later, Linux X11 and Wayland through uinput) | New; proven on a Linux rig (read back with libinput) and a Windows 11 VM (read back as a program's pen messages) |
-| Mouse capture for games | Working in the browser, on Android and Linux (X11 and Wayland); Windows app built, not tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
+| Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working in test setups (virtual Xbox controllers) |
+| A pen as a pen at the computer: pressure, tilt, eraser and barrel button, for drawing programs (app and browser viewer; Windows 10 1809 or later, Linux X11 and Wayland through uinput) | Proven in test setups only, with synthetic pens: Linux (read back with libinput) and a Windows 11 virtual machine (read back as a program's pen messages) |
+| Mouse capture for games | Working in test setups in the browser, on Android and Linux (X11 and Wayland); Windows app built, not tried on a PC; RDP sends relative movement to a computer that takes it (else, as VNC always does, moves the pointer by as much) |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
-| Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working |
-| Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working |
+| Agent on Windows (DXGI, Media Foundation/NVENC/AMF, a service for the whole computer by default) | Working on a PC with an NVIDIA card (NVENC); AMD (AMF) unchecked |
+| Virtual display at the viewer's size and refresh rate (KDE Plasma 6; Windows with the Virtual Display Driver) | Working in test setups (KDE Plasma 6; Windows in a virtual machine) |
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer (Sent, Seen and typing; a card at the computer, a notification when Periscope isn't in front) | Working |
-| Leave a Note: a message for whoever uses the computer next, on a card there once nobody's connected (from a session, or the computer's page while it's offline; Delivered and Read on the page) | New; Linux tested; Windows built, not tried on a PC |
-| Draw on the computer's screen (laser, pen, highlighter, arrow, box, Keep): from the app and the browser viewer, while controlling or only watching, over everything at the computer with "(name) is drawing", clicks going through; on a phone or browser being helped too | New; Linux tested (KDE Plasma, GNOME through Xwayland, X11 with and without a compositor), Android emulator tested; Windows 11 tested (VM: the service over the signed-in desktop and over UAC's prompt, and a person's own agent; left out of the picture, clicks go through); Share My Screen shows it in the page only (a browser can't draw over other windows) |
+| Leave a Note: a message for whoever uses the computer next, on a card there once nobody's connected (from a session, or the computer's page while it's offline; Delivered and Read on the page) | Proven in a test setup on Linux (Wayland); Windows built, not tried on a PC |
+| Draw on the computer's screen (laser, pen, highlighter, arrow, box, Keep): from the app and the browser viewer, while controlling or only watching, over everything at the computer with "(name) is drawing", clicks going through; on a phone or browser being helped too | Proven in test setups only: Linux (KDE Plasma, GNOME through Xwayland, X11 with and without a compositor), the Android emulator, and a Windows 11 virtual machine (the service over the signed-in desktop and over UAC's prompt, and a person's own agent; left out of the picture, clicks go through); Share My Screen shows it in the page only (a browser can't draw over other windows) |
 | H.265 (HEVC) where both ends support it | Working |
 | Hardware decoding in the Linux and Windows app (VA-API, Direct3D 11) | Working on Linux (AMD tested); Windows built, not tried on a PC |
 | Pictures straight from the graphics card to the screen (Linux app on Wayland) | Working in tests; Windows built, off unless `PERISCOPE_ZERO_COPY=1` is set |
@@ -319,7 +322,7 @@ docker compose up -d
 
 On first start the log (`docker compose logs periscope`) shows a setup link with a one-time code; open it to create the first admin account. [DEPLOY.md](rust/crates/periscope-server/DEPLOY.md) has every step, and [Periscope Server](docs/server.md) in the user guide covers using it.
 
-**Periscope Agent** goes on each computer. From the server's web page, **Add Computer** gives a one-line install command for it (Linux or Windows). Without a server, run `periscope-agent install` on the computer, then add it in the app as an **Agent** host. See [Periscope Agent](docs/agent.md).
+**Periscope Agent** goes on each computer. From the server's web page, **Add Computer** gives a one-line install command for it (Linux or Windows). Without a server, download the agent from the [Releases page](https://github.com/traceapps/periscope/releases) (`periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` or `periscope-agent-windows-x64.exe`) and run it with `install` on the computer, then add it in the app as an **Agent** host. See [Periscope Agent](docs/agent.md).
 
 ---
 

@@ -44,7 +44,10 @@ This passes the container only the two settings it needs. For anything from
 the table below (single sign-on, email, backups), list it under
 `environment:` the same way, or add `env_file: .env` to the service; a
 variable that's only in `.env` doesn't reach the server otherwise. The full
-`compose.yml` in `rust/crates/periscope-server/` lists the usual ones.
+[`compose.yml`](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/compose.yml)
+lists the usual ones, and
+[`.env.example`](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/.env.example)
+is the `.env` to start from.
 
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
@@ -721,7 +724,7 @@ The results show one row per computer as it goes, with a summary ("3 done,
 1 failed, 1 offline"): **Running**, **Done**, **Failed (Exit 3)**,
 **Timed Out**, **Stopped**, **Offline** (it isn't run, and isn't kept for
 later), **Not Allowed** (turned off at that computer), **Nobody Signed In**,
-**Update the Agent** (an agent from before 1.0.0-dev22), **Connection Lost**
+**Update the Agent** (an older agent), **Connection Lost**
 and **Couldn't Start**. A row opens to what it printed (what it prints and
 its errors together, in order), with **Copy**; each computer's output is
 kept to its first 256 KB ("Output cut at 256 KB."). **Stop** ends it
@@ -749,10 +752,12 @@ folder (`/opt/periscope/agents` in the image, or `PERISCOPE_AGENTS`):
 `periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` and
 `periscope-agent-windows-x64.exe`. Deploy lists each with its build, and
 matches every computer to its own: a Windows computer is never offered a
-Linux build. The image from `tool/build_server_image.sh` has the Linux
-build for the machine it was made on and the Windows one (and the other
-Linux one if it's already in `build/`); a build missing from the folder just means that kind of computer can't be
-added or updated from this server.
+Linux build. The published image carries all three (the image itself runs on x86_64
+machines only; the aarch64 agent in it is for ARM computers you add). An
+image you build yourself with `tool/build_server_image.sh` has the Linux
+build for the machine it was made on and the Windows one, and the other
+Linux one if it's already in `build/`. A build missing from the folder just
+means that kind of computer can't be added or updated from this server.
 
 The Windows build is also **Periscope Help**, the one-session download the
 help page offers for control: the server hands it out with that help
@@ -953,7 +958,7 @@ each with how long they've been on. With several people on one computer
 (see [Together](browser.md#together)), each is a row of their own, and
 whoever's in control says **in control**; your own session there stays
 under Yours, and the others on it are listed. **End Session** lets that
-viewer go, the others staying on (an agent older than 1.0.0-dev20 lets
+viewer go, the others staying on (an older agent lets
 everyone on it go). The page, or the app, says it was ended from the server
 and doesn't connect again by itself. It isn't a ban: they can connect again.
 On a help session, End Session on a phone being helped ends the whole help
@@ -1083,7 +1088,7 @@ drops the oldest, and tells the server, which lists each one as "Removed
 unsent". With Record Sessions turned off, the server takes no new
 recordings, only those made before it was turned off (within a week, for a
 computer that was offline). A computer that has left the server, or that
-the server no longer knows, records nothing. A computer whose agent is from before 1.0.0-dev25
+the server no longer knows, records nothing. A computer with an older agent
 can't record: admins are told "Update the agent on Desk to record its
 sessions." when connecting, its sessions go on unrecorded, and Activity says
 so once an hour per computer. Remote desktops (RDP, VNC) and SSH sessions
@@ -1267,7 +1272,7 @@ Windows ends the session first, then sends it within 3 seconds, before
 Windows closes its window); its times are put on the server's clock, so a
 computer whose clock is off still reads in order. If the agent never sends its part
 (it crashed, or was killed), the report says so and has what the server
-saw. An agent from before 1.0.0-dev23 sends nothing: "The
+saw. An older agent sends nothing: "The
 computer's agent is older, so its chat and log aren't in this report." A
 phone being helped (the Android app) and a browser sharing its screen keep
 their chat and files to themselves, so their reports have what the server
@@ -1674,7 +1679,7 @@ failing is taken back the same way. Because the unit
 every update, put your own changes to it in a drop-in
 (`sudo systemctl edit periscope-agent-system`), which updates leave alone.
 If the new build is in place but the service couldn't be restarted on it,
-Deploy says that instead of a failed update. A Linux service installed by an agent of 1.0.0-dev15 or earlier can't update
+Deploy says that instead of a failed update. A Linux service installed by a much older agent can't update
 itself: its update fails with "Read-only file system". Run the install
 command from Add Computer on that computer once (or
 `sudo periscope-agent install-service` with the new agent), and later
@@ -1769,8 +1774,8 @@ The owner of a computer who isn't an admin can export its History from its
 page too, and gets what its History shows them: connections, updates,
 sharing and changes, without addresses. Nothing else of Activity is theirs to
 export. The export asks the server for 1,000 entries at a time
-(`GET /api/activity?limit=1000&since=...&device=...`); a server older than
-1.0.0-dev22 still exports right for an admin, more slowly, and a member is
+(`GET /api/activity?limit=1000&since=...&device=...`); an older
+server still exports right for an admin, more slowly, and a member is
 told to update it.
 
 ## Server Log
@@ -1791,8 +1796,8 @@ errors, the address a unicast went to, and the result. For example:
 
 ```
 2026-10-03T14:06:00Z wake: DESK-OFFICE: asked by alex (computer #3)
-2026-10-03T14:06:00Z wake: DESK-OFFICE: networks it reported: Ethernet 192.0.2.106 a8:a1:59:00:11:22 wired; vEthernet (Default Switch) 172.20.48.1 00:15:5d:01:02:03 virtual (not used)
-2026-10-03T14:06:00Z wake: DESK-OFFICE: MACs a8:a1:59:00:11:22 (from the agent's report), target 192.0.2.106
+2026-10-03T14:06:00Z wake: DESK-OFFICE: networks it reported: Ethernet 192.0.2.106 00:00:5e:00:53:22 wired; vEthernet (Default Switch) 172.20.48.1 00:00:5e:00:53:03 virtual (not used)
+2026-10-03T14:06:00Z wake: DESK-OFFICE: MACs 00:00:5e:00:53:22 (from the agent's report), target 192.0.2.106
 2026-10-03T14:06:00Z wake: DESK-OFFICE: server at 172.18.0.2, not on its network, so it doesn't broadcast itself
 2026-10-03T14:06:00Z wake: DESK-OFFICE: agents: none of the owner's computers with the agent is online
 2026-10-03T14:06:00Z wake: DESK-OFFICE: route: through Wake Router Router at 192.0.2.1:22 (matched network 192.0.2.0/24)

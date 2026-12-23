@@ -13,8 +13,11 @@ page with the details.
 ## 1. Run the server
 
 On a machine that's always on (a mini PC or a NAS is plenty), with Docker:
-copy `compose.yml` and `.env.example` (renamed `.env`) from
-`rust/crates/periscope-server/`, put in your two addresses, then:
+download
+[`compose.yml`](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/compose.yml)
+and
+[`.env.example`](https://github.com/TraceApps/periscope/blob/dev/rust/crates/periscope-server/.env.example)
+(renamed `.env`) into one folder, put in your two addresses, then:
 
 ```sh
 docker compose up -d

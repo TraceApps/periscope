@@ -162,8 +162,8 @@ viewer and so the web console, on a computer with Periscope Agent:
 
 **Pen Pressure** in a session's More menu (shown once you've used a pen in
 the session) turns it off and on; off, the pen works as the mouse (its tip
-the left button), as it did before. Where the computer can't take a pen,
-the row says why: an agent from before this (**Update the agent**), a Linux
+the left button). Where the computer can't take a pen,
+the row says why: an older agent (**Update the agent**), a Linux
 agent without `/dev/uinput`, or Windows before 1809. The choice is kept on
 this device (in a browser, in that browser).
 
@@ -174,6 +174,9 @@ window is minimized or the browser tab is hidden is lifted at once, so
 nothing stays pressed at the computer. While the person at the computer is
 using their mouse, a hovering pen from afar doesn't move the pointer. RDP
 and VNC hosts get the pen as the mouse.
+
+Pen Pressure is proven with synthetic pens in test setups only; a real pen
+is unchecked. See [Tested On](tested-on.md#agent-features).
 
 ## Drawing on the screen
 

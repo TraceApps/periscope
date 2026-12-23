@@ -6,10 +6,10 @@ says so, with **View**; closing it hides it for that version, and a dot stays
 on Settings until it's installed.
 
 - **Update Channel**: **Stable** offers only full releases; **Dev** offers
-  the pre-release builds too (previews such as `1.0.0-preview.1`, and the
-  dev test builds). Until you choose, a pre-release build follows **Dev** and a full release follows **Stable**, so a
-  test build is always offered the next one. Choosing **Stable** on a test build
-  waits for the next full release.
+  the pre-releases too: previews, such as `1.0.0-preview.1`. Until you
+  choose, a preview follows **Dev** and a full release follows **Stable**,
+  so a preview is always offered the next one. Choosing **Stable** on a
+  preview waits for the next full release.
 - **Automatic Update Checks** (on by default) and **How Often**: **Every
   Launch** (the default), **Daily** or **Weekly**. **Check for Updates** looks
   now.

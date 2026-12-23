@@ -231,6 +231,50 @@ Your server is yours, but it helps to know what passes through it.
   whoever controls the server can reach it; **Ask Every Time** puts a person
   at the computer in the way of that.
 
+## What Periscope Contacts Outside Your Server
+
+Periscope has no telemetry, no analytics and no crash reporting, and no
+account with anyone but your own server. These are the only things it
+contacts that aren't yours:
+
+- **Public address services (STUN).** In a session through a Periscope
+  Server, each end asks a public address service what its own address looks
+  like from the internet, so the two can connect directly across it. By
+  default those are Cloudflare's (`stun.cloudflare.com:3478`) and Google's
+  (`stun.l.google.com:19302`). The service sees the address the question
+  came from, and nothing of the session. `PERISCOPE_STUN` on the server
+  names your own services instead, or `off` for none (see
+  [Settings from the environment](server.md#settings-from-the-environment)):
+  the agent, the browser viewer and a phone or browser being helped follow
+  it. The Periscope app as the viewer doesn't follow the server's setting:
+  it asks the two default services unless it's started with
+  `PERISCOPE_STUN=off` in its own environment, which Linux and Windows
+  allow and Android doesn't. With none, the two ends connect directly only
+  where they can already reach each other, and otherwise through your
+  relay. A session straight to an agent, with no server, asks none.
+- **GitHub, for the app's updates.** The app asks GitHub
+  (`api.github.com`) for Periscope's releases, at every launch by default,
+  and downloads an update from GitHub when you press **Download &
+  Install**. Turning **Automatic Update Checks** off in **Settings >
+  About** stops the checks; **Check for Updates** then asks only when
+  pressed. See [Updates](updates.md).
+- **GitHub, for the two Windows drivers.** Only when an admin presses
+  **Install** or **Update** for **Controller Support** or **Virtual
+  Display** on a computer's page: the agent on that Windows computer
+  downloads the driver from its project's GitHub release and checks it
+  against a SHA-256 checksum built into the agent before running it. See
+  [Drivers on Windows](agent.md#drivers-on-windows).
+- **Tailscale, if you give the app a token.** **Find Hosts > Tailscale**
+  with an **API Access Token** asks Tailscale's API (`api.tailscale.com`)
+  for your devices. Without a token nothing is asked.
+
+Everything else goes where you point it: the hosts and servers you add, and
+on the server the mail server, alert webhook and single sign-on provider an
+admin sets up. Agents get their updates from your server, not from GitHub,
+and the web console and browser viewer load everything from your server.
+The links under Support (GitHub, Ko-fi, the docs) open in your browser when
+you press them.
+
 ## App lock
 
 **Settings > Security > Lock Periscope** asks for a PIN (and, if you like,
@@ -306,7 +350,7 @@ says to update the app first, before asking for its password. The app lock is ne
 
 Please report it privately, not in a public issue: open the repository's
 **Security** tab on GitHub and choose **Report a vulnerability**
-([SECURITY.md](https://github.com/TraceApps/periscope/blob/dev/SECURITY.md)
+([SECURITY.md](https://github.com/TraceApps/periscope/security/policy)
 says what's in scope). Say what an
 attacker can do, what they need (an account, a role, a setting), the version,
 and the steps to reproduce. The fix goes into the next release, with an

@@ -12,6 +12,7 @@ release has the same set of files:
 | `Periscope-Setup-x64.exe` | Windows 10 and 11: an installer with a Start menu entry |
 | `Periscope-windows-x64.zip` | Windows 10 and 11: a portable folder, no installer |
 | `periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` | [Periscope Agent](agent.md) on its own, for a Linux computer without the app (Debian 12 or later) |
+| `periscope-agent-windows-x64.exe` | [Periscope Agent](agent.md) on its own, for a Windows 10 or 11 computer |
 | `SHA256SUMS.txt` | Every file's checksum (see [Checking a download](#checking-a-download)) |
 
 Your Periscope Server hands out the agent for Linux and Windows itself
@@ -58,7 +59,7 @@ info**, then **Run anyway**). See
 
 ## Checking a download
 
-Each release from 1.0.0-dev14 on lists every file's SHA-256 checksum in
+Each release lists every file's SHA-256 checksum in
 `SHA256SUMS.txt`, beside the files. Before running one, you can check it's
 exactly the file that was released:
 

@@ -300,7 +300,7 @@ choices before it opens the tab.
   which joins again watching; they aren't let back by themselves.
 - **A slow link** only slows you: a watcher whose network can't keep up
   skips pictures and starts again from the next whole one it has room for,
-  and the others carry on at full speed (on the test rig, a watcher held to
+  and the others carry on at full speed (in a test setup, a watcher held to
   300 kbit/s got about 1 frame a second while the others held 30). The
   picture's quality follows whoever's in control; with nobody in control it
   follows the slowest watcher, never below 1 Mbit/s. It's H.265 only when
@@ -521,7 +521,7 @@ same way, counting their three tries.
 Each tab is its own session to the computer, so only the same tab is let
 straight back in after a drop. Opening a computer that someone else is
 using, or that's open in another tab of this browser, offers **Join** (see
-[Together](#together)). On a computer whose agent is older than 1.0.0-dev20,
+[Together](#together)). On a computer with an older agent,
 another tab asks "Desk Is Open in Another Tab" with **Use This Tab**,
 someone else's session says "Alex is connected to Desk. Connecting here
 ends their session." with **Connect Anyway**, and if another device or tab

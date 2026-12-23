@@ -156,7 +156,7 @@ doesn't (the clipboard, and Wayland desktops through the desktop's own
 screen sharing rather than the kernel's display buffers). It runs as root from systemd, and takes the place of the
 per-user service, keeping its identity, server membership and paired
 devices. What it
-captures is whatever logind says is in front on the seat: today an **X11**
+captures is whatever logind says is in front on the seat: an **X11**
 session or greeter, which covers LightDM (XFCE, MATE, Cinnamon, Budgie), SDDM's
 default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the
 pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
@@ -227,15 +227,37 @@ Windows (the agent with the help link built in, opened once) and a
 command on Linux; both run for that one help session and leave nothing
 installed. See [Help Someone](server.md#help-someone).
 
-**Without a server:** copy `periscope-agent` to the computer and run
+**Without a server:** download the agent for the computer from the
+[Releases page](https://github.com/TraceApps/periscope/releases) and run it
+with `install`.
+
+On Linux (`periscope-agent-linux-x86_64`, or `periscope-agent-linux-aarch64`
+on an ARM computer), in a terminal in the folder it downloaded to:
 
 ```sh
-periscope-agent install
+chmod +x periscope-agent-linux-x86_64
+./periscope-agent-linux-x86_64 install
 ```
 
-It copies itself to `~/.local/bin`, starts now and with every desktop
-session, and adds **Periscope Agent** to your app menu. Then add the
-computer in the app as a host of type **Agent** (port 8740), and connect.
+It copies itself to `~/.local/bin` as `periscope-agent`, starts now and with
+every desktop session, and adds **Periscope Agent** to your app menu.
+
+On Windows (`periscope-agent-windows-x64.exe`), in PowerShell in the folder
+it downloaded to:
+
+```powershell
+.\periscope-agent-windows-x64.exe install
+```
+
+That installs it for you, starting when you sign in. For the whole computer
+(the sign-in screen and UAC prompts included), run
+`.\periscope-agent-windows-x64.exe install-service` instead; Windows asks
+for an administrator's approval. The file isn't code-signed, so Windows may
+warn about it first: see
+[Windows and antivirus warnings](troubleshooting.md#windows-and-antivirus-warnings).
+
+Then add the computer in the app as a host of type **Agent** (port 8740),
+and connect.
 
 ## Letting people in
 
@@ -451,8 +473,8 @@ In a session:
   computer's owner and admins, with the agent installed as the service: on
   Windows, and on Linux on X11 (not on Wayland or a Wayland sign-in screen),
   and never on a computer someone is being helped on. On Windows it's built
-  and its parts proven through Privacy Mode, but Block itself isn't proven
-  on a real PC. Ctrl+Alt+Del at the
+  and its parts proven through Privacy Mode in a Windows 11 virtual
+  machine, but Block itself isn't proven on a real PC. Ctrl+Alt+Del at the
   computer always takes them back, it ends when you disconnect, and it's
   in the server's Activity. An admin can turn it off for everyone in
   **Server > Features**.
@@ -487,14 +509,14 @@ In a session:
   Remove, Invite), the ask card and everyone's named pointers on the
   picture: the same as the browser's, described in
   [In a Browser](browser.md#together). A watcher's mouse and keyboard are
-  dropped at the computer, whatever their app sends. An agent older than
-  1.0.0-dev20 takes one person at a time: there In Use offers **Connect
+  dropped at the computer, whatever their app sends. An older agent
+  takes one person at a time: there In Use offers **Connect
   Anyway**, which ends the other session, and a device (or tab) taken over
   says so and stays off, with **Connect Here** to take it back. Someone who
   may do less there (a share link's guest, a watch-only share) can't take
-  over from it: they're connected once the other person leaves. Apps and
-  viewers older than 1.0.0-dev16 aren't asked and take over as they always
-  did; on a newer agent, a viewer too old to be asked comes in watching.
+  over from it: they're connected once the other person leaves. An older
+  app or viewer isn't asked and takes over; on a newer agent, a viewer too
+  old to be asked comes in watching.
 
 ### Lock on Disconnect
 
@@ -572,7 +594,7 @@ at an office desk.
   (version 2004) and later with the agent installed as the service. An
   admin can turn it off for everyone in **Server > Features**. Elsewhere the
   menu shows it grayed with why (on Linux, that X11 can't leave a window
-  out of the picture; for an agent from before 1.0.0-dev19, "Update the
+  out of the picture; for an older agent, "Update the
   agent on Desk for Privacy Mode."). Each start and how it ended
   is in the server's Activity.
 - **Where the page can't cover:** if the page can't be put on a screen
@@ -616,16 +638,16 @@ missed in the middle of a session and isn't seen over your shoulder.
   note, so neither offers it; nor does a computer that's only here for a
   help session (its notes would go with the session). The agent running as the Linux system service
   (before anyone signs in, with no desktop of its own) can't show a card,
-  and the menu doesn't offer it there either. An agent from before
-  1.0.0-dev22 says "Update the agent on {computer} for notes.", and the server keeps notes for it
+  and the menu doesn't offer it there either. An older agent
+  says "Update the agent on (computer) for notes.", and the server keeps notes for it
   until it's updated. A note left in a session straight on the agent
   (without a server) is kept by the agent alone, so it isn't listed in
   Notes Left.
-- **Proven:** on Linux (KDE Plasma on Wayland). The card on X11, and on
+- **Proven:** in a test setup on Linux (KDE Plasma on Wayland). The card on X11, and on
   Windows through the service's tray icon, is built but not proven on a
   real computer.
 
-### Video codec
+### Video Codec
 
 The agent sends H.264, or H.265 to a viewer that offers it, when this
 computer's graphics card encodes it (VA-API on Linux with AMD or Intel; on
@@ -685,7 +707,7 @@ by itself surprises anyone who picked a monitor on purpose.
   Linux on Wayland (Follow Remote Cursor only: Wayland doesn't tell programs
   which window is in use). Not when the agent reads the screen straight from
   the graphics card (the Linux service at a Wayland sign-in screen). An
-  agent from before 1.0.0-dev23 shows the switches with "Update the agent
+  older agent shows the switches with "Update the agent
   on (computer) to follow its monitors."
 
 ### Port Forwarding
@@ -747,10 +769,10 @@ History shows them to its owner.
 
 The browser viewer and the web console list **Port Forwarding** in More too,
 shown off: a browser can't open a port on the device it runs on, so it's in
-the app. An agent from before 1.0.0-dev24: "Update the agent on (computer)
+the app. An older agent says "Update the agent on (computer)
 for port forwarding."
 
-Proven on Linux, straight and through the server's relay. On Windows the
+Proven in a test setup on Linux, straight and through the server's relay. On Windows the
 agent's side is the same code, built but not proven on a real PC, and the
 app forwarding from an Android device isn't proven on a real one.
 
@@ -819,7 +841,7 @@ How the printer gets there:
   of the person who printed it, or to the service's while that person's
   session is the one on the screen. Without CUPS, More says "Remote Printing
   needs CUPS, the printing system, on (computer)."
-An agent from before 1.0.0-dev25: "Update the agent on (computer) for
+An older agent says "Update the agent on (computer) for
 Remote Printing."
 
 ### Sessions recorded for the server

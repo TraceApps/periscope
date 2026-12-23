@@ -35,7 +35,7 @@ helps most, whether it worked or not.
 | Linux, GNOME | Proven in test setups only | GNOME in a container, chat and Draw through Xwayland. Clipboard isn't available on GNOME. |
 | Linux, X11 | Proven in test setups only | Xvfb and X11 in containers: Block Keyboard and Mouse, Draw, Follow Remote Window Focus. |
 | Linux, NVIDIA's own driver | Proven in test setups only | Software H.264 (OpenH264), as in a virtual machine. |
-| Linux as the system service (root) | Proven in test setups only | Unit tests; the rigs ran the agent as a person. |
+| Linux as the system service (root) | Proven in test setups only | Unit tests; the test setups ran the agent as a person. |
 | Windows, the agent as the service | Proven on real hardware | A Windows PC with an NVIDIA card (NVENC), the lock screen included. AMD (AMF) is unchecked on a real card. |
 | Windows, newer features | Proven in test setups only | A Windows 11 virtual machine (Media Foundation and OpenH264, one monitor): see the features below. |
 

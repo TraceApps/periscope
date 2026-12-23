@@ -7,5 +7,5 @@ contact_links:
   url: https://github.com/TraceApps/periscope/security/advisories/new
   about: Report it privately, never in a public issue. See SECURITY.md.
 - name: Documentation
-  url: https://github.com/TraceApps/periscope/blob/dev/docs/index.md
+  url: https://traceapps.github.io/periscope/
   about: Setup, every feature, and Troubleshooting.

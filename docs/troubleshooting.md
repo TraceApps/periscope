@@ -224,8 +224,8 @@ same for screen recorders and other remote desktop apps, and Periscope
 doesn't get around it. Watch it in the service's own app on the device
 you're holding instead.
 
-**"Another device connected to …"** On a computer whose agent is older
-than 1.0.0-dev20, someone (or another of your devices, or another tab of
+**"Another device connected to …"** On a computer with an older
+agent, someone (or another of your devices, or another tab of
 this browser) connected to the same computer and chose to take it over; one
 connection at a time is shown the screen there. The session that was taken
 over never takes it back by itself: **Connect Here** does, when you mean it,
@@ -264,15 +264,15 @@ periscope-agent uninstall-service` (Linux), or `periscope-agent
 uninstall-service` from an administrator's prompt (Windows).
 
 **A Linux service's update fails with "Read-only file system".** It was
-installed by an agent of 1.0.0-dev15 or earlier, which can't update itself.
+installed by a much older agent, which can't update itself.
 Run the install command from **Add Computer** on it once (or `sudo
 periscope-agent install-service` with the new agent); later updates work.
 See [Keeping agents up to date](server.md#keeping-agents-up-to-date).
 
 **The web console shows a computer Asleep while it's on** (its saved host,
 reached over the network, shows it online). Its agent lost the server while
-the computer woke and didn't connect again; agents from v1.0.0-dev15 give up
-on a connection that stops answering within seconds and try again. Restart
+the computer woke and didn't connect again; a current agent gives up
+on a connection that stops answering within seconds and tries again. Restart
 the agent (or the computer) once, so it connects, then update it (on the
 server, **Deploy > Update All**).
 
@@ -373,12 +373,12 @@ network. An `https://` address on a server that doesn't speak HTTPS says to
 use `http://`.
 
 **Syncing says to update the Periscope app.** The server was restored from a
-backup, or someone used **Delete from the Server**, and an app from before
-1.0.0-dev16 can't sync to it without undoing that. Update the app on every
+backup, or someone used **Delete from the Server**, and an older
+app can't sync to it without undoing that. Update the app on every
 device; update them before restoring a server.
 
-**A tablet's touchpad or mouse only clicks after a finger drag.** Apps up to
-1.0.0-dev16 took a keyboard cover's touchpad (such as
+**A tablet's touchpad or mouse only clicks after a finger drag.** An older
+app took a keyboard cover's touchpad (such as
 Samsung's Book Cover Keyboard), and mice that Android reports as a finger,
 for a finger. Update the app: they now point and click as a mouse.
 
@@ -440,8 +440,8 @@ with a passphrase: `age -d` it first.
 that computer's History, without addresses). An export that went through
 fine but opened oddly in a spreadsheet: a name or command starting with `=`,
 `+`, `-` or `@` shows an apostrophe in front on purpose, so it can't run as a
-formula; the JSON file has it as it was. A member on a server older than
-1.0.0-dev22 is told to update the server, which let only admins read Activity.
+formula; the JSON file has it as it was. A member on an older
+server is told to update it: it let only admins read Activity.
 
 **Email or alert settings from the environment seem ignored.** The
 environment takes over each card only when its main variable is set:
@@ -467,7 +467,7 @@ path would be faster. A browser hides its own address on the local network,
 so the computer can't reach out to it first, and Windows Firewall drops what
 comes in unasked: the service adds rules for its program each time it starts
 (**Periscope Agent (UDP)** on any network, **(TCP)** on private and work
-networks). An agent from before 2026-10-04 doesn't: update it, or restart
+networks). An older agent doesn't: update it, or restart
 the service. A firewall of your own (a security suite) needs the same: let
 `C:\Program Files\Periscope Agent\periscope-agent.exe` take incoming UDP.
 
@@ -652,7 +652,7 @@ is slower but shows the sign-in screen and the desktop.
 **Run Command isn't there.** It's only for a computer's owner and admins,
 and not on a computer that's only here for a help session. If an admin
 turned it off in **Server > Features**, it's gone for everyone. A computer
-whose agent is from before 1.0.0-dev22 shows it grayed out with "Update the
+with an older agent shows it grayed out with "Update the
 agent on Desk to run commands."; one where **Allow Run Command** is off in
 the agent's settings says so.
 
@@ -692,8 +692,8 @@ What it started may still have finished at the computer.
 computer and the agent has sent it, which waits while anyone is connected
 (the list says "Arriving from the computer, 40%" meanwhile). Check that
 **Server > Features > Record Sessions** is on, that it wasn't a help session
-(those aren't recorded), and that the computer's agent is 1.0.0-dev25 or
-newer: an older one isn't recorded, and Activity says "A session on Desk
+(those aren't recorded), and that the computer's agent is up to date:
+an older one isn't recorded, and Activity says "A session on Desk
 wasn't recorded: its agent is older." A computer that's offline sends its
 recordings when it's back, from where it stopped (within a week of Record
 Sessions being turned off, if it was). A recording that hasn't finished
@@ -803,7 +803,7 @@ connected through the server; it says why for anyone else (someone it's
 shared with, a share link, a helper, someone connected straight to the
 agent). "Port Forwarding is turned off on Desk": **Allow Port Forwarding**
 is off in that computer's agent settings. "Update the agent on Desk for port
-forwarding.": its agent is from before 1.0.0-dev24. In a browser it's always
+forwarding.": its agent is older; update it. In a browser it's always
 grayed out: a browser can't open a port on the device it runs on, so it's
 in the app. It isn't offered for an Android phone being helped.
 
@@ -928,8 +928,8 @@ still show everyone's pointers on the picture.
 turned it on too: it stays on until the last person who turned it on
 leaves or turns it off.
 
-**Everyone was disconnected at once.** The computer's agent is older than
-1.0.0-dev20 (End Session and a share link turned off let everyone on it go
+**Everyone was disconnected at once.** The computer's agent is older
+(End Session and a share link turned off let everyone on it go
 there), the computer couldn't share its screen any more (each viewer is
 told why), or the help session ended.
 
