@@ -35,11 +35,12 @@ jobs:
       - run: pip install mkdocs-material==9.6.21
       - name: Configure git identity
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "thebigjoe1"
+          git config user.email "26659217+thebigjoe1@users.noreply.github.com"
       # The token lets MkDocs Material fetch the repository's stars and forks
       # without hitting the shared runners' rate limit.
       - name: Build and publish to gh-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mkdocs gh-deploy --force --strict
+        # One commit, replaced each time: the built site has no history worth keeping.
+        run: mkdocs gh-deploy --force --strict --no-history
