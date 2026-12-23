@@ -4,6 +4,8 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+## [1.0.0-preview.1] - 2026-12-23
+
 ### Changed
 
 - **Updates no longer ask for a GitHub token:** Periscope's releases are public, so the app checks for them without signing in, and the **GitHub Token** setting under Settings > About (and its Updates help) is gone.
@@ -1116,7 +1118,8 @@ Folder sharing, the microphone, gateways and copying files over RDP haven't been
 
 First test build.
 
-[Unreleased]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev25...HEAD
+[Unreleased]: https://github.com/TraceApps/periscope/compare/v1.0.0-preview.1...HEAD
+[1.0.0-preview.1]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev25...v1.0.0-preview.1
 [1.0.0-dev25]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev24...v1.0.0-dev25
 [1.0.0-dev24]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev23...v1.0.0-dev24
 [1.0.0-dev23]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev22...v1.0.0-dev23
