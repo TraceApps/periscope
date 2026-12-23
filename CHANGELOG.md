@@ -4,6 +4,10 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+### Changed
+
+- **Periscope can be translated on [Weblate](https://hosted.weblate.org/engage/periscope/).** Help Translate, in the app and the web console, opens it.
+
 ## [1.0.0-preview.1] - 2026-12-23
 
 ### Changed

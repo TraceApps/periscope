@@ -362,7 +362,7 @@ Left:
 
 - **Signing the Windows programs** (so SmartScreen doesn't warn on the agent or Periscope Help): not now. LATER.
 - **Store and package listings** (Play, F-Droid, Flatpak, winget): not now. LATER.
-- **Translations** (Weblate, as the Trace apps): LATER. Server messages and emails need a way to be translated first.
+- **Translations** (Weblate, as the Trace apps): the app's strings are on Weblate since 2026-12-23. The web console, the agent, server messages and emails are English only: LATER, they need a way to be translated first.
 - **macOS and iOS:** not possible without an Apple developer account. LATER.
 - **AV1 and HDR, group permissions and more roles:** LATER. (Several viewers on one computer at once is Together, done in dev20.)
 - **Lock on Disconnect:** DONE (2026-12, admin round; Linux proven in dry run, Windows built only; Windows' LockWorkStation from the service proven on the Windows 11 test virtual machine through Privacy Mode in dev19). Privacy Mode: DONE in dev19.

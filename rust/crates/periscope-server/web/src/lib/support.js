@@ -11,4 +11,4 @@ export const KOFI = 'https://ko-fi.com/traceapps';
 export const SPONSORS = 'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=web';
 export const REPO = 'https://github.com/TraceApps/periscope';
 export const NEW_ISSUE = 'https://github.com/TraceApps/periscope/issues/new';
-export const TRANSLATE = 'https://github.com/TraceApps/periscope/blob/dev/CONTRIBUTING.md#translating';
+export const TRANSLATE = 'https://hosted.weblate.org/engage/periscope/';

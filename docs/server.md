@@ -1765,7 +1765,7 @@ A person's page has **Export Activity** under Recent Activity (only what they
 did), and a computer's page under History (everything about that computer).
 The file is named for what's in it: `periscope-activity-2026-12-15.csv`, or
 `periscope-activity-2026-12-15-Desk.csv` for one computer or person. A big
-export counts up as it goes ("Exporting 2,400 entries...") and can be
+export counts up as it goes ("Exporting 2,400 entries…") and can be
 canceled; if the server can't be reached it says why, with **Try Again**. The
 web console downloads the file; the app asks where to save it (on Android,
 the system's file picker, which can save to Downloads or a cloud drive).

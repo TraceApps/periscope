@@ -25,8 +25,7 @@ abstract final class SupportSettings {
       'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
   static const _repo = 'https://github.com/TraceApps/periscope';
   static const _newIssue = 'https://github.com/TraceApps/periscope/issues/new';
-  static const _translate =
-      'https://github.com/TraceApps/periscope/blob/dev/CONTRIBUTING.md#translating';
+  static const _translate = 'https://hosted.weblate.org/engage/periscope/';
 
   static void _open(String url) =>
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

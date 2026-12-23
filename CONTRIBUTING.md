@@ -59,9 +59,14 @@ Thanks for your interest in Periscope.
 
 Periscope is translated with Flutter's `gen_l10n` and ARB files.
 `lib/l10n/app_en.arb` is the English source and the only language edited in
-this repository. Other languages would come as `app_<code>.arb` files from
-Weblate (`l10n.yaml` is set up for it), which isn't open for Periscope: open
-an issue if you'd like to translate, rather than a pull request. Keys are
+this repository. Other languages come as `app_<code>.arb` files from
+[Weblate](https://hosted.weblate.org/projects/periscope/), where no code is
+needed: pick a language, or click **Add new translation** if yours isn't
+listed, and Weblate commits the work to `dev`. Please translate there rather
+than in a pull request. Missing strings fall back to English, so a partial
+translation is fine. Translations show in the app (Linux, Windows and
+Android), which follows the device's language; the web console and the agent's
+own messages are English only. Keys are
 stable names (`settingsPureBlack`), and
 anything with a number uses ICU plurals, so a translation can get "1 host"
 and "5 hosts" right in its own grammar. The web console uses the same words.

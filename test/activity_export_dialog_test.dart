@@ -149,14 +149,14 @@ void main() {
     );
     await t.tap(find.text('Export').last);
     await t.pump();
-    expect(find.text('Exporting...'), findsOneWidget);
+    expect(find.text('Exporting…'), findsOneWidget);
     first.complete(<String, Object?>{
       'events': <Object?>[for (var i = 2400; i > 0; i--) entry(i, nowSec - 2400 + i)],
       'more': true,
     });
     await t.pump();
     await t.pump();
-    expect(find.text('Exporting 2,400 entries...'), findsOneWidget);
+    expect(find.text('Exporting 2,400 entries…'), findsOneWidget);
     await t.tap(find.text('Cancel'));
     second.complete(<String, Object?>{'events': <Object?>[], 'more': false});
     await t.pumpAndSettle();

@@ -19,6 +19,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.<br/>
   <br/>
   <a href="https://traceapps.github.io/periscope/"><img alt="Documentation" src="https://img.shields.io/badge/docs-traceapps.github.io-8A2BE2?logo=readthedocs&logoColor=white"></a>
   <a href="https://github.com/traceapps/periscope/pkgs/container/periscope-server"><img alt="GHCR" src="https://img.shields.io/badge/ghcr.io-traceapps%2Fperiscope--server-181717?logo=github&logoColor=white"></a>
+  <a href="https://hosted.weblate.org/engage/periscope/"><img alt="Translation status" src="https://hosted.weblate.org/widget/periscope/svg-badge.svg"></a>
 </p>
 
 <p align="center">
@@ -389,13 +390,19 @@ Periscope is from **TraceApps**, the maker of [NutriTrace](https://github.com/tr
 
 [ARCHITECTURE.md](ARCHITECTURE.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [Tested On](docs/tested-on.md)
 
+## Translations
+
+Periscope is translated with [Weblate](https://weblate.org/), a free web platform for libre translation projects. No coding required: pick your language, translate the strings, submit. Missing strings fall back to English, so a partial translation is safe to use. Translations show in the app; the web console is English only.
+
+Start translating at [hosted.weblate.org/projects/periscope/](https://hosted.weblate.org/projects/periscope/). See [CONTRIBUTING.md](CONTRIBUTING.md#translating) for how it works.
+
 ## Support
 
 Periscope is free and open source, and always will be. No paid tier, nothing behind a donation, no telemetry. It's built and maintained by one person.
 
 **The current goal is a Mac and an iPhone.** Building Periscope for macOS or iOS needs the Mac, and testing on a real phone needs the iPhone. The same fund covers Fathom and the Trace apps, which need the same hardware, so it's one goal rather than several. The itemized breakdown is on the [Support page](https://traceapps.github.io/docs/support/).
 
-Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and translating (see [CONTRIBUTING.md](CONTRIBUTING.md#translating)) all count.
+Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and [translating](https://hosted.weblate.org/engage/periscope/) all count.
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Toward_a_Mac_and_iPhone-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/traceapps) [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-Sponsor_monthly-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=readme)
 
