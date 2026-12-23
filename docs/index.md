@@ -4,7 +4,7 @@
 
 # Periscope
 
-**Every computer you look after, from anywhere.**
+**Remote access you own.**
 <small>From [TraceApps](https://traceapps.github.io/docs/).</small>
 
 !!! note "Public preview"
