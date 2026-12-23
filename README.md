@@ -141,6 +141,15 @@ between device and computer whenever they can.
 
 ![Periscope's Computers page: five computers as cards with their last picture or terminal screen, online, asleep and offline, with Kind, Tags and sort filters](docs/screenshots/01-computers.png)
 
+![A remote desktop session: the session bar at the top with the computer's name, mouse mode, fit and special keys, and the special keys row along the bottom](docs/screenshots/02-session.png)
+
+![The Recordings page: recorded sessions listed by computer with who took part, when, how long and how large](docs/screenshots/03-recordings.png)
+
+<p>
+  <img src="docs/screenshots/04-computers-phone.png" width="300" alt="The Computers page on a phone: five computers with status, address and tags, and the Computers, Sessions, Files and You tabs along the bottom">
+  <img src="docs/screenshots/05-server-overview-phone.png" width="300" alt="The Server Overview page on a phone: what needs attention, such as backups and two-step sign-in, and what's fine">
+</p>
+
 ---
 
 ## Status
