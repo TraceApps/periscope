@@ -1021,12 +1021,16 @@ void main() {
     expect(find.byType(PsSpinner), findsOneWidget);
     // The list arrives: its computers, and no spinner.
     fake.holdDevices!.complete();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 150)),
-    );
-    await tester.pump();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 3));
+    // The answer comes over a real socket: wait for it, however slow the
+    // machine, instead of a fixed pause.
+    for (var i = 0; i < 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      if (find.byType(PsSpinner).evaluate().isEmpty) break;
+    }
     expect(find.byType(PsSpinner), findsNothing);
     expect(find.text('Desk'), findsOneWidget);
   });
