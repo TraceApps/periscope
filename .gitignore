@@ -73,3 +73,8 @@ test_visual/failures/
 rust/crates/periscope-server/web/node_modules/
 rust/crates/periscope-server/web/dist/
 screen.ppm
+
+# Flutter regenerates these from the ARB files on every pub get and build
+# (pubspec generate: true), so translation commits only touch lib/l10n/*.arb.
+/lib/l10n/generated/
+/lib/l10n/untranslated_messages.txt

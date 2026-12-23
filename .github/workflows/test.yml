@@ -53,8 +53,6 @@ jobs:
 
       - run: flutter pub get
       - run: flutter gen-l10n
-      # The generated words must be the ones committed.
-      - run: git diff --exit-code -- lib/l10n/generated
       - run: flutter analyze
       - run: flutter test
 

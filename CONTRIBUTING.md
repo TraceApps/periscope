@@ -68,7 +68,8 @@ and "5 hosts" right in its own grammar. The web console uses the same words.
 
 - Add English copy to `app_en.arb` in the same commit as the UI that uses it,
   then `flutter gen-l10n` (it also runs on every build). Generated code in
-  `lib/l10n/generated/` is committed.
+  `lib/l10n/generated/` is not committed: a fresh clone gets it from
+  `flutter pub get`.
 - Widgets use `context.l10n.someKey`; code with no `BuildContext` uses `tr`.
 - A string the web console says too is listed in `design/web-strings.json`
   and used there as `t('key')`; then `python3 tool/strings.py`.
