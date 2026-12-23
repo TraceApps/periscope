@@ -542,7 +542,7 @@
           <a class="button" href="/downloads/periscope-android.apk" download="Periscope.apk"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
           <p class="hint">{t('helpPhoneInstallHint')}</p>
         {:else}
-          <a class="button" href="{REPO}/releases/latest" target="_blank" rel="noopener"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
+          <a class="button" href="{REPO}/releases" target="_blank" rel="noopener"><Icon name="download-simple" />{t('helpPhoneGetApp')}</a>
         {/if}
         <div class="step">
           <span class="n">2</span>
