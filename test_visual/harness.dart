@@ -167,7 +167,7 @@ Future<AppScope Function(Widget)> seededScope({
       port: 13391,
       macAddress: '00:00:5e:00:53:04',
       authMode: AuthMode.tlsOnly,
-      tags: const <String>['home', 'kde'],
+      tags: const <String>['home', 'windows'],
     );
     await hosts.add(
       label: 'Mini PC',
@@ -217,7 +217,8 @@ Future<AppScope Function(Widget)> seededScope({
       ('Raspberry Pi', 150),
     ]) {
       final host = hosts.hosts.firstWhere((h) => h.label == label);
-      await previews.save(host.id, 320, 180, fakeDesktop(320, 180, hue));
+      // 640 wide, as the app saves them.
+      await previews.save(host.id, 640, 360, fakeDesktop(640, 360, hue));
     }
     final mini = hosts.hosts.firstWhere((h) => h.label == 'Mini PC');
     await previews.saveText(
@@ -338,47 +339,45 @@ Future<void> shot(
   );
 }
 
-/// A plausible desktop in RGBA: a gradient wallpaper, two windows and a
-/// taskbar.
+/// A real desktop in RGBA, so pictures of sessions and previews look like
+/// what people see: Windows 11 (hue 215, the RDP one) or KDE Plasma (any
+/// other hue). Both were taken from throwaway test machines with nothing
+/// personal on them, and are kept in test_visual/assets as zlib-packed
+/// 1280x720 RGBA; smaller sizes are averaged down from that.
 Uint8List fakeDesktop(int w, int h, double hue) {
+  const sw = 1280, sh = 720;
+  final name = hue == 215 ? 'windows' : 'linux';
+  final src = _desktops[name] ??= Uint8List.fromList(
+    zlib.decode(
+      File('test_visual/assets/desktop_${name}_${sw}x$sh.rgba.z').readAsBytesSync(),
+    ),
+  );
+  if (w == sw && h == sh) return Uint8List.fromList(src);
   final out = Uint8List(w * h * 4);
   for (var y = 0; y < h; y++) {
+    final y0 = y * sh ~/ h;
+    final y1 = ((y + 1) * sh ~/ h).clamp(y0 + 1, sh);
     for (var x = 0; x < w; x++) {
-      final t = (x + y) / (w + h);
-      var color = HSLColor.fromAHSL(
-        1,
-        (hue + t * 60) % 360,
-        0.55,
-        0.22 + t * 0.2,
-      ).toColor();
-      final inWin1 = x > 30 && x < 190 && y > 24 && y < 130;
-      final inWin2 = x > 150 && x < 290 && y > 60 && y < 150;
-      if (inWin2) {
-        color = y < 70 ? const Color(0xFF2B303B) : const Color(0xFFECEFF4);
-        if (y > 78 &&
-            y < 140 &&
-            x > 160 &&
-            (y ~/ 8).isEven &&
-            x < 160 + (y * 7 % 110)) {
-          color = const Color(0xFF9AA3B2);
-        }
-      } else if (inWin1) {
-        color = y < 34 ? const Color(0xFF1E222A) : const Color(0xFF12151B);
-        if (y > 40 &&
-            y < 124 &&
-            x > 38 &&
-            (y ~/ 7).isEven &&
-            x < 40 + (y * 13 % 120)) {
-          color = const Color(0xFF45D6C6);
+      final x0 = x * sw ~/ w;
+      final x1 = ((x + 1) * sw ~/ w).clamp(x0 + 1, sw);
+      var r = 0, g = 0, b = 0;
+      for (var sy = y0; sy < y1; sy++) {
+        for (var sx = x0; sx < x1; sx++) {
+          final j = (sy * sw + sx) * 4;
+          r += src[j];
+          g += src[j + 1];
+          b += src[j + 2];
         }
       }
-      if (y > h - 14) color = const Color(0xFF101318);
+      final n = (y1 - y0) * (x1 - x0);
       final i = (y * w + x) * 4;
-      out[i] = (color.r * 255).round();
-      out[i + 1] = (color.g * 255).round();
-      out[i + 2] = (color.b * 255).round();
+      out[i] = r ~/ n;
+      out[i + 1] = g ~/ n;
+      out[i + 2] = b ~/ n;
       out[i + 3] = 255;
     }
   }
   return out;
 }
+
+final _desktops = <String, Uint8List>{};
