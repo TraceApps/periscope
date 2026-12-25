@@ -1,0 +1,2622 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/agent/">
+      
+      
+        <link rel="prev" href="../input/">
+      
+      
+        <link rel="next" href="../server/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>Periscope Agent - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#periscope-agent" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Periscope Agent
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-runs-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it runs on
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What it runs on">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#drivers-on-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Drivers on Windows
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#installing-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      Installing it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#letting-people-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      Letting people in
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tray-icon-and-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      The tray icon and settings
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connecting-from-the-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      Connecting from the app
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connecting from the app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lock-on-disconnect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lock on Disconnect
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#privacy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Privacy Mode
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leave-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leave a Note
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#video-codec" class="md-nav__link">
+    <span class="md-ellipsis">
+      Video Codec
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#following-the-pointer-and-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Following the pointer and windows
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port-forwarding" class="md-nav__link">
+    <span class="md-ellipsis">
+      Port Forwarding
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#remote-printing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Remote Printing
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions-recorded-for-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sessions recorded for the server
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#at-the-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      At the computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-a-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      In a browser
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uninstalling-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      Uninstalling it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Logs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      Environment variables
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-runs-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it runs on
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What it runs on">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#drivers-on-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Drivers on Windows
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#installing-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      Installing it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#letting-people-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      Letting people in
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tray-icon-and-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      The tray icon and settings
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#connecting-from-the-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      Connecting from the app
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connecting from the app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#lock-on-disconnect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Lock on Disconnect
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#privacy-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Privacy Mode
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leave-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leave a Note
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#video-codec" class="md-nav__link">
+    <span class="md-ellipsis">
+      Video Codec
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#following-the-pointer-and-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      Following the pointer and windows
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port-forwarding" class="md-nav__link">
+    <span class="md-ellipsis">
+      Port Forwarding
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#remote-printing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Remote Printing
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions-recorded-for-the-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sessions recorded for the server
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#at-the-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      At the computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-a-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      In a browser
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uninstalling-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      Uninstalling it
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Logs
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Logs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      Environment variables
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="periscope-agent">Periscope Agent<a class="headerlink" href="#periscope-agent" title="Permanent link">&para;</a></h1>
+<p>Periscope Agent is Periscope's own way into a computer. It runs on the
+computer, streams its screen straight from the graphics card, and takes the
+mouse, keyboard, sound, clipboard and files both ways. You connect to it
+from the Periscope app or from any browser.</p>
+<p>Use it instead of RDP or VNC when you want:</p>
+<ul>
+<li><strong>Smooth, sharp pictures:</strong> 60 frames a second at 1080p and up to the
+  monitor's own rate, encoded by the graphics card, with the picture
+  adjusting to the network rather than stalling.</li>
+<li><strong>To reach a computer from anywhere</strong> without opening ports on its router,
+  through your <a href="../server/">Periscope Server</a>.</li>
+<li><strong>Everything in one connection:</strong> sound, every monitor, a clipboard that
+  carries text, pictures and files, and a file browser.</li>
+</ul>
+<h2 id="what-it-runs-on">What it runs on<a class="headerlink" href="#what-it-runs-on" title="Permanent link">&para;</a></h2>
+<p>Linux and Windows.</p>
+<p><strong>Windows</strong> (10 and 11, x64): installs as a <strong>Windows service</strong> for the
+whole computer, asking for an administrator's approval once; without that
+approval it installs for the signed-in person instead (see below). It captures the screen with
+Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
+AMF, or Media Foundation, falling back to Microsoft's software encoder
+where there's no hardware one, and to OpenH264 in software where Media
+Foundation can't be had at all, as in Safe Mode), and takes mouse, keyboard, sound (WASAPI) and the
+clipboard. Game controllers need the ViGEmBus driver (the one game
+streaming uses) and virtual displays the Virtual Display Driver; an admin
+installs either from the computer's page (see
+<a href="#drivers-on-windows">Drivers on Windows</a>).</p>
+<p><strong>Add Computer</strong>, the install link's page and deploy keys (web console and
+app) ask two things: the <strong>platform</strong> (Windows or Linux; the one you're on to
+start with) and who it's <strong>for</strong>: <strong>Whole Computer</strong> (the service) or <strong>Just
+Me</strong> (the signed-in person). Each shows what it means and one command to copy:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Whole Computer</th>
+<th>Just Me</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows (PowerShell)</td>
+<td><code>irm &lt;link&gt;/install.ps1 \| iex</code> (recommended)</td>
+<td><code>irm &lt;link&gt;/install-user.ps1 \| iex</code></td>
+</tr>
+<tr>
+<td>Linux (a terminal)</td>
+<td><code>curl -fsSL &lt;link&gt;/install-service.sh \| sh</code></td>
+<td><code>curl -fsSL &lt;link&gt;/install.sh \| sh</code> (recommended)</td>
+</tr>
+</tbody>
+</table>
+<p>On Windows, Whole Computer:</p>
+<p>It asks for an administrator's approval once, then runs as SYSTEM, started
+with the computer, the way remote access tools install for the computers
+people reach. You can reach the computer <strong>before anyone signs in, at the
+sign-in and lock screens, through admin prompts (UAC)</strong>, and across people
+signing in and out. The computer's page says <strong>Runs As: Service</strong>.</p>
+<p><strong>Without an administrator's approval</strong> (declined, or a standard account
+with no administrator to ask), it installs for the signed-in person instead:
+it starts at sign-in and works while someone is signed in, but it can't show
+or control the sign-in screen, the lock screen or admin prompts (Windows
+keeps those from any program that isn't SYSTEM). The computer's page says
+<strong>Runs As: This Person</strong> (limited), and a viewer sees a note instead of a
+frozen picture when one of those screens comes up. <strong>Upgrade to Full Access</strong>
+(an admin, on the computer's page in the app or the web console, or anyone on
+the agent's settings page at the computer) asks for an administrator's
+approval at the computer and makes it the service. The upgrade keeps its
+identity, its place on the server and its paired devices, so it stays the
+same computer (no second entry, nothing to pair again). From a terminal:
+<code>periscope-agent install-service</code>.</p>
+<p>What it does and doesn't do as SYSTEM:</p>
+<ul>
+<li>It's two parts: a small service that only keeps the agent running in the
+  console session, and the agent itself. The program is in Program Files and
+  its settings and the computer's identity in <code>C:\ProgramData\Periscope
+  Agent</code>, readable by administrators only.</li>
+<li><strong>Files</strong> are read and written as the person signed in, never as SYSTEM:
+  a viewer sees what that person could open, and files it sends are theirs.
+  With nobody signed in, file transfer says so instead.</li>
+<li>The agent's <strong>settings page</strong> (<code>http://127.0.0.1:8740/settings</code>) opens for
+  an administrator only; from a standard account it refuses. The
+  command-line settings (<code>periscope-agent password</code>, <code>code</code>, <code>devices</code>,
+  <code>unpair</code>, <code>ask-every-time</code>, <code>join</code>) act on the service's settings when it's installed, and need an
+  administrator's prompt.</li>
+<li><strong>A tray icon</strong> for whoever signs in (it starts at sign-in, and the
+  service starts it for someone signed in already, after an install, an
+  upgrade or an update; <code>periscope-agent tray</code>): it shows who's connected,
+  the agent's notices appear as its notifications, and <strong>Settings</strong> opens
+  the service's page (administrators only). It has no <strong>One-Time Code…</strong> or
+  <strong>Uninstall…</strong> (those are on the settings page), and its <strong>Quit</strong> only
+  closes the icon: the service keeps running. Windows 11 would tuck a new icon
+  under the taskbar's arrow; this one is kept on the taskbar, unless you
+  hide it. Without it, notices are message boxes. The service shows no icon
+  of its own.</li>
+<li>The service replaces a per-user install of the same computer: installing
+  it carries over that copy's identity, server membership, paired devices
+  and password, stops it and takes it out of sign-in, the Start menu and
+  Settings &gt; Apps.</li>
+<li>Remove it with <code>periscope-agent uninstall-service</code> (<code>--forget</code> to drop its
+  identity too), or from the agent's settings page. The agent's icon in the
+  taskbar goes with it, and so does its folder in Program Files.</li>
+</ul>
+<p>It follows the console session only: remote desktop (RDP) sessions to the
+same computer aren't captured.</p>
+<p><strong>Frames on the graphics card (NVIDIA):</strong> normally each frame is copied from
+the graphics card to memory, converted there and sent back to the card to be
+encoded. With an NVIDIA card the agent leaves it on the card (NVENC takes the
+screen's own picture and converts it itself), which saves most of that work at
+high resolutions and frame rates. The computer's page then says "on the graphics
+card". Anything it can't do that way (every monitor at once, a smaller picture,
+a turned monitor) goes through memory as before, and if something goes wrong it
+switches back by itself. Other graphics cards always go through memory. To turn
+it off, make an empty file named <code>no-gpu-path</code> in the agent's settings folder
+(<code>C:\ProgramData\Periscope Agent</code> for the service, <code>%APPDATA%\Periscope Agent</code>
+for one person) and restart it (<code>Restart-Service PeriscopeAgent</code> for the
+service; for one person, <strong>Quit</strong> from its tray icon and start it again from
+the Start menu).</p>
+<p><strong>Windows Firewall:</strong> the service lets viewers in through it, with rules for
+its program it sets each time it starts: <strong>Periscope Agent (UDP)</strong>, the
+connection itself, on any network, and <strong>Periscope Agent (TCP)</strong>, this
+computer's own page, on private and work networks only. Uninstalling removes
+them. Without them, a browser on the same network goes through the server's
+relay instead of straight across.</p>
+<h3 id="drivers-on-windows">Drivers on Windows<a class="headerlink" href="#drivers-on-windows" title="Permanent link">&para;</a></h3>
+<p>Two features need a driver Windows doesn't come with. An admin installs
+each from the computer's page (web console and app), and the agent offers
+<strong>Update</strong> when there's a newer one; neither is ever installed on its own.</p>
+<ul>
+<li><strong>Controller Support</strong> (ViGEmBus 1.22.0, the driver game streaming
+  uses): game controllers held at the viewer plug in on the computer as
+  Xbox controllers. A person's agent asks for an administrator's approval
+  at the computer.</li>
+<li><strong>Virtual Display</strong> (the <a href="https://github.com/VirtualDrivers/Virtual-Display-Driver">Virtual Display Driver</a>,
+  MIT licensed, signed through the SignPath Foundation): <strong>Monitors &gt;
+  Virtual Display</strong> in a session adds a display the size of your screen
+  (see <a href="../browser/#virtual-display">In a Browser</a>). Only the service can
+  install and use it, since it turns a device on and off; a person's agent
+  says <strong>Needs Full Access</strong>. Windows asks before installing a driver from
+  a publisher it hasn't seen, and a service has nobody to ask, so the first
+  install adds the SignPath Foundation to the computer's Trusted Publishers
+  (as choosing "Always trust" would). The driver's display is off except
+  while a viewer uses it, and the computer's monitors keep their layout. A
+  computer with no monitor plugged in gets one at 1920x1080 for as long as
+  it has none, so there's a desktop to show. If you set the driver up
+  yourself and keep its display on, it's one of your monitors and Periscope
+  leaves it alone.</li>
+</ul>
+<p>Each driver is pinned to one release, checked against its checksum before
+it's installed, and checked for newer releases every week.</p>
+<p><strong>Linux as a service</strong> (for a computer you need to reach before anyone signs in,
+at the sign-in screen, or after a reboot): <code>periscope-agent install-service</code>
+in a terminal at the computer (sudo or pkexec asks for your password; add
+<code>--join &lt;install link&gt;</code> to join a server at the same time). Linux installs
+per person by default, because the per-person agent does what the service
+doesn't (the clipboard, and Wayland desktops through the desktop's own
+screen sharing rather than the kernel's display buffers). It runs as root from systemd, and takes the place of the
+per-user service, keeping its identity, server membership and paired
+devices. What it
+captures is whatever logind says is in front on the seat: an <strong>X11</strong>
+session or greeter, which covers LightDM (XFCE, MATE, Cinnamon, Budgie), SDDM's
+default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the
+pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
+(GDM's, SDDM-Wayland, a lock screen on Wayland) are read from the kernel's
+display framebuffers (DRM/KMS: the GPU converts the scanned-out buffer and
+nothing passes through the processor; 8-bit RGB scanout only), with input
+through uinput. The pointer's own image isn't in that picture, so the viewer
+shows its own. That backend has been tried on KDE Plasma (Wayland) on an AMD card with two
+screens, one 8-bit and one 10-bit: both import, a frame converts, and a browser
+session shows and drives the desktop. It isn't proven on real sign-in
+screens (SDDM, GDM). <code>sudo tool/drm_test.sh info</code>, <code>grab</code> or <code>serve</code> tries it on
+a computer. Files are handled as the person signed in (never as root),
+the settings page opens for administrators only (root, or a member of <code>sudo</code>,
+<code>wheel</code> or <code>admin</code>), and the program and its data are root's. Remove it with
+<code>sudo periscope-agent uninstall-service</code> (<code>--forget</code> to drop its identity too). Sound is taken from the signed-in person's PipeWire (tried again as people come
+and go; none at the sign-in screen). The service doesn't carry the clipboard. A
+computer with its own X server that logind doesn't describe (a headless
+Xvfb, say) can be given one with <code>PERISCOPE_X11_DISPLAY</code> (and
+<code>PERISCOPE_X11_AUTH</code> for its authority file) in the service's environment
+(see <a href="#environment-variables">Environment variables</a>).</p>
+<p>Installed as the service, on either system, the agent restarts itself after
+an internal failure rather than staying offline.</p>
+<p><strong>Linux</strong> needs:</p>
+<ul>
+<li>A desktop session with the <strong>remote desktop portal</strong> (Wayland). KDE
+  Plasma 6 is what it's tested on; other desktops with the portal should
+  work.</li>
+<li><strong>A graphics card that encodes H.264 through VA-API</strong> (AMD and Intel)
+  for the smoothest picture. Without one (NVIDIA's own driver, most
+  virtual machines) the agent encodes in software with OpenH264: it works
+  everywhere, with more processor use and a lower frame rate at big sizes.</li>
+<li><strong>PipeWire</strong> 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
+  23.04, Fedora 38 and anything since.</li>
+<li><strong>The clipboard</strong> needs the desktop's data control protocol: KDE Plasma,
+  Sway and Hyprland have it. GNOME doesn't, so there the clipboard
+  isn't shared (<strong>Type Clipboard Text</strong> in the session menu still works).</li>
+<li><strong>A virtual display</strong> (a display the size of the viewer's screen) needs
+  KDE Plasma 6. The agent's app menu entry lets it use KDE's display and
+  pointer protocols for it, as KDE's own remote desktop does; refresh rates
+  over 60 Hz use <code>kscreen-doctor</code>, which comes with Plasma.</li>
+<li><strong>Game controllers</strong> need write access to <code>/dev/uinput</code>, which Steam
+  and KDE Connect's device rules give the signed-in user. Without it,
+  everything else works and controllers are left out.</li>
+<li><strong>Pens</strong> (pressure, tilt, eraser) need the same <code>/dev/uinput</code> access:
+  the system service has it; without it a pen at the viewer is the mouse.
+  See <a href="../input/#pens-and-drawing-tablets">Pens and drawing tablets</a> for a
+  rule that gives it.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">One remote desktop at a time</p>
+<p>KDE Plasma lets one program control the desktop remotely at a time. If
+KDE's own Remote Desktop (krdp) is running, Periscope Agent takes over
+the desktop when someone connects, and krdp gets it back afterwards.</p>
+</div>
+<h2 id="installing-it">Installing it<a class="headerlink" href="#installing-it" title="Permanent link">&para;</a></h2>
+<p><strong>With a Periscope Server</strong> (the easy way): on the server's web page, press
+<strong>Add Computer</strong>, choose <strong>This Computer</strong> or <strong>Another Computer</strong>, and run the
+one-line command it shows on that computer. The agent installs (for the whole
+computer or just you, as you choose; see below), runs from then on, and
+appears in <strong>Computers</strong>. See
+<a href="../server/#adding-computers">Periscope Server</a>.</p>
+<p><strong>Just once, to be helped:</strong> someone helping from a Periscope Server
+doesn't need it installed. The help page offers <strong>Periscope Help</strong> on
+Windows (the agent with the help link built in, opened once) and a
+command on Linux; both run for that one help session and leave nothing
+installed. See <a href="../server/#help-someone">Help Someone</a>.</p>
+<p><strong>Without a server:</strong> download the agent for the computer from the
+<a href="https://github.com/TraceApps/periscope/releases">Releases page</a> and run it
+with <code>install</code>.</p>
+<p>On Linux (<code>periscope-agent-linux-x86_64</code>, or <code>periscope-agent-linux-aarch64</code>
+on an ARM computer), in a terminal in the folder it downloaded to:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>chmod<span class="w"> </span>+x<span class="w"> </span>periscope-agent-linux-x86_64
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./periscope-agent-linux-x86_64<span class="w"> </span>install
+</code></pre></div>
+<p>It copies itself to <code>~/.local/bin</code> as <code>periscope-agent</code>, starts now and with
+every desktop session, and adds <strong>Periscope Agent</strong> to your app menu.</p>
+<p>On Windows (<code>periscope-agent-windows-x64.exe</code>), in PowerShell in the folder
+it downloaded to:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">.\</span><span class="n">periscope-agent-windows-x64</span><span class="p">.</span><span class="n">exe</span> <span class="n">install</span>
+</code></pre></div>
+<p>That installs it for you, starting when you sign in. For the whole computer
+(the sign-in screen and UAC prompts included), run
+<code>.\periscope-agent-windows-x64.exe install-service</code> instead; Windows asks
+for an administrator's approval. The file isn't code-signed, so Windows may
+warn about it first: see
+<a href="../troubleshooting/#windows-and-antivirus-warnings">Windows and antivirus warnings</a>.</p>
+<p>Then add the computer in the app as a host of type <strong>Agent</strong> (port 8740),
+and connect.</p>
+<h2 id="letting-people-in">Letting people in<a class="headerlink" href="#letting-people-in" title="Permanent link">&para;</a></h2>
+<p>The first time a device connects, the agent needs to know it's welcome.
+The app offers whichever of these the computer allows:</p>
+<ul>
+<li><strong>Pair This Device:</strong> the computer shows a six-digit code, good for a
+  minute; type it in the app. From then on that device connects on its own. Pairing uses the code
+  for a key exchange, so the code itself never travels over the network.</li>
+<li><strong>Just This Once:</strong> someone at the computer presses <strong>Allow</strong> on a
+  notification, for this connection only.</li>
+<li><strong>Password:</strong> a password set on the computer. Nobody needs to be there.
+  Tick <strong>Pair This Device</strong> to skip the password next time.</li>
+<li><strong>One-Time Code:</strong> a nine-digit code made on the computer (its tray
+  icon's <strong>One-Time Code…</strong>, the settings page's <strong>Make a Code</strong>, or
+  <code>periscope-agent code</code>), good for one connection within 10 minutes. Handy when you're
+  helping someone over the phone.</li>
+<li><strong>Ask Every Time:</strong> someone at the computer allows every connection, even
+  from paired devices, with the password or with a one-time code.</li>
+</ul>
+<p>Connections through a <a href="../server/">Periscope Server</a> are vouched for by the
+server: a computer added with <strong>Connect Right Away</strong> lets its owner and the
+people it's shared with straight in; one added with <strong>Ask Every Time</strong>
+shows a question with a code to check (a notification on Linux, a box on
+top of everything on Windows), with four choices: <strong>Allow</strong> (this
+connection), <strong>Allow 10 Min</strong> (that device's connections for ten minutes,
+without asking again), <strong>View Only</strong> (they watch, with no pointer,
+keyboard, files or clipboard) and <strong>Deny</strong>. Someone who may only watch
+anyway gets three: Allow (to watch), Allow 10 Min and Deny. Nobody answering
+within a minute counts as Deny; the Windows box counts down to it.</p>
+<p>Every connection also shows a <strong>matching code</strong> on both ends when someone
+at the computer is asked, so they can see it's really you.</p>
+<p>A device whose connection drops (moving from Wi-Fi to mobile data, say) is
+let straight back in for a couple of minutes, without being asked or
+signing in again, but only the same device, the same way it came in, with
+what it was let do before. Disconnecting, an admin's End Session, another
+device taking over, being removed, a new password or unpairing the device
+ends that.</p>
+<p>With someone already on (see <a href="../browser/#together">Together</a>), a newcomer
+still comes in the same way: paired, the password, a code, or allowed at the
+computer as any first connection is. Joining only means they watch beside
+whoever's there; it never lets someone in who couldn't connect anyway.</p>
+<h2 id="the-tray-icon-and-settings">The tray icon and settings<a class="headerlink" href="#the-tray-icon-and-settings" title="Permanent link">&para;</a></h2>
+<p>The agent's tray icon is Periscope's mark: in the panel's own color on KDE,
+light or dark to match the taskbar on Windows, and brass elsewhere. A dot at
+its bottom right shows what's going on, and it says it in words when you
+point at it:</p>
+<table>
+<thead>
+<tr>
+<th>Icon</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No dot</td>
+<td>Nobody is connected</td>
+</tr>
+<tr>
+<td>Green dot</td>
+<td>Someone is connected</td>
+</tr>
+<tr>
+<td>Red dot</td>
+<td>Someone is connected and recording the screen, or the session is recorded for the server (<a href="../server/#recordings">Recordings</a>)</td>
+</tr>
+<tr>
+<td>Brass dot</td>
+<td>Someone is asking to connect, waiting for an answer here</td>
+</tr>
+<tr>
+<td>Faded</td>
+<td>Nobody is connected, and the agent can't reach its Periscope Server</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Connection Notices</strong> (on by default) also says when someone connects and
+when they leave, as notifications; a viewer whose connection drops and comes
+straight back isn't announced twice. With several people on, each is said
+once as they come and go. Turn it off on the settings page, or on
+the computer's page in the app or the web console (not while someone is
+being helped on the computer); a change from there is in the server's
+Activity.</p>
+<p>A click on the icon opens the settings page. Its menu starts with what's
+going on, in words ("Alex is connected and recording", "Alex is connected; the session is recorded", "Nobody is connected;
+can't reach the Periscope Server"), then:</p>
+<ul>
+<li><strong>Chat…</strong> (while someone's connected) opens the chat card (see
+  <a href="#at-the-computer">At the computer</a>).</li>
+<li><strong>Settings…</strong> opens the agent's settings page in your browser (also at
+  <code>http://127.0.0.1:8740/settings</code>, from the computer only).</li>
+<li><strong>One-Time Code…</strong> makes a code and shows it in a notification.</li>
+<li><strong>Uninstall…</strong> opens the settings page at its Uninstall section.</li>
+<li><strong>Quit</strong> stops the agent until you start it again from the app menu
+  (<code>periscope-agent start</code>), or it starts with your next desktop session.</li>
+</ul>
+<p>With the Windows service, the icon has no One-Time Code… or Uninstall…, and
+Quit only closes the icon (see above).</p>
+<p>The settings page has, in order:</p>
+<ul>
+<li><strong>Right Now:</strong> who's connected.</li>
+<li><strong>Paired Devices</strong>, each with <strong>Remove</strong> to unpair it.</li>
+<li><strong>Ways In:</strong> <strong>Ask Every Time</strong>, <strong>Connection Notices</strong>, <strong>Chat Sound</strong>,
+  <strong>Allow Run Command</strong> (on unless turned off: whether the computer's owner
+  and admins may run commands on it from the server, see
+  <a href="../server/#run-command">Run Command</a>; off, a command sent to it isn't run
+  and its result says <strong>Not Allowed</strong>), <strong>Allow Port Forwarding</strong> (on unless
+  turned off) and <strong>Allow Forwarding to Other Computers</strong> (off unless turned
+  on; see <a href="#port-forwarding">Port Forwarding</a>), <strong>Allow Remote Printing</strong>
+  (on unless turned off, with whether the printer is ready; see
+  <a href="#remote-printing">Remote Printing</a>), the <strong>Password</strong> (<strong>Set Password</strong> or <strong>Remove</strong>) and a <strong>One-Time Code</strong>
+  (<strong>Make a Code</strong>, then <strong>Cancel Code</strong> while it's good).</li>
+<li><strong>Diagnostics:</strong> <strong>Detailed Logging</strong> (Off, For an Hour, Keep On) and the
+  <strong>Logs</strong> (see <a href="#logs">Logs</a>).</li>
+<li><strong>This Computer:</strong> its details, and <strong>Runs As</strong>, with <strong>Upgrade to Full
+  Access</strong> on a Windows computer the agent runs on for one person.</li>
+<li><strong>Uninstall</strong> (see <a href="#uninstalling-it">Uninstalling it</a>).</li>
+</ul>
+<p>While someone sends files to the computer or downloads them from it, the
+menu also lists them (above Chat…) under <strong>Files on Their Way</strong>, each as <strong>Stop Receiving</strong>
+or <strong>Stop Sending</strong> with its name and how far it's come ("Stop Receiving
+report.pdf (3.2 MB of 10.0 MB)"). Stopping one ends it at once: nothing of a
+file being received is kept, and the person connected sees it as Stopped.
+On Windows, the notice that files have started says so too, and opening the
+menu takes that notice down so it doesn't cover the menu.</p>
+<p>The same settings are on the command line; <code>periscope-agent help</code> lists
+every command:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>periscope-agent install</code></td>
+<td>Install for you: it runs always, starting with your desktop session.</td>
+</tr>
+<tr>
+<td><code>periscope-agent uninstall</code></td>
+<td>Take it off this computer (<code>--forget</code>: its settings too).</td>
+</tr>
+<tr>
+<td><code>periscope-agent install-service</code></td>
+<td>Run as the service for the whole computer (needs an administrator; <code>--join &lt;install link&gt;</code> joins a server too).</td>
+</tr>
+<tr>
+<td><code>periscope-agent uninstall-service</code></td>
+<td>Take the service off (<code>--forget</code>: its settings too).</td>
+</tr>
+<tr>
+<td><code>periscope-agent start</code></td>
+<td>On again, after <strong>Quit</strong>.</td>
+</tr>
+<tr>
+<td><code>periscope-agent serve [port]</code></td>
+<td>Run now, in this terminal (port 8740).</td>
+</tr>
+<tr>
+<td><code>periscope-agent join &lt;link&gt;</code></td>
+<td>Join a Periscope Server with its install link.</td>
+</tr>
+<tr>
+<td><code>periscope-agent get-help &lt;link&gt;</code></td>
+<td>Be helped, from a help link; nothing is installed.</td>
+</tr>
+<tr>
+<td><code>periscope-agent devices</code></td>
+<td>The paired devices, numbered.</td>
+</tr>
+<tr>
+<td><code>periscope-agent unpair &lt;n&gt;</code></td>
+<td>Unpair one, by its number in that list.</td>
+</tr>
+<tr>
+<td><code>periscope-agent password [--clear]</code></td>
+<td>Set the password (at least 8 characters), or remove it.</td>
+</tr>
+<tr>
+<td><code>periscope-agent code</code></td>
+<td>A one-time code, for one connection.</td>
+</tr>
+<tr>
+<td><code>periscope-agent ask-every-time on\|off</code></td>
+<td>Ask at the computer for every connection, or let paired devices in.</td>
+</tr>
+<tr>
+<td><code>periscope-agent printer install</code></td>
+<td>Linux, for an agent installed for one person: set up the Periscope printer for <a href="#remote-printing">Remote Printing</a> (as an administrator, with <code>sudo</code>). <code>printer remove</code> takes it away, <code>printer status</code> says how it is.</td>
+</tr>
+<tr>
+<td><code>periscope-agent tray</code></td>
+<td>Windows, with the service: start the tray icon for the person signed in (it starts by itself at sign-in).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="connecting-from-the-app">Connecting from the app<a class="headerlink" href="#connecting-from-the-app" title="Permanent link">&para;</a></h2>
+<p>A computer with the agent is a host like any other: tap it to connect. From
+a Periscope Server, your computers appear in <strong>Computers</strong> beside your saved
+hosts, in their groups, once you've signed in (<strong>Sign In to a Server</strong>, in the menu under you or
+on a phone's <strong>You</strong> tab).</p>
+<p>In a session:</p>
+<ul>
+<li><strong>The toolbar</strong> has the connection's quality as a signal icon: <strong>green</strong>
+  when it's good, <strong>gold</strong> when it's slow or the picture is being held back
+  for it, <strong>red</strong> when it's struggling. Tap it for <strong>Performance</strong>: frame
+  rate, bitrate, round trip and packet loss. When the network can't carry
+  the full picture, the frame rate comes down first, then the size, and a
+  short note says so ("Slow network: 30 fps"); another says when it's back
+  to full quality. The agent goes by what's lost on the way and by round
+  trips that keep growing while it sends; a round trip that only wobbles (a
+  server behind an HTTPS tunnel, Wi-Fi) doesn't lower the picture. A browser
+  connected through the server over HTTPS is fitted to its own link the same
+  way: the server tells the agent what that link takes.</li>
+<li><strong>Monitors:</strong> show one monitor or all of them, from the Monitors button.
+  The agent sends only as many pixels as your screen can show, and more
+  when you zoom in. On KDE Plasma 6, and on Windows with its Virtual Display
+  driver, <strong>Virtual Display</strong> adds a display the size of your screen and
+  shows it alone (see <a href="../browser/#virtual-display">In a Browser</a>).</li>
+<li><strong>Follow Remote Cursor</strong> and <strong>Follow Remote Window Focus</strong>, under the
+  monitors in the Monitors menu on a computer with more than one (a
+  virtual display counts): with one
+  monitor shown, the session goes to the monitor the computer's pointer
+  moves to, or the one where a window comes to the front, whoever moved it
+  (someone at the computer, a program, or you with the mouse captured). See
+  <a href="#following-the-pointer-and-windows">Following the pointer and windows</a>.</li>
+<li><strong>Files:</strong> <strong>Browse Files</strong> opens the computer's folders over the same
+  connection (no SSH needed): download, upload, new folder, rename, delete.
+  <strong>Send Files</strong> puts files in the computer's Downloads folder, or in the
+  folder you chose with <strong>Send Files Here by Default</strong>. On a computer, drop
+  files on the picture and they're pasted where you drop them: into the
+  folder window, or onto the desktop, under the pointer. See <a href="../files/">Files</a>.</li>
+<li><strong>Clipboard:</strong> copy on either side, paste on the other: text and
+  pictures (screenshots and the like). Files copied in your file manager on
+  Linux or Windows can be pasted on the computer. Files copied on the
+  computer can be pasted in your own file manager on Linux, or saved from
+  the card that appears (on a phone, or when they're big).</li>
+<li><strong>View Only:</strong> you watch without your mouse, keyboard, files or
+  clipboard reaching the computer. Its pointer is drawn where it is and as
+  it looks, so you can follow the person there, and your own mouse is a
+  plain arrow (turning it on lets a captured mouse go). <strong>Draw</strong> still
+  works, to point things out (see
+  <a href="../input/#drawing-on-the-screen">Drawing on the screen</a>). The same in the
+  browser viewer.</li>
+<li><strong>A pen</strong> at your device (a stylus on a tablet, a Windows pen, a Linux
+  drawing tablet) is a pen at the computer, with its pressure, tilt,
+  eraser and barrel button, for drawing programs (on Windows 10 version
+  1809 or later, and on Linux); <strong>Pen Pressure</strong> in More turns it off. See <a href="../input/#pens-and-drawing-tablets">Pens and drawing tablets</a>.</li>
+<li><strong>Game controllers</strong> held at your device (Android, Linux, Windows)
+  play as Xbox controllers plugged into the computer, for games, Steam and
+  the desktop: on the session in front only, and not in View Only. A
+  controller unplugged at your device is unplugged there too. The first
+  time you press a button on one, the app says whether it plays there, or
+  why not (on Windows, until Controller Support is installed), and the
+  computer's log notes it.</li>
+<li><strong>Record Session</strong> (the session menu) saves the session to an MP4 file on
+  your device when you stop it (or when the connection drops): the pictures
+  as the computer sent them, and its sound. It goes where
+  <a href="../files/#where-saved-files-go">saved files go</a>, and a notice says where. The computer shows a notice while it's recorded. (A remote
+  desktop's recording, RDP or VNC, has the pictures only.)</li>
+<li><strong>Capture Mouse</strong> (the session menu: on Android with a mouse plugged in,
+  on Windows, and on Linux) keeps the mouse in the session and sends its
+  own movement as it comes, before the system's acceleration, for games
+  that turn the view with it. <strong>Ctrl+Alt+Shift+Z</strong>, switching to another
+  window, or the session ending lets it go (on Android, <strong>Release Mouse</strong> in
+  the menu too). Meanwhile nothing in the window takes clicks, the title
+  bar included. On Wayland it needs the desktop's
+  pointer lock (KDE, GNOME and Sway have it); the app says when a desktop
+  doesn't.</li>
+<li><strong>Block Keyboard and Mouse</strong> (the session menu) stops the keyboard and
+  mouse at the computer while you help, so only your input works there;
+  <strong>Unblock Keyboard and Mouse</strong> gives them back. It's offered only to the
+  computer's owner and admins, with the agent installed as the service: on
+  Windows, and on Linux on X11 (not on Wayland or a Wayland sign-in screen),
+  and never on a computer someone is being helped on. On Windows it's built
+  and its parts proven through Privacy Mode in a Windows 11 virtual
+  machine, but Block itself isn't proven on a real PC. Ctrl+Alt+Del at the
+  computer always takes them back, it ends when you disconnect, and it's
+  in the server's Activity. An admin can turn it off for everyone in
+  <strong>Server &gt; Features</strong>.</li>
+<li><strong>Privacy Mode</strong> (the session menu) hides the computer's screens behind
+  a page saying you're working on it, while you see the desktop as usual,
+  and holds its keyboard, mouse and sound; see <a href="#privacy-mode">Privacy Mode</a>.</li>
+<li><strong>Lock on Disconnect</strong> (the session menu) locks the computer when you
+  leave; see <a href="#lock-on-disconnect">Lock on Disconnect</a>.</li>
+<li><strong>Game Mode</strong> (the session menu) puts smooth motion and the least delay
+  first, for games; see <a href="../browser/#games">In a Browser</a>. It's
+  remembered for each computer.</li>
+<li><strong>Draw</strong> (the toolbar, before Chat; in More on a phone) puts a laser,
+  pen, highlighter, arrows and boxes over the computer's screen to show
+  the person there what you mean, in control or only watching; see
+  <a href="../input/#drawing-on-the-screen">Drawing on the screen</a>, and
+  <a href="#at-the-computer">At the computer</a> for their side.</li>
+<li><strong>Chat</strong> (the toolbar) talks to whoever's at the computer; see
+  <a href="#at-the-computer">At the computer</a> for their side.</li>
+<li><strong>Sound</strong> plays unless you mute it (the session menu, or <strong>Settings &gt;
+  Remote Desktop &gt; Play Sound</strong>).</li>
+<li><strong>Changing networks</strong> (Wi-Fi to mobile data and back) doesn't end the
+  session: it reconnects by itself, keeping the last picture on screen,
+  grayed, under a card saying "Connection lost. Reconnecting" with
+  <strong>Cancel</strong>, as in the browsers, and comes back on the monitor you were on.
+  Only this same session is let straight back in.</li>
+<li><strong>Together:</strong> connecting to a computer someone else is on asks first
+  ("Desk Is In Use") with <strong>Join</strong>, to watch beside them, and for the
+  computer's owner and admins <strong>Take Over</strong>, which gives them control at
+  once; nobody is disconnected. Up to 6 people can be on one computer, one
+  in control and the rest watching, with their faces in the bar, the people
+  sheet (Ask for Control, Give Control, Take Control, Stop Controlling,
+  Remove, Invite), the ask card and everyone's named pointers on the
+  picture: the same as the browser's, described in
+  <a href="../browser/#together">In a Browser</a>. A watcher's mouse and keyboard are
+  dropped at the computer, whatever their app sends. An older agent
+  takes one person at a time: there In Use offers <strong>Connect
+  Anyway</strong>, which ends the other session, and a device (or tab) taken over
+  says so and stays off, with <strong>Connect Here</strong> to take it back. Someone who
+  may do less there (a share link's guest, a watch-only share) can't take
+  over from it: they're connected once the other person leaves. An older
+  app or viewer isn't asked and takes over; on a newer agent, a viewer too
+  old to be asked comes in watching.</li>
+</ul>
+<h3 id="lock-on-disconnect">Lock on Disconnect<a class="headerlink" href="#lock-on-disconnect" title="Permanent link">&para;</a></h3>
+<p><strong>Lock on Disconnect</strong> (the session menu, in the app and the browser viewer)
+locks the computer when the last person controlling it leaves, so whoever
+comes to it next doesn't find that session open.</p>
+<ul>
+<li><strong>Where it's set:</strong> each computer has a default on its page in the app and
+  the web console (off unless turned on), for its owner and admins. They
+  can also change it for their own session from the session's menu; a
+  reconnect keeps that choice.</li>
+<li><strong>When it locks:</strong> <strong>Disconnect</strong>, or <strong>End Session</strong> from Sessions, locks
+  at once. Closing or reloading the browser tab counts as a drop (a reload
+  comes straight back). A dropped connection locks once the agent has
+  noticed the drop (which can take some seconds) and given the viewer 30
+  seconds more to come back. Someone who may only watch taking over within
+  that wait doesn't stop it, and neither does the agent restarting.</li>
+<li><strong>When it doesn't:</strong> never after someone who may only watch, never in a
+  help session, and not at the sign-in screen, where there's nothing to lock
+  (nothing is recorded then).</li>
+<li><strong>How it locks:</strong> on Linux, <code>loginctl lock-session</code> for the session in
+  front (seat0's active session when the agent runs as the service, its own
+  person's when it runs as them), counted as locked only once the session
+  says it is: a text console, or a desktop with no screen locker running, is
+  recorded as not locked, with why. On Windows, LockWorkStation in the
+  signed-in person's session at the console (built, not proven on a real
+  PC).</li>
+</ul>
+<p>The notice at the computer says it will lock when they disconnect, and each
+lock (and each change of the default) is in the server's Activity. For
+trying it on a computer that mustn't lock, start the agent with
+<code>PERISCOPE_DRY_LOCK=1</code> (for testing only): it logs and reports what it would
+lock instead.</p>
+<h3 id="privacy-mode">Privacy Mode<a class="headerlink" href="#privacy-mode" title="Permanent link">&para;</a></h3>
+<p><strong>Privacy Mode</strong> (the session menu, beside Block Keyboard and Mouse, in the
+app and the browser viewer) is for working on a computer without the person
+there, or anyone walking past, seeing what you do: your own accounts on a
+family member's computer, a password typed for them, something confidential
+at an office desk.</p>
+<ul>
+<li><strong>At the computer:</strong> every monitor shows a calm page: "(your name) is
+  working on this computer", "The screen is hidden while they work. The
+  computer locks when they leave.", and "To end it now, press Ctrl Alt Del".
+  The page is left out of the picture, so you see the desktop as always.
+  It never moves windows or turns a monitor off, it follows monitors being
+  added or changed, and it stays over the sign-in screen and UAC's prompts.
+  Draw's strokes and its pill show above it.</li>
+<li><strong>Held:</strong> the computer's keyboard and mouse, as Block Keyboard and Mouse
+  holds them, and its sound: the speakers are muted while you still hear
+  everything (the sound you get is taken before Windows mutes them). Your
+  own input works as usual.</li>
+<li><strong>On your side:</strong> a <strong>Private</strong> chip on the bar while it's on (only its
+  icon on a phone); clicking it turns Privacy Mode off. The first time on
+  each device it asks first, with what happens. The menu shows it checked
+  while it's on.</li>
+<li><strong>How it ends:</strong></li>
+<li><strong>You turn it off</strong> (the chip, or the menu): it ends without locking;
+    you're there and chose to be seen.</li>
+<li><strong>Ctrl+Alt+Del at the computer:</strong> always ends it at once and locks the
+    computer. You're told "They ended Privacy Mode at the computer."</li>
+<li><strong>You leave</strong> (Disconnect, End Session), <strong>your connection doesn't come
+    back</strong> within 30 seconds (it stays on meanwhile, and coming back carries
+    on), <strong>or the agent stops or crashes:</strong> the computer is locked first,
+    and only once the lock screen shows does the page go and the keyboard,
+    mouse and sound come back. Coming back within the 30 seconds carries
+    on without a new notice; coming back after it ended, you're told once:
+    "Privacy Mode ended while you were away, and Desk locked."</li>
+<li>What it changed is written down while it's on, so the service puts it
+    back and locks when its worker ends, and an agent that starts and finds
+    one left over (the power going) does the same.</li>
+<li><strong>Who and where:</strong> a computer's owner and admins, never through a share
+  and never on a computer someone is being helped on, on Windows 10
+  (version 2004) and later with the agent installed as the service. An
+  admin can turn it off for everyone in <strong>Server &gt; Features</strong>. Elsewhere the
+  menu shows it grayed with why (on Linux, that X11 can't leave a window
+  out of the picture; for an older agent, "Update the
+  agent on Desk for Privacy Mode."). Each start and how it ended
+  is in the server's Activity.</li>
+<li><strong>Where the page can't cover:</strong> if the page can't be put on a screen
+  Windows switches to (for more than a moment), you're told "Their screen
+  shows while Windows asks." In tests it covered UAC's prompt and the
+  sign-in screen.</li>
+</ul>
+<h3 id="leave-a-note">Leave a Note<a class="headerlink" href="#leave-a-note" title="Permanent link">&para;</a></h3>
+<p><strong>Leave a Note</strong> leaves a short message for whoever uses the computer next:
+"Updates are done, restart when you can." It shows at the computer on a
+card once nobody's connected, never while someone is viewing, so it isn't
+missed in the middle of a session and isn't seen over your shoulder.</p>
+<ul>
+<li><strong>Where:</strong> in a session's <strong>More</strong> menu, next to Chat and Draw (the app
+  and the browser viewer, and so the web console), and as <strong>Leave a Note</strong>
+  at the top of a computer's page (the app and the web console). From the
+  computer's page it works while the computer is asleep or offline: the
+  server keeps the note and hands it over when the agent connects. Anyone
+  who may connect to the computer can leave one; a share link's guest
+  can't.</li>
+<li><strong>What:</strong> plain text, up to 2,000 characters (a web address stays as
+  text). Ctrl+Enter (Cmd+Enter on a Mac) leaves it.</li>
+<li><strong>At the computer:</strong> the card looks like the chat card: "Note from Sam
+  Rivera", how long ago ("5 min ago"), the note and <strong>Got It</strong>. It shows as
+  soon as nobody's connected, or when the last viewer leaves. With nobody
+  signed in, the note waits until someone is. Several notes share one card,
+  newest first, with "1 of 2" and arrows to page through them; Got It
+  dismisses the one showing. Notes waiting are kept in the agent's data
+  folder (<code>notes.json</code>), so they survive a restart.</li>
+<li><strong>On the computer's page:</strong> <strong>Notes Left</strong> lists the latest notes there
+  (all of them for its owner and admins, your own for everyone else), each
+  marked <strong>Waiting for {computer}</strong>, <strong>Delivered</strong> or <strong>Read</strong>, with when.
+  <strong>Delete</strong> takes back a note nobody has read yet, from the computer too,
+  even while its card is showing. The server's Activity records who left a
+  note and when one was read.</li>
+<li><strong>Kept for:</strong> a note the computer hasn't taken within 30 days is
+  deleted.</li>
+<li><strong>Where it isn't:</strong> a phone being helped (the Periscope app on Android)
+  and a browser sharing its screen (Share My Screen) have nowhere to keep a
+  note, so neither offers it; nor does a computer that's only here for a
+  help session (its notes would go with the session). The agent running as the Linux system service
+  (before anyone signs in, with no desktop of its own) can't show a card,
+  and the menu doesn't offer it there either. An older agent
+  says "Update the agent on (computer) for notes.", and the server keeps notes for it
+  until it's updated. A note left in a session straight on the agent
+  (without a server) is kept by the agent alone, so it isn't listed in
+  Notes Left.</li>
+<li><strong>Proven:</strong> in a test setup on Linux (KDE Plasma on Wayland). The card on X11, and on
+  Windows through the service's tray icon, is built but not proven on a
+  real computer.</li>
+</ul>
+<h3 id="video-codec">Video Codec<a class="headerlink" href="#video-codec" title="Permanent link">&para;</a></h3>
+<p>The agent sends H.264, or H.265 to a viewer that offers it, when this
+computer's graphics card encodes it (VA-API on Linux with AMD or Intel; on
+Windows NVIDIA's, AMD's or Media Foundation's hardware encoder; a computer
+with none stays on H.264, and so does a Linux one without VA-API). The viewer
+chooses with <strong>Video Codec</strong> (Automatic, H.264 or H.265): in the browser, on
+Android, and in the Linux and Windows app (<strong>Settings &gt; Remote Desktop</strong>). If a
+viewer can't decode H.265 it asks for H.264 and the agent switches without
+reconnecting.</p>
+<p>The Linux and Windows app decode on their own graphics card too (VA-API on
+Linux, Direct3D 11 on Windows), with <strong>Hardware Video Decoding</strong> on (it is by
+default): H.264 is checked against the software decoder before it's used, and
+H.265 is asked for only where this device's card decodes it. <strong>Show
+Performance</strong> says which: "H.265, hardware", say. On Linux under Wayland the
+pictures go straight from the graphics card to the screen, with no copy back
+to memory; on X11, or wherever a picture can't be shown that way, they go
+through memory as before. (On Windows that's built but off by default, as
+it isn't proven on a real PC; starting the app with <code>PERISCOPE_ZERO_COPY=1</code> set tries it, and <code>PERISCOPE_ZERO_COPY=0</code>
+turns it off on Linux.)</p>
+<h3 id="following-the-pointer-and-windows">Following the pointer and windows<a class="headerlink" href="#following-the-pointer-and-windows" title="Permanent link">&para;</a></h3>
+<p>On a computer with more than one monitor, or one monitor and a virtual
+display, the Monitors menu has two switches under the monitors, in the app, the browser viewer and the web
+console: <strong>Follow Remote Cursor</strong> and <strong>Follow Remote Window Focus</strong>. Their
+defaults are in Settings &gt; Remote Desktop (the app's synced with your
+account like its other Remote Desktop settings, the web console's for that
+browser), and switching one in a session changes the
+same setting. Both start off, as in AnyDesk and RustDesk: a view that moves
+by itself surprises anyone who picked a monitor on purpose.</p>
+<ul>
+<li><strong>Follow Remote Cursor:</strong> with one monitor shown, when the computer's
+  pointer goes onto another monitor and stays there for a moment (300 ms, so
+  it doesn't flap along an edge), the session shows that one. It doesn't
+  matter who moved it: someone at the computer, a program, or you (with the
+  mouse captured, moving past the edge).</li>
+<li><strong>Follow Remote Window Focus:</strong> when a window comes to the front on
+  another monitor (the one with most of the window), the session shows that
+  monitor.</li>
+<li>Picking a monitor yourself pauses following for 3 seconds, or until you
+  move the computer's pointer from the picture (drawing or pinching doesn't
+  count), so it doesn't take you straight back. A
+  monitor you picked stays until the pointer or the window in use goes
+  somewhere else.</li>
+<li>With <strong>All Monitors</strong> shown there's nothing to follow; the switches say
+  "Works when one monitor is shown."</li>
+<li>With several people on the computer (Together), what's shown is whoever's
+  in control's to choose, so only their switches move the picture, for
+  everyone; a watcher's switches show unchecked until they have control.
+  With nobody in control anyone may pick or follow, and everyone's
+  Monitors menu shows the monitor that's shown.</li>
+<li>Where it works: Windows (both), Linux on X11 (both; window focus needs a
+  window manager that says which window is in use, as all common ones do;
+  clicking the desktop itself or a panel doesn't count as a window),
+  Linux on Wayland (Follow Remote Cursor only: Wayland doesn't tell programs
+  which window is in use). Not when the agent reads the screen straight from
+  the graphics card (the Linux service at a Wayland sign-in screen). An
+  older agent shows the switches with "Update the agent
+  on (computer) to follow its monitors."</li>
+</ul>
+<h3 id="port-forwarding">Port Forwarding<a class="headerlink" href="#port-forwarding" title="Permanent link">&para;</a></h3>
+<p><strong>More &gt; Port Forwarding</strong> in an agent session (the app, on Windows, Linux
+and Android) reaches a service on the computer from your own device, the way
+AnyDesk's TCP tunnels and MeshCentral's port mappings do, with no SSH: its web
+admin page on its own <code>localhost:8080</code>, a database, or, where the computer
+allows it, a service on another computer near it (a router's page, a NAS,
+another computer's remote desktop).</p>
+<ul>
+<li><strong>Add Forward:</strong> <strong>Remote Host</strong> (<strong>This Computer</strong>, its own localhost, or
+  <strong>Another Computer</strong> by name or address, as the computer reaches it),
+  <strong>Remote Port</strong>, and <strong>Local Port</strong> (empty: the same as the remote port, or
+  the next free one; a port below 1024 is tried from 8000 up, so 80 becomes
+  8080). <strong>Start Forwarding</strong> opens the port on this device, on 127.0.0.1
+  (and <code>::1</code>, where the device has IPv6, so <code>localhost</code> works either way)
+  only, never the network around it.</li>
+<li>Each forward shows where it listens and where it goes, <strong>Listening</strong> or
+  its connections and bytes as they go, <strong>Open in Browser</strong> for the ports
+  web pages are usually on (80, 443, 3000, 8000, 8080, 8443, 9000 and a few
+  more; an action offered, not a guess that changes anything), <strong>Copy
+  Address</strong> and <strong>Stop</strong>.</li>
+<li><strong>Recent</strong> remembers the last six forwards made on each computer, on this
+  device only; tapping one fills the form, it never starts by itself.</li>
+<li>A browser can open many connections at once; each is its own connection
+  at the computer, all carried on the session (direct, or through the
+  server's relay), each held back on its own when one end reads slower so a
+  big download never fills memory or holds up the others.</li>
+<li>Each viewer has up to 32 forwards and 256 connections open at once, and
+  can start 60 forwards a minute; more is answered "That's as much as
+  (computer) forwards for you at once." A connection whose one end has
+  finished and whose other end goes quiet for five minutes is closed.</li>
+<li>Forwards last as long as the session: ending it closes every port here;
+  a connection that drops and comes back starts the forwards again (the
+  connections open at that moment end).</li>
+</ul>
+<p>Who may: the computer's owner and the server's admins, as the server says
+when they connect. Someone it's shared with, a share link's guest, a helper
+in a help session and anyone connecting straight to the agent (paired, the
+password, a code) are told why it isn't offered. At the computer, <strong>Allow
+Port Forwarding</strong> in the agent's settings turns it off (forwards already
+open stop within seconds), and forwarding to other computers needs <strong>Allow
+Forwarding to Other Computers</strong> on as well (it's off by default; then only
+the computer itself is reachable). The agent checks every target itself,
+whatever the viewer asks: a name is looked up at the computer and judged by
+the addresses it has there (a name that points back home is home; one that
+points elsewhere is another computer), the connection goes to those
+addresses, and some are never reached: every address (<code>0.0.0.0</code>, <code>::</code>),
+broadcast and multicast, link-local (<code>169.254.0.0/16</code>, <code>fe80::/10</code>, where a
+cloud's metadata service lives), the other clouds' metadata addresses
+(<code>fd00:ec2::254</code>, <code>100.100.100.200</code>, <code>192.0.0.192</code>, <code>168.63.129.16</code>), the
+agent's own port (its settings page trusts the computer's own connections)
+and the Periscope server the agent is joined to (its address and port, and
+its relay's). Activity records each forward started and stopped, with the
+addresses a name had at the computer ("Sam forwarded port 8080 to
+nas.example.com:80 (192.0.2.20:80) on DESK-OFFICE"), and the computer's
+History shows them to its owner.</p>
+<p>The browser viewer and the web console list <strong>Port Forwarding</strong> in More too,
+shown off: a browser can't open a port on the device it runs on, so it's in
+the app. An older agent says "Update the agent on (computer)
+for port forwarding."</p>
+<p>Proven in a test setup on Linux, straight and through the server's relay. On Windows the
+agent's side is the same code, built but not proven on a real PC, and the
+app forwarding from an Android device isn't proven on a real one.</p>
+<h3 id="remote-printing">Remote Printing<a class="headerlink" href="#remote-printing" title="Permanent link">&para;</a></h3>
+<p>Print from a program on the computer and get it on your side, as TeamViewer
+and AnyDesk do. The computer has a printer named <strong>Periscope</strong>; whatever is
+printed to it goes, as a PDF, to whoever's in control of the computer with
+Periscope, and a card comes up there: "Desk printed Report.pdf", its pages
+and size, with <strong>Save</strong> (where downloads go) and <strong>Print</strong>. On Android,
+<strong>Print</strong> is Android's own print dialog, to any printer it has, and
+<strong>Open</strong> opens it in the phone's PDF app. In the Windows and Linux app,
+<strong>Print</strong> opens it in the computer's own PDF app, where you print it. In
+the browser viewer and the web console, <strong>Print</strong> opens it in the
+browser's own PDF viewer, which prints it. Periscope never reads a
+printout itself (see <a href="../security/">Security</a>). Several printouts queue:
+the card shows the oldest, and how many more wait behind it (at most 10
+at once).</p>
+<ul>
+<li><strong>More &gt; Remote Printing</strong> turns it on or off for your sessions on this
+  device (it's on unless turned off; the browser keeps its own choice).
+  Off, printouts on the computer don't come to you.</li>
+<li>Who gets them: whoever's in control and may use files there (as for
+  Send Files and Browse Files), not someone only watching (Together), not a
+  share link's guest without files, and only printouts from the account
+  whose session they're viewing: on a computer several people use at once,
+  one person's printouts never go to whoever is viewing another's session
+  (whoever printed is told "nobody connected with Periscope is viewing your
+  session"). A helper in a help session gets them too, as they could fetch
+  the same files: the person being helped prints to Periscope on purpose,
+  and is told of each one.</li>
+<li>At the computer, each printout that went says so ("Report.pdf went to
+  Sam's device.") once the viewer says it has it. One printed while nobody
+  can take it waits 30 seconds (for a viewer coming back after a dropped
+  connection), then goes, with "Nobody to Print For" at the computer. One
+  cut short by a dropped connection is sent again whole when the viewer
+  comes back, and shown once.</li>
+<li>A printout is at most 100 MB; its name is the document's, without its
+  folder or anything a file system refuses, as a PDF ("Report.docx" is
+  "Report.pdf"). The viewer cleans the name again itself, so whatever a
+  computer sends, a printout is always kept as a <code>.pdf</code>.</li>
+<li>Activity records each one sent ("Sam printed Report.pdf (3 pages) from
+  DESK-OFFICE"), and the computer's History shows them to its owner.</li>
+</ul>
+<p>How the printer gets there:</p>
+<ul>
+<li><strong>Windows:</strong> the agent installed as a service (<code>install-service</code>) adds
+  the printer itself, on the <strong>Microsoft Print To PDF</strong> driver that comes
+  with Windows (nothing else is installed), on a port that sends each job
+  to the agent on the computer itself (<code>PeriscopePrint</code>, raw to
+  127.0.0.1:46810, which the agent takes only from Windows' print
+  spooler, and holds alone), so a program in anyone's session prints to
+  it. While the agent isn't listening (the service stopped or updating)
+  the printer is paused and jobs wait in its queue. <strong>Allow Remote Printing</strong> off takes the printer away; on puts
+  it back. <code>uninstall-service</code> removes it. An agent installed for one person
+  (no administrator) can't add a printer: More says "Remote Printing needs
+  the agent on (computer) installed as a service."</li>
+<li><strong>Linux:</strong> a CUPS queue named <strong>Periscope</strong> whose backend is the agent
+  (copied into CUPS' backend folder, root's), with cups-filters making a
+  PDF of whatever a program prints. The service install (<code>install-service</code>)
+  sets it up by itself and keeps it as <strong>Allow Remote Printing</strong> says
+  (<code>uninstall-service</code> removes it). An
+  agent installed for one person sets it up once, as an administrator:
+  <code>sudo periscope-agent printer install</code> (<code>printer remove</code> takes it away,
+  <code>printer status</code> says how it is); then each printout goes to the agent
+  of the person who printed it, or to the service's while that person's
+  session is the one on the screen. Without CUPS, More says "Remote Printing
+  needs CUPS, the printing system, on (computer)."
+An older agent says "Update the agent on (computer) for
+Remote Printing."</li>
+</ul>
+<h3 id="sessions-recorded-for-the-server">Sessions recorded for the server<a class="headerlink" href="#sessions-recorded-for-the-server" title="Permanent link">&para;</a></h3>
+<p>With <strong>Record Sessions</strong> on at its Periscope Server (see
+<a href="../server/#recordings">Recordings</a>), the agent records every session on
+the computer, however the viewer came in, and sends the recording to the
+server. Help sessions aren't recorded.</p>
+<ul>
+<li><strong>What it records:</strong> the pictures it sends the viewers, as they were
+  encoded (nothing is encoded twice), and the computer's sound while
+  someone has Play Sound on.</li>
+<li><strong>At the computer:</strong> a "Session Recorded" notification as it starts,
+  and the tray icon's red dot and its words ("the session is recorded")
+  while it goes on.</li>
+<li><strong>Where it waits:</strong> in a <code>recordings</code> folder beside the agent's
+  settings (<code>C:\ProgramData\Periscope Agent\recordings</code> for the Windows
+  service, <code>%APPDATA%\Periscope Agent\recordings</code> for one person on
+  Windows, <code>/var/lib/periscope-agent/config/recordings</code> for the Linux
+  service, <code>~/.config/periscope-agent/recordings</code> for one person on Linux),
+  readable only by the agent's own account. It's sent once everyone has
+  left (30 seconds after, so a reconnect stays in the same recording), in
+  pieces that pick up where they stopped, never while someone is
+  connected, and removed here once the server has it all.</li>
+<li><strong>How much waits:</strong> at most 20 GB, less on a disk running out of room
+  (it always leaves 1 GB free); past that the oldest go, and the server
+  lists them as removed unsent.</li>
+</ul>
+<h2 id="at-the-computer">At the computer<a class="headerlink" href="#at-the-computer" title="Permanent link">&para;</a></h2>
+<p>Someone connected can send a <strong>chat message</strong>. It opens a small <strong>chat
+card</strong> at the bottom right of the screen, above other windows, with a soft
+sound. The card doesn't take the keyboard, so whatever you're typing in
+stays put: click its reply box to answer (Enter sends, Shift+Enter starts a
+new line). It shows who's connected and from which device, the whole
+conversation, whether your reply is Sending, Sent or Seen, and when they're
+typing. <strong>Minimize</strong> (or closing it) makes it a small pill with the latest
+line; a new message then updates the pill and counts it, rather than
+opening the card again, and a click on the pill brings the card back. When
+they disconnect, the card says so ("Kim disconnected.") and closes a few
+seconds later. The conversation goes with them and is never logged; if the
+same person reconnects within a minute, it carries on.</p>
+<p>You can write first too: the tray icon's <strong>Chat</strong> (while someone's
+connected) opens the card with the keyboard in its reply box. <strong>Chat Sound</strong>
+on the settings page turns the sound off.</p>
+<p>The card is kept above other windows on Windows, on X11 desktops, on KDE
+Plasma and on GNOME (on Wayland it opens through Xwayland there, which lets
+it place itself and stay above). Its shadow lets clicks through to whatever
+is under it. On other Wayland desktops, which place windows themselves, it
+may open behind others, so a notification also comes for each message
+there. With the agent installed as the service on Windows, the card opens
+from the tray icon of whoever is signed in at the computer, the same way.
+Where no card can be made (no desktop session, or no tray icon running),
+messages show as notifications, and their <strong>Open</strong> shows the conversation
+on a page in your browser instead. Notifications never hide earlier
+messages: a burst says how many ("3 new messages") with the latest line.</p>
+<p>A help session's agent shows messages in its terminal window and takes a
+reply typed there: a line typed before the helper connects waits and goes
+when they do, and each line says <strong>Sent</strong> once their device has it.</p>
+<p>When someone connected uses <strong>Draw</strong> (see
+<a href="../input/#drawing-on-the-screen">Drawing on the screen</a>), their strokes show
+over everything on the monitor they're looking at: a laser dot with a short
+fading trail, pen, highlighter, arrows and boxes in their color, with a small
+"(name) is drawing" pill at the top center while they draw. It's a
+see-through layer that never takes a click or the keyboard, so you keep
+working underneath while they point; it's there only while something is
+drawn, and strokes fade a few seconds after they're drawn unless they turn
+<strong>Keep</strong> on. Their strokes go when they disconnect.</p>
+<p>The layer is made on Windows (by the service's worker, so it's over the
+sign-in screen and UAC's prompts too; Windows 10 version 2004 and later
+leave it out of screenshots and recordings), on X11 (see-through with a
+compositor; without one, strokes show solid), on KDE Plasma and other
+Wayland desktops with an overlay layer, and on GNOME through Xwayland. With
+the agent installed as the system service on Linux and nobody signed in
+there's no desktop to draw on, and viewers aren't offered Draw.</p>
+<p><strong>Several people at once</strong> (see <a href="../browser/#together">Together</a>): up to 6
+people can be on the computer, one in control and the others watching.</p>
+<ul>
+<li><strong>Who's on:</strong> the settings page names everyone ("Sam, Kim and Ann are
+  connected, and see this screen."), the chat card's title names them all
+  ("Sam and Kim"), and Connection Notices says each one as they come and
+  go. Chat is one conversation with all of them, each message by who wrote
+  it.</li>
+<li><strong>Named pointers:</strong> each person's pointer shows here as an arrow in their
+  color with their name beside it, so you can tell who's pointing where;
+  whoever's in control moves the computer's own pointer, with their name
+  beside it. A pointer that stays still for 5 seconds fades. They're on the
+  same see-through layer as Draw's strokes, wherever that can be made (see
+  above). On Windows the layer is left out of the picture and each viewer
+  draws the others' pointers itself; on Linux the picture has them.</li>
+<li><strong>You win:</strong> when you use your own mouse or keyboard while someone is in
+  control from afar, their input waits until you've stopped for a moment
+  (1.5 seconds), and everyone on is told ("Alex at the computer moved the
+  mouse", "Alex at the computer is typing"), at most once every 10
+  seconds. On Windows the agent tells your input from its own because the
+  system marks input a program sends; on X11, by the device it came from. On Wayland it can't
+  tell them apart, so nothing waits (see
+  <a href="../troubleshooting/#together-several-people-on-one-computer">Troubleshooting</a>).</li>
+<li><strong>What belongs to whom:</strong> files and the clipboard go only to and from
+  whoever's in control; Privacy Mode, Block Keyboard and Mouse, a virtual
+  display and Lock on Disconnect are theirs to turn on. Privacy Mode stays
+  on until the last person who turned it on leaves or turns it off, and
+  never sends anyone else away. Lock on Disconnect doesn't lock under
+  someone in control who chose not to lock.</li>
+</ul>
+<p><strong>Get Help, with more than one helper:</strong> when the helper in control hands
+over to another helper (<strong>Hand Over</strong>, see
+<a href="../server/#help-someone">Help Someone</a>), the help window says so
+("Sam is helping you now.") and the session carries on without a break.
+When a helper invites another (<strong>Invite a Helper</strong>), you're asked to allow
+them first, the same way you allowed the first helper, whether they open
+the invite in a browser or the Periscope app.</p>
+<p>When someone starts sending files to the computer or downloading them from
+it, a notification says so ("Alex is sending report.pdf to this computer."):
+on Linux with <strong>Stop</strong>, which stops them all; on Windows it says to use the
+tray icon, whose menu has a <strong>Stop</strong> for each (see
+<a href="#the-tray-icon-and-settings">The tray icon and settings</a>). A help session's
+window says so too: type <code>/stop</code> there and press Enter.</p>
+<p>Pressing <strong>Stop</strong> on the desktop's own screen-sharing indicator (GNOME, KDE)
+ends the viewer's session: they're told "couldn't share its screen: sharing
+was stopped at the computer", and the screen isn't taken again until someone
+connects again.</p>
+<p>When the computer will lock as someone leaves (Lock on Disconnect), the
+notice that they connected says so ("It locks when they disconnect."), and
+turning it on or off during their session is said too.</p>
+<p>While someone connected has <strong>Privacy Mode</strong> on, every monitor here shows a
+page saying who's working on the computer, and the keyboard, mouse and
+sound are held (see <a href="#privacy-mode">Privacy Mode</a>). <strong>Ctrl+Alt+Del</strong> always
+ends it, and locks the computer: sign in as usual to carry on. When they
+leave with it on, the computer is locked first. When they turn it off
+themselves, a notification says so ("Privacy Mode Off").</p>
+<p>If the person connected blocks the keyboard and mouse here, a notification
+says so ("Keyboard and Mouse Blocked") and the tray icon's tip says it too.
+<strong>Ctrl+Alt+Del</strong> always gives them back, and another notification says when
+they work again.</p>
+<p>When its owner or an admin uses <strong>Power</strong> on the computer (Sleep, Restart or
+Shut Down, from its card or its page), a notice at the computer says what's
+happening first ("Periscope is restarting this computer now."). The agent
+installed as the service can always do it; installed for one person, it asks
+the system as that person would, and the system may say no (someone else is
+signed in, or it would ask for a password), which Periscope then says. See
+<a href="../wake/#sleep-restart-and-shut-down">Sleep, restart and shut down</a>.</p>
+<p>Each time it connects, the agent tells the server which start of the
+computer it's on (Linux's boot id, or Windows' count of starts), and whether
+Windows started in Safe Mode. That's how a session waiting through <strong>Restart</strong>
+knows the computer is back from a new start, and how it shows <strong>Safe Mode</strong>
+(<a href="../wake/#restart-and-reconnect">Restart and Reconnect</a>).</p>
+<p><strong>Restart in Safe Mode</strong> (Windows, the agent installed as the service): the
+agent lists its service for Safe Mode with Networking
+(<code>HKLM\SYSTEM\CurrentControlSet\Control\SafeBoot\Network\PeriscopeAgent</code>),
+sets the next start to it (<code>bcdedit /set {current} safeboot network</code>) and
+restarts with Windows' ten-second notice ("Periscope is restarting this
+computer in Safe Mode now."). If the restart can't be started, both are
+undone. Whenever the service or its worker starts in Safe Mode, the first
+thing it does is <code>bcdedit /deletevalue {current} safeboot</code>, so the start after
+is normal whatever happens next; <strong>Restart Normally</strong> clears it again before
+restarting, in case that failed. <code>uninstall-service</code> removes the Safe Mode
+listing.</p>
+<h2 id="in-a-browser">In a browser<a class="headerlink" href="#in-a-browser" title="Permanent link">&para;</a></h2>
+<p>No app needed: open your server's web page, find the computer in
+<strong>Computers</strong> and press <strong>Connect</strong>. On the same network as the computer,
+without a server, open <code>http://&lt;computer&gt;:8740</code>. See <a href="../browser/">In a Browser</a>.</p>
+<h2 id="uninstalling-it">Uninstalling it<a class="headerlink" href="#uninstalling-it" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>From the computer:</strong> the tray icon's <strong>Uninstall…</strong>, which asks once
+  more and can also forget the paired devices, password and settings. Or
+  <code>periscope-agent uninstall</code> (add <code>--forget</code> to clear the settings too).</li>
+<li><strong>From the server:</strong> an admin removes the computer with <strong>Also uninstall
+  Periscope Agent from it</strong>. A computer that's online uninstalls at once;
+  one that's off uninstalls itself when it's next on.</li>
+</ul>
+<p>Either way the agent stops, its program, service, app menu entry and icons
+are removed, and the computer leaves the server's list.</p>
+<p>An agent installed as the service starts its removal first. If that can't
+be started, the settings page (or the server) says so and nothing else is
+undone: remove it with <code>sudo periscope-agent uninstall-service</code> on Linux,
+or <code>periscope-agent uninstall-service</code> from an administrator's prompt on
+Windows.</p>
+<h2 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
+<p>The agent keeps <strong>one log for each session</strong> (from a viewer's first try
+until 30 seconds after the last one leaves, so a try and its retries are one
+session) and one for the time between sessions, each with the time on every
+line. Each log is at most 256 KB, small enough to read whole or to paste
+into a message: past that, its start (how the session
+began) and its newest lines are kept, with a line saying how many were
+dropped between them. A line repeated straight after itself is counted
+("the line before, 340 more times") rather than written again. The newest
+20 sessions are kept, 5 MB at most altogether, in:</p>
+<ul>
+<li>Windows: <code>C:\ProgramData\Periscope Agent\logs</code> (the service) or
+  <code>%LOCALAPPDATA%\Periscope Agent\logs</code>;</li>
+<li>Linux: <code>/var/lib/periscope-agent/logs</code> (the system service) or
+  <code>~/.local/state/periscope-agent/logs</code>.</li>
+</ul>
+<p>On Linux each line goes to the journal too (<code>journalctl --user -u
+periscope-agent</code>, or <code>journalctl -u periscope-agent-system</code> for the
+service).</p>
+<p>For more detail (each second's numbers: the picture, input, sound and the
+network), turn on <strong>Diagnostics &gt; Detailed Logging</strong> in the agent's
+settings page, or on the computer's page on your server. <strong>For an Hour</strong>
+turns itself off after the hour; turned on from the server, it comes back on
+if the agent restarts within that hour. <strong>Keep On</strong> stays on until you turn
+it off, through restarts and updates. The settings page lists the logs,
+each with <strong>Copy</strong> and <strong>Save</strong>, and <strong>Get Logs</strong> on the server lists them
+too (<strong>Session with Sam</strong>, <strong>Between Sessions</strong>: when, how long, how big),
+each to read, filter, copy or download, to send to whoever's helping. On
+Windows, <strong>Other Output</strong> is what didn't go through the log (a crash, say).</p>
+<p>Each second's <code>agent:</code> line also says how long a picture took to get out:
+from the screen to the encoder, in the encoder, and onto the network (the
+middle value and the slowest 1%), with the largest frame sent. The viewer's
+own <code>viewer says:</code> lines add how long it took to decode a picture and how
+long it held one before decoding.</p>
+<p>To keep detailed logging on for testing without either page, put <code>AGENT_DEBUG=1</code> in
+<code>~/.config/periscope-agent/environment</code> and restart it with
+<code>systemctl --user restart periscope-agent</code> (for the Linux service,
+<code>/var/lib/periscope-agent/environment</code> and
+<code>sudo systemctl restart periscope-agent-system</code>).</p>
+<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
+<p>The agent needs none. These are for troubleshooting and testing, set the
+same way as <code>AGENT_DEBUG</code> above (on Windows, on the service's environment):</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AGENT_DEBUG=1</code></td>
+<td>Detailed logging, as above.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_AGENT_DIR</code></td>
+<td>Where the agent keeps its settings, instead of its usual folder.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_GPU_PATH=0</code></td>
+<td>Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a <code>no-gpu-path</code> file in the settings folder does.</td>
+</tr>
+<tr>
+<td><code>AGENT_NO_DMABUF=1</code></td>
+<td>Linux: takes the screen through shared memory rather than GPU buffers.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_X11_DISPLAY=:N</code></td>
+<td>Linux service: capture this X display (a headless Xvfb, say) instead of the session logind names; <code>PERISCOPE_X11_AUTH</code> is its authority file.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_CAPTURE=drm</code></td>
+<td>Linux, run as root: reads the display's framebuffers directly (DRM/KMS), for trying that way beside a desktop session.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_NO_CHAT_CARD=1</code></td>
+<td>No chat card: chat messages show as notifications, with the conversation on a page in your browser.</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_DRY_LOCK=1</code></td>
+<td>For testing only: Lock on Disconnect only logs what it would do (see above).</td>
+</tr>
+<tr>
+<td><code>PERISCOPE_POWER_DRY_RUN=1</code></td>
+<td>For testing only: Sleep, Restart and Shut Down only log what they would run, and answer as if they had.</td>
+</tr>
+<tr>
+<td><code>AGENT_PATTERN=&lt;fps&gt;</code></td>
+<td>Streams a moving test picture at that many frames a second instead of the screen; <code>AGENT_PATTERN_MONITORS=2</code> adds a still second monitor.</td>
+</tr>
+<tr>
+<td><code>AGENT_TRACE_INPUT=1</code></td>
+<td>Logs every input event and the channel it came on.</td>
+</tr>
+<tr>
+<td><code>AGENT_LET_GO=&lt;seconds&gt;</code></td>
+<td>How long the screen is kept after the last viewer leaves (for testing).</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../input/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Touch, Keyboard and Mouse">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Touch, Keyboard and Mouse
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../server/" class="md-footer__link md-footer__link--next" aria-label="Next: Periscope Server">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Periscope Server
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,1447 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/files/">
+      
+      
+        <link rel="prev" href="../browser/">
+      
+      
+        <link rel="next" href="../wake/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>Files - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#files" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Files
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#with-periscope-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      With Periscope Agent
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transfers" class="md-nav__link">
+    <span class="md-ellipsis">
+      Transfers
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sending-a-file-thats-already-there" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sending a file that's already there
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-saved-files-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where saved files go
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      File browser
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-and-paste-over-rdp" class="md-nav__link">
+    <span class="md-ellipsis">
+      Copy and paste over RDP
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shared-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      Shared folder
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#with-periscope-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      With Periscope Agent
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transfers" class="md-nav__link">
+    <span class="md-ellipsis">
+      Transfers
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sending-a-file-thats-already-there" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sending a file that's already there
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-saved-files-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where saved files go
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-browser" class="md-nav__link">
+    <span class="md-ellipsis">
+      File browser
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-and-paste-over-rdp" class="md-nav__link">
+    <span class="md-ellipsis">
+      Copy and paste over RDP
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shared-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      Shared folder
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="files">Files<a class="headerlink" href="#files" title="Permanent link">&para;</a></h1>
+<p>Periscope moves files four ways. Which to use depends on the machine:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Works with</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#with-periscope-agent">Periscope Agent</a></td>
+<td>Computers with <a href="../agent/">Periscope Agent</a></td>
+<td>Everything: browsing, drag and drop, copy and paste</td>
+</tr>
+<tr>
+<td><a href="#file-browser">File browser</a></td>
+<td>Anything with SSH: Linux, Macs, Windows with OpenSSH</td>
+<td>Browsing, and moving lots of files</td>
+</tr>
+<tr>
+<td><a href="#copy-and-paste-over-rdp">Copy and paste</a></td>
+<td>Windows over RDP</td>
+<td>A few files, right from the desktop</td>
+</tr>
+<tr>
+<td><a href="#shared-folder">Shared folder</a></td>
+<td>Windows over RDP</td>
+<td>A folder the remote sees as a drive</td>
+</tr>
+</tbody>
+</table>
+<h2 id="with-periscope-agent">With Periscope Agent<a class="headerlink" href="#with-periscope-agent" title="Permanent link">&para;</a></h2>
+<p>A computer with <a href="../agent/">Periscope Agent</a> moves files over the session's
+own connection: no SSH, no shared folder, and it works through your
+<a href="../server/">Periscope Server</a> from anywhere.</p>
+<ul>
+<li><strong>Browse Files</strong> (the session's menu) opens the computer's folders in the
+  file browser below, over the session.</li>
+<li><strong>Send Files</strong> sends files straight to the computer's Downloads folder,
+  or to the folder you picked with <strong>Send Files Here by Default</strong> (the file
+  browser's menu, in that folder). With <strong>Choose Where to Send</strong> on, it
+  opens the computer's folders for you to pick one, with <strong>Send Here</strong>.</li>
+<li><strong>Drag and drop</strong> (on a computer): drop files or folders on the session's
+  picture and they're pasted where you drop them, in the folder window
+  under the pointer or on the desktop.</li>
+<li><strong>Copy and paste:</strong> copy files in your file manager (Linux or Windows) and
+  paste them on the computer with its own Paste. Files copied on the
+  computer paste in your file manager on Linux (up to 200 MB, fetched as
+  you copy them, with how far along and <strong>Cancel</strong>); otherwise a card offers
+  to <strong>Save</strong> them.</li>
+<li><strong>Printouts:</strong> what a program on the computer prints to the printer named
+  <strong>Periscope</strong> comes to you as a PDF, with <strong>Save</strong> and <strong>Print</strong> (see
+  <a href="../agent/#remote-printing">Remote Printing</a>).</li>
+</ul>
+<p>The same all works in a browser: see <a href="../browser/#files">In a Browser</a>.</p>
+<h2 id="transfers">Transfers<a class="headerlink" href="#transfers" title="Permanent link">&para;</a></h2>
+<p>Every file on its way shows in <strong>Transfers</strong> (at the bottom of the file
+browser) with how far it's come, files waiting their turn too (<strong>Waiting</strong>,
+each with its own Cancel), and so do files dropped into a session, copied to
+it or saved from one, in their notice ("Saving 2 of 5"), which stays until
+they're through even when another notice shows for a moment. <strong>Cancel</strong>
+stops one: nothing half-written is left behind, here or on the other side,
+and a transfer that fails or loses its connection stops at both ends at
+once. A disk here slower than the connection holds a computer with
+Periscope Agent back rather than piling the file up in memory, in the app
+as in the browser. Files picked while others are still going wait their turn and go to
+the folder that was open when you picked them. An upload is written beside
+its place under a hidden name (<code>.report.pdf.periscope-part</code>, never listed)
+and takes the name only once all of it has arrived, so a stopped or failed
+one never leaves a cut-off file where the old one was.</p>
+<p>Leaving the file browser while files are on their way asks first (<strong>Stop
+Transfers?</strong>); leaving stops them. In the web console, closing or reloading
+the tab asks too (in the browser's own words), and a terminal's Files panel
+keeps its transfers going while it's closed, until the session ends.</p>
+<p>A folder copied across in the app's two-pane view is one transfer: its row
+counts the files ("214 of 2,000", <strong>Counting…</strong> while it's still looking),
+and its <strong>Cancel</strong> stops the whole folder, keeping the files that were
+already through. Files in it that couldn't be copied are named when it
+ends, and the rest still go. If the connection drops part way, it stops
+there with <strong>The connection was lost.</strong>; one copied to this device and
+canceled while it's still counting leaves no empty folders behind.</p>
+<p>If the SSH connection drops while the app's file browser is open (the
+device slept, the network changed, the server restarted), it says <strong>The
+connection was lost.</strong> with <strong>Reconnect</strong>, which signs in again and comes
+back to the folder you were in, as the web console's does.</p>
+<p>The person at the other end can stop a transfer too: someone at a computer
+with Periscope Agent (its tray menu, see
+<a href="../agent/#the-tray-icon-and-settings">Periscope Agent</a>), or a phone being
+helped (see <a href="../server/#help-someone">Help Someone</a>). It then says
+<strong>Stopped</strong>, with "They stopped this transfer.", rather than Failed, in the
+app, and for uploads in the web console's file browser (its downloads go to
+the browser's own). A transfer that failed says
+why when you point at (or long-press) its <strong>Failed</strong>.</p>
+<h2 id="sending-a-file-thats-already-there">Sending a file that's already there<a class="headerlink" href="#sending-a-file-thats-already-there" title="Permanent link">&para;</a></h2>
+<p>A file sent to a folder that already has one by its name is never replaced
+without asking. <strong>Replace or Keep Both?</strong> offers <strong>Skip</strong> (leave it out),
+<strong>Keep Both</strong> (send this one under a numbered name, <code>report (2).pdf</code>) and
+<strong>Replace</strong>. When several of the files you picked are already there, tick
+<strong>Do the Same for the Rest</strong> to answer once. The file browser asks this way
+in the app, in the web console and in the browser viewer's Files panel.
+Files picked or dropped while one question is open wait their turn, and a
+name already on its way to that folder counts as there, so the same new
+file sent twice is asked about too. On a Windows computer names are the
+same whatever their capitals (<code>Report.pdf</code> is <code>report.pdf</code>), over SFTP
+too.</p>
+<h2 id="where-saved-files-go">Where saved files go<a class="headerlink" href="#where-saved-files-go" title="Permanent link">&para;</a></h2>
+<p><strong>Settings &gt; Remote Desktop &gt; Files Folder</strong> is where files saved from a
+remote computer go, from RDP or Periscope Agent alike:</p>
+<ul>
+<li><strong>On a computer</strong>, Periscope's folder in Downloads unless you pick
+  another. It's also the folder RDP shares.</li>
+<li><strong>On a phone</strong>, Downloads unless you pick a folder once; Android then
+  lets Periscope keep saving into it.</li>
+</ul>
+<p><strong>Choose Where to Save</strong> asks for a place each time instead, and <strong>Choose
+Where to Send</strong> does the same for files sent to a computer with Periscope
+Agent. Saving never replaces what's already in the folder: a file or folder
+by the same name is saved under a numbered one (<code>report (2).pdf</code>), and
+<strong>Cancel</strong> removes only the part-saved copy.</p>
+<p>Screenshots, recordings and saved printouts from a session go the same way: the Files Folder,
+with a notice saying where, or a place you're asked for with <strong>Choose Where
+to Save</strong> on. A recording that ends by itself (the connection dropped) is
+never asked about: it goes to the Files Folder. Dismissing the question
+after <strong>Stop Recording</strong> keeps the recording there too; a recording is never
+deleted.</p>
+<h2 id="file-browser">File browser<a class="headerlink" href="#file-browser" title="Permanent link">&para;</a></h2>
+<p>The <strong>Files</strong> tab lists every machine you can browse, once each, in one
+list (the server's computers, then your saved hosts), with the file browsers
+you have open at the top. Each says how it's reached, or why it can't be
+opened (<strong>Offline</strong>, or a computer that asks someone first). <strong>Browse Files</strong> is also in every
+host's menu, in the RDP and VNC session menu, and on the terminal's toolbar. It connects over SFTP (part of SSH), so the
+machine needs SSH turned on:</p>
+<ul>
+<li><strong>Linux</strong>: install and start OpenSSH (<code>sshd</code>).</li>
+<li><strong>Mac</strong>: System Settings &gt; General &gt; Sharing &gt; <strong>Remote Login</strong>.</li>
+<li><strong>Windows</strong>: Settings &gt; System &gt; Optional features &gt; <strong>OpenSSH Server</strong>.</li>
+</ul>
+<p>For an RDP or VNC host, Periscope uses a saved SSH host for the same
+machine if there is one (at the same address, and not one whose key says
+it's another machine behind the same router), and otherwise the same address on port 22 with the
+host's own username and password.</p>
+<p><strong>On a phone</strong> you see the remote's files. Tap a file to save it to
+<strong>Downloads</strong>; <strong>Upload Files</strong> sends files from the phone. Rename, delete
+and new folders are in each file's menu.</p>
+<p>On a computer, files dragged in from your desktop onto the file browser are
+sent to the folder open on the remote ("Drop to send to Desk"); folders are
+left out (send the files in them). Names with <code>/</code> or <code>\</code> are refused, here and
+in the web console.</p>
+<p><strong>On a wide screen</strong> (an unfolded foldable, a tablet, a computer) this
+device's files sit beside the remote's, like FileZilla. Tap a file, or drag
+it across, to copy it to the folder open on the other side; folders copy
+with everything in them. A copy to this device never overwrites: a name
+that's taken gets a number. A copy to the remote asks first (see
+<a href="#sending-a-file-thats-already-there">Sending a file that's already there</a>).
+On a phone or tablet, "this device" is Periscope's own folder; use
+<strong>+</strong> to bring files in and <strong>Save to Downloads</strong> to take them out.</p>
+<p>Opened from a terminal, the browser starts in the folder the terminal is in.</p>
+<p>The path along the top opens any folder on the way to this one (on a
+Windows computer, starting from its drive). Where there's room, the list has
+<strong>Name</strong>, <strong>Size</strong> and <strong>Modified</strong> columns: click one to sort by it, again
+to turn it around; folders always come first. On a phone each row shows its
+size and age under its name, and <strong>Sort</strong> is next to the path. The sort is
+kept for next time. A linked folder (a shortcut to a folder elsewhere) has
+its own folder icon, and each file the icon of its kind. Uploading, a
+folder that's still loading keeps its list with a bar at the top, and
+files dragged over the list show a dashed outline where they'll drop.</p>
+<p>Renaming something, or making a folder, with a name that's already taken
+is refused with "Something by that name is already there.", in the app,
+the web console and the browser viewer. In a Windows folder a change of
+capitals only (<code>report.pdf</code> to <code>Report.pdf</code>) is a rename and goes through.</p>
+<p>The web console's file browser works the same way: titled <strong>Files on</strong>
+the machine's name, <strong>Refresh</strong>, <strong>Download</strong> in each file's menu, a row for
+each file in Transfers (sent, Failed or Canceled, the rest of the queue
+still sent after one fails), "report.pdf sent to Desk." once they're
+through, and a folder that won't open says so with <strong>Try Again</strong>. Connecting
+shows its steps with <strong>Cancel</strong>; a host that can't be reached says
+<strong>Couldn't Connect</strong> in plain words, with <strong>Details</strong>, <strong>Try Again</strong> and
+<strong>Wake and Connect</strong>; and a connection that drops says so with
+<strong>Reconnect</strong> and <strong>Change Sign-In</strong>, as the web terminal does. Uploads
+through the web console go up to 100 MB each to a computer with Periscope
+Agent (1 GB to a saved host over SFTP); a bigger file is marked Failed with
+"Up to 100 MB at a time." before anything is sent.</p>
+<p>A computer's <strong>Files</strong> in the web console opens its folders through the
+server without opening its screen, for a computer that lets people in right
+away and for people it's shared with who may use files (see
+<a href="../server/#files-in-the-browser">Files in the browser</a>). Each download,
+upload and change made in the web console's file browser, a saved host's
+included, is listed in <strong>Activity</strong>.</p>
+<h2 id="copy-and-paste-over-rdp">Copy and paste over RDP<a class="headerlink" href="#copy-and-paste-over-rdp" title="Permanent link">&para;</a></h2>
+<p>With a <strong>Windows</strong> machine, files copy and paste like text:</p>
+<ul>
+<li><strong>Remote to here</strong>: copy files or folders in Explorer.</li>
+<li>On Linux they're on your clipboard straight away: paste them in your
+    file manager. Nothing comes over until you paste, and then only what
+    you pasted, so copying a big file to paste elsewhere on the remote costs
+    nothing.</li>
+<li>Elsewhere, a card appears saying what was copied; tap <strong>Save</strong>. On a
+    phone they go to <strong>Downloads</strong>, keeping folders; on a computer, to
+    Periscope's folder in Downloads.</li>
+<li><strong>Here to remote</strong>: on a Linux or Windows computer, copy files or folders
+  in your file manager and paste them in Explorer (Ctrl+V), or drag them
+  onto the session: they're pasted where you drop them, into the folder
+  window or onto the desktop under the pointer (dropped on a folder's icon,
+  they go in the folder that window shows). Anywhere, <strong>Send Files</strong> in the session menu
+  picks files to send; paste them in Explorer, or tap <strong>Paste Now</strong>.</li>
+</ul>
+<p>KDE's Remote Desktop shares text only, and VNC has no file transfer; use the
+file browser for those.</p>
+<h2 id="shared-folder">Shared folder<a class="headerlink" href="#shared-folder" title="Permanent link">&para;</a></h2>
+<p><strong>Share a Folder</strong> (Settings &gt; Remote Desktop, or per host) shows a folder
+from this device to a Windows remote as a drive: it appears under This PC as
+<em>Periscope on (your device)</em>, and at <code>\\tsclient\Periscope</code>. Files go in and
+out through <strong>Shared Files</strong> in the session menu: <strong>Add Files</strong> puts them in
+one at a time with how far along and <strong>Cancel</strong> (a canceled one leaves
+nothing behind), the rest <strong>Waiting</strong> with their own Cancel, in the same
+rows as the file browser's Transfers, as the web console's Send Files.
+Adding a file whose name is already there asks first (<strong>Skip</strong>, <strong>Keep
+Both</strong> or <strong>Replace</strong>). Each file has <strong>Save a Copy</strong> and <strong>Delete</strong>, which
+asks first (<strong>Delete File?</strong>) and says why if it can't; <strong>Refresh</strong> looks
+again for files the computer saved there. The web console's Shared Files
+works the same way, with a folder the server makes for that one session:
+only the person who opened the session can use it, it lists the files at
+its top (not what the remote puts in subfolders), it takes up to 200 MB a
+file and 1 GB in all, and it's deleted, with everything in it, when the
+session ends. Save what you want to keep before you disconnect. On a
+computer the folder
+is Periscope's folder in Downloads unless you choose another. The Windows
+app can't share a folder with a remote desktop, so it doesn't offer Share a
+Folder or Shared Files (Settings says why); send files with Periscope Agent
+or over SSH instead.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../browser/" class="md-footer__link md-footer__link--prev" aria-label="Previous: In a Browser">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                In a Browser
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../wake/" class="md-footer__link md-footer__link--next" aria-label="Next: Wake-on-LAN">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Wake-on-LAN
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>

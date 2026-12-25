@@ -1,0 +1,1485 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/input/">
+      
+      
+        <link rel="prev" href="../ssh/">
+      
+      
+        <link rel="next" href="../agent/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>Touch, Keyboard and Mouse - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#touch-keyboard-and-mouse" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Touch, Keyboard and Mouse
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#touch" class="md-nav__link">
+    <span class="md-ellipsis">
+      Touch
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-on-screen-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      The on-screen keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hardware-keyboards-and-mice" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hardware keyboards and mice
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#system-keys-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      System keys on a computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-toolbar-from-the-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      The toolbar from the keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pens-and-drawing-tablets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pens and drawing tablets
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drawing-on-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      Drawing on the screen
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      Accessibility
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#touch" class="md-nav__link">
+    <span class="md-ellipsis">
+      Touch
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-on-screen-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      The on-screen keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hardware-keyboards-and-mice" class="md-nav__link">
+    <span class="md-ellipsis">
+      Hardware keyboards and mice
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#system-keys-on-a-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      System keys on a computer
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-toolbar-from-the-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      The toolbar from the keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pens-and-drawing-tablets" class="md-nav__link">
+    <span class="md-ellipsis">
+      Pens and drawing tablets
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#drawing-on-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      Drawing on the screen
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      Accessibility
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="touch-keyboard-and-mouse">Touch, Keyboard and Mouse<a class="headerlink" href="#touch-keyboard-and-mouse" title="Permanent link">&para;</a></h1>
+<p>Settings for all of this are under <strong>Settings &gt; Touch and Input</strong> in the
+app. In a browser, the web console's <strong>Settings &gt; Remote Desktop</strong> keeps
+Touch Mode, Pointer Speed, Magnifier, Natural Scrolling and Special Keys (on
+a touch screen) for that browser, and the web console's sessions and the
+browser viewer follow them.</p>
+<h2 id="touch">Touch<a class="headerlink" href="#touch" title="Permanent link">&para;</a></h2>
+<p><strong>Touch Mode</strong> decides what a tap does on a remote desktop:</p>
+<ul>
+<li><strong>Trackpad</strong>: the screen works like a laptop's trackpad. Drag to move a
+  cursor, tap to click where it is. Precise on a small screen.</li>
+<li><strong>Direct</strong>: tap exactly where you want to click.</li>
+</ul>
+<p>In both modes:</p>
+<table>
+<thead>
+<tr>
+<th>Gesture</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tap</td>
+<td>Left click (tap twice for a double-click)</td>
+</tr>
+<tr>
+<td>Two-finger tap, or long press and lift</td>
+<td>Right click</td>
+</tr>
+<tr>
+<td>Two-finger drag</td>
+<td>Scroll</td>
+</tr>
+<tr>
+<td>Pinch</td>
+<td>Zoom</td>
+</tr>
+<tr>
+<td>Three-finger tap</td>
+<td>Show or hide the on-screen keyboard</td>
+</tr>
+</tbody>
+</table>
+<p>To drag (select text, move a window): in <strong>Trackpad</strong>, tap then press and
+drag, or long press then slide; in <strong>Direct</strong>, just drag.</p>
+<p><strong>Pointer Speed</strong> and <strong>Natural Scrolling</strong> tune the trackpad.</p>
+<p>In <strong>Direct</strong> mode on a desktop drawn small, holding or dragging a finger
+shows a <strong>magnifier</strong> above it with a crosshair on the exact spot, since a
+fingertip covers what it's aiming at. Turn it off with <strong>Magnifier</strong>
+(Settings &gt; Touch and Input, shown while Touch Mode is Direct). When a
+desktop is zoomed in, two fingers pan it instead of scrolling.</p>
+<h2 id="the-on-screen-keyboard">The on-screen keyboard<a class="headerlink" href="#the-on-screen-keyboard" title="Permanent link">&para;</a></h2>
+<p>Type normally. On an RDP host, <strong>Type as Key Presses</strong> (Settings &gt; Touch
+and Input, on by default) sends what you type as key presses in the
+remote's layout, which every server understands; turned off, it goes as
+text instead.</p>
+<p>The key bar has Esc, Tab, Ctrl, Alt, Shift, the system key (<strong>Win</strong>, <strong>Cmd</strong>
+or <strong>Super</strong>, by what the computer runs), the arrows, Home, End, PgUp, PgDn,
+Ins, Del, F1 to F12, PrtSc and Ctrl+Alt+Del. <strong>Show Special Keys</strong> on the
+session's toolbar shows or hides it, and <strong>Special Keys</strong> (Settings &gt; Touch
+and Input) opens it with each session. Modifiers are sticky: tap Ctrl, then
+C, for Ctrl+C.</p>
+<h2 id="hardware-keyboards-and-mice">Hardware keyboards and mice<a class="headerlink" href="#hardware-keyboards-and-mice" title="Permanent link">&para;</a></h2>
+<p>A Bluetooth or USB keyboard works as it would on a computer, shortcuts
+included, and hides the on-screen key bars. A mouse, or a tablet keyboard
+cover's touchpad, points where it is and clicks there, whatever <strong>Touch Mode</strong>
+is set: left, right and middle buttons, and its wheel or two-finger scrolling.
+The trackpad cursor hides while the mouse is used and comes back, where the
+mouse left the pointer, when you use a finger again.</p>
+<p>Zoomed in, the picture stays still while the mouse moves over it, so zooming
+in makes the mouse more precise. To see more of the desktop, push the pointer
+against an edge of the screen: the picture scrolls that way, faster the
+closer to the edge. With one monitor of several shown, zoomed in past it, it
+scrolls as far as that monitor's edges; zooming out past it, or panning
+another monitor into view, goes back to all of them on RDP and VNC (a
+Periscope computer sends only the monitor chosen, so it stays). Past the desktop's edge (the
+<strong>Special Keys</strong> bar below it, and in the app the tab strip and sidebar on a
+tablet or a desktop app in a window), pushing on keeps scrolling at full speed
+until the pointer comes back over the desktop, you click something out there
+(a key on the bar still goes), or it leaves the window. The same goes for the
+web console and the browser viewer.</p>
+<p>A pen or stylus points directly where it touches, whatever <strong>Touch Mode</strong> is
+set, and moves the pointer as it hovers, but it isn't the mouse: the trackpad
+cursor stays, and it doesn't scroll at the edges.</p>
+<p><strong>Remote Keyboard Layout</strong> should match the layout the remote machine uses
+(English (US), German, French and eight more), so symbols land where the
+keycaps say. It follows your device's language and region by default and can
+be set per host (Edit Host, in the app and the web console).</p>
+<h2 id="system-keys-on-a-computer">System keys on a computer<a class="headerlink" href="#system-keys-on-a-computer" title="Permanent link">&para;</a></h2>
+<p>On Windows and Linux, <strong>Settings &gt; Touch and Input &gt; System Keys</strong> decides
+where Alt+Tab, the Windows (Super) key, Ctrl+Esc and similar keys go during a
+remote desktop:</p>
+<ul>
+<li><strong>Remote in Full Screen</strong> (the default): to the remote desktop while it
+  fills the screen (F11), and to your own computer in a window, the way
+  Microsoft's Remote Desktop does it.</li>
+<li><strong>Always Remote</strong>: to the remote desktop whenever it has the keyboard.</li>
+<li><strong>This Computer</strong>: never to the remote desktop.</li>
+</ul>
+<p>They only go to the remote while its session has the keyboard: clicking
+another window or switching tabs gives them straight back. <strong>Ctrl+Alt+Home</strong>
+gives them back until you click the remote desktop again, or put the
+session's toolbar away with <strong>Esc</strong> (it opens the toolbar with the keyboard on
+it), and
+<strong>Ctrl+Alt+End</strong> sends Ctrl+Alt+Del, which no app can take from Windows (in
+the browser viewer and on the web console's desktop page too). On
+Linux with Wayland, KDE or GNOME may ask once whether Periscope may take
+them.</p>
+<p>A session takes the keyboard as soon as it shows the desktop, so you can
+type straight away.</p>
+<h2 id="the-toolbar-from-the-keyboard">The toolbar from the keyboard<a class="headerlink" href="#the-toolbar-from-the-keyboard" title="Permanent link">&para;</a></h2>
+<p><strong>Ctrl+Alt+Home</strong> opens a session's toolbar and puts the keyboard on its
+first button, in the app, in the browser viewer and on the web console's
+desktop page, as Microsoft's Remote Desktop brings up its connection bar.
+Left and Right move along it (Home and End to its ends), Enter or Space
+presses a button, Up and Down move through an open menu, and
+<strong>Esc</strong> closes the menu, then puts the toolbar away, your typing going back
+to the computer. The toolbar stays open while the keyboard is on it and
+folds away 3 seconds after the keyboard leaves it (a click on the desktop,
+say), as after the pointer leaves. AltGr+Home isn't taken: it goes to the
+computer as usual.</p>
+<p><strong>Settings &gt; Touch and Input &gt; Keyboard Shortcuts</strong> (on a computer), or
+<strong>Ctrl+/</strong> anywhere, lists the app's shortcuts: Ctrl+K for the command bar,
+Ctrl+F to search, Ctrl+N to add a host, Ctrl+1 to 3 for Computers, Sessions
+and Files, Ctrl+, for Settings, Ctrl+B for the sidebar, F11 for full screen
+in a session, and Ctrl+Shift+F to find in a terminal. The web console's
+list (<strong>Keyboard Shortcuts</strong> in its menu, or <strong>?</strong>) uses keys a browser
+leaves free: <strong>/</strong> or Ctrl+K for the command bar, <strong>N</strong> to add a host,
+Ctrl+, for Settings, Ctrl+B for the sidebar and Ctrl+Shift+F to find in a
+terminal.</p>
+<h2 id="pens-and-drawing-tablets">Pens and drawing tablets<a class="headerlink" href="#pens-and-drawing-tablets" title="Permanent link">&para;</a></h2>
+<p>A pen at your device goes to the computer as a pen, not a mouse: its
+<strong>pressure</strong>, <strong>tilt</strong>, the <strong>eraser</strong> end and the <strong>barrel button</strong> reach
+drawing programs there (Krita, GIMP, Xournal++, Photoshop, OneNote,
+Windows Ink), as if a drawing tablet were plugged into it. Hovering moves
+the pointer without drawing; touching draws, harder for a thicker or darker
+line where the program does that; the eraser end erases where the program
+supports it; and the barrel button is the pen's own button (a right click
+in most programs).</p>
+<p>It works from the app with a stylus (an Android tablet's S Pen or USI pen, a
+Windows pen, a Linux tablet) and from a browser that reports a pen (Chrome,
+Edge, Firefox and Safari on a tablet or a pen computer), in the browser
+viewer and so the web console, on a computer with Periscope Agent:</p>
+<ul>
+<li><strong>Windows</strong> 10 (version 1809) or later, as the service or for one user: a
+  pen, as Windows' own pen input (Windows Ink), at any display scaling. With
+  the service it keeps working on a UAC prompt and the sign-in screen.</li>
+<li>
+<p><strong>Linux</strong>, X11 and Wayland: a virtual drawing tablet called "Periscope
+  Pen", which the desktop maps over all its monitors (Periscope places the
+  pen there, so it lands where you point on any monitor, a virtual display
+  included, as the desktop describes its layout). The agent needs
+  write access to <code>/dev/uinput</code>: the system service has it; for the agent
+  installed for one user, Steam's and KDE Connect's device rules give it,
+  or add this rule as root and sign in again:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' &gt; /etc/udev/rules.d/60-periscope-uinput.rules
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>udevadm control --reload &amp;&amp; udevadm trigger
+</code></pre></div>
+</li>
+</ul>
+<p><strong>Pen Pressure</strong> in a session's More menu (shown once you've used a pen in
+the session) turns it off and on; off, the pen works as the mouse (its tip
+the left button). Where the computer can't take a pen,
+the row says why: an older agent (<strong>Update the agent</strong>), a Linux
+agent without <code>/dev/uinput</code>, or Windows before 1809. The choice is kept on
+this device (in a browser, in that browser).</p>
+<p>A pen goes to the computer only while you're in control, not in View Only,
+<strong>Draw</strong> or with the mouse captured (where you may only watch, Pen Pressure
+isn't offered). A pen held down when the app goes to the background, the
+window is minimized or the browser tab is hidden is lifted at once, so
+nothing stays pressed at the computer. While the person at the computer is
+using their mouse, a hovering pen from afar doesn't move the pointer. RDP
+and VNC hosts get the pen as the mouse.</p>
+<p>Pen Pressure is proven with synthetic pens in test setups only; a real pen
+is unchecked. See <a href="../tested-on/#agent-features">Tested On</a>.</p>
+<h2 id="drawing-on-the-screen">Drawing on the screen<a class="headerlink" href="#drawing-on-the-screen" title="Permanent link">&para;</a></h2>
+<p><strong>Draw</strong> (the scribble on a session's toolbar, before Chat) lets you show
+rather than tell: circle a button, point with a laser, draw an arrow. It's
+a mode of its own, so a stroke never turns into a click on the computer:
+while you're drawing, your clicks, taps, moves and the wheel don't reach
+it (a note under the toolbar says so, "taps" once you touch the picture,
+"clicks" with a mouse), and keys still go as usual, except <strong>Esc</strong>, which
+closes the color picker if it's open and otherwise leaves Draw (with Ctrl,
+Alt, Shift or the Windows or Command key held, Esc and D aren't Draw's). It's offered when the computer can show the
+strokes (Periscope Agent on Linux and Windows, and a phone being helped),
+while you only watch too.</p>
+<ul>
+<li><strong>The tools</strong>, on a bar at the bottom of the picture: <strong>Laser</strong> (the
+  first each session; a dot with a trail that fades in under a second),
+  <strong>Pen</strong>, <strong>Highlighter</strong>, <strong>Arrow</strong> and <strong>Box</strong>, then your color,
+  <strong>Undo</strong>, <strong>Clear</strong> (all of yours) and <strong>Keep</strong>. Strokes fade 4 seconds
+  after you finish them; with <strong>Keep</strong> on they stay until you turn it off
+  (a short note says so when you turn it on).</li>
+<li><strong>Your color</strong> is worked out from your name (your account's, else this
+  device's), the same one wherever you are. Tap it (or hold it) to pick
+  another of six; the pick is kept on this device.</li>
+<li><strong>With a mouse</strong>, the left button draws (right and middle do nothing).
+  A <strong>pen or stylus</strong> draws as soon as Draw is on. <strong>On a touch screen</strong>,
+  one finger draws, and two fingers still move and zoom the picture (a
+  stroke the first finger began is taken back).</li>
+<li><strong>The D key</strong> turns Draw on and off while you only watch (otherwise D is
+  typed on the computer as usual). On a phone's narrow toolbar Draw is in
+  More, and <strong>Stop Drawing</strong> takes the toolbar's one free button while you
+  draw (View Only and Chat are in More meanwhile).</li>
+</ul>
+<p>The person at the computer sees the strokes over everything, with a small
+"(name) is drawing" at the top center, and their clicks go through to
+what's under them; nothing there takes the keyboard. On a Linux computer
+and a phone being helped the strokes are in the picture you see too. On
+Windows 10 (version 2004 and later) and Windows 11 they're left out of the
+computer's screenshots, recordings and Periscope's own picture, so your
+view draws your strokes itself. On Windows they're shown over the sign-in
+screen and UAC's prompts too, with the agent installed as the service.</p>
+<p>On Linux the strokes show on X11 and on Wayland desktops with KDE Plasma,
+GNOME and others that offer an overlay (or through Xwayland). An agent
+installed as the system service with nobody signed in (the sign-in screen
+on Wayland) has no desktop to draw on, so Draw isn't offered then; see
+<a href="../troubleshooting/#periscope-agent">Troubleshooting</a>.</p>
+<p>If a key misbehaves, <strong>Show Input Log</strong> (Settings &gt; About &gt; Diagnostics)
+lists every key Periscope sends, which is useful in a bug report.</p>
+<h2 id="accessibility">Accessibility<a class="headerlink" href="#accessibility" title="Permanent link">&para;</a></h2>
+<p>What Periscope supports today, and where it stops:</p>
+<ul>
+<li><strong>Keyboard.</strong> The web console can be used from the keyboard alone: a
+  Skip to Content link, menus with the arrow keys and <strong>Esc</strong>, and dialogs
+  that keep focus inside until they close. In the app, Tab and the arrow keys
+  move between controls, the accent swatches included. During a session the
+  keyboard belongs to the remote computer (that's the point), so
+  <strong>Ctrl+Alt+Home</strong> brings up the session's toolbar with the keyboard on it,
+  in the app, the browser viewer and the web console's desktop page (see
+  <a href="#the-toolbar-from-the-keyboard">above</a>).</li>
+<li><strong>Screen readers.</strong> Buttons and icons have names, the status dots say
+  their status in words, and notices are announced as they appear, on both
+  the app and the web console. This hasn't been checked end to end with
+  each screen reader (NVDA, VoiceOver, TalkBack, Orca); if something isn't
+  read or can't be reached, please open an issue. A remote computer's screen
+  is a picture: a screen reader on your side can't read what's on it.</li>
+<li><strong>Text size.</strong> <strong>Settings &gt; Appearance &gt; Text Size</strong> in the app (on top of
+  the system's own size) and in the web console (on top of the browser's
+  zoom, which works too).</li>
+<li><strong>Reduce motion.</strong> <strong>Settings &gt; Appearance &gt; Reduce Motion</strong> in the app and
+  the web console, and both follow the system's own reduce-motion setting, as
+  the browser viewer does. With it on, pages, dialogs, sheets, menus and
+  messages appear and go at once, nothing slides or flashes, and anything
+  that says it's working holds still (a still ring, a full loading bar, the
+  connecting periscope pinging slowly).</li>
+<li><strong>Color and contrast.</strong> Text meets WCAG AA contrast in both themes, the
+  status of a computer is shown by a shape as well as a color, and the
+  accent color can be any you pick.</li>
+<li><strong>Touch.</strong> Controls are at least 44 px to tap on a touch screen.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../ssh/" class="md-footer__link md-footer__link--prev" aria-label="Previous: SSH Terminal">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                SSH Terminal
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../agent/" class="md-footer__link md-footer__link--next" aria-label="Next: Periscope Agent">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Periscope Agent
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,1487 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/wake/">
+      
+      
+        <link rel="prev" href="../files/">
+      
+      
+        <link rel="next" href="../security/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>Wake-on-LAN - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#wake-on-lan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Wake-on-LAN
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#while-it-wakes" class="md-nav__link">
+    <span class="md-ellipsis">
+      While it wakes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getting-the-machine-ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      Getting the machine ready
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mac-addresses" class="md-nav__link">
+    <span class="md-ellipsis">
+      MAC addresses
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#waking-from-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      Waking from away
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Waking from away">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-routers-vlans-and-other-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      Several routers, VLANs and other places
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shortcuts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Shortcuts
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sleep-restart-and-shut-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sleep, restart and shut down
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sleep, restart and shut down">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#restart-and-reconnect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Restart and Reconnect
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restart-in-safe-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Restart in Safe Mode
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#while-it-wakes" class="md-nav__link">
+    <span class="md-ellipsis">
+      While it wakes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getting-the-machine-ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      Getting the machine ready
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mac-addresses" class="md-nav__link">
+    <span class="md-ellipsis">
+      MAC addresses
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#waking-from-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      Waking from away
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Waking from away">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-routers-vlans-and-other-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      Several routers, VLANs and other places
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shortcuts" class="md-nav__link">
+    <span class="md-ellipsis">
+      Shortcuts
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sleep-restart-and-shut-down" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sleep, restart and shut down
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sleep, restart and shut down">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#restart-and-reconnect" class="md-nav__link">
+    <span class="md-ellipsis">
+      Restart and Reconnect
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restart-in-safe-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Restart in Safe Mode
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="wake-on-lan">Wake-on-LAN<a class="headerlink" href="#wake-on-lan" title="Permanent link">&para;</a></h1>
+<p>Periscope can wake a machine that's asleep, then connect once it's up.
+<strong>Wake Before Connecting</strong> (Settings &gt; Wake, on by default) does it
+automatically when you open an asleep host that Periscope can wake.</p>
+<p><strong>Wake-on-LAN</strong> (the lightning button on Computers, in the app and the web
+console alike) lists what you can wake, each with <strong>Wake</strong> (and <strong>Online</strong>
+once it answers), including your server's computers, and saved hosts that
+still need a MAC address, with <strong>Add MAC</strong> and how to find one.</p>
+<h2 id="while-it-wakes">While it wakes<a class="headerlink" href="#while-it-wakes" title="Permanent link">&para;</a></h2>
+<p>Every wake shows the same dialog, in the app and the web console: <strong>Waking
+Desk</strong> with a beacon while it waits, which way the wake went ("Sent through
+Router."), and how many wakes have gone and for how long, since the wake is
+sent again every 15 seconds while it waits. Once the machine answers it
+says <strong>Desk Is Awake</strong>, with <strong>Connect</strong>; a Wake and Connect goes on and
+connects by itself. After two minutes with no answer it says <strong>Desk Did Not
+Answer</strong>, with what to check and <strong>Keep Trying</strong>. <strong>Details</strong> shows each
+step the wake took (with <strong>Copy</strong>, for a bug report), and <strong>Connect Anyway</strong>
+connects without waiting. Closing the dialog while it waits doesn't stop
+watching: the card says it's waking, and a note says when it's up (with
+<strong>Connect</strong>) or that it hasn't answered (with <strong>Wake Again</strong>).</p>
+<p><strong>Confirm Before Waking</strong> (Settings &gt; Wake, off by default) asks before
+every wake, for those who want each one to be deliberate.</p>
+<p>A Windows computer woken this way shows its screen: Windows leaves the
+display off and the session locked without its lock screen, so the agent
+turns the display on when it needs to, and keeps the computer awake while
+it's watched. It's also back online sooner after a sleep: the agent tries
+the server every second for half a minute while the network comes back.</p>
+<h2 id="getting-the-machine-ready">Getting the machine ready<a class="headerlink" href="#getting-the-machine-ready" title="Permanent link">&para;</a></h2>
+<p>The machine has to be set up to wake from the network, once:</p>
+<ul>
+<li><strong>In its firmware (BIOS/UEFI)</strong>: turn on wake from PCI-E or the network
+  card, and turn off deep power saving (often called <em>ErP</em>).</li>
+<li><strong>Windows</strong>: in Device Manager, the network adapter's <em>Power Management</em>
+  tab: allow it to wake the computer, and only with a magic packet.</li>
+<li><strong>Linux</strong>: enable wake-on-LAN on the network card. With NetworkManager:
+  <code>nmcli connection modify "&lt;connection&gt;" 802-3-ethernet.wake-on-lan magic</code>.</li>
+</ul>
+<p>Wake-on-LAN works from <strong>sleep</strong> (suspend) on almost every PC, and from
+<strong>off</strong> on many desktops. Wired connections are the reliable ones.</p>
+<h2 id="mac-addresses">MAC addresses<a class="headerlink" href="#mac-addresses" title="Permanent link">&para;</a></h2>
+<p>Waking needs the machine's MAC address. Periscope finds it on its own
+wherever it can, the first time the machine answers:</p>
+<ul>
+<li><strong>Windows PCs</strong> tell it directly.</li>
+<li><strong>Linux machines</strong> do if Avahi announces them
+  (<code>publish-workstation=yes</code> in <code>/etc/avahi/avahi-daemon.conf</code>).</li>
+<li><strong>Any machine with a saved SSH host</strong> (the machine itself, or another on
+  its network such as your router) can look it up.</li>
+<li>On a computer, Periscope also reads its own network table.</li>
+</ul>
+<p>A MAC found for one host is shared with every other host for the same
+machine.</p>
+<p>A computer with Periscope Agent tells your server its network cards, its
+wired card even before its link is up. The server remembers every card a
+computer has had for six months (and the address it had there, for a
+month), so a computer that was briefly on Wi-Fi alone, just after waking
+say, is still woken on its wired card, the one that wakes it. If none of these works, <strong>Set Up Wake-on-LAN</strong> in the host's menu
+walks you through finding and entering it.</p>
+<h2 id="waking-from-away">Waking from away<a class="headerlink" href="#waking-from-away" title="Permanent link">&para;</a></h2>
+<p>A wake message is a broadcast, and broadcasts don't cross networks or VPNs.
+So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
+packet through a machine already on that network, usually your router.</p>
+<p>Set it up once in <strong>Account &gt; Your Data &gt; Wake Routers</strong> (signed in to a
+server; without one, <strong>Settings &gt; Wake &gt; Wake Routers</strong>): turn on SSH on the
+router (on ASUS: Administration &gt; System), then <strong>Add Your Router</strong>. After
+that, every machine on its network wakes through it, and Periscope looks up
+their addresses through it too, with no per-host setup. A single machine can
+still override this with <strong>Wake Through</strong> in its own settings.</p>
+<h3 id="several-routers-vlans-and-other-places">Several routers, VLANs and other places<a class="headerlink" href="#several-routers-vlans-and-other-places" title="Permanent link">&para;</a></h3>
+<p>Add a router for each place you have machines (home, an office, a cabin):
+<strong>Add Router</strong> again. Periscope reads from each router the networks it has
+an interface on, so each machine wakes through the router on its own
+network. A machine on none of them, or whose address isn't known, wakes
+through the first router; <strong>Make Default</strong> in a router's menu changes which
+one that is.</p>
+<p>A router with a VLAN per network (a guest network, IoT, a lab) sends the
+packet out the side the machine is on, so machines on every VLAN wake, not
+just those on the main network.</p>
+<p>A router's menu also has <strong>Detect Networks</strong>, to read them again after
+changing its setup, and <strong>Edit Networks</strong>, to list them by hand (one per
+line, like <code>198.51.100.0/24</code>).</p>
+<p>A router can only wake machines at its own place: two sites joined by a VPN
+still each need their own router, since the wake message can't cross the
+VPN.</p>
+<p>A computer with the Periscope agent has <strong>Wake Through</strong> on its Computer page
+(the web console's computer page too, the same choice): pick one of your SSH
+hosts on its network and its wakes go through that host first. When that host
+is saved on this device, the app signs in to it and sends the wake from there
+itself; otherwise the server does, asking for the host's sign-in.</p>
+<p>Signed in to a Periscope server (with Sync App Settings on), the routers are
+kept with your account, under <strong>Account &gt; Your Data</strong> in the app and the web
+console alike (the app's <strong>Settings &gt; Wake</strong> links there): every device you
+sign in on and the web console share the same list, and the web console wakes
+through them too. <strong>Confirm Before Waking</strong> is each device's or browser's own,
+under <strong>Settings &gt; Wake</strong>.</p>
+<p>When the server wakes a computer, a Wake Through comes first: the
+computer's own, or the one on the same machine saved as a host (matched by
+its MAC), as the app does. Otherwise it goes by the address the computer
+wakes at (its wired one, when it has one), not every address it has: a
+desktop on Wi-Fi beside the server but wired to another network wakes on the
+wired one. The server and your computers with the agent broadcast on any
+network they share with it, but only reaching the network it wakes on is
+enough; otherwise a Wake Router for it goes next, and failing that, the
+server sends to that network's broadcast address and straight to the
+computer's address. Those last two often don't get through a router to a
+sleeping computer, so a Wake Router or a Wake Through is the dependable way
+to wake a computer on another network. (Saved hosts and Wake Routers reach
+the server only with the web terminal on.)</p>
+<h2 id="shortcuts">Shortcuts<a class="headerlink" href="#shortcuts" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Quick Settings tile</strong> (Android): wakes a chosen host without opening the
+  app. Set it up under Settings &gt; Wake.</li>
+<li><strong>Wake</strong> on a host's menu, and on the home screen shortcuts.</li>
+<li><strong>Home screen widget</strong> (Android): long-press the home screen, choose
+  <strong>Widgets</strong>, and drag <strong>Periscope</strong> out. It lists your hosts (favorites
+  first) with a dot for whether each is up. Tap one to connect, or its bolt
+  to wake it without opening the app. It checks again every half hour, when
+  the app checks, or when you tap its refresh button. Resize it for more
+  rows.</li>
+</ul>
+<h2 id="sleep-restart-and-shut-down">Sleep, restart and shut down<a class="headerlink" href="#sleep-restart-and-shut-down" title="Permanent link">&para;</a></h2>
+<p><strong>Power</strong> in a host's menu (and in a session's menu, or an SSH terminal's
+title bar, under <strong>...</strong> on a phone) puts the machine to sleep, restarts it
+or shuts it down.</p>
+<p><strong>A computer on your Periscope Server</strong> (one that runs Periscope Agent) is
+asked through its own agent, with no SSH host: <strong>Power</strong> in its card's menu
+and on its page, in the app and the web console, for its owner and admins.
+The computer must be online. An agent that runs as the service can always do
+it. One that runs as the person signed in there asks the system as that
+person would, and the system may say no (someone else is signed in too, or
+it would ask for a password); Periscope then says so, and that installing
+the agent as the service would allow it. An agent from before this says to
+update it first (a service one still restarts). Each one is recorded in
+Activity ("Jay put Desk to sleep"). A computer that drops off the server
+before its agent answers was asked, but whether it is going isn't known (its
+network may only have dropped): Periscope says "Sleep was asked; Desk went
+offline before answering." and leaves your sessions to it as they are. A
+computer put to sleep reads <strong>Asleep</strong> where it can be woken, and <strong>Wake</strong>
+brings it back. While a computer is offline, or its agent too old, Power
+falls back to a saved SSH host at the computer's own address on its network
+(the one Wake uses), as below, when you have one. Never one at the server's
+address: that is the server's machine.</p>
+<h3 id="restart-and-reconnect">Restart and Reconnect<a class="headerlink" href="#restart-and-reconnect" title="Permanent link">&para;</a></h3>
+<p><strong>Restart</strong> on one of your server's computers keeps you connected. A session
+to it (in the app, the browser viewer or the web console) stays open on a
+<strong>Restarting Desk</strong> page instead of closing: a turning ring, how long it's
+been, and three steps, <strong>Shutting down</strong>, <strong>Starting up</strong> and <strong>Connecting
+again</strong>, with <strong>Stop Waiting</strong> to leave it. Once the computer is back, the
+session connects again by itself, to the sign-in screen if nobody has signed
+in yet (the agent installed as the service is there before anyone signs in).
+While its agent is still starting it tries again every few seconds; if the
+computer answers with a definite end (someone else is using it, it turns you
+away, nobody answers in time), that end shows with its own buttons, such as
+<strong>Connect Here</strong>, rather than the Restarting page trying on.
+This is for every session that was on the computer, not only the one that
+asked: a session that drops because the computer is restarting (from
+another device, or from its card) shows the same page. In a session, the
+Restart tile says <strong>You stay connected.</strong> and the panel says that Sleep and
+Shut Down close open sessions first, while after a restart they come back by
+themselves.</p>
+<p>Periscope knows a new start from the old one still going down: the agent
+tells the server which start of the computer it is on, so a computer that
+reconnects for a moment as it shuts down isn't taken for one that's back.
+It waits up to 5 minutes. After that the session says <strong>Desk hasn't come
+back after 5 minutes.</strong> with <strong>Reconnect</strong>. On its card and page in the app
+and the web console the same restart shows as it goes ("Restarting:
+Starting up", the steps and the time on its page), then <strong>Desk is back.</strong>
+with <strong>Connect</strong> (or, if the server has stopped watching and the computer
+isn't online, that it hasn't come back). An agent from before this restarts the computer as before
+and is waited for the same way, by it going offline and coming back.</p>
+<h3 id="restart-in-safe-mode">Restart in Safe Mode<a class="headerlink" href="#restart-in-safe-mode" title="Permanent link">&para;</a></h3>
+<p>A Windows computer with Periscope Agent installed as the service (the
+default on Windows) also has <strong>Restart in Safe Mode</strong> in Power, in the app,
+the web console and the browser viewer. Windows starts in Safe Mode with
+Networking, only what it needs, which is how you fix a driver or a program
+that stops it starting normally. It's once: the next restart is normal again,
+and the agent clears the setting the moment it starts in Safe Mode, before
+anything else, so a computer can't get stuck restarting into Safe Mode. Before
+it goes, Periscope asks, and says what to expect: <strong>sign in with your
+password</strong> (a PIN doesn't work in Safe Mode), and <strong>Wi-Fi may not work</strong>, so a
+wired connection is safest.</p>
+<p>You come back to it as after any restart, at Windows' sign-in screen. While
+it's in Safe Mode a <strong>Safe Mode</strong> chip shows in the session's bar and on its
+card and page, and Power offers <strong>Restart Normally</strong> in place of Restart; on
+its page and in the session the chip opens Power, for those who may use it.
+Restart in Safe Mode is recorded in Activity ("Jay restarted Desk in Safe
+Mode"). It isn't offered for the agent installed for one person (Windows
+doesn't start it in Safe Mode), on Linux (which has no Safe Mode) or on a
+Mac. See <a href="../troubleshooting/#restart-and-safe-mode">Troubleshooting</a>.</p>
+<p><strong>A saved host</strong> signs in over SSH: the host itself when it's an SSH host, otherwise a
+saved SSH host for the same machine (at the same address, and not one
+whose key says it's another machine behind the same router). With neither, the panel offers <strong>Add
+SSH Host</strong>. Open sessions to the machine close once it has accepted (not
+before: a sign-in that fails leaves them as they were). Restart and Shut
+Down ask before going ahead; Sleep doesn't, since Wake brings it back.
+The panel stays open while it asks, and if the machine doesn't accept, says
+why (what its system said) with <strong>Close</strong> and <strong>Try Again</strong>, in the app and
+the web console alike.</p>
+<p>Periscope tries the machine's own way (<code>systemctl</code>, <code>pmset</code>, <code>shutdown</code>
+and the like) as you first, then with <code>sudo</code> if that needs no password.
+When it does, Periscope tries your SSH host's saved password, then asks.
+The password is used once and never saved.</p>
+<p>To sleep a Linux machine without the password prompt, allow it once in
+sudoers (<code>sudo visudo</code>), with your own username:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>jay ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
+</code></pre></div>
+<p>Routers only offer <strong>Restart</strong>, and NAS boxes <strong>Restart</strong> and <strong>Shut
+Down</strong>. On Windows, the OpenSSH server must be on. <strong>Sleep</strong> asks Windows for
+sleep itself, not hibernation, and keeps the wake events Wake-on-LAN relies
+on; when Windows won't sleep (some laptops with Modern Standby), Periscope
+says so rather than reporting it done. Some machines can wake from sleep
+but not from off, so <strong>Sleep</strong> is the one to use with Wake-on-LAN.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../files/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Files">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Files
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../security/" class="md-footer__link md-footer__link--next" aria-label="Next: Security and Backups">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Security and Backups
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>

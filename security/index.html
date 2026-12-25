@@ -1,0 +1,1578 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/security/">
+      
+      
+        <link rel="prev" href="../wake/">
+      
+      
+        <link rel="next" href="../troubleshooting/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>Security and Backups - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#security-and-backups" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Security and Backups
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-periscope-keeps-and-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      What Periscope keeps, and where
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#periscope-agent-and-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      Periscope Agent and Server
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-server-can-and-cant-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      What the server can and can't see
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-periscope-contacts-outside-your-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      What Periscope Contacts Outside Your Server
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#app-lock" class="md-nav__link">
+    <span class="md-ellipsis">
+      App lock
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sync-passphrase" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sync passphrase
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      Backup and restore
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-a-vulnerability" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reporting a vulnerability
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-periscope-keeps-and-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      What Periscope keeps, and where
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#periscope-agent-and-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      Periscope Agent and Server
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-server-can-and-cant-see" class="md-nav__link">
+    <span class="md-ellipsis">
+      What the server can and can't see
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-periscope-contacts-outside-your-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      What Periscope Contacts Outside Your Server
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#app-lock" class="md-nav__link">
+    <span class="md-ellipsis">
+      App lock
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sync-passphrase" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sync passphrase
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-and-restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      Backup and restore
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reporting-a-vulnerability" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reporting a vulnerability
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="security-and-backups">Security and Backups<a class="headerlink" href="#security-and-backups" title="Permanent link">&para;</a></h1>
+<h2 id="what-periscope-keeps-and-where">What Periscope keeps, and where<a class="headerlink" href="#what-periscope-keeps-and-where" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Passwords, SSH keys and tokens</strong> are kept by the system's own secure
+  storage (the Android Keystore, the Secret Service on Linux, Windows' data
+  protection), never in Periscope's plain files. On Linux that needs a
+  Secret Service running (GNOME Keyring or KWallet); desktops such as i3,
+  sway or Hyprland may have none. Without one (or with it locked), Settings<blockquote>
+<p>Security says so, the host editor asks before saving a host without its
+  password, and Quick Connect, keys, Set PIN and imports say what wasn't
+  kept.</p>
+</blockquote>
+</li>
+<li><strong>Hosts and settings</strong> are in Periscope's app folder.</li>
+<li><strong>Trusted identities</strong>: the RDP certificates and SSH host keys you've
+  accepted, listed under <strong>Settings &gt; Security</strong>, where you can forget one.</li>
+</ul>
+<h2 id="periscope-agent-and-server">Periscope Agent and Server<a class="headerlink" href="#periscope-agent-and-server" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Every agent connection is encrypted end to end</strong> (WebRTC's DTLS and
+  SRTP) between your device and the computer. Each side has a lasting
+  identity: the app pins the computer's the first time, as it does an RDP
+  certificate, and the computer knows your device by its own.</li>
+<li><strong>Pairing</strong> uses the six-digit code the computer shows for a key exchange
+  (SPAKE2): the code never crosses the network, and a wrong guess learns
+  nothing.</li>
+<li><strong>Relayed connections</strong> pass through your server still encrypted; it
+  can't see or change them. A few kinds of session do go through the server
+  in the clear to it: see <a href="#what-the-server-can-and-cant-see">What the server can and can't see</a>.</li>
+<li><strong>Who may connect to a computer</strong> is set on it: paired devices, a
+  password, one-time codes, and <strong>Ask Every Time</strong>, where the person at the
+  computer chooses Allow, Allow 10 Min, View Only or Deny (see
+  <a href="../agent/#letting-people-in">Letting people in</a>).</li>
+<li><strong>Your server account</strong> can have <a href="../server/#two-step-verification">two-step verification</a>
+  (authenticator codes, with recovery codes), and
+  <a href="../server/#signed-in-devices">Signed-In Devices</a> in Account lists every
+  browser and app signed in as you, to end one or all the others. Taking
+  someone's access away ends their sessions at once, and a server restored
+  from a backup signs everyone out.</li>
+<li><strong>Share links</strong> let someone without an account watch one computer, for as
+  long as the link lasts and as many opens as you allow; the computer asks
+  first unless you turn that off (see <a href="../server/#share-links">Share links</a>).</li>
+<li><strong>Signing in to your server</strong> should be over <code>https://</code> from anywhere but
+  your own network. An address typed with <code>http://</code> to anything but this
+  computer or a private network (home ranges, Tailscale, single names and
+  <code>.local</code>) gets a line under it, in the app and on the web console's sign-in,
+  setup and invite pages: "Not encrypted: your password and everything after
+  it can be read on the way to this server." Signing in still works. A server
+  whose HTTPS certificate this device doesn't trust (self-signed, expired, or
+  for another name) is said in those words, with what to do: give it a
+  certificate from a public authority (Caddy and most reverse proxies get one
+  from Let's Encrypt by themselves), or use its <code>http://</code> address on your own
+  network. The app doesn't offer to trust a certificate by hand.</li>
+<li><strong>The agent's settings page</strong> answers only on the computer itself, and
+  only to its own tray icon's link.</li>
+<li><strong>Help codes</strong> (Help Someone) work once and for an hour, and guessing is
+  limited; the person being helped needs no account, and is asked before
+  anyone sees their screen. They can stop any file on its way, from the
+  agent's tray menu or the phone. Sharing from the browser is watch-only
+  by design: the page can't take control of anything, and it shares only
+  the screen or window they pick, until they stop. <strong>Periscope Help</strong> (for
+  control on Windows) installs nothing and changes no settings, runs only
+  for the one help link it was downloaded with, asks before anyone
+  connects, and ends when its window is closed. <strong>Keep Periscope Agent</strong>,
+  offered when a browser help session ends, installs nothing unless the
+  person chooses it (its install link runs out within the hour), what it
+  installs asks every time before anyone connects, and Activity says the
+  computer was kept after being helped. The link is appended to
+  the program as your server hands it out: a copy carries only that link,
+  and it still asks before anyone connects. A helper's session offers
+  Connect to it only when your server says it was handed over from the
+  person they're watching.</li>
+<li><strong>Block Keyboard and Mouse</strong> is only for a computer's owner and admins
+  (never through a share, never on a computer someone is being helped on),
+  an admin can turn it off, and <strong>Ctrl+Alt+Del</strong> at the computer always
+  gives them back. It ends when the viewer disconnects, and Activity
+  records it.</li>
+<li><strong>Privacy Mode</strong> is for the same people as Block Keyboard and Mouse, and
+  an admin can turn it off. The page at the computer is left out of the
+  picture by Windows itself (WDA_EXCLUDEFROMCAPTURE), so only the viewer
+  sees the desktop; the keyboard, mouse and speakers there are held.
+  <strong>Ctrl+Alt+Del</strong> at the computer always ends it and locks. If it ends any
+  other way than the viewer turning it off (they leave, the connection
+  doesn't come back, the agent stops or crashes), the computer is locked
+  before the page goes. What it changed is written down while it's on, so
+  the service, or the agent's next start, puts it back and locks. Activity
+  records each start and how it ended.</li>
+<li><strong>Recordings</strong> (<a href="../server/#recordings">Record Sessions</a>, off to start)
+  are seen only by admins and the computer's owner (for what was recorded
+  while it was theirs), and deleted only by admins; Activity records each
+  play, download, delete and removal by the limits. A computer sends only
+  its own recordings, with its own secret, and only while Record Sessions
+  is on (or for one made before it was turned off); one computer may hold
+  at most half the space recordings may take, counting what's still
+  arriving, so it can't push the others' out or fill the disk. The app's
+  player gets a link that's asked again as you for each piece: it stops
+  10 minutes after the player last used it, after 6 hours, or at once when
+  you sign out, are removed, or may no longer see it; the web console uses
+  no link. People named in a recording that the server didn't let in itself
+  are shown as unconfirmed. On the computer, recordings waiting to be sent
+  are readable only by the agent's own account. Privacy Mode sessions are
+  recorded with everything the viewer saw.</li>
+<li><strong>Run Command</strong> (from a computer's page or a selection of computers) is
+  only for a computer's owner and admins. The server checks that for every
+  computer before anything is sent; someone a computer is shared with, a
+  share link, and a computer that's only there for a help session are
+  refused, as is any command over 16 KB. Activity records each run before
+  it's sent, with how it ended. The agent takes commands only from its own
+  server over the connection it signed in with (nothing listens for them),
+  never during a help session, and runs them as the account chosen: the
+  agent's (SYSTEM on Windows or root on Linux when it's the service) or
+  whoever is signed in. Nothing shows at the computer; the agent's log names
+  who ran what. An admin turns it off for everyone in <strong>Server &gt; Features &gt;
+  Run Command</strong>, and <strong>Allow Run Command</strong> in a computer's agent settings
+  turns it off there whatever the server says. See
+  <a href="../server/#run-command">Run Command</a>.</li>
+<li><strong>Remote Printing</strong> sends what's printed to the computer's <strong>Periscope</strong>
+  printer to whoever's in control there with files allowed, never to
+  someone watching or a guest without files, and tells the person at the
+  computer of each printout. A printout goes only to someone viewing the
+  session of the account that printed it: on a computer several people
+  use at once (Remote Desktop sessions, or several accounts on Linux), one
+  person's printout never reaches whoever is viewing another's session,
+  and they're told it wasn't printed. In a help session, the person being
+  helped prints on purpose and is told of each printout. On Windows its
+  port sends each job to the agent on 127.0.0.1, which takes it only from
+  Windows' print spooler (the connection's process is
+  <code>System32\spoolsv.exe</code>); the agent holds that port alone
+  (<code>SO_EXCLUSIVEADDRUSE</code>), and the printer is paused whenever the agent
+  isn't listening (the service stopped or updating, the agent starting),
+  so jobs wait in the spooler rather than going to another program that
+  took the port. On Linux the CUPS backend hands a job only to a listener
+  that is the printing person's own agent or the system service (checked
+  by its user id), over a socket in their own runtime folder (or root's).
+  <strong>Allow Remote Printing</strong> off removes the printer where the agent
+  installed it, refuses printouts otherwise, and lets go of any waiting.
+  See <a href="../agent/#remote-printing">Remote Printing</a>.</li>
+<li><strong>A printout is untrusted.</strong> CUPS doesn't vouch for the account a job
+  says it's from (<code>lp -U</code> names anyone), and on Windows anyone signed in
+  may print to the printer, so anyone on the computer can send a PDF to
+  whoever is in control there. Viewers treat every printout as coming from
+  a stranger: it must be a PDF from its first byte; its name is cleaned
+  on the viewer's side, whatever the computer said (always ending <code>.pdf</code>,
+  without characters that hide or reorder text, never a Windows device
+  name such as <code>CON</code>); and Periscope never reads the PDF itself. Android
+  hands it to the system's print service as it is; the Windows and Linux
+  app opens it in the system's own PDF app (on Windows marked as from the
+  Internet zone, so PDF apps that sandbox such files do); the browser
+  viewer opens it in the browser's PDF viewer. The app writes printouts to
+  a folder of the session's own that only your account can open, and
+  deletes it after the session.</li>
+<li><strong>Port Forwarding</strong> (an agent session's More, in the app) is only for a
+  computer's owner and admins, as the server says when they connect, never
+  in a help session, for a share or for someone connecting straight to the
+  agent. The ports open on 127.0.0.1 of the device only. The agent checks
+  every target by the addresses its name has at the computer: the computer
+  itself unless <strong>Allow Forwarding to Other Computers</strong> is on there (it's off
+  by default), never every address, broadcast, multicast, link-local, a
+  cloud's metadata address, the agent's own port or the Periscope server
+  it's joined to, and nothing at all with <strong>Allow Port Forwarding</strong> off.
+  Each viewer has 32 forwards and 256 connections at most. The settings
+  page never takes the agent's own connections as an administrator's.
+  Activity records each forward started and stopped, with the addresses
+  it reached. See
+  <a href="../agent/#port-forwarding">Port Forwarding</a>.</li>
+<li><strong>Lock on Disconnect</strong> locks the computer when the last person
+  controlling it leaves (see <a href="../agent/#lock-on-disconnect">Lock on Disconnect</a>).</li>
+<li><strong>Several people on one computer</strong> (see <a href="../browser/#together">Together</a>):
+  joining someone gets nobody in who couldn't connect anyway. A newcomer
+  comes in the way any connection does (paired, the password, a code, the
+  server's word, or allowed at the computer), and Join only means they watch
+  beside whoever's there. Up to 6 people at once. One person is in control;
+  everyone else's mouse, keyboard, files and clipboard are dropped at the
+  computer itself, whatever their app or page sends. Anyone who may control
+  the computer can ask for control; it's given by whoever has it, or taken
+  without asking only by the computer's owner or an admin (or by anyone
+  when nobody's in control). Whoever's in control, the owner and admins can
+  remove someone, never an owner or admin unless they're one themselves; a
+  removed viewer isn't let back by itself, only when its person reconnects,
+  and then watching. A share link's guest and a watch-only share only ever
+  watch. The person at the computer always wins: their own mouse or
+  keyboard pauses the input from afar (Windows and X11; Wayland can't tell
+  the two apart). Joining, control changing hands and removals are in
+  Activity.</li>
+<li><strong>Invite a Helper</strong> (a help session on a Windows or Linux computer) asks
+  the person being helped before the new helper sees anything, the same as
+  for the first helper: an invite never lets anyone in silently. The
+  Periscope app looks an invite up before using it (its computer's
+  certificate fingerprint, to check the computer answering by, without its
+  addresses or other details); looking doesn't use it up, only connecting
+  does. The link
+  works once, for 15 minutes, only for someone signed in to your server
+  (claimed by the first to connect with it, so two opening it at once
+  can't both get in), and afterwards only for the one who used it (to reconnect, while the help
+  session lasts). Only a helper in the session or an admin can make one,
+  never a helper who came in through an invite. Making one, using it and
+  <strong>Hand Over</strong> are in Activity. A phone or a browser being helped takes one
+  helper at a time, and has no invites.</li>
+<li><strong>Session Reports</strong> of help sessions hold the chat, the files' names and
+  sizes, how often the clipboard was used (never what was in it) and the
+  agent's log for that session. Only the helpers who were in it and admins
+  see one, and it's deleted after 90 days. The person being helped is told
+  before each helper connects that a report goes to the helper's server.
+  See <a href="../server/#session-reports">Session Reports</a>.</li>
+<li><strong>Export Activity</strong> gives a file of only what that person may see in
+  Activity: an admin everything, a computer's owner that computer's
+  History. Treat the file as you would the log itself: it names people,
+  computers and addresses. See <a href="../server/#export-activity">Export Activity</a>.</li>
+</ul>
+<h2 id="what-the-server-can-and-cant-see">What the server can and can't see<a class="headerlink" href="#what-the-server-can-and-cant-see" title="Permanent link">&para;</a></h2>
+<p>Your server is yours, but it helps to know what passes through it.</p>
+<ul>
+<li><strong>The Periscope app to a computer's agent, direct or through the
+  server's relay:</strong> nothing. The session is encrypted between the two ends,
+  each checks the other's identity, and the relay only passes packets it
+  can't read.</li>
+<li><strong>A browser to a computer's agent, direct or through the relay:</strong> the
+  same, with one difference worth knowing: the viewer page itself comes
+  from your server, so it rests on trusting that server.</li>
+<li><strong>A browser that can't connect either way</strong> (a network that blocks
+  WebRTC, or a server reached only through an HTTPS tunnel with its relay
+  off): the server connects to the computer itself and passes the picture
+  and your input to the browser over HTTPS. The server can see that
+  session. The viewer says so when it starts, and Session Info shows
+  "Through the server, encrypted (TLS)".</li>
+<li><strong>The web terminal, and Remote Desktop and VNC in the web console:</strong> the
+  server makes the SSH, RDP or VNC connection for the browser, so it sees
+  the session and the password typed for it (it keeps neither).</li>
+<li><strong>Who may connect:</strong> the server vouches for each viewer to the agent. A
+  computer set to Connect Right Away lets in whoever the server sends, so
+  whoever controls the server can reach it; <strong>Ask Every Time</strong> puts a person
+  at the computer in the way of that.</li>
+</ul>
+<h2 id="what-periscope-contacts-outside-your-server">What Periscope Contacts Outside Your Server<a class="headerlink" href="#what-periscope-contacts-outside-your-server" title="Permanent link">&para;</a></h2>
+<p>Periscope has no telemetry, no analytics and no crash reporting, and no
+account with anyone but your own server. These are the only things it
+contacts that aren't yours:</p>
+<ul>
+<li><strong>Public address services (STUN).</strong> In a session through a Periscope
+  Server, each end asks a public address service what its own address looks
+  like from the internet, so the two can connect directly across it. By
+  default those are Cloudflare's (<code>stun.cloudflare.com:3478</code>) and Google's
+  (<code>stun.l.google.com:19302</code>). The service sees the address the question
+  came from, and nothing of the session. <code>PERISCOPE_STUN</code> on the server
+  names your own services instead, or <code>off</code> for none (see
+  <a href="../server/#settings-from-the-environment">Settings from the environment</a>):
+  the agent, the browser viewer, the Periscope app and a phone or browser
+  being helped all follow it. The app learns the server's services with its
+  list of computers; signed in to a server older than this release, which
+  doesn't name them, it still asks the two default services (unless it's
+  started with <code>PERISCOPE_STUN=off</code> in its own environment, which Linux and
+  Windows allow and Android doesn't), so update the server first. With
+  none, the two ends connect directly only where they can already reach
+  each other, and otherwise through your relay. A session straight to an
+  agent, with no server, asks none.</li>
+<li><strong>GitHub, for the app's updates.</strong> The app asks GitHub
+  (<code>api.github.com</code>) for Periscope's releases, at every launch by default,
+  and downloads an update from GitHub when you press <strong>Download &amp;
+  Install</strong>. Turning <strong>Automatic Update Checks</strong> off in <strong>Settings &gt;
+  About</strong> stops the checks; <strong>Check for Updates</strong> then asks only when
+  pressed. See <a href="../updates/">Updates</a>.</li>
+<li><strong>GitHub, for the two Windows drivers.</strong> Only when an admin presses
+  <strong>Install</strong> or <strong>Update</strong> for <strong>Controller Support</strong> or <strong>Virtual
+  Display</strong> on a computer's page: the agent on that Windows computer
+  downloads the driver from its project's GitHub release and checks it
+  against a SHA-256 checksum built into the agent before running it. See
+  <a href="../agent/#drivers-on-windows">Drivers on Windows</a>.</li>
+<li><strong>Tailscale, if you give the app a token.</strong> <strong>Find Hosts &gt; Tailscale</strong>
+  with an <strong>API Access Token</strong> asks Tailscale's API (<code>api.tailscale.com</code>)
+  for your devices. Without a token nothing is asked.</li>
+</ul>
+<p>Everything else goes where you point it: the hosts and servers you add, and
+on the server the mail server, alert webhook and single sign-on provider an
+admin sets up. Agents get their updates from your server, not from GitHub,
+and the web console and browser viewer load everything from your server.
+The links under Support (GitHub, Ko-fi, the docs) open in your browser when
+you press them.</p>
+<h2 id="app-lock">App lock<a class="headerlink" href="#app-lock" title="Permanent link">&para;</a></h2>
+<p><strong>Settings &gt; Security &gt; Lock Periscope</strong> asks for a PIN (and, if you like,
+your fingerprint or face) to open the app. <strong>Lock After</strong> chooses how long it
+can be in the background first: immediately, 1, 5 or 15 minutes, and <strong>Lock
+Now</strong> locks it at once. On a
+computer (Linux, Windows), where the window can stay open all day, it
+also locks after that long with no key or mouse input in Periscope's window
+(a minute at least, for Immediately); using a remote computer through the
+app counts as input, with the mouse captured or the system keys taken too.
+Open sessions keep running while it's locked, but nothing you do reaches
+them: a captured mouse is let go and the system keys go back to this
+computer, until you capture the mouse or click the remote desktop again
+after unlocking. On Android 13 and later Recent Apps shows no picture of
+it. The wait after five
+wrong PINs counts on a clock that setting the system's time forward doesn't
+move.</p>
+<p>The PIN's hash is in the system keychain. When the keychain can't be read
+(locked, or not started yet), Periscope stays locked and says so; a PIN tried
+then doesn't count as wrong. Unlock or start the keychain and try again.</p>
+<p>A forgotten PIN can't be recovered. The only way back in is <strong>Erase
+Everything</strong>, which removes all of Periscope's data from the device.</p>
+<h2 id="sync-passphrase">Sync passphrase<a class="headerlink" href="#sync-passphrase" title="Permanent link">&para;</a></h2>
+<p>The passphrase that locks your synced connections can be made for you:
+<strong>Generate a Strong One</strong> in the sync passphrase box makes a 25-character key
+(about 125 bits, no look-alike characters) to write down or keep in a password
+manager. <strong>Account &gt; Synced Connections &gt; Sync Passphrase</strong> shows the one this device
+holds, to copy, save to a file, or type on another device. Nobody, the server's
+admins included, can reset it: without it the synced connections can't be opened
+(the hosts you still have on a device are untouched).</p>
+<h2 id="backup-and-restore">Backup and restore<a class="headerlink" href="#backup-and-restore" title="Permanent link">&para;</a></h2>
+<p><strong>Settings &gt; Backup and Import &gt; Save a Backup File</strong> saves your hosts, and
+if you choose, their passwords, SSH keys and settings, to one file. Backups
+are <strong>always encrypted</strong> with a password you pick (a list of hosts is a map of
+your machines). Keep that password safe: nobody can open the backup without
+it, including you.</p>
+<p><strong>On the server.</strong> Signed in to a Periscope Server, <strong>Synced Connections &gt;
+Sync to the Server</strong> keeps the same encrypted copy there (locked with a <strong>sync passphrase</strong> you
+choose, which the server and its admins never see), <strong>Restore from the Server</strong>
+brings back the latest or one of the last five versions, and <strong>Delete from the
+Server</strong> removes them (and stops syncing on every device, so none puts them
+back). <strong>Change Sync Passphrase</strong> re-encrypts what's kept with a new one and
+the other devices ask for it; Sync to the Server never changes it silently. A
+new phone signs in, then restores.</p>
+<p><strong>Keep in Sync Automatically</strong> does that for you: after a change (a few
+seconds later), when the app opens or comes back, and every ten minutes, the
+app pulls what the server has, merges it with what's on the device and
+pushes the result. It merges host by host: a host added, edited or deleted on
+one device goes to the others, a delete holds unless another device edited that
+host, and a host edited on two devices keeps the server's and asks you:
+Account &gt; Synced Connections shows "N Changes to Review", with what differs, and
+you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
+passwords, SSH keys and snippets (you choose whether passwords and keys go);
+a device that doesn't sync passwords and keys leaves the ones on the server as
+they are for the others; the app's look, wake, session and terminal settings follow you too, the newest
+choice winning (Sync App Settings, on by default; text size, where files are saved, the app
+lock and the signed-in account stay per device). See <a href="../server/#syncing-connections">the server's
+guide</a>.</p>
+<p><strong>Restore a Backup File</strong> brings the hosts in on this or another device,
+alongside what's there or replacing it. A file saved by a newer Periscope
+says to update the app first, before asking for its password. The app lock is never included.</p>
+<h2 id="reporting-a-vulnerability">Reporting a vulnerability<a class="headerlink" href="#reporting-a-vulnerability" title="Permanent link">&para;</a></h2>
+<p>Please report it privately, not in a public issue: open the repository's
+<strong>Security</strong> tab on GitHub and choose <strong>Report a vulnerability</strong>
+(<a href="https://github.com/TraceApps/periscope/security/policy">SECURITY.md</a>
+says what's in scope). Say what an
+attacker can do, what they need (an account, a role, a setting), the version,
+and the steps to reproduce. The fix goes into the next release, with an
+advisory that credits you unless you'd rather not be named.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../wake/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Wake-on-LAN">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Wake-on-LAN
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../troubleshooting/" class="md-footer__link md-footer__link--next" aria-label="Next: Troubleshooting">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Troubleshooting
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>

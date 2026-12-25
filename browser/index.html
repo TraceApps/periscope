@@ -1,0 +1,1884 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent and server.">
+      
+      
+      
+        <link rel="canonical" href="https://traceapps.github.io/periscope/browser/">
+      
+      
+        <link rel="prev" href="../server/">
+      
+      
+        <link rel="next" href="../files/">
+      
+      
+      <link rel="icon" href="../assets/periscope.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.21">
+    
+    
+      
+        <title>In a Browser - Periscope</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.2a3383ac.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#in-a-browser" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Periscope" class="md-header__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Periscope
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              In a Browser
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Periscope" class="md-nav__button md-logo" aria-label="Periscope" data-md-component="logo">
+      
+  <img src="../assets/periscope.png" alt="logo">
+
+    </a>
+    Periscope
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/TraceApps/periscope" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.0.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    TraceApps/periscope
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Home
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../start-here/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Start Here
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Getting Started
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Getting Started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Install
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hosts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Adding Hosts
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Updates
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Connecting
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            Connecting
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rdp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Remote Desktop (RDP)
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vnc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    VNC and Macs
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    SSH Terminal
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../input/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Touch, Keyboard and Mouse
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent and Server
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            Periscope Agent and Server
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Agent
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Periscope Server
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    In a Browser
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      Connecting
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-toolbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      The toolbar
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#touch-and-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Touch and keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#draw" class="md-nav__link">
+    <span class="md-ellipsis">
+      Draw
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leave-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leave a Note
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#together" class="md-nav__link">
+    <span class="md-ellipsis">
+      Together
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#virtual-display" class="md-nav__link">
+    <span class="md-ellipsis">
+      Virtual display
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#games" class="md-nav__link">
+    <span class="md-ellipsis">
+      Games
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      Files
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remote-printing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Remote Printing
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port-forwarding" class="md-nav__link">
+    <span class="md-ellipsis">
+      Port Forwarding
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clipboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Clipboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recording" class="md-nav__link">
+    <span class="md-ellipsis">
+      Recording
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#video-codec" class="md-nav__link">
+    <span class="md-ellipsis">
+      Video Codec
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sound
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-network-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      When the network changes
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Features
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            Features
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Files
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Wake-on-LAN
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Security and Backups
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    Help
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            Help
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Troubleshooting
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tested-on/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Tested On
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#connecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      Connecting
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-toolbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      The toolbar
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#touch-and-keyboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Touch and keyboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#draw" class="md-nav__link">
+    <span class="md-ellipsis">
+      Draw
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      Chat
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leave-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      Leave a Note
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#together" class="md-nav__link">
+    <span class="md-ellipsis">
+      Together
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#virtual-display" class="md-nav__link">
+    <span class="md-ellipsis">
+      Virtual display
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#games" class="md-nav__link">
+    <span class="md-ellipsis">
+      Games
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      Files
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#remote-printing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Remote Printing
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port-forwarding" class="md-nav__link">
+    <span class="md-ellipsis">
+      Port Forwarding
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clipboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      Clipboard
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recording" class="md-nav__link">
+    <span class="md-ellipsis">
+      Recording
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#video-codec" class="md-nav__link">
+    <span class="md-ellipsis">
+      Video Codec
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sound" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sound
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-network-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      When the network changes
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="in-a-browser">In a Browser<a class="headerlink" href="#in-a-browser" title="Permanent link">&para;</a></h1>
+<p>Any computer with <a href="../agent/">Periscope Agent</a> can be used from a web
+browser: on a phone, a tablet, or a computer that isn't yours, with nothing
+to install.</p>
+<h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Through your <a href="../server/">Periscope Server</a>:</strong> sign in to its web page,
+  find the computer in <strong>Computers</strong>, and press <strong>Connect</strong>. It opens in a tab
+  of its own, one per computer: Connect on a computer already open brings
+  that tab forward (in the same window when the web console is
+  <a href="../server/#on-your-home-screen">installed on a phone or tablet</a>).</li>
+<li><strong>On the same network, without a server:</strong> open <code>http://&lt;computer&gt;:8740</code>.
+  The computer asks how you'd like in, as it does for the app (pairing, a
+  password, a one-time code, or someone allowing it), with <strong>Cancel</strong> to back
+  out, as in the app.</li>
+</ul>
+<p>While it connects, the page shows the computer's last picture (where the
+server keeps them) and how far it's got (Connecting, then Waiting for the
+first picture), with <strong>Cancel</strong>. If it can't
+connect, or the session ends, it says why, with <strong>Back to Computers</strong>,
+<strong>Try Again</strong> or <strong>Reconnect</strong>, and <strong>Wake and Connect</strong> when the computer is
+asleep and yours to wake. The app and the web console's remote desktop and
+terminal show the same. When someone at the computer says no (or doesn't
+answer in time), it says "Desk didn't let this browser in. Someone there said
+no, or didn't answer in time." with <strong>Try Again</strong> and <strong>Back to Computers</strong>;
+nothing asks them again by itself.</p>
+<p>It's tested in Chrome and Vivaldi; other Chromium-based browsers (Edge,
+Brave) are the same underneath, and get the most (clipboard pictures,
+saving straight into a folder). Firefox and Safari should work, with fewer
+of those extras.</p>
+<h2 id="the-toolbar">The toolbar<a class="headerlink" href="#the-toolbar" title="Permanent link">&para;</a></h2>
+<p>A session is always dark, whatever the page's theme, as in the app and the
+web console. A small gray tab at the top of the screen opens the toolbar,
+the same as the app's, with the same icons, in the same order: the signal,
+View Only (while you only watch; tap it to take control), Touch Mode (on
+touch screens), Monitors, Fit, Full Screen, Keyboard (on touch screens),
+Special Keys, Picture-in-Picture, Draw, Chat and <strong>More</strong>, showing only what
+applies. It closes 3 seconds after the pointer (or the keyboard) leaves.
+<strong>More</strong> opens under its button, lined up with the bar's right edge; on a
+phone it rises from the bottom as a sheet, above the Special Keys row. On a
+phone the bar keeps the name, the connection, one button for the moment
+(View Only, else Chat while it has unread messages or is open), Special
+Keys and <strong>More</strong>, which has the rest, first what the bar left out, in the
+bar's own order (Touch Mode, Monitors, Fit, Full Screen, Keyboard,
+Picture-in-Picture, Draw, Chat), as in the app and the web console. Short notes
+(such as "Slow network: 30 fps") show as a pill below the toolbar and go
+after 4 seconds.</p>
+<p>A phone being helped through <a href="../server/#help-someone">Help Someone</a> adds
+its <strong>Back</strong>, <strong>Home</strong> and <strong>Recent Apps</strong> to the bar, with
+<strong>Notifications</strong> and <strong>Quick Settings</strong> in More. A
+<a href="../server/#share-links">share link's</a> guest sees whose computer it is and
+how long the link has left under its name, with <strong>Leave</strong> at the end of the
+bar, and no Chat. When someone you're helping from a browser starts
+Periscope Help on their computer, a card says "They started Periscope Help,
+so you can control their computer." with <strong>Connect</strong>, which opens it.</p>
+<p>From the keyboard, <strong>Ctrl+Alt+Home</strong> opens the toolbar with its first button
+focused, as in the app and on the web console's desktop page: Left and
+Right move along it (Home and End to its ends), Up and Down move through an
+open menu, and
+<strong>Esc</strong> closes the menu, then the toolbar, and your typing goes back to the
+computer. The toolbar stays open while the keyboard is on it and folds away
+3 seconds after it leaves; AltGr+Home still goes to the computer. Keys pressed on the toolbar, its menus and its cards stay in the
+page. Session Info, Disconnect and the Files questions keep the keyboard
+inside them while they're open, and <strong>Esc</strong> closes them.</p>
+<ul>
+<li><strong>The signal icon:</strong> the connection's quality, as bars, <strong>green</strong>, <strong>gold</strong>
+  or <strong>red</strong>; tap it to show <strong>Performance</strong>, the same card as the app's:
+  below the toolbar at the left (under the <strong>REC</strong> badge while recording),
+  frames a second with its last half minute, bandwidth, round trip, packet
+  loss, whether the connection is direct or relayed, and frames dropped,
+  decoding time and buffering. Each has a dot, green, gold or red, by
+  whether it's fine, and a line says in words what's slow, if anything is
+  ("The network is dropping packets", "Going through the relay: a direct
+  path would be faster"), then the codec and picture size.</li>
+<li><strong>Touch Mode</strong> (on touch screens): <strong>Trackpad</strong>, where your finger moves
+  the pointer as on a laptop's trackpad, or <strong>Direct</strong>, where you touch what
+  you want to click.</li>
+<li><strong>Monitors:</strong> all of them, one at a time, or a <strong>Virtual Display</strong> (see
+  below; not offered while in View Only). Under them, on a computer with
+  more than one (a virtual display counts), <strong>Follow Remote Cursor</strong> and <strong>Follow Remote Window Focus</strong>
+  show the monitor the computer's pointer or its window in use goes to (see
+  <a href="../agent/#following-the-pointer-and-windows">Following the pointer and windows</a>);
+  their defaults are in Settings &gt; Remote Desktop.</li>
+<li><strong>Full Screen.</strong> In Chrome and Edge it also sends your shortcuts (Alt+Tab,
+  the Windows key, Ctrl+W) to the computer; hold Esc to leave.</li>
+<li><strong>Keyboard</strong> (on touch screens): brings up your keyboard to type on the
+  computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, the system
+  key (Win, Cmd or Super, by what the computer runs), the arrows, Home, End,
+  PgUp, PgDn, Ins, Del, F1 to F12, PrtSc and Ctrl+Alt+Del. Ctrl, Alt, Shift
+  and the system key stay down for the next key, from the row or from your keyboard (tap
+  <strong>Ctrl</strong>, then type <strong>c</strong>, for Ctrl+C), and are let go after it.</li>
+<li><strong>Safe Mode:</strong> a chip beside the computer's name while it's in Windows'
+  Safe Mode; it opens Power, with <strong>Restart Normally</strong>.</li>
+<li><strong>Private:</strong> a chip beside the computer's name while Privacy Mode is on
+  (only its icon on a phone); clicking it turns Privacy Mode off.</li>
+<li><strong>More:</strong> View Only or Take Control, Capture Mouse (Release Mouse while
+  it's captured), Send Ctrl+Alt+Del, Type Clipboard Text, Block Keyboard and
+  Mouse (see <a href="../agent/#connecting-from-the-app">Periscope Agent</a>; for a
+  computer's owner and admins, where it can), <strong>Privacy Mode</strong> (see
+  <a href="../agent/#privacy-mode">Privacy Mode</a>; the same people, where it can, or
+  grayed with why; it asks first the first time in each browser), <strong>Lock on Disconnect</strong> (for the
+  computer's owner and admins: the computer locks when this session leaves),
+  Copy the Computer's Clipboard, Send Files, Browse Files,
+  <a href="#remote-printing"><strong>Remote Printing</strong></a>, <strong>Port Forwarding</strong> (always grayed
+  here, see <a href="#port-forwarding">below</a>), <strong>Pen Pressure</strong> (once you've used a
+  pen, see <a href="#games">Games</a>), Game Mode, Mute, Save Screenshot, Record
+  Session, Show Performance, Session Info, <strong>Invite</strong> (<strong>Invite a Helper</strong> in a help session; see
+  <a href="#together">Together</a>), <strong>Leave a Note</strong> (see <a href="#leave-a-note">below</a>),
+  Frame Pacing, Video, <strong>Power</strong> (Sleep, Restart, Restart in Safe Mode on a
+  Windows computer with the agent installed as the service, or Shut Down,
+  asking before all but Sleep; when you're signed in to the server and may
+  use it; after Restart the page waits on <strong>Restarting</strong> and connects again
+  by itself, see <a href="../wake/#restart-and-reconnect">Restart and Reconnect</a>) and Disconnect. Disconnect goes back to your computers when
+  you're signed in to the server (a share link's guest, or the computer's own
+  page on the network, gets the page saying it ended, with Reconnect and
+  <strong>Details</strong> for the reason). <strong>Ctrl+Alt+End</strong> sends Ctrl+Alt+Del from your
+  keyboard, as in the app and the web console.
+  <strong>Unblock Keyboard and Mouse</strong> stays there while
+  they're blocked, even in View Only. In View Only the computer's pointer
+  is drawn where it is, and your own mouse is a plain arrow (turning it on
+  lets a captured mouse go).</li>
+</ul>
+<h2 id="touch-and-keyboard">Touch and keyboard<a class="headerlink" href="#touch-and-keyboard" title="Permanent link">&para;</a></h2>
+<p>On a touch screen it behaves like the app:</p>
+<ul>
+<li><strong>Tap</strong> to click, <strong>two-finger tap</strong> to right-click, <strong>drag</strong> to move
+  the pointer (Trackpad) or drag things (Direct).</li>
+<li><strong>Two fingers up or down</strong> to scroll.</li>
+<li><strong>Pinch</strong> to zoom into the picture, and drag with two fingers to look
+  around it. Zoomed in, the computer sends a sharper picture. While the
+  view moves, an overview of the whole desktop shows in the corner, as in
+  the app; drag on it to go somewhere else.</li>
+<li><strong>Three-finger tap</strong> brings up the keyboard.</li>
+</ul>
+<p>A hardware keyboard sends every key to the computer, shortcuts included,
+except while you're typing in the page's own fields.</p>
+<p>A mouse, or a tablet keyboard cover's touchpad, points where it is and clicks
+there, whatever Touch Mode is set, as in the app; the trackpad cursor hides
+while it's used. Zoomed in, the picture stays still under the pointer and
+scrolls only when you push the pointer against an edge, faster the closer to
+the edge, and on past the bottom one over the <strong>Special Keys</strong> bar until you
+press a key or leave the window. A pen points where it touches and moves the
+pointer as it hovers, but leaves the trackpad cursor shown and doesn't scroll
+at the edges, as a stylus in the app.</p>
+<h2 id="draw">Draw<a class="headerlink" href="#draw" title="Permanent link">&para;</a></h2>
+<p><strong>Draw</strong> (the scribble on the toolbar, before Chat) works in the browser as
+in the app (see <a href="../input/#drawing-on-the-screen">Drawing on the screen</a>):
+circle something, point with the laser, draw an arrow. While it's on, a
+note under the toolbar says your clicks (or taps) don't reach the computer,
+and nothing but your keys does: no clicks, moves or wheel. <strong>Esc</strong> closes
+the color picker if it's open, and otherwise leaves Draw (with Ctrl, Alt,
+Shift or the system key held, Esc and D aren't Draw's). It's there whenever the computer can show strokes, while you only watch
+too, and for a share link's guest.</p>
+<ul>
+<li><strong>The draw bar</strong> at the bottom of the picture (on a phone, just above
+  Special Keys): <strong>Laser</strong> (the first each session), <strong>Pen</strong>,
+  <strong>Highlighter</strong>, <strong>Arrow</strong>, <strong>Box</strong>, your color, <strong>Undo</strong>, <strong>Clear</strong> and
+  <strong>Keep</strong>. Strokes fade 4 seconds after you finish them; with Keep on they
+  stay until you turn it off (a short note says so when you turn it on).</li>
+<li><strong>Your color</strong> comes from your name (your account's when you're signed in
+  to the server, else this browser's; a share link's guest is "Guest").
+  Click it, or hold it on a touch screen, to pick another of six; the pick
+  is kept in this browser.</li>
+<li><strong>D</strong> turns Draw on and off while you only watch (in control, D is typed
+  on the computer). With a mouse the left button draws; a pen draws at
+  once; on a touch screen one finger draws and two fingers still zoom and
+  move the picture. On a phone Draw is in <strong>More</strong>, and <strong>Stop Drawing</strong>
+  takes the bar's one free button while you draw (View Only and Chat are in
+  More meanwhile).</li>
+<li>Leaving Draw keeps what's drawn (it fades as usual); disconnecting takes
+  your strokes off the computer's screen, and a reconnect starts clean.</li>
+</ul>
+<h2 id="chat">Chat<a class="headerlink" href="#chat" title="Permanent link">&para;</a></h2>
+<p><strong>Chat</strong> in the toolbar talks to whoever's at the computer: say you're
+about to take over, or ask them to click something. It looks and works the
+same in the app and in the browser. On a wide window (720 pixels and up) the
+chat sits beside the picture and the picture makes room for it, so nothing
+on their screen is hidden behind it; on a phone it's a sheet over the lower
+part of the picture, above the keyboard. Enter sends and Shift+Enter starts
+a new line.</p>
+<p>Each run of messages has its name and time over it ("Sam, 4:42 PM"). Under
+your last message it says <strong>Sending</strong> until it reaches the computer, then
+<strong>Sent</strong>, then <strong>Seen</strong> once the chat window at the computer has shown it,
+and three dots show while they type. Your chat says Seen and typing to them
+the same way, only while the chat is open and the window is in front. A
+computer whose agent is older than this shows Sending alone, as before.</p>
+<p>A web address in a message is a link, shown in full as it was written, and
+opens in a new tab only when you click it. A right click (or a long press)
+on a message offers <strong>Copy Text</strong>.</p>
+<p>A message from them while the chat is closed slides down under the toolbar
+for 6 seconds with their name, its first line and <strong>Open</strong>, and Chat counts
+what's unread (up to 9, then 9+), with a dot on the toolbar's tab. A soft
+chime plays for it while the chat is closed or the tab isn't in front,
+unless the sound is muted.</p>
+<p>While Periscope isn't in front (another window is, the app is in the
+background, or the session is a tab behind another), a message is also your
+system's notification, with their name, the message and <strong>Open</strong>, which
+brings the session forward with its chat open. In the app you can reply
+from it: on Android and in the notification on KDE Plasma there's a reply
+box, on Windows a box with <strong>Send</strong>; on other Linux desktops it has Open.
+The notification makes no sound of its own (the chime is the sound, so
+<strong>Play Sound</strong> off silences both), and none comes while the chat is open in
+front. Your system's notification settings for Periscope apply as for any
+app. In the browser the notification comes once you've allowed it: the
+browser asks the first time you send a message (only on a secure page, the
+server's https address or localhost); a browser's notification has no reply
+box, so clicking it brings the tab back with the chat open. A message sent
+as the connection drops goes when it's back, once.</p>
+<p>What's kept: on your side the conversation stays for as long as the
+session's tab or screen is open, through reconnects; nothing is written down
+anywhere, and it's gone when you close it. What the computer keeps is in
+<a href="../agent/#at-the-computer">At the computer</a>.</p>
+<h2 id="leave-a-note">Leave a Note<a class="headerlink" href="#leave-a-note" title="Permanent link">&para;</a></h2>
+<p><strong>Leave a Note</strong> in <strong>More</strong> (beside Invite) leaves a message for whoever
+uses the computer next, shown on a card there once nobody's connected. It's
+the same as in the app; see <a href="../agent/#leave-a-note">Leave a Note</a> for where
+it shows, how notes are kept and the computer page's <strong>Notes Left</strong>.</p>
+<h2 id="together">Together<a class="headerlink" href="#together" title="Permanent link">&para;</a></h2>
+<p>Up to 6 people can be on one computer at once, all seeing the same picture.
+One of them is <strong>in control</strong> (their mouse, keyboard, files and clipboard
+reach the computer) and the others are <strong>watching</strong>. It works the same in
+the app and in the browser, and the web console's In Use offers the same
+choices before it opens the tab.</p>
+<ul>
+<li><strong>Joining:</strong> connecting to a computer someone is on asks first ("Desk Is
+  In Use": "Alex is connected to Desk. Join to watch with them; you can ask
+  for control once you're in."), with <strong>Cancel</strong> and <strong>Join</strong>. The computer's
+  owner and admins also get <strong>Take Over</strong>, which gives them control at once;
+  nobody is disconnected either way. You get in the way you always would
+  (allowed at the computer, paired, a password); Join only says you'll watch
+  beside whoever's there. With 6 people on, it says Desk "has as many people
+  on it as it can take" and you're connected once someone leaves.</li>
+<li><strong>The faces:</strong> with two or more on, the bar shows their faces (the first
+  letter of each name in their color, whoever's in control first, three at
+  most and how many more), with a green dot on whoever is using the mouse or
+  keyboard right now. While you watch, a <strong>Watching</strong> chip says why your
+  input goes nowhere ("You're watching. Alex is in control.").</li>
+<li><strong>People:</strong> the faces open the people sheet (a sheet from the bottom on a
+  phone, a panel under the faces on a wider window): each person with <strong>In
+  control</strong>, <strong>Watching</strong> or <strong>You</strong>. On your own row: <strong>Ask for Control</strong>
+  (it says <strong>Asked</strong> while it waits), <strong>Take Control</strong> when nobody is in
+  control (or always, for the computer's owner and admins), or <strong>Stop
+  Controlling</strong> while you have it. On someone else's row, for whoever's in
+  control and the computer's owner and admins: <strong>Give Control</strong> and
+  <strong>Remove</strong> (asked first: "Remove Sam?"). Nobody can remove an owner or
+  admin unless they're one.</li>
+<li><strong>The ask card:</strong> an ask for control goes to whoever's in control, as a
+  card ("Sam asks for control. You'll keep watching.") with <strong>Not Now</strong> and
+  <strong>Give Control</strong>. Unanswered after 30 seconds, it goes, and the one who
+  asked is told. With nobody in control, Ask for Control gives it at once.</li>
+<li><strong>Notices</strong> are quiet and grouped: people joining or leaving within two
+  seconds are one line ("Sam and Jodie joined"), and control changing hands
+  says who ("Alex gave control to Sam", "Sam took control. You're
+  watching.").</li>
+<li><strong>Named pointers:</strong> everyone's pointer, watchers' too, shows on the
+  picture as an arrow in their color with their name; whoever's in control
+  has only their name, beside the computer's own pointer. A pointer that
+  stays still for 5 seconds fades.</li>
+<li><strong>Invite</strong>, at the foot of the people sheet and in <strong>More</strong> (so it's there
+  before anyone else is on), copies a share link to watch this computer:
+  it works once, for an hour, and its guest isn't asked about at the
+  computer (unless the computer asks every time). It's for the
+  computer's owner and admins, who may make share links; for anyone else
+  it's grayed with why, and it isn't there at all when you're not signed
+  in to the server. The people sheet closes once it's done, and the notice
+  says what happened. A help session has <strong>Invite a Helper</strong> in its place
+  (see <a href="../server/#help-someone">Help Someone</a>).</li>
+<li><strong>What goes to everyone:</strong> the picture, the sound, Draw and Chat (one
+  conversation for all, each message by who wrote it; a share link's guest
+  has no chat). <strong>What stays with whoever's in control:</strong> the mouse and
+  keyboard, files, the computer's clipboard, which monitor is shown,
+  virtual displays, Block Keyboard and Mouse and Privacy Mode. While you
+  watch, those rows in More are shown grayed with why.</li>
+<li><strong>Leaving:</strong> whoever's in control leaving lets control go: nobody's in
+  control until someone asks or takes it. A connection that drops keeps
+  control for 15 seconds, so a moment's network trouble doesn't hand it on.
+  Someone removed sees "You were removed from Desk." with <strong>Reconnect</strong>,
+  which joins again watching; they aren't let back by themselves.</li>
+<li><strong>A slow link</strong> only slows you: a watcher whose network can't keep up
+  skips pictures and starts again from the next whole one it has room for,
+  and the others carry on at full speed (in a test setup, a watcher held to
+  300 kbit/s got about 1 frame a second while the others held 30). The
+  picture's quality follows whoever's in control; with nobody in control it
+  follows the slowest watcher, never below 1 Mbit/s. It's H.265 only when
+  everyone on can take it.</li>
+<li><strong>The person at the computer always wins:</strong> when they use their own mouse
+  or keyboard while someone's in control from afar, the remote input pauses
+  for a moment and everyone is told ("Alex at the computer moved the
+  mouse"). On Windows and X11; on Wayland the computer can't tell their mouse
+  from Periscope's (see
+  <a href="../troubleshooting/#together-several-people-on-one-computer">Troubleshooting</a>).</li>
+</ul>
+<p>A computer whose agent is older than this takes one person at a time, as
+before: In Use offers <strong>Connect Anyway</strong>, which ends the other session. A
+phone or browser being helped also has one helper at a time (see
+<a href="../server/#help-someone">Help Someone</a>).</p>
+<h2 id="virtual-display">Virtual display<a class="headerlink" href="#virtual-display" title="Permanent link">&para;</a></h2>
+<p>On KDE Plasma 6, and on Windows computers with the Virtual Display Driver
+(installed from the computer's page, see <a href="../agent/#drivers-on-windows">Drivers on Windows</a>),
+<strong>Monitors &gt; Virtual Display</strong> has the computer add a
+display the size and shape of your screen, at its refresh rate, and shows
+it alone: a phone gets a wide desktop that fills it, rather than a monitor
+squeezed to fit, and a game plays at your screen's own resolution.</p>
+<p>It's a display beside the computer's own: new windows open where the
+pointer is, and the desktop's panels stay on its monitors. In <strong>Game
+Mode</strong> (below), while you're looking at it, it's the <strong>primary display</strong>
+too, so games and Steam open on it; the monitor that was primary is again
+when you look elsewhere or disconnect. It's made at your screen's full
+resolution, at the scale your own apps use (never smaller
+than a 1280x720 desktop). Turn your phone and the display turns with it,
+its windows staying put.</p>
+<p>On Windows it sits to the right of the computer's monitors, which keep their
+layout, at 100% scale; turning your phone makes it again at the new shape.</p>
+<p>It stays while you're connected, even when you look at another monitor,
+and goes as soon as you disconnect (Disconnect, or closing the tab); its
+windows move back to the computer's monitors. If the connection drops
+instead (Wi-Fi to mobile data), it's kept for a minute, so you come back to
+it as you left it.</p>
+<p>It's for games, for a computer with no monitor attached, and for working on
+a screen the person at the computer isn't looking at. For everyday use, the
+computer's own monitors are all you need.</p>
+<h2 id="games">Games<a class="headerlink" href="#games" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Capture Mouse</strong> (More, with a mouse) keeps the pointer inside the
+  picture and sends its movement as a real mouse does, for games that turn
+  the view with it. The pointer is drawn where the computer has it, and
+  hidden when a game hides it. <strong>Esc</strong>, or <strong>Release Mouse</strong> in More, lets it go. In full screen, shortcuts such as
+  Alt+Tab go to the computer too.</li>
+<li><strong>A pen</strong> (a tablet's stylus, a pen computer's pen) is a pen at the
+  computer, with its pressure, tilt, eraser and barrel button, for drawing
+  programs, as in the app; <strong>Pen Pressure</strong> in More turns it off. See
+  <a href="../input/#pens-and-drawing-tablets">Pens and drawing tablets</a>.</li>
+<li><strong>Game controllers</strong> plugged into your device (USB or Bluetooth) play as
+  Xbox controllers plugged into the computer: press a button on one and
+  it's there, for games, Steam and the desktop. The viewer says so, or why
+  not (on Windows, until Controller Support is installed), as the app does.</li>
+<li><strong>Game Mode</strong> (More) puts smooth motion first: on a slow network the
+  picture gets smaller rather than choppier (never under 30 frames a
+  second), each frame is sent and shown with the least delay, and a
+  <a href="#virtual-display">virtual display</a> you're looking at becomes the
+  primary display, where games open. It's remembered for each computer.
+  Leave it off for desktop work, where sharp text matters more.</li>
+<li><strong>Frame Pacing</strong> (More) is how long a frame may wait before it's shown to
+  even out a bumpy network: <strong>Lowest Latency</strong> (the default) shows each
+  frame the moment it arrives, <strong>Balanced</strong> keeps a couple of frames of
+  cushion, and <strong>Smoothest</strong> keeps more, for a poor connection where
+  stutter is worse than delay. Game Mode always means the least delay.
+  It's remembered in this browser.</li>
+</ul>
+<h2 id="files">Files<a class="headerlink" href="#files" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Browse Files</strong> opens the computer's folders beside the picture:
+  download, upload, new folder, rename and delete. As in the app and the web
+  console, the path along the top opens any folder on the way, and the list
+  sorts by <strong>Name</strong>, <strong>Size</strong> or <strong>Modified</strong> (its column headers, or <strong>Sort</strong>
+  when the panel is narrow); a folder that won't open says why, with <strong>Try
+  Again</strong>.</li>
+<li><strong>Send Files</strong> sends files to the computer's Downloads folder, or to the
+  folder chosen with <strong>Send Files Here by Default</strong> (the Files panel's
+  <strong>⋮</strong> menu, in the folder you want).</li>
+<li><strong>Drop files on the picture</strong> and they're pasted where you drop them: in
+  the folder window under the pointer, or on the desktop. Folders work too.
+  Dropped on the open Files panel, they go into the folder it shows.</li>
+<li><strong>The ⋮ menu</strong> also chooses whether sending and saving go straight to
+  Downloads or ask for a folder each time. Choosing a folder when saving
+  needs a browser that can write to one (Chrome, Edge); others save to
+  their downloads.</li>
+<li><strong>Big downloads</strong> are written to disk as they arrive, not held in the
+  tab's memory. A file over 200 MB asks where to save it in Chrome and Edge
+  and goes straight there; otherwise it's kept in the browser's own storage
+  until it's whole, then handed to your downloads. Where the browser offers
+  neither (a page on a plain <code>http://</code> address, some older browsers), a
+  file over 200 MB asks first (<strong>Large Download</strong>), since it has to fit in
+  memory. A disk slower than the connection holds the computer back rather
+  than piling the file up in memory, and a write that fails (the disk or
+  the browser's storage full) ends the download at once, saying why. Each
+  viewer tab keeps what it stores to itself: another tab of the viewer never
+  clears a file one is still saving, and what a closed tab left is cleared
+  by the next one opened.</li>
+<li><strong>A file that's already there</strong> is never replaced without asking: see
+  <a href="../files/#sending-a-file-thats-already-there">Sending a file that's already there</a>.</li>
+<li><strong>Transfers</strong> lists each file on its way with how far it's come, and
+  <strong>Cancel</strong> stops one; nothing half-written is left on either side (a file
+  that fails part way is removed from the computer, and one being saved
+  into a folder you chose is removed there too, in Chrome and Edge). One the
+  person at the computer stopped says <strong>Stopped</strong> ("They stopped this
+  transfer.").</li>
+</ul>
+<h2 id="remote-printing">Remote Printing<a class="headerlink" href="#remote-printing" title="Permanent link">&para;</a></h2>
+<p>What a program on the computer prints to the printer named <strong>Periscope</strong>
+comes to the browser as a PDF while you're in control, on a card that says
+so ("Desk printed Report.pdf", with its pages, size and how many more wait
+behind it). <strong>Save</strong> keeps it as a file, and <strong>Print</strong> opens it in the
+browser's own PDF viewer in a new tab, which prints it to your printers.
+<strong>Remote Printing</strong> in <strong>More</strong> (on to start, kept in this browser) turns it
+off for your sessions from this browser, or is grayed with why the computer
+can't (its agent's setting, the printer not set up, an older agent). The
+card keeps at most 10 printouts (and 256 MB) and says so past that. How the
+printer is set up at the computer, and who gets printouts, is in
+<a href="../agent/#remote-printing">Remote Printing</a>.</p>
+<h2 id="port-forwarding">Port Forwarding<a class="headerlink" href="#port-forwarding" title="Permanent link">&para;</a></h2>
+<p>A browser can't open a port on the device it runs on, so <strong>Port
+Forwarding</strong> shows in <strong>More</strong> grayed out: "Port Forwarding is in the
+Periscope app: a browser can't open a port on this device." Use the app's
+<strong>More &gt; Port Forwarding</strong> (see <a href="../agent/#port-forwarding">Port Forwarding</a>).</p>
+<h2 id="clipboard">Clipboard<a class="headerlink" href="#clipboard" title="Permanent link">&para;</a></h2>
+<p>The clipboard needs the page to be on <strong>HTTPS</strong> (your server's address is),
+as browsers allow clipboard access only there.</p>
+<ul>
+<li><strong>Copied on the computer:</strong> text and pictures land on your clipboard.
+  Files copied there show a card with <strong>Save</strong>. Where the browser doesn't
+  let the page write to the clipboard by itself, <strong>Copy the Computer's
+  Clipboard</strong> (More) does it with a click.</li>
+<li><strong>Copied here:</strong> press <strong>Ctrl+V</strong> (or Cmd+V) in the viewer, and what you
+  copied (text, a picture, or files where the browser passes them on) goes
+  to the computer and is pasted there.
+  More than 200 KB of text is too much to send, and the viewer says so. On
+  a Mac the paste is <strong>Cmd+V</strong> (pressed on the computer as Ctrl+V, unless
+  it's a Mac too); Ctrl+V there goes to the computer as the keys it is.</li>
+<li><strong>Share Clipboard</strong> (the web console's Settings &gt; Remote Desktop, on
+  unless you turn it off) is this browser's choice for all of the above:
+  off, nothing is read from or written to your clipboard by itself, and
+  <strong>Copy the Computer's Clipboard</strong> and <strong>Type Clipboard Text</strong> in More
+  still work.</li>
+</ul>
+<h2 id="recording">Recording<a class="headerlink" href="#recording" title="Permanent link">&para;</a></h2>
+<p><strong>Record Session</strong> in the More menu saves what you see and hear to a WebM
+file on your own computer when you stop it (nothing is sent anywhere), with a
+red <strong>REC</strong> timer below the toolbar at the left while it runs. The computer shows a notice that the session
+is being recorded, and another when it stops, so whoever is there knows. It's
+one recording for the whole session, however often the connection is made
+again (a network change), saved as one file. Disconnecting, or the session
+ending, stops it and saves it, as in the app and the web console. It's written to the page's own
+storage on disk as it goes where the browser allows (Chrome, Edge and
+Firefox), not held in the tab, and stops and saves before that storage runs
+out. Closing the tab while recording asks first; if it closes anyway, what
+was recorded is offered the next time the viewer opens. WebM files from a
+browser don't show their length in some players until they are played or
+converted.</p>
+<p>That's your own copy. A computer whose server records sessions (<strong>Server &gt;
+Features &gt; Record Sessions</strong>) shows a red <strong>Recorded</strong> badge in the same
+corner, and a notice once: "This session is recorded, and the recording is
+kept on the Periscope Server." That recording is the server's, not this
+browser's; see <a href="../server/#recordings">Recordings</a>.</p>
+<h2 id="video-codec">Video Codec<a class="headerlink" href="#video-codec" title="Permanent link">&para;</a></h2>
+<p><strong>Video</strong> in the More menu picks the codec: <strong>Automatic</strong>, <strong>H.264</strong> or
+<strong>H.265</strong>. H.265 sends the same picture in less bandwidth (or a sharper one
+in the same), and Automatic uses it where both sides can: the computer's
+graphics card encodes H.265 (on Linux, AMD or Intel; on Windows, NVIDIA's, AMD's
+or Media Foundation's hardware encoder), and the browser
+decodes it in hardware (Chrome and Edge do; Firefox has no H.265 in WebRTC).
+If H.265 arrives but doesn't show, the viewer says so and goes back to H.264
+by itself. The stats line shows which codec is in use, and whether the
+browser decodes it in hardware or software where it knows ("H.265,
+hardware").</p>
+<p><strong>Settings &gt; Remote Desktop</strong> in the web console keeps the codec, Show
+Performance, Follow Remote Cursor, Follow Remote Window Focus, Choose Where
+to Send, Choose Where to Save, Confirm Before
+Disconnecting, Share Clipboard (and on a touch screen Touch Mode, Pointer Speed, Magnifier,
+Natural Scrolling and Special Keys, in the app's order) for this browser, used by every
+session from it (this viewer and the web console's own RDP, VNC and
+terminal sessions), as the app's settings are for that device. With Confirm
+Before Disconnecting on, Disconnect asks first, and so does closing the tab
+on a live session (the browser's own question).</p>
+<h2 id="sound">Sound<a class="headerlink" href="#sound" title="Permanent link">&para;</a></h2>
+<p>Sound plays from the start, but browsers hold back sound until you touch
+or click the page: your first tap or key turns it on. <strong>Mute</strong> is in
+<strong>More</strong>.</p>
+<h2 id="when-the-network-changes">When the network changes<a class="headerlink" href="#when-the-network-changes" title="Permanent link">&para;</a></h2>
+<p>Switching from Wi-Fi to mobile data (or back) doesn't end the session. A
+new connection is made beside the old one and takes over as soon as its
+picture arrives, keeping the page, sound, zoom and monitor as they were.
+When a connection drops outright, the last picture stays on screen, grayed,
+under a note counting down to the next try ("Connection lost. Reconnecting
+in 4 s"), with <strong>Cancel</strong> and <strong>Reconnect Now</strong>, for up to a minute and a
+half. The app and the web console's remote desktop and terminal say it the
+same way, counting their three tries.
+Each tab is its own session to the computer, so only the same tab is let
+straight back in after a drop. Opening a computer that someone else is
+using, or that's open in another tab of this browser, offers <strong>Join</strong> (see
+<a href="#together">Together</a>). On a computer with an older agent,
+another tab asks "Desk Is Open in Another Tab" with <strong>Use This Tab</strong>,
+someone else's session says "Alex is connected to Desk. Connecting here
+ends their session." with <strong>Connect Anyway</strong>, and if another device or tab
+takes the computer
+over, this tab says so and stays off, with <strong>Connect Here</strong> to take it back
+when you choose. There, a share link's guest, or someone the computer is
+shared with to watch only, can't take over from someone who may do more
+there: they're told it's in use, and connected once that person leaves.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../server/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Periscope Server">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Periscope Server
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../files/" class="md-footer__link md-footer__link--next" aria-label="Next: Files">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Files
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Periscope is free software under the GNU AGPL-3.0 license.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "toc.follow"], "search": "../assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>
