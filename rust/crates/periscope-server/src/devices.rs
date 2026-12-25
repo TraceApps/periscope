@@ -2941,6 +2941,7 @@ case "$arch" in
 esac
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
+trap 'exit 130' INT TERM HUP
 echo "[1/2] Downloading Periscope Agent..."
 curl -fSL --progress-bar "{base}/downloads/periscope-agent-linux-$arch?t=$(date +%s)" -o "$dir/periscope-agent"
 chmod +x "$dir/periscope-agent"
@@ -3158,7 +3159,16 @@ pub async fn help_script(State(app): State<Arc<App>>, headers: HeaderMap, Path(t
         .unwrap_or_else(|_| "Your helper".to_owned());
     // Kept to letters, digits and spaces: it goes in a shell comment and echo.
     let helper: String = helper.chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect();
-    let script = format!(
+    let script = linux_help_script_text(&base, &token, &helper);
+    ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
+}
+
+/// The one command for being helped on Linux. The download goes however it
+/// ends: sh on Debian, Ubuntu and Mint (dash) doesn't run an EXIT trap when
+/// Ctrl+C or a closed terminal kills it, so those are trapped by name. Only
+/// a run that failed keeps its folder, for the log it points to.
+fn linux_help_script_text(base: &str, token: &str, helper: &str) -> String {
+    format!(
         r#"#!/bin/sh
 # Periscope: let {helper} help with this computer, for now only.
 set -eu
@@ -3172,8 +3182,13 @@ case "$arch" in
   *) echo "Periscope runs on x86_64 and aarch64 Linux; this computer is $arch." >&2; exit 1 ;;
 esac
 dir=$(mktemp -d)
-trap 'rm -f "$dir/periscope-agent"' EXIT
-echo "Getting Periscope, for {helper} to help..."
+gone() {{
+  rm -rf "$dir"
+  echo "Nothing was installed, and the download has been removed." || true
+}}
+trap 'rm -f "$dir/periscope-agent"; rmdir "$dir" 2>/dev/null || true' EXIT
+trap 'gone; exit 130' INT TERM HUP
+echo "Getting Periscope, for {helper} to help. Nothing is installed: it runs here until you press Ctrl+C or close this terminal."
 curl -fsSL "{base}/downloads/periscope-agent-linux-$arch" -o "$dir/periscope-agent"
 chmod +x "$dir/periscope-agent"
 if ! "$dir/periscope-agent" get-help "{base}/join/{token}" 2>"$dir/log"; then
@@ -3182,10 +3197,9 @@ if ! "$dir/periscope-agent" get-help "{base}/join/{token}" 2>"$dir/log"; then
   echo "The whole log is kept in $dir/log" >&2
   exit 1
 fi
-rm -rf "$dir"
+gone
 "#
-    );
-    ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
+    )
 }
 
 /// Help sessions whose agent has gone (closed, or not come back after a
@@ -3354,6 +3368,13 @@ mod tests {
         // Linux's whole computer: the system service, joined.
         let linux = linux_service_script_text("https://p.example", "ABC123");
         assert!(linux.contains("install-service --join \"https://p.example/join/ABC123\"") && linux.starts_with("#!/bin/sh"));
+        // Ctrl+C and a closed terminal are trapped by name: dash runs no EXIT
+        // trap when a signal ends it, and the download would stay behind.
+        assert!(linux.contains("trap 'exit 130' INT TERM HUP"));
+        let help = linux_help_script_text("https://p.example", "ABC123", "Sam");
+        assert!(help.starts_with("#!/bin/sh") && help.contains("get-help \"https://p.example/join/ABC123\""));
+        assert!(help.contains("trap 'gone; exit 130' INT TERM HUP") && help.contains("gone() {\n  rm -rf \"$dir\""));
+        assert!(help.contains("for Sam to help. Nothing is installed") && !help.contains("{{") && !help.contains("}}"));
     }
 
     #[test]

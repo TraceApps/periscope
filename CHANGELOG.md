@@ -9,6 +9,11 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 - **The server image is on Docker Hub too,** as `traceapps/periscope-server`, the same image under the same tags as on GitHub's registry.
 - **Periscope can be translated on [Weblate](https://hosted.weblate.org/engage/periscope/).** Help Translate, in the app and the web console, opens it.
 
+### Fixed
+
+- **The Linux help command (Help Someone, Let (your name) Control This Computer) no longer leaves its download behind.** Closing the terminal, which is what the page says to do when you're done, or pressing Ctrl+C left the agent it had downloaded in a folder under `/tmp` until the next restart; nothing was installed or left running. It's removed now however the session ends, and the terminal says so. The whole-computer install command cleans up after Ctrl+C in the same way.
+- **The help page says what the Linux command does:** under its steps, that nothing is installed and that it runs in the terminal until it's closed, as the Windows steps already said. The question when a help session ends, **Keep Periscope Agent?**, starts by saying nothing is installed on the computer now.
+
 ## [1.0.0-preview.1] - 2026-12-23
 
 ### Changed

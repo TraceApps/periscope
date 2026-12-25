@@ -1201,7 +1201,11 @@ Control This Computer** offers the way to hand you control. On Windows
 it's **Periscope Help**, a download from your server with the help link
 built in: they open it, and nothing is installed. It asks before you
 connect, with the code, and ends when they close its window (they can
-delete the file then). On Linux it's the one command. A Chromebook isn't
+delete the file then). On Linux it's the one command: it downloads the
+agent into a temporary folder and runs it in the terminal for this session
+only, as the person who ran it, with nothing installed; closing the
+terminal or pressing Ctrl+C ends it, and what it downloaded is removed then.
+A Chromebook isn't
 offered either (the agent doesn't run on ChromeOS): it shares its screen,
 as a Mac does. The same button is
 on the page while you watch, so they can hand over without a new code:
@@ -1216,7 +1220,8 @@ downloaded): they keep it, then choose **More info**, then **Run anyway**
 
 **Keeping Periscope Agent:** when a help session shared from the browser
 ends, on Windows or Linux, the page asks the person whether to **Keep
-Periscope Agent**, so you can help again without a new code. Nothing is
+Periscope Agent**, so you can help again without a new code, and says
+that nothing is installed on their computer now. Nothing is
 installed unless they choose it: **Keep Periscope Agent** opens your
 server's install page for that computer (as an install link would), set to
 **Ask Every Time**, so they're asked before anyone connects; with **No

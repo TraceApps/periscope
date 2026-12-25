@@ -458,6 +458,7 @@
                 <div class="step"><span class="n">1</span><p>{t('helpHandoffStepCommand')}</p></div>
                 <Copy label={t('helpCommandField')} value={handing.command} />
                 <div class="step"><span class="n">2</span><p>{t('helpStepAllow', { inviter: info.inviter })}</p></div>
+                <p class="hint">{t('helpLinuxNothingInstalled')}</p>
               {:else if (windows && info.windows_app) || linux}
                 <button class="button start" type="button" disabled={handoffBusy} onclick={startHandoff}><Icon name="hand-grabbing" />{t('helpScreenControlInstead', { inviter: info.inviter })}</button>
                 {#if handoffError}<p class="error" role="alert">{handoffError}</p>{/if}
@@ -596,6 +597,7 @@
               <span class="n">3</span>
               <p>{t('helpStepClose', { inviter: info.inviter })}</p>
             </div>
+            <p class="hint">{t('helpLinuxNothingInstalled')}</p>
           </details>
         {/if}
       {:else if linux}
@@ -612,6 +614,7 @@
           <span class="n">3</span>
           <p>{t('helpStepClose', { inviter: info.inviter })}</p>
         </div>
+        <p class="hint">{t('helpLinuxNothingInstalled')}</p>
       {:else}
         <div class="note">
           <Icon name="terminal" />

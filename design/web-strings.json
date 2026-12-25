@@ -1716,6 +1716,7 @@
   "helpWindowsStepWarning",
   "helpWindowsNothingInstalled",
   "helpHandoffStepCommand",
+  "helpLinuxNothingInstalled",
   "helpHandoffExpired",
   "helpHandoffRunning",
   "helpKeepTitle",
