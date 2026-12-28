@@ -67,6 +67,7 @@ pub fn install() -> Result<()> {
     launcher()?;
     println!(
         "Periscope Agent runs now, and starts with every desktop session.\n\
+         The first time someone connects, this computer may ask on its own screen to share it. Allow it there once and it's remembered.\n\
          Settings: its tray icon, or http://127.0.0.1:8740/settings\n\
          Log: journalctl --user -u periscope-agent"
     );

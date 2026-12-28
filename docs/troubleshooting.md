@@ -143,6 +143,11 @@ fading strokes.
 **The tray icon is blank.** Older agents drew a dark icon that disappears on
 a dark panel; update the agent (on the server, **Deploy > Update All**).
 
+**The Linux install says "No hardware video here".** Nothing is wrong and
+the install carries on: most virtual machines, and computers with NVIDIA's
+own driver, have no VA-API, so the agent encodes in software. Older agents
+said "No VA display found" and "no GPU path: no VAAPI device" instead.
+
 **"… couldn't share its screen", or the picture never comes.** The computer
 let you in but couldn't give its screen; **Details** has its reason. The
 agent needs the desktop's remote desktop portal. On KDE Plasma, only one

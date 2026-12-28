@@ -37,7 +37,9 @@ pub fn gpu() -> Option<&'static Gpu> {
     GPU.get_or_init(|| match Gpu::open() {
         Ok(g) => Some(g),
         Err(e) => {
-            logln!("no GPU path: {e:#}");
+            // Seen by whoever is installing it, on most virtual machines:
+            // said so it doesn't read as a failed install.
+            logln!("No hardware video here ({e:#}). That's fine: video still works, with more processor use.");
             None
         }
     })
@@ -57,15 +59,19 @@ impl Gpu {
         unsafe {
             let mut device = ptr::null_mut();
             let node = CString::new("/dev/dri/renderD128")?;
-            if av_hwdevice_ctx_create(
+            // FFmpeg's own line about it looks like an error; ours says it.
+            let level = av_log_get_level();
+            av_log_set_level(AV_LOG_QUIET);
+            let opened = av_hwdevice_ctx_create(
                 &mut device,
                 AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
                 node.as_ptr(),
                 ptr::null_mut(),
                 0,
-            ) < 0
-            {
-                bail!("no VAAPI device");
+            );
+            av_log_set_level(level);
+            if opened < 0 {
+                bail!("no VA-API on /dev/dri/renderD128");
             }
             let hw = (*device).data as *mut AVHWDeviceContext;
             let va_ctx = (*hw).hwctx as *mut AVVAAPIDeviceContext;
