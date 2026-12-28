@@ -6,7 +6,10 @@ name: Driver update check
 # (display_support.rs), each pinned to one release by version, download and
 # SHA-256. Once a week, look for a newer release of each and, if there is
 # one, propose moving the pin: a branch with the new version and hash, and a
-# pull request against dev. Nothing changes until it's reviewed and merged.
+# pull request against dev. Where Actions may not open pull requests, the
+# branch and a note on the run are the proposal (never an issue); the check
+# before every release picks it up. Nothing changes until it's reviewed and
+# merged.
 #
 # The hash comes from GitHub's own record of the release file when it has
 # one, and is checked here against a real download either way, so a proposal
@@ -19,7 +22,6 @@ on:
 permissions:
   contents: write # push the proposal branch
   pull-requests: write # open the pull request
-  issues: write # fallback when pull requests from Actions are disallowed
 
 jobs:
   check:
@@ -65,9 +67,9 @@ jobs:
             if gh pr create --base dev --head "$branch" --title "$title" --body "$body"; then
               echo "Pull request opened"
             else
-              gh issue create --title "$title" --body "$body
-
-          Actions could not open the pull request itself, so the change is on the \`$branch\` branch: https://github.com/${{ github.repository }}/compare/dev...$branch"
+              echo "::warning title=$title::On the $branch branch, waiting for a pull request"
+              printf '## %s\n\n%s\n\n[Open the pull request](https://github.com/%s/compare/dev...%s?expand=1)\n' \
+                "$title" "$body" "$GITHUB_REPOSITORY" "$branch" >> "$GITHUB_STEP_SUMMARY"
             fi
             git switch dev
           }
