@@ -176,6 +176,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // As [settle], until the editor has closed: a slow computer takes longer
+  // over the save than one settle waits.
+  Future<void> closed(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await settle(tester);
+      if (result != null) return;
+    }
+  }
+
   Finder field(String label) => fieldNamed(label, TextFormField);
 
   testWidgets('nothing changed: the X, Escape and a click beside it close at '
@@ -363,7 +372,7 @@ void main() {
     // Not yet: closing without saving keeps it (after the question).
     expect(await tester.runAsync(() => vault.password('n1')), 'hunter2');
     await tester.tap(find.text('Save'));
-    await settle(tester);
+    await closed(tester);
     expect(await tester.runAsync(() => vault.password('n1')), isNull);
     expect(result, isTrue);
   });
@@ -385,7 +394,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await settle(tester);
     await tester.tap(find.text('Save Without Password'));
-    await settle(tester);
+    await closed(tester);
     expect(result, isTrue);
   });
 
@@ -395,7 +404,7 @@ void main() {
     await settle(tester);
     await tester.enterText(field('Password'), 'hunter2');
     await tester.tap(find.text('Save'));
-    await settle(tester);
+    await closed(tester);
     expect(result, isTrue);
     expect(find.textContaining('Saved NAS without its password'), findsOneWidget);
   });
@@ -451,7 +460,7 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await settle(tester);
+    await closed(tester);
     expect(hosts.hosts.any((h) => h.id == 'r1'), isFalse);
     expect(result, isTrue);
   });
