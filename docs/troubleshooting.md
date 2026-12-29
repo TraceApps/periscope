@@ -145,16 +145,19 @@ a dark panel; update the agent (on the server, **Deploy > Update All**).
 
 **The Linux install says "No hardware video here".** Nothing is wrong and
 the install carries on: most virtual machines, and computers with NVIDIA's
-own driver, have no VA-API, so the agent encodes in software. The one thing
-that needs it is a Wayland desktop with the **Whole Computer** install (see
-the next entry). Older agents
+own driver, have no VA-API, so the agent encodes in software. If the
+computer has a Wayland desktop and the install is for the **Whole
+Computer**, the picture may still not come; see the next entry. Older agents
 said "No VA display found" and "no GPU path: no VAAPI device" instead.
 
 **"The GPU path isn't available, which reading the screen needs"** (newer
 agents: "this computer's graphics driver can't read a Wayland screen").
 The agent is installed for the **Whole Computer** on a Wayland desktop, and
-the graphics driver has no VA-API video processing (NVIDIA's own driver,
-its VA-API add-on included, and most virtual machines). Install it with
+it can't read that computer's display: the graphics driver has no VA-API
+video processing (NVIDIA's own driver, its VA-API add-on included), or it's
+a virtual machine with VMware's display (VirtualBox's VMSVGA is the same).
+Other virtual machines (Proxmox, Unraid, virt-manager and others on QEMU
+and KVM) work with an agent newer than 1.0.0-preview.1. Install it with
 **Just Me** instead: remove the computer from its page, with **Also
 uninstall Periscope Agent from it** on, then **Add Computer**, **Linux**,
 **Just Me**. That one goes through the desktop's own screen sharing and
@@ -318,7 +321,8 @@ zone; in ufw, `sudo ufw allow from <your network> proto udp`).
 **The Linux system service shows a black or empty sign-in screen on
 NVIDIA's own driver.** The service reads the screen itself before anyone
 signs in, and on Wayland that needs a graphics card with VA-API video
-processing (AMD or Intel; NVIDIA's VA-API add-on only decodes). A Wayland
+processing (AMD or Intel; NVIDIA's VA-API add-on only decodes) or a virtual
+machine's display. A Wayland
 desktop has the same limit after signing in; an X11 one works. Use **Just
 Me** there, which can't show the sign-in screen.
 

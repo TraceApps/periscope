@@ -10027,14 +10027,19 @@ async function connect() {
   });
   stateParts('stateText').textContent = 'Waiting for the first picture';
   attach(conn);
-  video.addEventListener('playing', () => {
+  const live = () => {
+    // Over already (the computer couldn't share its screen, say): a browser
+    // plays the empty picture all the same, and this hid the reason.
+    if (leaving) return;
+    video.removeEventListener('playing', live);
     everLive = true;
     say('');
     hideState();
     // Through the server (not the usual connection straight to the computer):
     // say so once, since the server can see what goes over it.
     if (useBridge) notice('This connection runs through your server over HTTPS, which can see it. A direct connection wasn\'t possible from this network.');
-  }, { once: true });
+  };
+  video.addEventListener('playing', live);
 }
 
 // Turned away (the computer went offline, the server said no): said with a

@@ -623,7 +623,10 @@ Four read-only audits (sessions; computers and admin; help, files and settings; 
 - DONE (2026-10-12): the Linux app-ID migration from dev05 retired (only the maintainer ran a build that old).
 - OPEN: the Windows app can't put a remote's files on the clipboard for pasting in Explorer (`app.periscope/clipboard` `put` is Linux-only; Windows answers not implemented, so Dart says it couldn't).
 - DONE (2026-10-12): Periscope signs with the shared TraceApps release keystore (as NutriTrace, CookTrace and LiftTrace); `tool/build_android.sh` checks the family certificate.
-- OPEN: the Linux service's own capture (DRM/KMS, for sign-in screens and Wayland sessions it reads directly) still needs a GPU that VA-API opens, so on NVIDIA's own driver, and in most virtual machines, a Whole Computer install shows nothing on Wayland, signed in or not (reported on GitHub #3, 2026-12-29: the first real person to hit it; the agent and docs now say to use Just Me). The software encoder needs a memory path for it: a dumb-buffer map for virtual machines' linear buffers, and an EGL import read back for NVIDIA's tiled ones.
+- DONE (2026-12-29): the Linux service's own capture (DRM/KMS) reads virtual machines' displays through memory where there's no VA-API (capture/drm_memory.rs), proven in QEMU with its VGA, virtio (2D, 3D drawn by GL and in software, kernels 6.12 and 7.3), QXL and Cirrus displays.
+- OPEN: the same for NVIDIA's own driver (reported on GitHub #3): its buffers are tiled, so it needs an EGL import read back. Needs an NVIDIA card to try on.
+- OPEN: the same for VMware's display (vmwgfx, VirtualBox's VMSVGA too): refused, because with 3D on the pixels stay on the host and need its own read back. QEMU's stand-in for that card is too old for today's driver, so it needs a real VMware or VirtualBox to try on.
+- CHECK: VirtualBox's VBoxVGA/VBoxSVGA and Hyper-V's display, and a real SDDM or GDM sign-in screen.
 - DONE (1.0.0-preview.1): the README's docs badge and its Jump to link point at traceapps.github.io/periscope, the published user guide.
 - OPEN (checked at dev25): no CI job runs `flutter test`, `cargo test` or the web tests (the web tests run in tool/build_server_image.sh, locally); the generators' `--check` tests run only locally.
 

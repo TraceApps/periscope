@@ -39,10 +39,11 @@ pub fn gpu() -> Option<&'static Gpu> {
         Err(e) => {
             // Seen by whoever is installing it, on most virtual machines:
             // said so it doesn't read as a failed install.
-            // The service reads a Wayland screen through this path only
-            // (capture/drm.rs), so there it does matter.
+            // The service reads a Wayland screen through this path, or
+            // through memory with the drivers that allow it
+            // (capture/drm_memory.rs).
             if crate::hostd::system_mode() {
-                logln!("No hardware video here ({e:#}). An X11 desktop still works, with more processor use; for a Wayland desktop, install with Just Me instead of Whole Computer.");
+                logln!("No hardware video here ({e:#}). X11 desktops and most virtual machines still work, with more processor use. If a Wayland desktop shows no picture, install with Just Me instead of Whole Computer.");
             } else {
                 logln!("No hardware video here ({e:#}). That's fine: video still works, with more processor use.");
             }

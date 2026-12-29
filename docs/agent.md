@@ -163,11 +163,18 @@ pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
 (GDM's, SDDM-Wayland, a lock screen on Wayland) are read from the kernel's
 display framebuffers (DRM/KMS: the GPU converts the scanned-out buffer and
 nothing passes through the processor; 8-bit RGB scanout only), with input
-through uinput. The pointer's own image isn't in that picture, so the viewer
+through uinput. In a virtual machine with no VA-API, the buffers are read
+through memory instead and encoded in software: QEMU and KVM's displays
+(Proxmox, Unraid, virt-manager: standard VGA, virtio with or without 3D, QXL,
+Cirrus), VirtualBox's VBoxVGA and VBoxSVGA, and Hyper-V's. VMware's display
+(VirtualBox's VMSVGA too) and NVIDIA's own driver can't be read that way;
+the connection says so, and to use **Just Me**. The pointer's own image isn't in that picture, so the viewer
 shows its own. That backend has been tried on KDE Plasma (Wayland) on an AMD card with two
 screens, one 8-bit and one 10-bit: both import, a frame converts, and a browser
-session shows and drives the desktop. It isn't proven on real sign-in
-screens (SDDM, GDM). `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
+session shows and drives the desktop. Reading through memory has been tried in QEMU virtual machines
+with each of its displays and a Weston desktop, one and two screens, in a
+browser session with mouse and keyboard; VirtualBox and Hyper-V are untried.
+Neither is proven on real sign-in screens (SDDM, GDM). `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
 a computer. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
@@ -189,9 +196,11 @@ an internal failure rather than staying offline.
 - **A graphics card that encodes H.264 through VA-API** (AMD and Intel)
   for the smoothest picture. Without one (NVIDIA's own driver, most
   virtual machines) the agent encodes in software with OpenH264, with more
-  processor use and a lower frame rate at big sizes. The **Whole Computer**
-  install can't show a **Wayland** desktop or sign-in screen without VA-API
-  (an X11 one works): use **Just Me** there.
+  processor use and a lower frame rate at big sizes. Without VA-API the
+  **Whole Computer** install shows a **Wayland** desktop or sign-in screen
+  only in a virtual machine whose display it can read (QEMU and KVM's,
+  among them Proxmox and Unraid; not VMware's), and an X11 one anywhere.
+  Use **Just Me** for the rest, such as NVIDIA's own driver.
 - **PipeWire** 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
   23.04, Fedora 38 and anything since.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,

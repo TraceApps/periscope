@@ -17,6 +17,8 @@ mod portal;
 #[cfg(target_os = "linux")]
 pub(crate) mod drm;
 #[cfg(target_os = "linux")]
+mod drm_memory;
+#[cfg(target_os = "linux")]
 pub(crate) mod x11;
 #[cfg(target_os = "linux")]
 pub(crate) use portal::run_pipewire;

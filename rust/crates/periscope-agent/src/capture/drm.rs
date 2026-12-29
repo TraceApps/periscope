@@ -9,8 +9,10 @@
 //! scans out; a changed one is exported as a DMA-BUF (needs CAP_SYS_ADMIN, which
 //! the service has), imported as a VAAPI surface, converted to NV12 by the GPU's
 //! video processor and handed on as a GPU frame, as the portal path does
-//! (gpu.rs): the pixels never pass through the processor. The hardware pointer
-//! is a plane of its own and isn't in the picture; the viewer draws its own.
+//! (gpu.rs): the pixels never pass through the processor. Where there's no
+//! VA-API (a virtual machine), the framebuffer is mapped and read instead
+//! (drm_memory.rs). The hardware pointer is a plane of its own and isn't in
+//! the picture; the viewer draws its own.
 //! Input is two uinput devices: an absolute pointer and a keyboard.
 
 use std::collections::HashMap;
@@ -24,10 +26,11 @@ use evdev::uinput::VirtualDevice;
 use evdev::{AbsInfo, AbsoluteAxisCode, AttributeSet, EventType, InputEvent as Ev, KeyCode, RelativeAxisCode, UinputAbsSetup};
 use periscope_stream::wire::InputEvent;
 
+use super::drm_memory::Reader;
 use super::{Capture, CursorSlot, Frame, InputTally, Latest, Monitor, View, bounds, locate};
 
 // The kernel's DRM ioctls (drm.h, drm_mode.h), by hand: nothing else needs them.
-const fn iowr(nr: u64, size: usize) -> libc::c_ulong {
+pub(super) const fn iowr(nr: u64, size: usize) -> libc::c_ulong {
     ((3u64 << 30) | ((size as u64) << 16) | ((b'd' as u64) << 8) | nr) as libc::c_ulong
 }
 
@@ -110,18 +113,20 @@ struct PrimeHandle {
 
 #[repr(C)]
 #[derive(Default)]
-struct GemClose {
-    handle: u32,
-    pad: u32,
+pub(super) struct GemClose {
+    pub(super) handle: u32,
+    pub(super) pad: u32,
 }
 
 const GETRESOURCES: libc::c_ulong = iowr(0xA0, std::mem::size_of::<CardRes>());
 const GETCRTC: libc::c_ulong = iowr(0xA1, std::mem::size_of::<CrtcInfo>());
 const GETFB2: libc::c_ulong = iowr(0xCE, std::mem::size_of::<Fb2>());
 const PRIME_HANDLE_TO_FD: libc::c_ulong = iowr(0x2D, std::mem::size_of::<PrimeHandle>());
-const GEM_CLOSE: libc::c_ulong = iow(0x09, std::mem::size_of::<GemClose>());
+/// DRM_IOCTL_DROP_MASTER.
+const DROP_MASTER: libc::c_ulong = 0x641F;
+pub(super) const GEM_CLOSE: libc::c_ulong = iow(0x09, std::mem::size_of::<GemClose>());
 
-fn ioctl<T>(fd: RawFd, request: libc::c_ulong, arg: &mut T) -> std::io::Result<()> {
+pub(super) fn ioctl<T>(fd: RawFd, request: libc::c_ulong, arg: &mut T) -> std::io::Result<()> {
     loop {
         // SAFETY: [arg] is the struct this request is defined for, alive for the call.
         let r = unsafe { libc::ioctl(fd, request, arg as *mut T) };
@@ -138,7 +143,7 @@ fn ioctl<T>(fd: RawFd, request: libc::c_ulong, arg: &mut T) -> std::io::Result<(
 /// An open display device (/dev/dri/cardN).
 pub struct Card {
     pub path: String,
-    fd: OwnedFd,
+    fd: Arc<OwnedFd>,
 }
 
 /// The display devices on this computer, opened.
@@ -151,7 +156,12 @@ pub fn cards() -> Vec<Card> {
         .filter_map(|e| {
             let path = e.path();
             let file = std::fs::OpenOptions::new().read(true).write(true).open(&path).ok()?;
-            Some(Card { path: path.display().to_string(), fd: file.into() })
+            // The first to open a display with no desktop on it is given
+            // charge of it, and a desktop starting then couldn't have it. An
+            // error is the usual case: it wasn't ours.
+            // SAFETY: a request with no argument, on the device just opened.
+            unsafe { libc::ioctl(file.as_raw_fd(), DROP_MASTER) };
+            Some(Card { path: path.display().to_string(), fd: Arc::new(file.into()) })
         })
         .collect();
     found.sort_by(|a, b| a.path.cmp(&b.path));
@@ -199,36 +209,72 @@ impl Card {
         Ok(out)
     }
 
+    /// The device, open.
+    pub(super) fn fd(&self) -> &Arc<OwnedFd> {
+        &self.fd
+    }
+
     /// The framebuffer [fb]'s layout: its format, size, pitch, offset and
-    /// modifier, and a DMA-BUF of its pixels (CAP_SYS_ADMIN).
-    pub fn framebuffer(&self, fb: u32) -> Result<Framebuffer> {
+    /// modifier, and a handle to its buffer, the caller's to close
+    /// (CAP_SYS_ADMIN).
+    pub(super) fn layout(&self, fb: u32) -> Result<Layout> {
         let mut f = Fb2 { fb_id: fb, ..Default::default() };
         ioctl(self.fd.as_raw_fd(), GETFB2, &mut f).context("can't read the framebuffer")?;
         let handle = f.handles[0];
-        if handle == 0 {
-            bail!("the kernel won't give out the framebuffer's buffer (this needs to run as root)");
-        }
-        let mut prime = PrimeHandle { handle, flags: libc::O_CLOEXEC as u32, fd: -1 };
-        let exported = ioctl(self.fd.as_raw_fd(), PRIME_HANDLE_TO_FD, &mut prime);
-        // Each handle GETFB2 returned is ours to close, exported or not.
-        for h in f.handles.iter().copied().filter(|h| *h != 0) {
+        // Each handle GETFB2 returned is ours to close; only the first is used.
+        for h in f.handles[1..].iter().copied().filter(|h| *h != 0 && *h != handle) {
             let mut close = GemClose { handle: h, pad: 0 };
             let _ = ioctl(self.fd.as_raw_fd(), GEM_CLOSE, &mut close);
         }
-        exported.context("can't export the framebuffer")?;
-        // SAFETY: the kernel just made this descriptor for us.
-        let fd = unsafe { OwnedFd::from_raw_fd(prime.fd) };
-        Ok(Framebuffer {
-            fd,
+        if handle == 0 {
+            bail!("the kernel won't give out the framebuffer's buffer (this needs to run as root)");
+        }
+        Ok(Layout {
+            handle,
             width: f.width,
             height: f.height,
             format: f.pixel_format,
             pitch: f.pitches[0],
             offset: f.offsets[0],
-            // Linear (0) when the buffer says nothing of its layout.
-            modifier: if f.flags & 2 != 0 { f.modifier[0] } else { 0 },
+            modifier: (f.flags & 2 != 0).then_some(f.modifier[0]),
         })
     }
+
+    /// As [layout], with a DMA-BUF of the framebuffer's pixels in place of
+    /// the handle.
+    pub fn framebuffer(&self, fb: u32) -> Result<Framebuffer> {
+        let l = self.layout(fb)?;
+        let mut prime = PrimeHandle { handle: l.handle, flags: libc::O_CLOEXEC as u32, fd: -1 };
+        let exported = ioctl(self.fd.as_raw_fd(), PRIME_HANDLE_TO_FD, &mut prime);
+        let mut close = GemClose { handle: l.handle, pad: 0 };
+        let _ = ioctl(self.fd.as_raw_fd(), GEM_CLOSE, &mut close);
+        exported.context("can't export the framebuffer")?;
+        // SAFETY: the kernel just made this descriptor for us.
+        let fd = unsafe { OwnedFd::from_raw_fd(prime.fd) };
+        Ok(Framebuffer {
+            fd,
+            width: l.width,
+            height: l.height,
+            format: l.format,
+            pitch: l.pitch,
+            offset: l.offset,
+            // Linear (0) when the buffer says nothing of its layout.
+            modifier: l.modifier.unwrap_or(0),
+        })
+    }
+}
+
+/// How a framebuffer's pixels lie in its buffer.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Layout {
+    pub(super) handle: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) format: u32,
+    pub(super) pitch: u32,
+    pub(super) offset: u32,
+    /// None where the driver has no modifiers.
+    pub(super) modifier: Option<u64>,
 }
 
 /// A framebuffer as exported: its DMA-BUF and layout.
@@ -260,7 +306,7 @@ pub fn info() -> Result<()> {
     let gpu = crate::gpu::gpu();
     println!("GPU path (VAAPI): {}", if gpu.is_some() { "available" } else { "not available" });
     for card in &cards {
-        println!("{}:", card.path);
+        println!("{} ({}):", card.path, super::drm_memory::driver(card.fd.as_raw_fd()));
         match card.scanouts() {
             Ok(list) if list.is_empty() => println!("  nothing is being scanned out"),
             Ok(list) => {
@@ -286,6 +332,10 @@ pub fn info() -> Result<()> {
                                     Err(e) => println!("    the GPU imports it: no ({e:#})"),
                                 }
                             }
+                            match Reader::new(card).read(card, s.fb) {
+                                Ok(_) => println!("    read through memory: yes"),
+                                Err(e) => println!("    read through memory: no ({e:#})"),
+                            }
                         }
                         Err(e) => println!("    {e:#}"),
                     }
@@ -305,7 +355,7 @@ fn import(gpu: &crate::gpu::Gpu, fb: &Framebuffer) -> Result<crate::va::VASurfac
 /// What `periscope-agent drm-grab FILE.ppm` does: one frame of the first
 /// screen, through the same GPU path a session uses, saved as a picture.
 pub fn grab_one(path: &str) -> Result<()> {
-    let gpu = crate::gpu::gpu().context("no GPU path")?;
+    let Some(gpu) = crate::gpu::gpu() else { return grab_one_from_memory(path) };
     let vpp = crate::gpu::Vpp::new(gpu)?;
     for card in cards() {
         let Some(s) = card.scanouts()?.into_iter().next() else { continue };
@@ -326,6 +376,22 @@ pub fn grab_one(path: &str) -> Result<()> {
     bail!("no screen is being scanned out")
 }
 
+/// As [grab_one], where there's no GPU path.
+fn grab_one_from_memory(path: &str) -> Result<()> {
+    for card in cards() {
+        let Some(s) = card.scanouts()?.into_iter().next() else { continue };
+        let frame = Reader::new(&card).read(&card, s.fb)?;
+        let mut file = format!("P6\n{} {}\n255\n", frame.width, frame.height).into_bytes();
+        for p in frame.data.chunks_exact(4) {
+            file.extend_from_slice(&[p[2], p[1], p[0]]);
+        }
+        std::fs::write(path, file)?;
+        println!("saved {}x{} to {path} (through memory)", frame.width, frame.height);
+        return Ok(());
+    }
+    bail!("no screen is being scanned out")
+}
+
 /// One screen being watched: its device, controller and the buffers seen.
 struct Watched {
     card: usize,
@@ -341,13 +407,35 @@ struct Imports {
     by_fb: HashMap<u32, (OwnedFd, crate::va::VASurfaceID, (u32, u32), u32)>,
 }
 
+/// What the viewer is told where neither way can read the screen.
+const CANT_READ: &str = "this computer's graphics driver can't read a Wayland screen for the whole-computer install. Install the agent with Just Me instead (Add Computer, Linux), which doesn't need it to";
+
 pub fn start_remote() -> Result<Capture> {
     crate::block::ON_DRM.store(true, std::sync::atomic::Ordering::Relaxed);
     let cards = cards();
     if cards.is_empty() {
         bail!("no display devices to read");
     }
-    let gpu = crate::gpu::gpu().context("this computer's graphics driver can't read a Wayland screen for the whole-computer install. Install the agent with Just Me instead (Add Computer, Linux), which works without it")?;
+    // Without the GPU path the framebuffers are read through memory, where
+    // they can be: tried here, so that a computer whose can't says so now.
+    let gpu = crate::gpu::gpu();
+    if gpu.is_none() {
+        let mut why = None;
+        let mut readable = false;
+        for card in &cards {
+            let mut reader = Reader::new(card);
+            for s in card.scanouts().unwrap_or_default() {
+                match reader.read(card, s.fb) {
+                    Ok(_) => readable = true,
+                    Err(e) => why = Some(e),
+                }
+            }
+        }
+        if let (false, Some(e)) = (readable, why) {
+            return Err(e.context(CANT_READ));
+        }
+        logln!("no GPU path: reading the display's framebuffers through memory");
+    }
     let mut watched = Vec::new();
     let mut monitors = Vec::new();
     let mut left = 0;
@@ -371,7 +459,11 @@ pub fn start_remote() -> Result<Capture> {
     {
         let (monitors, alive) = (monitors.clone(), alive.clone());
         std::thread::Builder::new().name("drm capture".into()).spawn(move || {
-            if let Err(e) = grab(gpu, cards, watched, &monitors, &alive) {
+            let ended = match gpu {
+                Some(gpu) => grab(gpu, cards, watched, &monitors, &alive),
+                None => grab_from_memory(&cards, watched, &monitors, &alive),
+            };
+            if let Err(e) = ended {
                 logln!("DRM capture ended: {e:#}");
             }
             alive.store(false, Ordering::Relaxed);
@@ -567,6 +659,59 @@ fn grab(
     for card in imports {
         for (_, (_, s, _, _)) in card.by_fb {
             gpu.release(s);
+        }
+    }
+    Ok(())
+}
+
+/// As [grab], with no GPU path: each picture copied out of its framebuffer,
+/// for the software encoder.
+fn grab_from_memory(cards: &[Card], mut watched: Vec<Watched>, monitors: &[Monitor], alive: &AtomicBool) -> Result<()> {
+    let rate = monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(60).clamp(24, 60);
+    let tick = Duration::from_micros(1_000_000 / u64::from(rate));
+    let mut next = Instant::now();
+    let mut said = 0u32;
+    let mut misses = Misses::new(watched.len());
+    let mut readers: Vec<Reader> = cards.iter().map(Reader::new).collect();
+    while alive.load(Ordering::Relaxed) {
+        if let Some((why, last)) = misses.verdict() {
+            crate::capture::ended(why, last);
+            break;
+        }
+        for (i, w) in watched.iter_mut().enumerate() {
+            let card = &cards[w.card];
+            let mut c = CrtcInfo { crtc_id: w.crtc, ..Default::default() };
+            if ioctl(card.fd.as_raw_fd(), GETCRTC, &mut c).is_err() || c.mode_valid == 0 || c.fb_id == 0 {
+                continue;
+            }
+            if c.fb_id == w.last_fb && w.last_put.elapsed() < Duration::from_millis(250) {
+                continue;
+            }
+            // Looked up each time: a framebuffer's number is given to another
+            // once it's gone, and one kept would show the old picture.
+            let frame = match readers[w.card].read(card, c.fb_id) {
+                Ok(f) => f,
+                Err(e) => {
+                    misses.missed(i, Miss::Lookup, format!("the screen's picture couldn't be read ({e:#})"));
+                    said += 1;
+                    if said <= 3 {
+                        logln!("DRM capture: {e:#}");
+                    }
+                    continue;
+                }
+            };
+            w.size = (frame.width, frame.height);
+            monitors[i].latest.put(frame);
+            misses.read(i);
+            w.last_fb = c.fb_id;
+            w.last_put = Instant::now();
+        }
+        next += tick;
+        let now = Instant::now();
+        if next > now {
+            std::thread::sleep(next - now);
+        } else {
+            next = now;
         }
     }
     Ok(())

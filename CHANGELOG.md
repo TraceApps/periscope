@@ -4,6 +4,10 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+### Added
+
+- **Periscope Agent installed for the Whole Computer shows a Wayland desktop in most Linux virtual machines.** It needed hardware video, which a virtual machine rarely has, so connecting failed. Now the agent reads the virtual display through memory and encodes in software: Proxmox, Unraid, virt-manager and anything else on QEMU and KVM, with the standard VGA, virtio (3D too), QXL or Cirrus display. Tried in QEMU with each, one and two screens, with mouse and keyboard from a browser: 20 to 54 frames a second at 1280x800 while the picture moves, for about a third to nine tenths of one processor core. VirtualBox's older displays and Hyper-V's are built the same way but untried. VMware's display and NVIDIA's own driver still need **Just Me**, and the connection says so.
+
 ### Changed
 
 - **The server image is on Docker Hub too,** as `traceapps/periscope-server`, the same image under the same tags as on GitHub's registry.
@@ -13,7 +17,9 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 - **The Linux help command (Help Someone, Let (your name) Control This Computer) no longer leaves its download behind.** Closing the terminal, which is what the page says to do when you're done, or pressing Ctrl+C left the agent it had downloaded in a folder under `/tmp` until the next restart; nothing was installed or left running. It's removed now however the session ends, and the terminal says so. The whole-computer install command cleans up after Ctrl+C in the same way.
 - **The help page says what the Linux command does:** under its steps, that nothing is installed and that it runs in the terminal until it's closed, as the Windows steps already said. The question when a help session ends, **Keep Periscope Agent?**, starts by saying nothing is installed on the computer now.
-- **Installing Periscope Agent on a Linux virtual machine no longer looks like it failed.** Where there's no hardware video, it says so in plain words and that video still works, instead of "No VA display found" and "no GPU path". The one case that does need it, the **Whole Computer** install on a Wayland desktop, now says so, at install and when a connection fails, and to use **Just Me** instead. At the end, the per-person install says the computer may ask on its own screen, the first time someone connects, to share it.
+- **Installing Periscope Agent on a Linux virtual machine no longer looks like it failed.** Where there's no hardware video, it says so in plain words and that video still works, instead of "No VA display found" and "no GPU path". Where the **Whole Computer** install can't show a Wayland desktop without it (NVIDIA's own driver, VMware), it says so when a connection fails, and to use **Just Me** instead. At the end, the per-person install says the computer may ask on its own screen, the first time someone connects, to share it.
+- **The browser viewer says why when a computer can't share its screen.** The reason came up and was hidden again at once, leaving a black page.
+- **The Linux service no longer stops a desktop from starting.** If someone connected in the moment between the sign-in screen closing and the desktop opening, the agent was given charge of the display and the desktop couldn't have it. It lets go of it straight away now.
 
 ## [1.0.0-preview.1] - 2026-12-23
 
