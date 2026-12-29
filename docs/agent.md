@@ -188,8 +188,10 @@ an internal failure rather than staying offline.
   work.
 - **A graphics card that encodes H.264 through VA-API** (AMD and Intel)
   for the smoothest picture. Without one (NVIDIA's own driver, most
-  virtual machines) the agent encodes in software with OpenH264: it works
-  everywhere, with more processor use and a lower frame rate at big sizes.
+  virtual machines) the agent encodes in software with OpenH264, with more
+  processor use and a lower frame rate at big sizes. The **Whole Computer**
+  install can't show a **Wayland** desktop or sign-in screen without VA-API
+  (an X11 one works): use **Just Me** there.
 - **PipeWire** 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
   23.04, Fedora 38 and anything since.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,

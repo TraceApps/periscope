@@ -623,7 +623,7 @@ Four read-only audits (sessions; computers and admin; help, files and settings; 
 - DONE (2026-10-12): the Linux app-ID migration from dev05 retired (only the maintainer ran a build that old).
 - OPEN: the Windows app can't put a remote's files on the clipboard for pasting in Explorer (`app.periscope/clipboard` `put` is Linux-only; Windows answers not implemented, so Dart says it couldn't).
 - DONE (2026-10-12): Periscope signs with the shared TraceApps release keystore (as NutriTrace, CookTrace and LiftTrace); `tool/build_android.sh` checks the family certificate.
-- OPEN: the Linux service's own capture (DRM/KMS, for sign-in screens and Wayland sessions it reads directly) still needs a GPU that VA-API opens, so on NVIDIA's own driver it shows nothing; the software encoder would need a memory path for it (a dumb-buffer map).
+- OPEN: the Linux service's own capture (DRM/KMS, for sign-in screens and Wayland sessions it reads directly) still needs a GPU that VA-API opens, so on NVIDIA's own driver, and in most virtual machines, a Whole Computer install shows nothing on Wayland, signed in or not (reported on GitHub #3, 2026-12-29: the first real person to hit it; the agent and docs now say to use Just Me). The software encoder needs a memory path for it: a dumb-buffer map for virtual machines' linear buffers, and an EGL import read back for NVIDIA's tiled ones.
 - DONE (1.0.0-preview.1): the README's docs badge and its Jump to link point at traceapps.github.io/periscope, the published user guide.
 - OPEN (checked at dev25): no CI job runs `flutter test`, `cargo test` or the web tests (the web tests run in tool/build_server_image.sh, locally); the generators' `--check` tests run only locally.
 

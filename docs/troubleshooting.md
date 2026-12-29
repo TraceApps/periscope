@@ -145,8 +145,20 @@ a dark panel; update the agent (on the server, **Deploy > Update All**).
 
 **The Linux install says "No hardware video here".** Nothing is wrong and
 the install carries on: most virtual machines, and computers with NVIDIA's
-own driver, have no VA-API, so the agent encodes in software. Older agents
+own driver, have no VA-API, so the agent encodes in software. The one thing
+that needs it is a Wayland desktop with the **Whole Computer** install (see
+the next entry). Older agents
 said "No VA display found" and "no GPU path: no VAAPI device" instead.
+
+**"The GPU path isn't available, which reading the screen needs"** (newer
+agents: "this computer's graphics driver can't read a Wayland screen").
+The agent is installed for the **Whole Computer** on a Wayland desktop, and
+the graphics driver has no VA-API video processing (NVIDIA's own driver,
+its VA-API add-on included, and most virtual machines). Install it with
+**Just Me** instead: remove the computer from its page, with **Also
+uninstall Periscope Agent from it** on, then **Add Computer**, **Linux**,
+**Just Me**. That one goes through the desktop's own screen sharing and
+encodes in software.
 
 **"… couldn't share its screen", or the picture never comes.** The computer
 let you in but couldn't give its screen; **Details** has its reason. The
@@ -305,9 +317,10 @@ zone; in ufw, `sudo ufw allow from <your network> proto udp`).
 
 **The Linux system service shows a black or empty sign-in screen on
 NVIDIA's own driver.** The service reads the screen itself before anyone
-signs in, and that needs a graphics card VA-API opens (AMD or Intel, or
-NVIDIA with its VA-API driver). Sign in at the computer, and the session
-after that comes through the desktop as usual.
+signs in, and on Wayland that needs a graphics card with VA-API video
+processing (AMD or Intel; NVIDIA's VA-API add-on only decodes). A Wayland
+desktop has the same limit after signing in; an X11 one works. Use **Just
+Me** there, which can't show the sign-in screen.
 
 **On Windows with the service, the tray icon has no One-Time Code... or
 Uninstall....** Those belong to the service there: use the agent's settings

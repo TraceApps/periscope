@@ -347,7 +347,7 @@ pub fn start_remote() -> Result<Capture> {
     if cards.is_empty() {
         bail!("no display devices to read");
     }
-    let gpu = crate::gpu::gpu().context("the GPU path isn't available, which reading the screen needs")?;
+    let gpu = crate::gpu::gpu().context("this computer's graphics driver can't read a Wayland screen for the whole-computer install. Install the agent with Just Me instead (Add Computer, Linux), which works without it")?;
     let mut watched = Vec::new();
     let mut monitors = Vec::new();
     let mut left = 0;
