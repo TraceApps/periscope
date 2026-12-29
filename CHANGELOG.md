@@ -10,6 +10,7 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ### Changed
 
+- **Virtual displays on Windows use Virtual Display Driver 26.12.3** (was 25.7.23), which fixes a stall of up to a minute when its display is restarted. A computer that has the older one shows **Update Virtual Display** on its page. Tried on a Windows 11 virtual machine: updated in place and installed fresh, each in seconds with no restart, then displays at 1920x1200 (60 and 120 Hz) and 2400x1080 with mouse and keyboard from a browser.
 - **The server image is on Docker Hub too,** as `traceapps/periscope-server`, the same image under the same tags as on GitHub's registry.
 - **Periscope can be translated on [Weblate](https://hosted.weblate.org/engage/periscope/).** Help Translate, in the app and the web console, opens it.
 
@@ -19,6 +20,8 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 - **The help page says what the Linux command does:** under its steps, that nothing is installed and that it runs in the terminal until it's closed, as the Windows steps already said. The question when a help session ends, **Keep Periscope Agent?**, starts by saying nothing is installed on the computer now.
 - **Installing Periscope Agent on a Linux virtual machine no longer looks like it failed.** Where there's no hardware video, it says so in plain words and that video still works, instead of "No VA display found" and "no GPU path". Where the **Whole Computer** install can't show a Wayland desktop without it (NVIDIA's own driver, VMware), it says so when a connection fails, and to use **Just Me** instead. At the end, the per-person install says the computer may ask on its own screen, the first time someone connects, to share it.
 - **The browser viewer says why when a computer can't share its screen.** The reason came up and was hidden again at once, leaving a black page.
+- **A virtual display on Windows is the viewer's size again after the agent was uninstalled and installed.** The new install kept the driver's settings where the driver couldn't read them, so every display came out 1920x1080. The agent puts that right the next time a display is made.
+- **Your own Virtual Display Driver settings are kept.** Making a display dropped everything but the graphics card and the older `<options>` from the driver's settings file, among them the HDR and pointer settings newer drivers keep in parts of their own. Now only the monitor count, sizes and refresh rates change.
 - **The Linux service no longer stops a desktop from starting.** If someone connected in the moment between the sign-in screen closing and the desktop opening, the agent was given charge of the display and the desktop couldn't have it. It lets go of it straight away now.
 
 ## [1.0.0-preview.1] - 2026-12-23

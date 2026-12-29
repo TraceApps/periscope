@@ -291,25 +291,36 @@ fn settings_folder() -> PathBuf {
     crate::machine::registry(HKEY_LOCAL_MACHINE, SETTINGS_KEY, "VDDPATH").map_or_else(|| PathBuf::from(DEFAULT_FOLDER), PathBuf::from)
 }
 
+/// Where its settings are kept when they're the agent's.
+fn own_folder() -> PathBuf {
+    crate::os::config_dir().join("virtual-display")
+}
+
 /// Its settings kept with the agent's, when nobody has set them up before
-/// (no registry entry, no default folder): only administrators may change
-/// them, and the driver (Local Service) may read them.
+/// (no registry entry, no default folder).
 pub fn adopt_settings() -> Result<()> {
     if crate::machine::registry(HKEY_LOCAL_MACHINE, SETTINGS_KEY, "VDDPATH").is_some() || Path::new(DEFAULT_FOLDER).exists() {
         return Ok(());
     }
-    let dir = crate::os::config_dir().join("virtual-display");
-    super::system::lock_down(&dir)?;
+    let dir = own_folder();
+    let_driver_read(&dir)?;
+    write_settings(&dir, 1920, 1080, 60)?;
+    set_registry(SETTINGS_KEY, "VDDPATH", &dir.to_string_lossy())
+}
+
+/// The agent's folder for them, made if need be: only administrators may
+/// change it, and the driver (Local Service) may read it.
+fn let_driver_read(dir: &Path) -> Result<()> {
+    super::system::lock_down(dir)?;
     // S-1-5-19 is Local Service, S-1-5-32-545 the Users group.
     let status = std::process::Command::new("icacls")
-        .arg(&dir)
+        .arg(dir)
         .args(["/grant", "*S-1-5-19:(OI)(CI)RX", "/grant", "*S-1-5-32-545:(OI)(CI)RX"])
         .stdout(std::process::Stdio::null())
         .status()
         .context("couldn't run icacls")?;
     anyhow::ensure!(status.success(), "couldn't let the display driver read {}", dir.display());
-    write_settings(&dir, 1920, 1080, 60)?;
-    set_registry(SETTINGS_KEY, "VDDPATH", &dir.to_string_lossy())
+    Ok(())
 }
 
 /// Writes a REG_SZ value under HKLM, making the key if need be.
@@ -333,7 +344,19 @@ fn set_registry(key: &str, name: &str, value: &str) -> Result<()> {
 /// monitor, offered that mode (and the usual rates). Read as its device
 /// comes on.
 pub fn prepare(width: u32, height: u32, rate: u32) -> Result<()> {
-    write_settings(&settings_folder(), width, height, rate)
+    static READABLE: std::sync::Once = std::sync::Once::new();
+    let dir = settings_folder();
+    // The agent's folder goes when it's uninstalled, and the driver and its
+    // registry entry stay: made again by an agent installed later, the driver
+    // couldn't read it, and every display came out 1920x1080.
+    if dir.as_os_str().eq_ignore_ascii_case(own_folder().as_os_str()) {
+        READABLE.call_once(|| {
+            if let Err(e) = let_driver_read(&dir) {
+                logln!("virtual display: {e:#}");
+            }
+        });
+    }
+    write_settings(&dir, width, height, rate)
 }
 
 /// The settings file for one monitor of [width] x [height], at [rate] and
@@ -362,19 +385,21 @@ pub(crate) fn settings_text(old: &str, width: u32, height: u32, rate: u32) -> St
     let resolutions = format!(
         "<resolutions>\n        <resolution>\n            <width>{width}</width>\n            <height>{height}</height>\n            <refresh_rate>{rate}</refresh_rate>\n        </resolution>\n    </resolutions>"
     );
-    // The parts kept from a file that's there: its GPU and options.
-    let kept = |tag: &str, default: &str| -> String {
-        let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
-        match (old.find(&open), old.find(&close)) {
-            (Some(a), Some(b)) if a < b => old[a..b + close.len()].to_owned(),
-            _ => default.to_owned(),
+    // Someone's own file: only these parts of it change. Its GPU, its
+    // options and whatever a newer driver has (HDR, the pointer) stay.
+    if let Some(end) = old.rfind("</vdd_settings>") {
+        let mut text = old[..end].trim_end().to_owned();
+        for (tag, part) in [("monitors", &monitors), ("global", &global), ("resolutions", &resolutions)] {
+            let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+            match (text.find(&open), text.find(&close)) {
+                (Some(a), Some(b)) if a < b => text.replace_range(a..b + close.len(), part),
+                _ => text.push_str(&format!("\n    {part}")),
+            }
         }
-    };
-    let gpu = kept("gpu", "<gpu>\n        <friendlyname>default</friendlyname>\n    </gpu>");
-    let options = kept(
-        "options",
-        "<options>\n        <CustomEdid>false</CustomEdid>\n        <PreventSpoof>false</PreventSpoof>\n        <EdidCeaOverride>false</EdidCeaOverride>\n        <HardwareCursor>true</HardwareCursor>\n        <SDR10bit>false</SDR10bit>\n        <HDRPlus>false</HDRPlus>\n        <logging>false</logging>\n        <debuglogging>false</debuglogging>\n    </options>",
-    );
+        return format!("{text}\n</vdd_settings>\n");
+    }
+    let gpu = "<gpu>\n        <friendlyname>default</friendlyname>\n    </gpu>";
+    let options = "<options>\n        <CustomEdid>false</CustomEdid>\n        <PreventSpoof>false</PreventSpoof>\n        <EdidCeaOverride>false</EdidCeaOverride>\n        <HardwareCursor>true</HardwareCursor>\n        <SDR10bit>false</SDR10bit>\n        <HDRPlus>false</HDRPlus>\n        <logging>false</logging>\n        <debuglogging>false</debuglogging>\n    </options>";
     format!("<?xml version='1.0' encoding='utf-8'?>\n<vdd_settings>\n    {monitors}\n    {gpu}\n    {global}\n    {resolutions}\n    {options}\n</vdd_settings>\n")
 }
 
@@ -404,6 +429,16 @@ mod tests {
         assert!(text.contains("<width>2400</width>") && text.contains("<height>1080</height>"));
         assert!(text.contains("<friendlyname>NVIDIA</friendlyname>"));
         assert!(text.contains("<logging>true</logging>"));
+        // A newer driver's file, whose options are in parts of their own.
+        let newer = "<?xml version='1.0'?>\n<vdd_settings>\n<monitors>\n<count>3</count>\n</monitors>\n<global><g_refresh_rate>50</g_refresh_rate></global>\n<cursor><HardwareCursor>false</HardwareCursor></cursor>\n<hdr_advanced><enabled>true</enabled></hdr_advanced>\n</vdd_settings>";
+        let text = settings_text(newer, 2400, 1080, 120);
+        assert!(text.contains("<count>1</count>") && !text.contains("<count>3</count>") && !text.contains(">50<"));
+        assert!(text.contains("<width>2400</width>"));
+        assert!(text.contains("<cursor><HardwareCursor>false</HardwareCursor></cursor>"));
+        assert!(text.contains("<hdr_advanced><enabled>true</enabled></hdr_advanced>"));
+        // Written again, it's the same: nothing piles up.
+        assert_eq!(settings_text(&text, 2400, 1080, 120), text);
+        assert!(text.trim_end().ends_with("</vdd_settings>") && text.matches("</vdd_settings>").count() == 1);
         let text = settings_text("", 1280, 720, 75);
         assert!(text.contains("<g_refresh_rate>75</g_refresh_rate>"));
         assert!(text.contains("<HardwareCursor>true</HardwareCursor>"));

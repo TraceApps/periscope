@@ -18,12 +18,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The release this installs, the driver version inside it (its INF's
 /// DriverVer, as Windows lists it once installed), and the zip's checksum.
-pub const RELEASE: &str = "25.7.23";
-pub const DRIVER_VERSION: &str = "11.30.4.434";
+pub const RELEASE: &str = "26.12.3";
+pub const DRIVER_VERSION: &str = "26.12.3.103";
 #[cfg(windows)]
-const URL: &str = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip";
+const URL: &str = "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip";
 #[cfg(windows)]
-const SHA256: &str = "e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a";
+const SHA256: &str = "9238068c6288e05445381e7bfb111d71e1a554d44f5f9293d5156d181c83c066";
 
 /// Where an install has got to, for the computer's page: the state
 /// (downloading, installing, done, failed) and, in words, why it failed or
