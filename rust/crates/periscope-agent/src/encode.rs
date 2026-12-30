@@ -1,6 +1,7 @@
 //! H.264 encoding through FFmpeg, on the graphics card where there is one:
-//! VAAPI on Linux (AMD and Intel; OpenH264 in software where there's none,
-//! as with NVIDIA's own driver or in a virtual machine); on Windows NVIDIA's
+//! VAAPI on Linux (AMD and Intel), or NVIDIA's NVENC with its own driver
+//! (OpenH264 in software where there's neither, as in most virtual machines);
+//! on Windows NVIDIA's
 //! NVENC, AMD's AMF, or
 //! Media Foundation (whatever encoder the card's maker installed, and
 //! Microsoft's own in software when there's none), and OpenH264 when none of
@@ -179,8 +180,9 @@ impl Encoder {
         Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2, VideoCodec::H264)
     }
 
-    /// On Linux: VA-API, or for H.264 OpenH264 in software where VA-API
-    /// can't be had (no render node, or none that encodes).
+    /// On Linux: VA-API, NVIDIA's own encoder with its driver, or for H.264
+    /// OpenH264 in software where neither can be had (no render node, or none
+    /// that encodes).
     #[cfg(target_os = "linux")]
     #[allow(clippy::too_many_arguments)]
     fn build(
@@ -193,15 +195,85 @@ impl Encoder {
         buffered: i64,
         codec: VideoCodec,
     ) -> Result<Self> {
-        match Self::build_vaapi(width, height, fps, bitrate, profile, max, buffered, codec) {
+        let vaapi = || Self::build_vaapi(width, height, fps, bitrate, profile, max, buffered, codec);
+        let nvenc = || Self::build_nvenc(width, height, fps, bitrate, profile, max, buffered, codec);
+        // Not VA-API first where it has nothing to encode with: its add-on
+        // for NVIDIA's driver only decodes.
+        let made = match (nvidia(), crate::gpu::gpu().is_some()) {
+            (true, false) => nvenc().or_else(|e| vaapi().map_err(|v| anyhow::anyhow!("NVENC: {e:#}; VA-API: {v:#}"))),
+            (true, true) => vaapi().or_else(|v| nvenc().map_err(|e| anyhow::anyhow!("VA-API: {v:#}; NVENC: {e:#}"))),
+            (false, _) => vaapi(),
+        };
+        match made {
             Ok(e) => Ok(e),
             // No render node, or a driver that can't encode H.264 (Fedora's
             // Mesa has it taken out): GPU frames are copied out for it.
             Err(e) if codec == VideoCodec::H264 => {
-                logln!("no VA-API H.264 ({e:#}): encoding in software (OpenH264)");
+                logln!("no H.264 on the graphics card ({e:#}): encoding in software (OpenH264)");
                 Self::build_soft(width, height, fps, bitrate, max)
             }
             Err(e) => Err(e),
+        }
+    }
+
+    /// NVIDIA's encoder, fed NV12 frames from memory, as on Windows.
+    #[cfg(target_os = "linux")]
+    #[allow(clippy::too_many_arguments)]
+    fn build_nvenc(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+        max: (u32, u32),
+        buffered: i64,
+        codec: VideoCodec,
+    ) -> Result<Self> {
+        let h265 = codec == VideoCodec::H265;
+        let name: &'static str = if h265 { "hevc_nvenc" } else { "h264_nvenc" };
+        let out = fit(width, height, max);
+        let started = Instant::now();
+        // SAFETY: FFmpeg's objects, made for this encoder and freed with it.
+        unsafe {
+            let sws = Self::converter(width, height, out, AVPixelFormat::AV_PIX_FMT_NV12)?;
+            let ctx = match open_named(name, NVENC, out, fps, bitrate, profile, buffered, h265, ptr::null_mut()) {
+                Ok(ctx) => ctx,
+                Err(e) => {
+                    sws_freeContext(sws);
+                    static SAID: std::sync::Once = std::sync::Once::new();
+                    if nvidia() {
+                        SAID.call_once(|| logln!("{name} won't start ({e:#}); NVIDIA's devices: {}. If one isn't permitted, it was loaded after this service: restart it", nvidia_devices()));
+                    }
+                    return Err(e);
+                }
+            };
+            logln!("{name} started in {} ms", started.elapsed().as_millis());
+            let sw_frame = av_frame_alloc();
+            (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+            (*sw_frame).width = out.0 as i32;
+            (*sw_frame).height = out.1 as i32;
+            let src_frame = av_frame_alloc();
+            (*src_frame).format = AVPixelFormat::AV_PIX_FMT_BGRA as i32;
+            (*src_frame).width = width as i32;
+            (*src_frame).height = height as i32;
+            // Whole from here, so that Drop frees it all.
+            let made = Self {
+                ctx,
+                hw_device: ptr::null_mut(),
+                hw_frames: ptr::null_mut(),
+                sws,
+                sw_frame,
+                src_frame,
+                pkt: av_packet_alloc(),
+                width,
+                out,
+                vpp: None,
+                soft: None,
+                name,
+                codec,
+            };
+            check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
+            Ok(made)
         }
     }
 
@@ -358,7 +430,17 @@ impl Encoder {
             (*frames).width = ow as i32;
             (*frames).height = oh as i32;
             (*frames).initial_pool_size = 8;
-            check(av_hwframe_ctx_init(hw_frames), "set up VAAPI frames")?;
+            // What's made so far, let go of when the rest can't be: this is
+            // tried again for every new picture size and rate.
+            let undo = |mut ctx, mut hw_frames, mut hw_device| {
+                avcodec_free_context(&mut ctx);
+                av_buffer_unref(&mut hw_frames);
+                av_buffer_unref(&mut hw_device);
+            };
+            if let Err(e) = check(av_hwframe_ctx_init(hw_frames), "set up VAAPI frames") {
+                undo(ctx, hw_frames, hw_device);
+                return Err(e);
+            }
             (*ctx).hw_frames_ctx = av_buffer_ref(hw_frames);
 
             let mut opts = ptr::null_mut();
@@ -372,7 +454,10 @@ impl Encoder {
             }
             let opened = avcodec_open2(ctx, av_codec, &mut opts);
             av_dict_free(&mut opts);
-            check(opened, "open the encoder")?;
+            if let Err(e) = check(opened, "open the encoder") {
+                undo(ctx, hw_frames, hw_device);
+                return Err(e);
+            }
 
             // The color conversion runs on the CPU until frames come in as
             // DMA-BUFs (see [converter]).
@@ -437,7 +522,7 @@ impl Encoder {
         let mut tried = Vec::new();
         for i in order {
             let (name, options) = list[i];
-            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265, ptr::null_mut()) } {
+            match unsafe { open_named(name, options, (ow, oh), fps, bitrate, profile, buffered, h265, ptr::null_mut()) } {
                 Ok(ctx) => {
                     let software = options.contains(&("hw_encoding", "0"));
                     if worked.swap(i, Ordering::Relaxed) != i {
@@ -527,7 +612,7 @@ impl Encoder {
                 av_buffer_unref(&mut hw_device);
                 return Err(e);
             }
-            let ctx = match open_windows(name, options, (width, height), fps, bitrate, profile, buffered, h265, hw_frames) {
+            let ctx = match open_named(name, options, (width, height), fps, bitrate, profile, buffered, h265, hw_frames) {
                 Ok(ctx) => ctx,
                 Err(e) => {
                     av_buffer_unref(&mut hw_frames);
@@ -703,9 +788,11 @@ impl Encoder {
         pts: i64,
         keyframe: bool,
     ) -> Result<EncodeStats> {
-        // Encoding in software: the pictures copied out of the GPU first.
-        if self.soft.is_some() {
-            return self.encode_placed_soft(placed, canvas, keyframe);
+        // Encoding in software, or by NVIDIA's own encoder (a computer whose
+        // screen is on another card): the pictures copied out of the GPU
+        // first.
+        if self.hw_frames.is_null() {
+            return self.encode_placed_from_memory(placed, canvas, pts, keyframe);
         }
         let Some(gpu) = crate::gpu::gpu() else {
             bail!("no GPU for GPU frames");
@@ -748,10 +835,10 @@ impl Encoder {
         }
     }
 
-    /// GPU frames for the software encoder: each copied out to its place
+    /// GPU frames for an encoder that takes memory: each copied out to its place
     /// in a BGRA canvas (the rest black), then encoded as one from memory.
     #[cfg(target_os = "linux")]
-    fn encode_placed_soft(&mut self, placed: &[crate::gpu::Placed], canvas: (u32, u32), keyframe: bool) -> Result<EncodeStats> {
+    fn encode_placed_from_memory(&mut self, placed: &[crate::gpu::Placed], canvas: (u32, u32), pts: i64, keyframe: bool) -> Result<EncodeStats> {
         let t0 = Instant::now();
         let stride = canvas.0 * 4;
         let mut bgra = vec![0u8; (stride * canvas.1) as usize];
@@ -759,7 +846,7 @@ impl Encoder {
             p.frame.copy_bgra_into(&mut bgra, stride, p.at, p.size)?;
         }
         let copy_ms = t0.elapsed().as_secs_f64() * 1e3;
-        let mut stats = self.encode_soft(&bgra, stride as i32, keyframe)?;
+        let mut stats = self.encode_bgra_strided(&bgra, stride as i32, pts, keyframe)?;
         stats.convert_ms += copy_ms;
         Ok(stats)
     }
@@ -858,12 +945,33 @@ impl Drop for Encoder {
     }
 }
 
+/// Whether NVIDIA's own driver runs a card here.
+#[cfg(target_os = "linux")]
+pub fn nvidia() -> bool {
+    std::path::Path::new("/proc/driver/nvidia/version").exists()
+}
+
+/// Whether each of its devices opens: the service may use only the devices its
+/// unit names (hostd.rs), and the last one is loaded apart from the others.
+#[cfg(target_os = "linux")]
+pub fn nvidia_devices() -> String {
+    let opens = |device: &str| match std::fs::OpenOptions::new().read(true).write(true).open(format!("/dev/{device}")) {
+        Ok(_) => format!("{device} opens"),
+        Err(e) => format!("{device}: {e}"),
+    };
+    ["nvidiactl", "nvidia0", "nvidia-modeset", "nvidia-uvm"].map(opens).join(", ")
+}
+
+/// What makes NVIDIA's encoder fast.
+const NVENC: &[(&str, &str)] =
+    &[("preset", "p1"), ("tune", "ull"), ("zerolatency", "1"), ("rc", "cbr"), ("delay", "0"), ("forced-idr", "1")];
+
 /// Windows' encoders, best first, with the options that make each one
 /// fast: NVIDIA's and AMD's own, then Media Foundation with the card's
 /// encoder, then Microsoft's in software (slower, but on every PC).
 #[cfg(windows)]
 const WINDOWS_ENCODERS: [(&str, &[(&str, &str)]); 4] = [
-    ("h264_nvenc", &[("preset", "p1"), ("tune", "ull"), ("zerolatency", "1"), ("rc", "cbr"), ("delay", "0"), ("forced-idr", "1")]),
+    ("h264_nvenc", NVENC),
     ("h264_amf", &[("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "cbr")]),
     ("h264_mf", &[("hw_encoding", "1"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
     ("h264_mf", &[("hw_encoding", "0"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
@@ -875,16 +983,15 @@ const WINDOWS_ENCODERS: [(&str, &[(&str, &str)]); 4] = [
 /// that joins or loses a packet starts again from the next one.
 #[cfg(windows)]
 const WINDOWS_HEVC_ENCODERS: [(&str, &[(&str, &str)]); 3] = [
-    ("hevc_nvenc", &[("preset", "p1"), ("tune", "ull"), ("zerolatency", "1"), ("rc", "cbr"), ("delay", "0"), ("forced-idr", "1")]),
+    ("hevc_nvenc", NVENC),
     ("hevc_amf", &[("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "cbr"), ("header_insertion_mode", "idr")]),
     ("hevc_mf", &[("hw_encoding", "1"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
 ];
 
 /// Opens [name] for NV12 frames from memory, or, given [hw_frames], for
 /// Direct3D 11 textures from it.
-#[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
-unsafe fn open_windows(
+unsafe fn open_named(
     name: &str,
     options: &[(&str, &str)],
     (ow, oh): (u32, u32),
@@ -1060,6 +1167,27 @@ mod tests {
         // Scaled down where the picture is too big to send whole.
         let enc = Encoder::build_soft(3840, 2160, 30, 2_000_000, MAX_OUTPUT).expect("OpenH264 starts");
         assert_eq!(enc.output_size(), (2560, 1440));
+    }
+
+    /// NVIDIA's encoder makes a stream where its driver is, and says why not
+    /// anywhere else.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn nvidias_encoder_works_or_says_why_not() {
+        let (w, h) = (640, 480);
+        for codec in [VideoCodec::H264, VideoCodec::H265] {
+            let profile = if codec == VideoCodec::H265 { "main" } else { "high" };
+            let made = Encoder::build_nvenc(w, h, 30, 2_000_000, profile, MAX_OUTPUT, 2, codec);
+            if !nvidia() {
+                let why = made.err().expect("no NVIDIA driver here").to_string();
+                assert!(why.starts_with("open"), "in this build, and no driver to open: {why}");
+                continue;
+            }
+            let mut enc = made.expect("NVENC opens");
+            let mut bgra = vec![0u8; (w * h * 4) as usize];
+            test_pattern(&mut bgra, w, h, 0);
+            assert!(enc.encode_bgra(&bgra, 0).expect("encodes").bytes > 0);
+        }
     }
 
     #[cfg(target_os = "linux")]

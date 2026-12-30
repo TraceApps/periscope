@@ -166,16 +166,23 @@ nothing passes through the processor; 8-bit RGB scanout only), with input
 through uinput. In a virtual machine with no VA-API, the buffers are read
 through memory instead and encoded in software: QEMU and KVM's displays
 (Proxmox, Unraid, virt-manager: standard VGA, virtio with or without 3D, QXL,
-Cirrus), VirtualBox's VBoxVGA and VBoxSVGA, and Hyper-V's. VMware's display
-(VirtualBox's VMSVGA too) and NVIDIA's own driver can't be read that way;
+Cirrus), VirtualBox's VBoxVGA and VBoxSVGA, and Hyper-V's. With NVIDIA's own
+driver, whose screens are in a layout only it knows, the driver's OpenGL
+draws the screen into memory and NVIDIA's encoder (NVENC) takes it from
+there. VMware's display (VirtualBox's VMSVGA too) can't be read either way;
 the connection says so, and to use **Just Me**. The pointer's own image isn't in that picture, so the viewer
 shows its own. That backend has been tried on KDE Plasma (Wayland) on an AMD card with two
 screens, one 8-bit and one 10-bit: both import, a frame converts, and a browser
 session shows and drives the desktop. Reading through memory has been tried in QEMU virtual machines
 with each of its displays and a Weston desktop, one and two screens, in a
 browser session with mouse and keyboard; VirtualBox and Hyper-V are untried.
-Neither is proven on real sign-in screens (SDDM, GDM). `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
-a computer. Files are handled as the person signed in (never as root),
+Reading through OpenGL has been tried on an AMD card, with every layout it
+has, and in a virtual machine with a browser session; it isn't proven on an
+NVIDIA card yet. An HDR screen read that way looks washed out, since its
+colors aren't converted. None of them is proven on real sign-in screens (SDDM, GDM).
+`sudo /usr/local/libexec/periscope-agent/periscope-agent drm-info` says how each screen is read on a computer and
+which encoder it has, and saves nothing of the picture;
+`sudo tool/drm_test.sh grab` or `serve` tries it further. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
 `sudo periscope-agent uninstall-service` (`--forget` to drop its identity too). Sound is taken from the signed-in person's PipeWire (tried again as people come
@@ -193,14 +200,16 @@ an internal failure rather than staying offline.
 - A desktop session with the **remote desktop portal** (Wayland). KDE
   Plasma 6 is what it's tested on; other desktops with the portal should
   work.
-- **A graphics card that encodes H.264 through VA-API** (AMD and Intel)
-  for the smoothest picture. Without one (NVIDIA's own driver, most
-  virtual machines) the agent encodes in software with OpenH264, with more
-  processor use and a lower frame rate at big sizes. Without VA-API the
-  **Whole Computer** install shows a **Wayland** desktop or sign-in screen
-  only in a virtual machine whose display it can read (QEMU and KVM's,
-  among them Proxmox and Unraid; not VMware's), and an X11 one anywhere.
-  Use **Just Me** for the rest, such as NVIDIA's own driver.
+- **A graphics card that encodes H.264** for the smoothest picture: AMD and
+  Intel through VA-API, NVIDIA with its own driver (550 or newer) through
+  NVENC. NVENC on Linux is new and not proven on a real card yet. Without
+  one (most virtual machines) the agent encodes in software with OpenH264,
+  with more processor use and a lower frame rate at big sizes.
+- For the **Whole Computer** install on a **Wayland** desktop or sign-in
+  screen, a graphics card (NVIDIA's own driver is new here too), or a virtual
+  machine whose display it can read (QEMU and KVM's, among them Proxmox and
+  Unraid; not VMware's). An X11 one works anywhere. Use **Just Me** for the
+  rest.
 - **PipeWire** 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
   23.04, Fedora 38 and anything since.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,
@@ -1103,6 +1112,7 @@ same way as `AGENT_DEBUG` above (on Windows, on the service's environment):
 |---|---|
 | `AGENT_DEBUG=1` | Detailed logging, as above. |
 | `PERISCOPE_AGENT_DIR` | Where the agent keeps its settings, instead of its usual folder. |
+| `PERISCOPE_SCREEN_READ=opengl` | Linux, installed for the **Whole Computer** on Wayland: reads the screen through the graphics driver's OpenGL even where VA-API could take it. For trying that way on a card that doesn't need it. |
 | `PERISCOPE_GPU_PATH=0` | Windows: turns the GPU path (NVIDIA's encoder fed straight from the screen) off, as a `no-gpu-path` file in the settings folder does. |
 | `AGENT_NO_DMABUF=1` | Linux: takes the screen through shared memory rather than GPU buffers. |
 | `PERISCOPE_X11_DISPLAY=:N` | Linux service: capture this X display (a headless Xvfb, say) instead of the session logind names; `PERISCOPE_X11_AUTH` is its authority file. |

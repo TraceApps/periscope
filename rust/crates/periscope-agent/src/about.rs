@@ -68,18 +68,36 @@ fn system() -> About {
             "x11" => "X11".to_owned(),
             other => other.to_owned(),
         }),
-        gpu: crate::gpu::gpu().and_then(|g| g.name()),
+        gpu: crate::gpu::gpu().and_then(|g| g.name()).or_else(nvidia_name),
         encoder: Some(if crate::gpu::gpu().is_some() {
             if crate::encode::hevc_available() {
                 "H.264 and H.265 on the graphics card (VAAPI)".to_owned()
             } else {
                 "H.264 on the graphics card (VAAPI)".to_owned()
             }
+        } else if crate::encode::nvidia() && crate::encode::hevc_available() {
+            "H.264 and H.265 on the graphics card (NVIDIA NVENC)".to_owned()
         } else {
             "H.264".to_owned()
         }),
         ..About::default()
     }
+}
+
+/// The NVIDIA card's name, as its own driver says it.
+#[cfg(target_os = "linux")]
+fn nvidia_name() -> Option<String> {
+    std::fs::read_dir("/proc/driver/nvidia/gpus").ok()?.flatten().find_map(|card| {
+        let said = std::fs::read_to_string(card.path().join("information")).ok()?;
+        nvidia_model(&said)
+    })
+}
+
+/// The Model line of what the driver says of a card.
+#[cfg(target_os = "linux")]
+fn nvidia_model(said: &str) -> Option<String> {
+    let model = said.lines().find_map(|l| l.strip_prefix("Model:"))?.trim();
+    (!model.is_empty()).then(|| model.to_owned())
 }
 
 /// System, release, machine and node name, as uname gives them.
@@ -172,4 +190,14 @@ fn run(cmd: &str, args: &[&str]) -> Option<String> {
         .lines()
         .next()
         .map(str::to_owned)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn an_nvidia_card_goes_by_its_model() {
+        let said = "Model: \t\t NVIDIA GeForce RTX 4090\nIRQ:   \t\t 121\nGPU Firmware: \t 595.71.05\n";
+        assert_eq!(super::nvidia_model(said).as_deref(), Some("NVIDIA GeForce RTX 4090"));
+        assert_eq!(super::nvidia_model("IRQ: 121\n"), None);
+    }
 }

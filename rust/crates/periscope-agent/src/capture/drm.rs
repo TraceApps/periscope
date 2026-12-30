@@ -9,9 +9,10 @@
 //! scans out; a changed one is exported as a DMA-BUF (needs CAP_SYS_ADMIN, which
 //! the service has), imported as a VAAPI surface, converted to NV12 by the GPU's
 //! video processor and handed on as a GPU frame, as the portal path does
-//! (gpu.rs): the pixels never pass through the processor. Where there's no
-//! VA-API (a virtual machine), the framebuffer is mapped and read instead
-//! (drm_memory.rs). The hardware pointer is a plane of its own and isn't in
+//! (gpu.rs): the pixels never pass through the processor. Where VA-API can't
+//! take it, the framebuffer is read into memory instead: mapped, in a virtual
+//! machine (drm_memory.rs), or through the card's OpenGL, with NVIDIA's own
+//! driver (drm_gl.rs). The hardware pointer is a plane of its own and isn't in
 //! the picture; the viewer draws its own.
 //! Input is two uinput devices: an absolute pointer and a keyboard.
 
@@ -209,6 +210,11 @@ impl Card {
         Ok(out)
     }
 
+    #[cfg(test)]
+    pub(super) fn opened(path: &str, fd: OwnedFd) -> Self {
+        Self { path: path.to_owned(), fd: Arc::new(fd) }
+    }
+
     /// The device, open.
     pub(super) fn fd(&self) -> &Arc<OwnedFd> {
         &self.fd
@@ -244,15 +250,10 @@ impl Card {
     /// the handle.
     pub fn framebuffer(&self, fb: u32) -> Result<Framebuffer> {
         let l = self.layout(fb)?;
-        let mut prime = PrimeHandle { handle: l.handle, flags: libc::O_CLOEXEC as u32, fd: -1 };
-        let exported = ioctl(self.fd.as_raw_fd(), PRIME_HANDLE_TO_FD, &mut prime);
-        let mut close = GemClose { handle: l.handle, pad: 0 };
-        let _ = ioctl(self.fd.as_raw_fd(), GEM_CLOSE, &mut close);
-        exported.context("can't export the framebuffer")?;
-        // SAFETY: the kernel just made this descriptor for us.
-        let fd = unsafe { OwnedFd::from_raw_fd(prime.fd) };
+        let exported = self.export(l.handle);
+        self.close(l.handle);
         Ok(Framebuffer {
-            fd,
+            fd: exported?,
             width: l.width,
             height: l.height,
             format: l.format,
@@ -261,6 +262,43 @@ impl Card {
             // Linear (0) when the buffer says nothing of its layout.
             modifier: l.modifier.unwrap_or(0),
         })
+    }
+
+    /// The framebuffer [fb]'s every buffer (CAP_SYS_ADMIN).
+    pub(super) fn buffers(&self, fb: u32) -> Result<Buffers> {
+        let mut f = Fb2 { fb_id: fb, ..Default::default() };
+        ioctl(self.fd.as_raw_fd(), GETFB2, &mut f).context("can't read the framebuffer")?;
+        if f.handles[0] == 0 {
+            bail!("the kernel won't give out the framebuffer's buffer (this needs to run as root)");
+        }
+        let planes: Result<Vec<_>> =
+            (0..4).filter(|i| f.handles[*i] != 0).map(|i| Ok((self.export(f.handles[i])?, f.offsets[i], f.pitches[i]))).collect();
+        // Planes in one buffer share its handle: closed once each.
+        let mut handles: Vec<u32> = f.handles.into_iter().filter(|h| *h != 0).collect();
+        handles.sort_unstable();
+        handles.dedup();
+        for h in handles {
+            self.close(h);
+        }
+        Ok(Buffers {
+            width: f.width,
+            height: f.height,
+            format: f.pixel_format,
+            modifier: (f.flags & 2 != 0).then_some(f.modifier[0]),
+            planes: planes?,
+        })
+    }
+
+    /// A DMA-BUF of the buffer [handle] is.
+    fn export(&self, handle: u32) -> Result<OwnedFd> {
+        let mut prime = PrimeHandle { handle, flags: libc::O_CLOEXEC as u32, fd: -1 };
+        ioctl(self.fd.as_raw_fd(), PRIME_HANDLE_TO_FD, &mut prime).context("can't export the framebuffer")?;
+        // SAFETY: the kernel just made this descriptor for us.
+        Ok(unsafe { OwnedFd::from_raw_fd(prime.fd) })
+    }
+
+    fn close(&self, handle: u32) {
+        let _ = ioctl(self.fd.as_raw_fd(), GEM_CLOSE, &mut GemClose { handle, pad: 0 });
     }
 }
 
@@ -288,6 +326,18 @@ pub struct Framebuffer {
     pub modifier: u64,
 }
 
+/// A framebuffer's every buffer, as exported: for a driver that is handed
+/// them back (drm_gl.rs), whose compression may take more than one.
+pub(super) struct Buffers {
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) format: u32,
+    /// None where the driver has no modifiers.
+    pub(super) modifier: Option<u64>,
+    /// Each plane's DMA-BUF, offset and pitch.
+    pub(super) planes: Vec<(OwnedFd, u32, u32)>,
+}
+
 /// A fourcc as the four letters it is.
 pub fn fourcc(f: u32) -> String {
     f.to_le_bytes().iter().map(|b| if b.is_ascii_graphic() { *b as char } else { '?' }).collect()
@@ -302,9 +352,13 @@ pub fn info() -> Result<()> {
         bail!("no display devices in /dev/dri (or none this user may open)");
     }
     let root = unsafe { libc::geteuid() } == 0;
+    if root && !crate::hostd::system_mode() {
+        println!("(outside the service, which may use only the devices its unit names: its log says what it could use)");
+    }
     println!("running as {}", if root { "root" } else { "an ordinary user: framebuffer details need root" });
     let gpu = crate::gpu::gpu();
     println!("GPU path (VAAPI): {}", if gpu.is_some() { "available" } else { "not available" });
+    nvidia_info();
     for card in &cards {
         println!("{} ({}):", card.path, super::drm_memory::driver(card.fd.as_raw_fd()));
         match card.scanouts() {
@@ -332,10 +386,7 @@ pub fn info() -> Result<()> {
                                     Err(e) => println!("    the GPU imports it: no ({e:#})"),
                                 }
                             }
-                            match Reader::new(card).read(card, s.fb) {
-                                Ok(_) => println!("    read through memory: yes"),
-                                Err(e) => println!("    read through memory: no ({e:#})"),
-                            }
+                            read_info(card, s.fb, &fb);
                         }
                         Err(e) => println!("    {e:#}"),
                     }
@@ -344,7 +395,61 @@ pub fn info() -> Result<()> {
             Err(e) => println!("  {e:#}"),
         }
     }
+    for codec in [crate::encode::VideoCodec::H264, crate::encode::VideoCodec::H265] {
+        match crate::encode::Encoder::fitting_codec(1920, 1080, 60, 10_000_000, (1920, 1080), 2, codec) {
+            Ok(e) => println!("{}: {}", codec.label(), e.name()),
+            Err(e) => println!("{}: none ({e:#})", codec.label()),
+        }
+    }
     Ok(())
+}
+
+/// NVIDIA's driver, where it's here, and whether its devices open.
+fn nvidia_info() {
+    let Ok(version) = std::fs::read_to_string("/proc/driver/nvidia/version") else { return };
+    println!("{}", version.lines().next().unwrap_or("NVIDIA's driver"));
+    println!("  its devices: {}", crate::encode::nvidia_devices());
+}
+
+/// How the framebuffer [id] (laid out as [fb]) is read into memory: the
+/// driver's OpenGL where that's the way, how long a picture takes, and
+/// whether there's anything in it. Nothing of the picture itself.
+fn read_info(card: &Card, id: u32, fb: &Framebuffer) {
+    let mut reader = Reader::new(card);
+    if reader.on_card() {
+        match reader.drawer(card) {
+            Ok(d) => {
+                println!("    OpenGL: {}", d.name);
+                match d.layouts(fb.format) {
+                    Some(l) => println!("    it takes {} layouts of {}, this one {}", l.len(), fourcc(fb.format), if l.contains(&fb.modifier) { "among them" } else { "not listed" }),
+                    None => println!("    it doesn't say which layouts of {} it takes", fourcc(fb.format)),
+                }
+            }
+            Err(e) => println!("    OpenGL: no ({e:#})"),
+        }
+    }
+    let mut times = Vec::new();
+    for _ in 0..20 {
+        let started = Instant::now();
+        match reader.read(card, id) {
+            Ok(f) => {
+                times.push(started.elapsed());
+                if times.len() == 1 {
+                    let first = &f.data[..3];
+                    let blank = f.data.chunks_exact(4).all(|p| &p[..3] == first);
+                    println!("    read into memory: yes{}", if blank { ", but it's all one color" } else { "" });
+                }
+            }
+            Err(e) => {
+                println!("    read into memory: no ({e:#})");
+                break;
+            }
+        }
+    }
+    times.sort_unstable();
+    if let Some(middle) = times.get(times.len() / 2) {
+        println!("    a picture takes {:.1} ms", middle.as_secs_f64() * 1e3);
+    }
 }
 
 /// Imports [fb] as a VAAPI surface.
@@ -355,7 +460,7 @@ fn import(gpu: &crate::gpu::Gpu, fb: &Framebuffer) -> Result<crate::va::VASurfac
 /// What `periscope-agent drm-grab FILE.ppm` does: one frame of the first
 /// screen, through the same GPU path a session uses, saved as a picture.
 pub fn grab_one(path: &str) -> Result<()> {
-    let Some(gpu) = crate::gpu::gpu() else { return grab_one_from_memory(path) };
+    let Some(gpu) = through_gpu(&cards()) else { return grab_one_from_memory(path) };
     let vpp = crate::gpu::Vpp::new(gpu)?;
     for card in cards() {
         let Some(s) = card.scanouts()?.into_iter().next() else { continue };
@@ -386,7 +491,7 @@ fn grab_one_from_memory(path: &str) -> Result<()> {
             file.extend_from_slice(&[p[2], p[1], p[0]]);
         }
         std::fs::write(path, file)?;
-        println!("saved {}x{} to {path} (through memory)", frame.width, frame.height);
+        println!("saved {}x{} to {path} (read into memory)", frame.width, frame.height);
         return Ok(());
     }
     bail!("no screen is being scanned out")
@@ -410,31 +515,66 @@ struct Imports {
 /// What the viewer is told where neither way can read the screen.
 const CANT_READ: &str = "this computer's graphics driver can't read a Wayland screen for the whole-computer install. Install the agent with Just Me instead (Add Computer, Linux), which doesn't need it to";
 
+/// The GPU path, where it takes what every screen shows. It can be there and
+/// not: VA-API on one graphics card, the screens on another (NVIDIA's own
+/// driver beside a processor's graphics), whose layout it doesn't know. Then
+/// it's None, if the screens can be read into memory instead.
+fn through_gpu(cards: &[Card]) -> Option<&'static crate::gpu::Gpu> {
+    let gpu = crate::gpu::gpu().filter(|_| !super::drm_gl::forced())?;
+    let mut refused = None;
+    for card in cards {
+        // Never asked: another card's VA-API may take NVIDIA's buffer without
+        // knowing its layout, and show nothing or nonsense.
+        if super::drm_memory::driver(card.fd.as_raw_fd()) == "nvidia-drm" && card.scanouts().is_ok_and(|s| !s.is_empty()) {
+            logln!("{} is NVIDIA's own driver's: its screens don't go through VA-API", card.path);
+            return None;
+        }
+        for s in card.scanouts().unwrap_or_default() {
+            let Ok(fb) = card.framebuffer(s.fb) else { continue };
+            match import(gpu, &fb) {
+                Ok(surface) => gpu.release(surface),
+                Err(e) => refused = Some((format!("{}, {} modifier {:#x}", card.path, fourcc(fb.format), fb.modifier), e)),
+            }
+        }
+    }
+    let Some((what, why)) = refused else { return Some(gpu) };
+    if unreadable(cards).is_some() {
+        return Some(gpu);
+    }
+    logln!("VA-API can't take the screen ({what}: {why:#})");
+    None
+}
+
+/// Why no screen can be read into memory; None when one can, or when nothing
+/// is shown now.
+fn unreadable(cards: &[Card]) -> Option<anyhow::Error> {
+    let mut why = None;
+    for card in cards {
+        let mut reader = Reader::new(card);
+        for s in card.scanouts().unwrap_or_default() {
+            match reader.read(card, s.fb) {
+                Ok(_) => return None,
+                Err(e) => why = Some(e),
+            }
+        }
+    }
+    why
+}
+
 pub fn start_remote() -> Result<Capture> {
     crate::block::ON_DRM.store(true, std::sync::atomic::Ordering::Relaxed);
     let cards = cards();
     if cards.is_empty() {
         bail!("no display devices to read");
     }
-    // Without the GPU path the framebuffers are read through memory, where
-    // they can be: tried here, so that a computer whose can't says so now.
-    let gpu = crate::gpu::gpu();
+    // Without the GPU path the framebuffers are read into memory, where they
+    // can be: tried here, so that a computer whose can't says so now.
+    let gpu = through_gpu(&cards);
     if gpu.is_none() {
-        let mut why = None;
-        let mut readable = false;
-        for card in &cards {
-            let mut reader = Reader::new(card);
-            for s in card.scanouts().unwrap_or_default() {
-                match reader.read(card, s.fb) {
-                    Ok(_) => readable = true,
-                    Err(e) => why = Some(e),
-                }
-            }
-        }
-        if let (false, Some(e)) = (readable, why) {
+        if let Some(e) = unreadable(&cards) {
             return Err(e.context(CANT_READ));
         }
-        logln!("no GPU path: reading the display's framebuffers through memory");
+        logln!("no GPU path: reading the display's framebuffers into memory");
     }
     let mut watched = Vec::new();
     let mut monitors = Vec::new();
@@ -664,15 +804,17 @@ fn grab(
     Ok(())
 }
 
-/// As [grab], with no GPU path: each picture copied out of its framebuffer,
-/// for the software encoder.
+/// As [grab], with no GPU path: each picture copied out of its framebuffer
+/// into memory, for the encoder to take from there.
 fn grab_from_memory(cards: &[Card], mut watched: Vec<Watched>, monitors: &[Monitor], alive: &AtomicBool) -> Result<()> {
-    let rate = monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(60).clamp(24, 60);
-    let tick = Duration::from_micros(1_000_000 / u64::from(rate));
+    let rate = monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(60);
+    let mut readers: Vec<Reader> = cards.iter().map(Reader::new).collect();
+    // A virtual machine's processor has the encoding to do as well.
+    let most = if watched.iter().any(|w| readers[w.card].on_card()) { 144 } else { 60 };
+    let tick = Duration::from_micros(1_000_000 / u64::from(rate.clamp(24, most)));
     let mut next = Instant::now();
     let mut said = 0u32;
     let mut misses = Misses::new(watched.len());
-    let mut readers: Vec<Reader> = cards.iter().map(Reader::new).collect();
     while alive.load(Ordering::Relaxed) {
         if let Some((why, last)) = misses.verdict() {
             crate::capture::ended(why, last);

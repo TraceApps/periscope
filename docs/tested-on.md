@@ -34,7 +34,7 @@ helps most, whether it worked or not.
 | Linux, KDE Plasma on Wayland | Proven on real hardware | A Linux desktop (KDE Plasma, Wayland, AMD graphics), encoding with VA-API. Virtual displays and more than 60 frames a second are proven in test setups only. |
 | Linux, GNOME | Proven in test setups only | GNOME in a container, chat and Draw through Xwayland. Clipboard isn't available on GNOME. |
 | Linux, X11 | Proven in test setups only | Xvfb and X11 in containers: Block Keyboard and Mouse, Draw, Follow Remote Window Focus. |
-| Linux, NVIDIA's own driver | Proven in test setups only | Software H.264 (OpenH264), as in a virtual machine. |
+| Linux, NVIDIA's own driver | Not tried on a real card | NVENC, and the **Whole Computer** install reading a Wayland screen through the driver's OpenGL. The reading is proven on an AMD card and in a virtual machine; NVENC is the same encoder and settings as on Windows. |
 | Linux as the system service (root) | Proven in test setups only | The installed service in QEMU virtual machines with a Wayland desktop (Weston) and each of QEMU's displays, one and two screens: picture, mouse and keyboard from a browser. Real sign-in screens (SDDM, GDM), VirtualBox and Hyper-V are unchecked. |
 | Windows, the agent as the service | Proven on real hardware | A Windows PC with an NVIDIA card (NVENC), the lock screen included. AMD (AMF) is unchecked on a real card. |
 | Windows, newer features | Proven in test setups only | A Windows 11 virtual machine (Media Foundation and OpenH264, one monitor): see the features below. |

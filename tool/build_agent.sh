@@ -53,25 +53,34 @@ elif [ -z "$(find /root/.rustup/.updated -mtime -7 2>/dev/null)" ]; then
 fi
 touch /root/.rustup/.updated
 
-# FFmpeg, just the parts used: VAAPI's H.264 and H.265 encoders (the agent),
+# FFmpeg, just the parts used: VAAPI's and NVIDIA's H.264 and H.265 encoders
+# (the agent; NVIDIA's is loaded from its driver at run time, so nothing of
+# theirs is in the file),
 # the H.264 and H.265 decoders with VAAPI's decoding (the app's hardware
 # decoder library; the agent's benchmarks), VAAPI's video processor turning
 # pictures to RGB on the card (the library's pictures kept there), scaling,
-# and raw H.264 files (the dump command). Built again when this list changes
-# (the marker).
-FFMPEG_PARTS=3
-if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFMPEG/.parts" 2>/dev/null)" != "$FFMPEG_PARTS" ]; then
+# and raw H.264 files (the dump command). FFMPEG_PARTS goes up when this list
+# changes: it's in the folder's name, so FFmpeg is built again, and so is
+# what was linked with the one before (Cargo looks at the path, not the files).
+NV_HEADERS=n12.2.72.0
+FFMPEG_PARTS=4
+ffmpeg="/opt/ffmpeg/$FFMPEG-$FFMPEG_PARTS"
+if [ ! -f "$ffmpeg/lib/libswscale.a" ]; then
   echo "Building FFmpeg $FFMPEG"
   rm -rf /tmp/ffmpeg && mkdir -p /tmp/ffmpeg
   curl -sSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG.tar.xz" | tar xJ -C /tmp/ffmpeg --strip-components=1
+  rm -rf /tmp/nv && mkdir -p /tmp/nv
+  curl -sSL "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/$NV_HEADERS.tar.gz" | tar xz -C /tmp/nv --strip-components=1
+  make -C /tmp/nv PREFIX=/tmp/nv/out install >/dev/null
   (
     cd /tmp/ffmpeg
-    ./configure --prefix="/opt/ffmpeg/$FFMPEG" \
+    export PKG_CONFIG_PATH=/tmp/nv/out/lib/pkgconfig
+    ./configure --prefix="$ffmpeg" \
       --enable-static --disable-shared --enable-pic \
       --disable-programs --disable-doc --disable-network --disable-autodetect \
       --disable-everything \
-      --enable-vaapi --enable-libdrm \
-      --enable-encoder=h264_vaapi,hevc_vaapi --enable-decoder=h264,hevc --enable-parser=h264,hevc \
+      --enable-vaapi --enable-libdrm --enable-ffnvcodec --enable-nvenc \
+      --enable-encoder=h264_vaapi,hevc_vaapi,h264_nvenc,hevc_nvenc --enable-decoder=h264,hevc --enable-parser=h264,hevc \
       --enable-hwaccel=h264_vaapi,hevc_vaapi \
       --enable-muxer=h264 --enable-protocol=file \
       --enable-avfilter --enable-filter=buffer,buffersink,scale_vaapi \
@@ -79,10 +88,9 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ] || [ "$(cat "/opt/ffmpeg/$FFM
     make -j"$(nproc)" >/dev/null
     make install >/dev/null
   )
-  echo "$FFMPEG_PARTS" > "/opt/ffmpeg/$FFMPEG/.parts"
 fi
 
-export PKG_CONFIG_PATH="/opt/ffmpeg/$FFMPEG/lib/pkgconfig"
+export PKG_CONFIG_PATH="$ffmpeg/lib/pkgconfig"
 export CARGO_TARGET_DIR=/target
 
 if [ -n "${TEST:-}" ]; then

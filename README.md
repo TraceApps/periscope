@@ -226,7 +226,8 @@ feature.
 |---|---|
 | Agent on Linux (Wayland, KDE Plasma tested; the desktop's remote desktop portal) | Working |
 | Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working on AMD, 60 fps at 1080p; more than 60 frames a second proven in test setups only; Intel unchecked |
-| H.264 in software where there's no VA-API (NVIDIA's own driver, virtual machines), or on Windows no encoder of its own (Safe Mode) | Working (OpenH264) |
+| H.264 and H.265 on an NVIDIA card with its own driver on Linux (NVENC), and its Wayland screen for the whole-computer install | Built; not tried on a real card yet |
+| H.264 in software where no graphics card encodes it (most virtual machines), or on Windows no encoder of its own (Safe Mode) | Working (OpenH264) |
 | Every monitor, or one at a time, picked while connected | Working |
 | Follow Remote Cursor and Follow Remote Window Focus (the view goes to the monitor the pointer or window in use goes to) | Working in test setups (Linux, a one-monitor Windows 11 virtual machine); two real monitors unchecked; window focus on Windows and X11 only |
 | Sound, with mute | Working |

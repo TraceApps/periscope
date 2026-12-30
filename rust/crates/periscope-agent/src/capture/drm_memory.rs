@@ -3,7 +3,8 @@
 //! display card, whose framebuffers are plain rows of pixels the kernel lets a
 //! program map. Only the display drivers known to be that are read ([PLAIN]).
 //! A graphics card's own layout (tiled, or compressed) would come out
-//! scrambled, and one that draws on the host black: both are refused.
+//! scrambled, so that goes through the card's OpenGL (drm_gl.rs); one that
+//! draws on the host would come out black, and is refused.
 
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 
 use super::Frame;
+use super::drm_gl::{self, Drawer};
 use super::drm::{Card, GEM_CLOSE, GemClose, Layout, fourcc, ioctl, iowr};
 
 #[repr(C)]
@@ -228,10 +230,14 @@ impl Pixels {
 pub struct Reader {
     card: Arc<OwnedFd>,
     driver: String,
+    /// It's read through a graphics card's OpenGL (drm_gl.rs).
+    on_card: bool,
     /// virtio-gpu drawing on the host's graphics card: the pixels are there.
     on_host: bool,
     /// Our own buffer there, which the host copies the screen into.
     ours: Option<Ours>,
+    /// A graphics card's OpenGL, once started, or why it won't.
+    drawer: Option<Result<Drawer, String>>,
 }
 
 struct Ours {
@@ -252,12 +258,33 @@ impl Reader {
             // buffer. An error is an older kernel, which sees to it itself.
             let _ = ioctl(fd, VIRTGPU_CONTEXT_INIT, &mut VirtContext::default());
         }
-        Self { card, driver, on_host, ours: None }
+        Self { on_card: drm_gl::takes(&driver), card, driver, on_host, ours: None, drawer: None }
+    }
+
+    /// Whether it's read through a graphics card's OpenGL (drm_gl.rs).
+    pub(super) fn on_card(&self) -> bool {
+        self.on_card
+    }
+
+    /// [card]'s OpenGL, started the first time (on the thread that reads).
+    pub(super) fn drawer(&mut self, card: &Card) -> Result<&mut Drawer> {
+        let started = self.drawer.get_or_insert_with(|| {
+            let d = Drawer::new(card).map_err(|e| format!("{e:#}"));
+            if let Ok(d) = &d {
+                logln!("reading {} through the graphics card's OpenGL ({})", card.path, d.name);
+            }
+            d
+        });
+        started.as_mut().map_err(|e| anyhow::anyhow!("{e}"))
     }
 
     /// The framebuffer [fb] of [card] (the one this was made for) as it is now.
     pub fn read(&mut self, card: &Card, fb: u32) -> Result<Frame> {
         let captured = Instant::now();
+        if self.on_card {
+            let buffers = card.buffers(fb)?;
+            return self.drawer(card)?.read(&buffers, captured);
+        }
         let layout = card.layout(fb)?;
         // Owned from here, so the handle is closed however this ends.
         let buffer = Handle { card: self.card.clone(), handle: layout.handle };

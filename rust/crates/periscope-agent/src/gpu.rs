@@ -42,7 +42,9 @@ pub fn gpu() -> Option<&'static Gpu> {
             // The service reads a Wayland screen through this path, or
             // through memory with the drivers that allow it
             // (capture/drm_memory.rs).
-            if crate::hostd::system_mode() {
+            if crate::encode::nvidia() {
+                logln!("No VA-API here ({e:#}): using NVIDIA's own driver.");
+            } else if crate::hostd::system_mode() {
                 logln!("No hardware video here ({e:#}). X11 desktops and most virtual machines still work, with more processor use. If a Wayland desktop shows no picture, install with Just Me instead of Whole Computer.");
             } else {
                 logln!("No hardware video here ({e:#}). That's fine: video still works, with more processor use.");
@@ -51,6 +53,13 @@ pub fn gpu() -> Option<&'static Gpu> {
         }
     })
     .as_ref()
+}
+
+/// Whether the VA-API driver that calls itself [vendor] is NVIDIA's add-on
+/// (nvidia-vaapi-driver). From 0.0.18 it offers a video processor too, which
+/// takes a screen's picture and then fails to convert it.
+fn only_decodes(vendor: &str) -> bool {
+    vendor.contains("NVDEC")
 }
 
 fn va_check(status: va::VAStatus, what: &str) -> Result<()> {
@@ -83,6 +92,11 @@ impl Gpu {
             let hw = (*device).data as *mut AVHWDeviceContext;
             let va_ctx = (*hw).hwctx as *mut AVVAAPIDeviceContext;
             let display = (*va_ctx).display as va::VADisplay;
+            let vendor = va::vaQueryVendorString(display);
+            if !vendor.is_null() && only_decodes(&std::ffi::CStr::from_ptr(vendor).to_string_lossy()) {
+                av_buffer_unref(&mut device);
+                bail!("the VA-API add-on for NVIDIA's driver only decodes");
+            }
             let mut vpp_config = 0;
             va_check(
                 va::vaCreateConfig(
@@ -521,4 +535,14 @@ pub struct Placed {
     pub frame: Arc<GpuFrame>,
     pub size: (u32, u32),
     pub at: (u32, u32),
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn nvidias_add_on_isnt_taken_for_a_gpu_path() {
+        assert!(super::only_decodes("VA-API NVDEC driver [direct backend]"));
+        assert!(!super::only_decodes("Mesa Gallium driver 26.3.3 for AMD Radeon Graphics (radeonsi)"));
+        assert!(!super::only_decodes("Intel iHD driver for Intel(R) Gen Graphics - 25.4.0"));
+    }
 }

@@ -254,6 +254,10 @@ pub fn unit_text() -> String {
          LockPersonality=yes\n\
          DevicePolicy=closed\n\
          DeviceAllow=char-drm rw\n\
+         # NVIDIA's own driver has devices of its own beside those: 195 is its\n\
+         # fixed number (there before its module is loaded), the rest by name.\n\
+         DeviceAllow=char-195 rw\n\
+         DeviceAllow=char-nvidia* rw\n\
          DeviceAllow=/dev/uinput rw\n\
          DeviceAllow=char-input rw\n\
          CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN CAP_SYS_PTRACE\n\
