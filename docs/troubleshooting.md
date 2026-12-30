@@ -322,8 +322,8 @@ zone; in ufw, `sudo ufw allow from <your network> proto udp`).
 **The Linux system service shows a black or empty sign-in screen on
 NVIDIA's own driver.** Agents up to 1.0.0-preview.1 can't read a Wayland
 screen there, before or after signing in; update the agent. Newer ones read
-it through NVIDIA's driver, which isn't proven on a real card yet. If it
-still fails, use **Just Me**, which can't show the sign-in screen, and
+it through NVIDIA's driver, which works on a signed-in KDE Plasma desktop but
+isn't tried on a sign-in screen yet. If it still fails, use **Just Me**, which can't show the sign-in screen, and
 please report it (see "this computer's graphics driver can't read a Wayland
 screen" above).
 

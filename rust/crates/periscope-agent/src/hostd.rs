@@ -363,7 +363,8 @@ pub fn install(join: Option<&str>, from: Option<&Path>) -> Result<()> {
     if let Some(user) = user
         && user != "root"
     {
-        let _ = Command::new("systemctl").args(["--user", "--machine", &format!("{user}@.host"), "disable", "--now", crate::service::UNIT]).status();
+        // Most have none, and systemctl's "Failed to disable" reads as an error.
+        let _ = Command::new("systemctl").args(["--user", "--machine", &format!("{user}@.host"), "disable", "--now", crate::service::UNIT]).output();
     }
     std::fs::write(UNIT_PATH, unit_text())?;
     systemctl(&["daemon-reload"])?;

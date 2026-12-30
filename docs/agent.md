@@ -177,8 +177,9 @@ session shows and drives the desktop. Reading through memory has been tried in Q
 with each of its displays and a Weston desktop, one and two screens, in a
 browser session with mouse and keyboard; VirtualBox and Hyper-V are untried.
 Reading through OpenGL has been tried on an AMD card, with every layout it
-has, and in a virtual machine with a browser session; it isn't proven on an
-NVIDIA card yet. An HDR screen read that way looks washed out, since its
+has, in a virtual machine with a browser session, and on an NVIDIA GeForce
+RTX 4090 with KDE Plasma (Wayland) and three 10-bit 2560x1440 screens, where
+a picture takes about 1.3 ms to read. An HDR screen read that way looks washed out, since its
 colors aren't converted. None of them is proven on real sign-in screens (SDDM, GDM).
 `sudo /usr/local/libexec/periscope-agent/periscope-agent drm-info` says how each screen is read on a computer and
 which encoder it has, and saves nothing of the picture;
@@ -202,11 +203,10 @@ an internal failure rather than staying offline.
   work.
 - **A graphics card that encodes H.264** for the smoothest picture: AMD and
   Intel through VA-API, NVIDIA with its own driver (550 or newer) through
-  NVENC. NVENC on Linux is new and not proven on a real card yet. Without
-  one (most virtual machines) the agent encodes in software with OpenH264,
+  NVENC (on Linux, tried on a GeForce RTX 4090). Without one (most virtual machines) the agent encodes in software with OpenH264,
   with more processor use and a lower frame rate at big sizes.
 - For the **Whole Computer** install on a **Wayland** desktop or sign-in
-  screen, a graphics card (NVIDIA's own driver is new here too), or a virtual
+  screen, a graphics card (AMD, Intel or NVIDIA), or a virtual
   machine whose display it can read (QEMU and KVM's, among them Proxmox and
   Unraid; not VMware's). An X11 one works anywhere. Use **Just Me** for the
   rest.
