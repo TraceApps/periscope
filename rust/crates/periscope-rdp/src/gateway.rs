@@ -36,6 +36,11 @@ pub fn connect(
         gw_user: gateway.username.clone(),
         gw_pass: gateway.password.clone(),
         smart_card: None,
+        paa_cookie: None,
+        sspi_backend: Default::default(),
+        // As Windows' own client: a gateway that asks for it (Extended
+        // Protection) turns away a sign-in without it.
+        send_channel_binding: true,
         server: host.to_owned(),
     };
     let client_name = client_name.to_owned();

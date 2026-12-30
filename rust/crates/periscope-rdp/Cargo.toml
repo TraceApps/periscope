@@ -9,37 +9,37 @@ license.workspace = true
 # Pinned to IronRDP master rather than crates.io on purpose.
 # The published ironrdp-connector 0.10.0 has no `support_dyn_vc_gfx_protocol`
 # field, so it cannot advertise EGFX, and KDE's krdp refuses any client that
-# does not. Revision 1b70ae72678ef913d451441e009a53c108b88839 is master of
-# 2026-12-14 (before it, ab029ff7, the merge of Devolutions/IronRDP#2115),
+# does not. Revision b0e9b19e5be536362f8a7553f8f5b9c09689c4f6 is master of
+# 2026-12-29 (before it, 1b70ae72, master of 2026-12-14),
 # tested against xrdp and FreeRDP 3 servers. sspi and the picky crates must
 # be the versions in IronRDP's own Cargo.lock at that revision, or picky-krb
 # fails to build. src/drive_nix/ is copied from the same revision.
 [dependencies]
 periscope-core = { path = "../periscope-core" }
 tracing.workspace = true
-ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["connector", "session", "graphics", "pdu", "dvc", "svc", "input"] }
-ironrdp-blocking = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
+ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["connector", "session", "graphics", "pdu", "dvc", "svc", "input"] }
+ironrdp-blocking = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
 # H.264 (AVC420) decoding, with OpenH264 built from source into the library.
-ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["openh264-bundled"] }
-ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-core = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
+ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["openh264-bundled"] }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
 # Playback through cpal, with Opus so remote sound costs roughly a tenth of
 # the bandwidth of PCM over a VPN. libopus is built from source.
-ironrdp-rdpsnd-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["capture"] }
+ironrdp-rdpsnd-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["capture"] }
 # The microphone (MS-RDPEAI), captured by rdpsnd-native's "capture" backend.
-ironrdp-rdpeai = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
-ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
+ironrdp-rdpeai = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
 # Drive redirection: a folder on this device shows up on the remote.
-ironrdp-rdpdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839" }
+ironrdp-rdpdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6" }
 # Remote Desktop Gateway (MS-TSGU), bridged to the blocking session through
 # a loopback socket.
-ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["rustls"] }
+ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["rustls"] }
 tokio = { version = "1", features = ["rt", "net", "io-util", "macros"] }
 sspi = { version = "0.24.0", features = ["network_client"] }
 rustls = "0.23"
@@ -79,10 +79,10 @@ ndk = { version = "0.9", default-features = false, features = ["media", "api-lev
 
 [dev-dependencies]
 # The H.264 test server (tests/h264_server.rs) needs the server's EGFX.
-ironrdp-server = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["egfx"] }
+ironrdp-server = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["egfx"] }
 # A real in-process RDP server for the loopback test, pinned to the same
 # IronRDP revision as the client so the two always speak the same dialect.
-ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "1b70ae72678ef913d451441e009a53c108b88839", features = ["server", "cliprdr", "rdpsnd", "displaycontrol"] }
+ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b0e9b19e5be536362f8a7553f8f5b9c09689c4f6", features = ["server", "cliprdr", "rdpsnd", "displaycontrol"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 async-trait = "0.1"
 rcgen = "0.14"

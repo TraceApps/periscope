@@ -11,7 +11,8 @@
 //! to put the pointer at 400,300 and then move it as a captured mouse does,
 //! by 100,50 three times (a server that takes relative events ends at
 //! 700,450; one that doesn't, at 10,10, where each move says it reckons).
-//! PROBE_SHARE=<folder> shares that folder as the remote's drive "probe".
+//! PROBE_GATEWAY=host:port (with PROBE_GATEWAY_USER and _PASS) goes through
+//! an RD Gateway. PROBE_SHARE=<folder> shares that folder as the remote's drive "probe".
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -73,7 +74,11 @@ fn main() {
         shared_folder: std::env::var("PROBE_SHARE").ok().map(|path| periscope_core::SharedFolder { name: "probe".into(), path }),
         microphone: false,
         hardware_decode: true,
-        gateway: None,
+        gateway: (!env("PROBE_GATEWAY").is_empty()).then(|| periscope_core::Gateway {
+            endpoint: env("PROBE_GATEWAY"),
+            username: env("PROBE_GATEWAY_USER"),
+            password: env("PROBE_GATEWAY_PASS"),
+        }),
         effects: Default::default(),
         monitors: Vec::new(),
     };

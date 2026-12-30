@@ -37,7 +37,7 @@ androidx dependencies require (`checkDebugAarMetadata` fails with 20 issues).
 
 `rust/crates/periscope-rdp/src/drive_nix/` is IronRDP's POSIX drive
 redirection backend (`crates/ironrdp-rdpdr-native/src/nix/` at revision
-1b70ae72, the one Periscope's IronRDP is pinned to; re-copied with every
+b0e9b19e, the one Periscope's IronRDP is pinned to; re-copied with every
 IronRDP bump). The crate only builds it for Linux and macOS, and Android is
 neither, although it is POSIX and `nix` supports it. The files are copied as
 they are, changed only where 32-bit Android (armeabi-v7a) differs, each

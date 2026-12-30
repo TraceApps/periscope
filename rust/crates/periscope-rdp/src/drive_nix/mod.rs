@@ -1,5 +1,5 @@
 //! The POSIX drive-redirection backend from IronRDP's ironrdp-rdpdr-native
-//! (crates/ironrdp-rdpdr-native/src/nix/, revision 1b70ae72, the one this
+//! (crates/ironrdp-rdpdr-native/src/nix/, revision b0e9b19e, the one this
 //! crate's IronRDP is pinned to), copied because that crate builds it for
 //! Linux and macOS only, and Android is neither (though it is POSIX, and
 //! nix supports it). Re-copy these files with every IronRDP bump.
@@ -22,6 +22,8 @@
 #![allow(clippy::all, unused_qualifications, dead_code, unused_imports)]
 
 pub mod backend;
+// Periscope: here rather than at the crate root, for the same reason.
+mod download_policy;
 mod locks;
 mod path;
 pub mod printer;

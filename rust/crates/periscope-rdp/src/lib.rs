@@ -26,7 +26,7 @@ use std::time::Duration;
 
 use ironrdp::connector::{self, ConnectionResult, Credentials};
 use ironrdp::pdu::gcc::{ConnectionType, KeyboardType};
-use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
+use ironrdp::pdu::rdp::capability_sets::{MajorPlatformType, MinorPlatformType};
 use ironrdp::session::image::DecodedImage;
 use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
@@ -303,6 +303,7 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
             not(target_os = "android")
         ))]
         platform: MajorPlatformType::UNIX,
+        minor_platform: MinorPlatformType::UNSPECIFIED,
         // Pointer shapes come to the client to draw. Off, the server's
         // pointer updates are dropped and the session has no cursor at all.
         enable_server_pointer: true,
@@ -330,6 +331,8 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // Still a field to fill, though audio_playback_mode above decides.
         #[allow(deprecated)]
         enable_audio_playback: config.play_audio,
+        // One playback device, over the channel every server has.
+        redirect_multiple_audio_devices: false,
         // Tells the server this client can send a microphone; the channel
         // for it (AUDIO_INPUT) is registered only when this is on.
         enable_audio_capture: config.microphone,
