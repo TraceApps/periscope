@@ -4,10 +4,12 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+## [1.0.0-preview.2] - 2026-12-30
+
 ### Added
 
-- **Periscope Agent installed for the Whole Computer shows a Wayland desktop in most Linux virtual machines.** It needed hardware video, which a virtual machine rarely has, so connecting failed. Now the agent reads the virtual display through memory and encodes in software: Proxmox, Unraid, virt-manager and anything else on QEMU and KVM, with the standard VGA, virtio (3D too), QXL or Cirrus display. Tried in QEMU with each, one and two screens, with mouse and keyboard from a browser: 20 to 54 frames a second at 1280x800 while the picture moves, for about a third to nine tenths of one processor core. VirtualBox's older displays and Hyper-V's are built the same way but untried. VMware's display still needs **Just Me**, and the connection says so.
-- **NVIDIA graphics cards on Linux:** with NVIDIA's own driver, Periscope Agent now encodes on the card (NVENC, H.264 and H.265) instead of in software, and installed for the **Whole Computer** it can read a Wayland desktop, which it couldn't before. Tried by a Periscope user (#3) on a GeForce RTX 4090 with KDE Plasma on Wayland: three 2560x1440 monitors, all at once and one at a time, with H.265 encoded on the card and mouse and keyboard. Other NVIDIA cards and sign-in screens are untried. `sudo /usr/local/libexec/periscope-agent/periscope-agent drm-info` says what works on a computer. If the encoder won't start, the agent encodes in software as before.
+- **Periscope Agent installed for the Whole Computer shows a Wayland desktop in most Linux virtual machines.** It needed hardware video, which a virtual machine rarely has. Now it works without: Proxmox, Unraid, virt-manager and anything else on QEMU and KVM, at 20 to 54 frames a second at 1280x800 in tests. VirtualBox's older displays and Hyper-V's are built but untried. VMware's display still needs **Just Me**, and the connection says so.
+- **NVIDIA graphics cards on Linux.** With NVIDIA's own driver, the agent encodes on the card (H.264 and H.265), and installed for the **Whole Computer** it can show a Wayland desktop. Tried by a Periscope user (#3) on a GeForce RTX 4090 with KDE Plasma and three 2560x1440 monitors. Other NVIDIA cards and sign-in screens are untried.
 
 ### Security
 
@@ -16,16 +18,16 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ### Changed
 
-- **Virtual displays on Windows use Virtual Display Driver 26.12.3** (was 25.7.23), which fixes a stall of up to a minute when its display is restarted. A computer that has the older one shows **Update Virtual Display** on its page. Tried on a Windows 11 virtual machine: updated in place and installed fresh, each in seconds with no restart, then displays at 1920x1200 (60 and 120 Hz) and 2400x1080 with mouse and keyboard from a browser.
+- **Virtual displays on Windows use Virtual Display Driver 26.12.3,** which fixes a stall of up to a minute when a display is restarted. A computer that has the older one shows **Update Virtual Display** on its page.
 - **The app's computer and admin pages match the web console's.** Add Computer asks which computer it's for, explains each choice, and offers **Connect** once it has joined. Deploy keeps itself up to date while it's open, a shared group says so in the list, tagging several hosts suggests the tags you have, and removing a computer or ending a help session says in the dialog why it couldn't.
 - **The server image is on Docker Hub too,** as `traceapps/periscope-server`, the same image under the same tags as on GitHub's registry.
 - **Periscope can be translated on [Weblate](https://hosted.weblate.org/engage/periscope/).** Help Translate, in the app and the web console, opens it.
 
 ### Fixed
 
-- **The Linux help command (Help Someone, Let (your name) Control This Computer) no longer leaves its download behind.** Closing the terminal, which is what the page says to do when you're done, or pressing Ctrl+C left the agent it had downloaded in a folder under `/tmp` until the next restart; nothing was installed or left running. It's removed now however the session ends, and the terminal says so. The whole-computer install command cleans up after Ctrl+C in the same way.
+- **The Linux help command no longer leaves its download behind.** Closing the terminal or pressing Ctrl+C left the agent in a folder under `/tmp` until the next restart. It's removed now however the session ends, and the terminal says so. The whole-computer install command cleans up the same way.
 - **The help page says what the Linux command does:** under its steps, that nothing is installed and that it runs in the terminal until it's closed, as the Windows steps already said. The question when a help session ends, **Keep Periscope Agent?**, starts by saying nothing is installed on the computer now.
-- **Installing Periscope Agent on a Linux virtual machine no longer looks like it failed.** Where there's no hardware video, it says so in plain words and that video still works, instead of "No VA display found" and "no GPU path". Where the **Whole Computer** install can't show a Wayland desktop without it (VMware), it says so when a connection fails, and to use **Just Me** instead. At the end, the per-person install says the computer may ask on its own screen, the first time someone connects, to share it.
+- **Installing Periscope Agent on a Linux virtual machine no longer looks like it failed.** Where there's no hardware video, it says so in plain words and that video still works.
 - **The browser viewer says why when a computer can't share its screen.** The reason came up and was hidden again at once, leaving a black page.
 - **A virtual display on Windows is the viewer's size again after the agent was uninstalled and installed.** The new install kept the driver's settings where the driver couldn't read them, so every display came out 1920x1080. The agent puts that right the next time a display is made.
 - **Your own Virtual Display Driver settings are kept.** Making a display dropped everything but the graphics card and the older `<options>` from the driver's settings file, among them the HDR and pointer settings newer drivers keep in parts of their own. Now only the monitor count, sizes and refresh rates change.
@@ -1156,7 +1158,8 @@ Folder sharing, the microphone, gateways and copying files over RDP haven't been
 
 First test build.
 
-[Unreleased]: https://github.com/TraceApps/periscope/compare/v1.0.0-preview.1...HEAD
+[Unreleased]: https://github.com/TraceApps/periscope/compare/v1.0.0-preview.2...HEAD
+[1.0.0-preview.2]: https://github.com/TraceApps/periscope/compare/v1.0.0-preview.1...v1.0.0-preview.2
 [1.0.0-preview.1]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev25...v1.0.0-preview.1
 [1.0.0-dev25]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev24...v1.0.0-dev25
 [1.0.0-dev24]: https://github.com/TraceApps/periscope/compare/v1.0.0-dev23...v1.0.0-dev24

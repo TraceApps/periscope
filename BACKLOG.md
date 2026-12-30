@@ -1,6 +1,6 @@
 # Periscope backlog
 
-This is the project's working list: what's still open, what was decided and why, and what's left for later. It's kept current as work lands (status: at 1.0.0-preview.1) and makes no promises about what comes next or when. Each section is named for the feature or review round it came from.
+This is the project's working list: what's still open, what was decided and why, and what's left for later. It's kept current as work lands (status: at 1.0.0-preview.2) and makes no promises about what comes next or when. Each section is named for the feature or review round it came from.
 
 How to read the tags:
 - **DONE**: built, with how it was proven (a "test setup" on Linux is a real server and agent in a private network, driven from headless browsers and the app's own code; "the virtual machine" is a Windows 11 test virtual machine).

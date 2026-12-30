@@ -159,4 +159,6 @@ jobs:
             Periscope-windows-x64.zip
             Periscope-Setup-x64.exe
           prerelease: ${{ contains(github.ref_type == 'tag' && github.ref_name || inputs.version, '-') }}
+          # A draft until its files are checked, then published by hand.
+          draft: true
           fail_on_unmatched_files: true
