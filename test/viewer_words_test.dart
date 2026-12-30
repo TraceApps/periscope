@@ -91,6 +91,9 @@ const List<String> sharedWords = <String>[
 /// where the app has `{host}`), so each stretch of words between the names
 /// must be there.
 const List<String> sharedPhrases = <String>[
+  'sessionEndedFromServer',
+  'sessionReconnected',
+  'sessionRecordingNotSaved',
   // Remote Printing, naming the computer.
   'sessionRemotePrintingOn',
   'sessionRemotePrintingOff',

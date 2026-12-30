@@ -19,3 +19,14 @@ test('the touch choices are in the app\'s order', () => {
   assert.deepEqual(order(input), KEYS);
   assert.deepEqual(order(touch), KEYS);
 });
+
+test('the rest of Remote Desktop is in the app\'s order', () => {
+  const keys = ['settingsVideoCodec', 'statsShow', 'sessionFollowCursor', 'sessionFollowFocus', 'settingsShareClipboard', 'settingsChooseSendFolder', 'settingsChooseSaveFolder'];
+  const at = (text) => keys.map((k) => [k, text.search(new RegExp(`${k}\\b`))]).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  const web = readFileSync(new URL('../src/lib/RemoteDesktopCard.svelte', import.meta.url), 'utf8');
+  const dart = readFileSync(new URL('../../../../../lib/features/settings/settings_screen.dart', import.meta.url), 'utf8');
+  const start = dart.indexOf('List<Widget> _desktop(');
+  assert.ok(start > 0);
+  assert.deepEqual(at(web.slice(web.indexOf('<section'))), keys);
+  assert.deepEqual(at(dart.slice(start, dart.indexOf('List<Widget> _input('))), keys);
+});

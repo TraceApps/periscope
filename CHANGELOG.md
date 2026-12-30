@@ -24,6 +24,12 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 - **A virtual display on Windows is the viewer's size again after the agent was uninstalled and installed.** The new install kept the driver's settings where the driver couldn't read them, so every display came out 1920x1080. The agent puts that right the next time a display is made.
 - **Your own Virtual Display Driver settings are kept.** Making a display dropped everything but the graphics card and the older `<options>` from the driver's settings file, among them the HDR and pointer settings newer drivers keep in parts of their own. Now only the monitor count, sizes and refresh rates change.
 - **The Linux service no longer stops a desktop from starting.** If someone connected in the moment between the sign-in screen closing and the desktop opening, the agent was given charge of the display and the desktop couldn't have it. It lets go of it straight away now.
+- **Canceling an upload in the browser viewer stops it, right to the end.** The last few megabytes of a file, or the whole of a small one, could still arrive after Cancel and replace the file that was there, and dropped files were still pasted.
+- **Closing a Files tab, or its session, in the app while files are on their way asks first.** Only Back did; the tab's close button and Disconnect stopped them without a word.
+- **Shared Files on the web says why a file couldn't be added or deleted.** The reason was wiped by the list refreshing a moment later.
+- **The web console's Settings search finds settings by name,** such as Pure Black, Video Codec and Share Clipboard. It only knew its sections. In the app, search finds Full Screen on Phones on a computer too, and no longer offers a row that isn't there.
+- **The app says when a session was ended from the server,** as the browser viewer does, rather than that it was ended on the computer. The app and the viewer also say "Reconnected." after a drop, as the web console does.
+- **The browser viewer says when it can't read your clipboard or start picture-in-picture,** and no longer says "Saved" when you backed out of saving a copied file.
 
 ## [1.0.0-preview.1] - 2026-12-23
 

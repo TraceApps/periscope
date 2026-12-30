@@ -421,6 +421,11 @@ class _SshScreenState extends State<SshScreen> {
         unawaited(_learnOs(client));
         _status(tr.sshConnected);
         if (mounted) {
+          if (_retrying) {
+            ScaffoldMessenger.of(context).showPsSnackBar(
+              SnackBar(content: Text(tr.sessionReconnected)),
+            );
+          }
           setState(() {
             _connected = true;
             _everConnected = true;

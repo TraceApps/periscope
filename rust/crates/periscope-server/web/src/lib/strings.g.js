@@ -2172,6 +2172,7 @@ export const STRINGS = {
   "shareSearch": "Search people",
   "shareTitle": "Share {name}",
   "shareViewOnly": "View Only",
+  "sharedAddFailed": "Couldn't add {name}: {error}",
   "sharedRefresh": "Refresh",
   "sharedSave": "Save a Copy",
   "shortcutsAddHost": "Add a host",

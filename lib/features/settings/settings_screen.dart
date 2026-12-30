@@ -324,11 +324,13 @@ List<String> settingsSearchTitles(
   TargetPlatform platform,
   LockShown lock, {
   bool? signedIn,
+  bool directTouch = true,
 }) => _searchIndex(
   l,
   platform,
   lock,
   signedIn: signedIn,
+  directTouch: directTouch,
 ).map((e) => e.title).toList();
 
 /// Every setting, for search. New settings are added here as well as to
@@ -338,6 +340,7 @@ List<_Entry> _searchIndex(
   TargetPlatform platform,
   LockShown lock, {
   bool? signedIn,
+  bool directTouch = true,
 }) {
   final android = platform == TargetPlatform.android;
   return <_Entry>[
@@ -403,8 +406,13 @@ List<_Entry> _searchIndex(
       l.settingsConfirmDisconnect,
       l.settingsConfirmDisconnectBody,
     ),
-    _Entry(_Section.wake, l.settingsWakeRouter, l.settingsWakeRouterBody),
-    _Entry(_Section.wake, l.settingsWakeRouters, l.settingsWakeRoutersInAccount),
+    // Its page's own row for the first router is there only until there is
+    // one; the group's name always is.
+    _Entry(
+      _Section.wake,
+      l.settingsWakeRouters,
+      '${l.settingsWakeRouter} ${l.settingsWakeRouterBody} ${l.settingsWakeRoutersInAccount}',
+    ),
     _Entry(_Section.wake, l.settingsWakeOnConnect, l.settingsWakeOnConnectBody),
     _Entry(_Section.wake, l.settingsConfirmWake, l.settingsConfirmWakeBody),
     if (android) ...<_Entry>[
@@ -447,14 +455,13 @@ List<_Entry> _searchIndex(
       l.settingsChooseSaveFolderBody,
     ),
     _Entry(_Section.desktop, l.settingsMicrophone, l.settingsMicrophoneBody),
-    if (android) ...<_Entry>[
-      _Entry(_Section.desktop, l.settingsImmersive, l.settingsImmersiveBody),
+    _Entry(_Section.desktop, l.settingsImmersive, l.settingsImmersiveBody),
+    if (android)
       _Entry(
         _Section.desktop,
         l.settingsPictureInPicture,
         l.settingsPictureInPictureBody,
       ),
-    ],
     _Entry(
       _Section.desktop,
       l.settingsKeepScreenOn,
@@ -462,7 +469,8 @@ List<_Entry> _searchIndex(
     ),
     _Entry(_Section.input, l.settingsTouchMode),
     _Entry(_Section.input, l.settingsPointerSpeed, l.settingsPointerSpeedBody),
-    _Entry(_Section.input, l.settingsMagnifier, l.settingsMagnifierBody),
+    if (directTouch)
+      _Entry(_Section.input, l.settingsMagnifier, l.settingsMagnifierBody),
     _Entry(
       _Section.input,
       l.settingsNaturalScroll,
@@ -626,6 +634,8 @@ class _SectionListState extends State<_SectionList> {
           on: lock != null && AppScope.of(context).settings.appLock,
           biometrics: lock?.biometricsAvailable ?? false,
         ),
+        directTouch:
+            AppScope.of(context).settings.touchMode == TouchMode.direct,
         signedIn: server == null || AccountLink.of(context) == null
             ? null
             : server.signedIn,

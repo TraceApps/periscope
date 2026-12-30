@@ -129,8 +129,8 @@ each from the computer's page (web console and app), and the agent offers
   uses): game controllers held at the viewer plug in on the computer as
   Xbox controllers. A person's agent asks for an administrator's approval
   at the computer.
-- **Virtual Display** (the [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver),
-  MIT licensed, signed through the SignPath Foundation): **Monitors >
+- **Virtual Display** (the [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)
+  26.12.3, MIT licensed, signed through the SignPath Foundation): **Monitors >
   Virtual Display** in a session adds a display the size of your screen
   (see [In a Browser](browser.md#virtual-display)). Only the service can
   install and use it, since it turns a device on and off; a person's agent
@@ -143,6 +143,9 @@ each from the computer's page (web console and app), and the agent offers
   it has none, so there's a desktop to show. If you set the driver up
   yourself and keep its display on, it's one of your monitors and Periscope
   leaves it alone.
+  A computer with an older driver shows **Update Virtual Display** on its
+  page. Of the driver's own settings, Periscope changes only the monitor
+  count, sizes and refresh rates, and keeps the rest as you set them.
 
 Each driver is pinned to one release, checked against its checksum before
 it's installed, and checked for newer releases every week.

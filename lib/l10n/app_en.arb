@@ -382,6 +382,8 @@
   "sessionClosedByServer": "The connection was closed.",
   "sessionEndedRemotely": "The session was ended on {host}.",
   "@sessionEndedRemotely": {"placeholders": {"host": {"type": "String"}}},
+  "sessionEndedFromServer": "The session on {host} was ended from the server.",
+  "@sessionEndedFromServer": {"placeholders": {"host": {"type": "String"}}},
   "sessionCertRejected": "Certificate not trusted. Nothing was sent to the server.",
   "rdpErrNlaRequired": "{host} requires NLA (Network Level Authentication). Set Authentication to Automatic or NLA in its settings.",
   "@rdpErrNlaRequired": {"placeholders": {"host": {"type": "String"}}},

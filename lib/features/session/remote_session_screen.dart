@@ -194,6 +194,19 @@ String? sessionTogetherEnded(AppLocalizations l, String? reason, String host) =>
       _ => null,
     };
 
+/// The ended page's words for a session ended on purpose: from the server,
+/// or at the computer. A phone or a browser being helped ([helped]) ends it
+/// there either way (the browser viewer words it the same).
+@visibleForTesting
+String sessionEndedWords(
+  AppLocalizations l,
+  String? reason,
+  String host, {
+  required bool helped,
+}) => reason == _RemoteSessionScreenState._agentEnded && !helped
+    ? l.sessionEndedFromServer(host)
+    : l.sessionEndedRemotely(host);
+
 /// An error that trying again wouldn't change: a certificate not trusted, a
 /// sign-in turned down, a coded RDP failure. Ends a restart's wait too.
 @visibleForTesting
@@ -706,6 +719,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   bool _controlLimited = false;
 
   bool get _isPhone => _agentOsId == 'android';
+
+  /// A browser being helped: it shows where the helper points.
+  bool _agentPoints = false;
 
   /// A phone that shows where the helper points (About.limits has no
   /// "point"): while only watching, a click or tap points there.
@@ -2232,6 +2248,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
   /// to another (the agent's "e handed").
   static const String _agentHanded = 'the computer ended the session: handed';
 
+  /// Why an agent session ends when it was ended from the server (the
+  /// agent's "e ended"); stopped at the computer itself, it's "e stopped".
+  static const String _agentEnded = 'the computer ended the session: ended';
+
   /// Why a session connecting again by itself ends when someone else is
   /// on now (who follows), or this device's other session
   /// (periscope_stream::BUSY, BUSY_SAME); and when it waited beside another
@@ -2283,6 +2303,11 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
     await vault.setSecret('agentIdentity', made);
     return made;
   }
+
+  /// Back after a drop, as the web console and the browser viewer say it.
+  void _saidReconnected() => _notices.showSnackBar(
+    SnackBar(content: Text(context.l10n.sessionReconnected)),
+  );
 
   static bool _endedOnPurpose(String? reason) =>
       reason != null &&
@@ -2936,6 +2961,9 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         _stableTimer?.cancel();
         _stableTimer = Timer(_stableAfter, () => _reconnectAttempts = 0);
         if (!_wasLive) unawaited(SessionKeepAlive.askForNotifications());
+        if (_wasLive && !_hasFrame && _retrying && _restartWatch == null) {
+          _saidReconnected();
+        }
         _wasLive = true;
         setState(() {
           _hasFrame = true;
@@ -3079,6 +3107,7 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
           waiting.forEach(_controllerSeen);
         }
         // A phone being helped (by its id, from before it said so) or a
+        _agentPoints = points;
         // browser sharing its screen for help shows where you point.
         _phonePoints =
             (osId == 'android' || points) && !limits.contains('point');
@@ -3362,7 +3391,12 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
               // Why, in words, where the computer said (someone else
               // connected, it was idle too long), as the web console says.
               ? describeRdpError(reason ?? '', _host.label, context.l10n) ??
-                    context.l10n.sessionEndedRemotely(_host.label)
+                    sessionEndedWords(
+                      context.l10n,
+                      reason,
+                      _host.label,
+                      helped: _isPhone || _agentPoints,
+                    )
               : (reason == null
                     ? context.l10n.sessionClosedByServer
                     : network ?? reason);
@@ -3541,7 +3575,10 @@ class _RemoteSessionScreenState extends State<_RemoteSession>
         :final gaps,
       ):
         // Pictures again: back.
-        if (_resuming) setState(() => _resuming = false);
+        if (_resuming) {
+          setState(() => _resuming = false);
+          _saidReconnected();
+        }
         // A long session refreshes its computer's picture on the server now
         // and then (a host kept in step with the web console's, or shared
         // with this person, too).

@@ -64,6 +64,17 @@ void main() {
     expect(mac, isNot(contains(l.settingsHardwareDecode)));
   });
 
+  test('rows are found only where they show', () {
+    const lock = (can: false, on: false, biometrics: false);
+    // Full Screen on Phones shows on every platform.
+    expect(titles(lock), contains(l.settingsImmersive));
+    // The magnifier's row is there only while Touch Mode is Direct.
+    List<String> touch(bool direct) =>
+        settingsSearchTitles(l, TargetPlatform.android, lock, directTouch: direct);
+    expect(touch(true), contains(l.settingsMagnifier));
+    expect(touch(false), isNot(contains(l.settingsMagnifier)));
+  });
+
   test('no App Lock rows where the device has no App Lock', () {
     final t = titles((can: false, on: false, biometrics: false));
     expect(t, isNot(contains(l.settingsAppLock)));

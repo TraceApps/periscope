@@ -109,9 +109,10 @@ class _TerminalEndedBarState extends State<TerminalEndedBar> {
                           onPressed: widget.onReconnect,
                           child: Text(l.sessionReconnect),
                         ),
-                        FilledButton(
+                        FilledButton.icon(
                           onPressed: wake,
-                          child: Text(l.hostsWakeAndConnect),
+                          icon: const Icon(PsIcons.lightning),
+                          label: Text(l.hostsWakeAndConnect),
                         ),
                       ],
                     ],

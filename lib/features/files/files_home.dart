@@ -144,7 +144,7 @@ class _FilesHomeState extends State<FilesHome> {
                               _MachineTile(
                                 host: s.host,
                                 subtitle:
-                                    '${s.host.username ?? ''}@${s.host.endpoint}',
+                                    filesHostLine(s.host),
                                 trailing: const Icon(PsIcons.arrowRight),
                                 // open() brings the existing tab forward, and the view with it.
                                 onTap: () => scope.sessions.open(
@@ -186,7 +186,7 @@ class _FilesHomeState extends State<FilesHome> {
                                 host: h,
                                 status: _status[h.id],
                                 subtitle: h.protocol.overSsh
-                                    ? '${h.username ?? ''}@${h.endpoint}'
+                                    ? filesHostLine(h)
                                     : l.filesHomeOverSsh(h.address),
                                 onTap: () async {
                                   final key = await trustedKeys();
@@ -336,3 +336,9 @@ class _MachineTile extends StatelessWidget {
     );
   }
 }
+
+/// user@address, or the address alone with no username saved (the web
+/// console's Files the same).
+@visibleForTesting
+String filesHostLine(Host h) =>
+    (h.username ?? '').isEmpty ? h.endpoint : '${h.username}@${h.endpoint}';

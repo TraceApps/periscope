@@ -15,3 +15,21 @@ export function matchSections(sections, query) {
   if (!String(query ?? '').trim()) return sections;
   return sections.filter((s) => matchesWords(query, `${s.title} ${s.words ?? ''}`));
 }
+
+/** Each section's settings by name, as its card shows them, so typing a
+ *  setting's name finds its section (the app finds the row itself). [touch]:
+ *  a touch screen's own rows are only there on one. Held to the cards by
+ *  tests/settings-search.test.mjs. */
+export function settingNames(id, touch = false) {
+  return {
+    appearance: ['settingsTheme', 'settingsPureBlack', 'settingsAccent', 'settingsTextSize', 'settingsCompact', 'settingsReduceMotion'],
+    wake: ['settingsConfirmWake', 'settingsWakeRouters'],
+    desktop: ['settingsVideoCodec', 'statsShow', 'sessionFollowCursor', 'sessionFollowFocus', 'settingsShareClipboard',
+      'settingsChooseSendFolder', 'settingsChooseSaveFolder', 'settingsConfirmDisconnect',
+      ...(touch ? ['settingsTouchMode', 'settingsPointerSpeed', 'settingsMagnifier', 'settingsNaturalScroll', 'settingsShowKeyBar'] : [])],
+    terminal: ['settingsSnippets', 'settingsColors', 'settingsFontSize'],
+    trusted: ['trustedSshKeys', 'trustedRdpCerts'],
+    support: ['settingsSponsor', 'supportStar', 'supportReportBug', 'supportTranslate'],
+    about: ['settingsLicenses'],
+  }[id] ?? [];
+}

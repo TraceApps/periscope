@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 
+import '../files/transfers_going.dart';
 import '../hosts/model/host.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/page_parts.dart';
@@ -249,12 +250,21 @@ Future<bool> confirmDisconnect(BuildContext context, String hostLabel) async {
   return go == true;
 }
 
-/// Closes a session's tab, first asking when the user wants to be asked.
+/// Closes a session's tab, first asking when files are on their way (they
+/// stop), or else when the user wants to be asked.
 Future<void> requestCloseSession(
   BuildContext context,
   OpenSession session,
 ) async {
   final scope = AppScope.of(context);
-  if (!await confirmDisconnect(context, session.host.label)) return;
+  final going = TransfersGoing.on(
+    session.host.id,
+    overSession: session.kind == SessionKind.desktop,
+  );
+  if (session.kind != SessionKind.terminal && going) {
+    if (!await confirmStopTransfers(context)) return;
+  } else if (!await confirmDisconnect(context, session.host.label)) {
+    return;
+  }
   scope.sessions.close(session.id);
 }

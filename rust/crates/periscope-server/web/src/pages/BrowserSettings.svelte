@@ -12,7 +12,7 @@
   import TrustedServersCard from '../lib/TrustedServersCard.svelte';
   import WakeSettingsCard from '../lib/WakeSettingsCard.svelte';
   import { narrow } from '../lib/narrow.svelte.js';
-  import { matchSections } from '../lib/settings-search.js';
+  import { matchSections, settingNames } from '../lib/settings-search.js';
   import { t } from '../lib/i18n.js';
   import Icon from '../lib/Icon.svelte';
   import LicensesDialog from '../lib/LicensesDialog.svelte';
@@ -23,18 +23,20 @@
 
   let licenses = $state(false);
 
+  const touchScreen = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
   // The sections, in the app's order and with its icons and words
   // (settings_screen.dart _Section); a rule before Remote Desktop and before
   // the safe-keeping ones, as the app's groups.
   const sections = [
     { id: 'appearance', icon: 'palette', title: t('settingsAppearance'), words: t('settingsKeywordsAppearance') },
-    { id: 'wake', icon: 'lightning', title: t('hostsPointWakeTitle'), words: `${t('settingsKeywordsWake')} ${t('settingsConfirmWake')} ${t('settingsWakeRouters')}` },
+    { id: 'wake', icon: 'lightning', title: t('hostsPointWakeTitle'), words: t('settingsKeywordsWake') },
     { id: 'desktop', icon: 'screencast', title: t('settingsRemoteDesktop'), words: `${t('settingsKeywordsDesktop')} ${t('settingsKeywordsInput')}`, rule: true },
     { id: 'terminal', icon: 'terminal', title: t('settingsTerminal'), words: t('settingsKeywordsTerminal') },
     { id: 'trusted', icon: 'shield', title: t('settingsTrustedServers'), words: t('settingsKeywordsSecurity'), rule: true },
     { id: 'support', icon: 'hand-heart', title: t('settingsSupport'), words: t('settingsKeywordsSupport') },
     { id: 'about', icon: 'info', title: t('settingsAbout'), words: t('settingsKeywordsAbout') },
-  ];
+  ].map((s) => ({ ...s, words: [s.words, ...settingNames(s.id, touchScreen).map((k) => t(k))].join(' ') }));
   let query = $state('');
   let chosen = $state('appearance');
   const found = $derived(matchSections(sections, query));

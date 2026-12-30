@@ -890,6 +890,9 @@
     const file = list?.[0];
     if (!file || !drive) return;
     sending = { name: sendNames.get(file) ?? file.name, done: 0, total: file.size };
+    // Said as a notice, as the app does: the list's own line goes with the
+    // next look at the list, a moment later.
+    const notAdded = (error) => say(t('sharedAddFailed', { name: sendNames.get(file) ?? file.name, error }));
     const xhr = new XMLHttpRequest();
     // Cancel: this file stops (the server drops what it half wrote), and
     // the next waiting goes on.
@@ -899,11 +902,15 @@
     xhr.onload = () => {
       sending = null;
       const ok = xhr.status === 200;
-      if (!ok) { try { driveError = JSON.parse(xhr.responseText).error; } catch { driveError = t('sessionUploadFailed'); } }
+      if (!ok) {
+        let why = t('sessionUploadFailed');
+        try { why = JSON.parse(xhr.responseText).error || why; } catch {}
+        notAdded(why);
+      }
       loadFiles();
       then(ok);
     };
-    xhr.onerror = () => { sending = null; driveError = t('sessionUploadBrokeOff'); then(false); };
+    xhr.onerror = () => { sending = null; notAdded(t('sessionUploadBrokeOff')); then(false); };
     xhr.onabort = () => { sending = null; say(t('filesCanceled')); then(false); };
     xhr.send(file);
   }
@@ -913,7 +920,7 @@
   let deleting = $state(null);
   async function removeFile(name, close) {
     close();
-    try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { driveError = t('filesDeleteFailed', { error: e.message }); }
+    try { await api('DELETE', `/screen-drive/${drive}/file?name=${encodeURIComponent(name)}`); } catch (e) { say(t('filesDeleteFailed', { error: e.message })); }
     loadFiles();
   }
 

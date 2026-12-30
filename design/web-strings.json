@@ -504,6 +504,7 @@
   "sessionNothingKept",
   "sessionPipFailed",
   "sessionReconnected",
+  "sharedAddFailed",
   "sessionScreenshotDownloaded",
   "sessionSendMyClipboard",
   "sessionSharedFilesBody",

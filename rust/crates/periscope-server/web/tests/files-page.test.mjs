@@ -41,7 +41,10 @@ test("a session's Shared Files asks before Delete and rows its transfers", () =>
   assert.match(s, /onclick=\{\(\) => \(deleting = f\.name\)\}/);
   assert.match(s, /<Modal title=\{t\('filesDeleteFileTitle'\)\}/);
   assert.match(s, /t\('filesDeleteFileBody', \{ name: deleting, host: t\('sessionSharedFiles'\) \}\)/);
-  assert.match(s, /driveError = t\('filesDeleteFailed', \{ error: e\.message \}\)/);
+  // As notices: the list's own line is cleared by the next look at the list.
+  assert.match(s, /say\(t\('filesDeleteFailed', \{ error: e\.message \}\)\)/);
+  assert.match(s, /say\(t\('sharedAddFailed', \{ name: sendNames\.get\(file\) \?\? file\.name, error \}\)\)/);
+  assert.equal(s.match(/driveError = /g).length, 3, 'only declared, cleared and set by loading the list');
   assert.match(s, /<TransferRow name=\{sending\.name\} state="going"/);
   assert.match(s, /aria-label=\{t\('sharedSave'\)\}/);
   assert.match(s, /aria-label=\{t\('sharedRefresh'\)\} onclick=\{loadFiles\}/);

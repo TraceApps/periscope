@@ -82,6 +82,17 @@
       onchange={(e) => { followFocus = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.followFocus, followFocus ? '1' : '0'); }}>
   </label>
 
+  <!-- As the app's Share Clipboard: this browser's choice, for the desktop
+       page and the agent's viewer. Off, a session neither reads nor writes
+       this device's clipboard by itself; More's own items still do. -->
+  <label class="setting tiled">
+    <RowTile icon="clipboard" />
+    <span class="what"><span class="label">{t('settingsShareClipboard')}</span>
+      <span class="hint">{t('settingsShareClipboardBody')}</span></span>
+    <input type="checkbox" role="switch" class="switch" checked={clipboard}
+      onchange={(e) => { clipboard = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.shareClipboard, clipboard ? '1' : '0'); }}>
+  </label>
+
   <label class="setting tiled">
     <RowTile icon="target" />
     <span class="what"><span class="label">{t('settingsChooseSendFolder')}</span>
@@ -106,17 +117,6 @@
       <span class="hint">{t('settingsConfirmDisconnectBody')}</span></span>
     <input type="checkbox" role="switch" class="switch" checked={confirmAsk}
       onchange={(e) => { confirmAsk = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.confirmDisconnect, confirmAsk ? '1' : '0'); }}>
-  </label>
-
-  <!-- As the app's Share Clipboard: this browser's choice, for the desktop
-       page and the agent's viewer. Off, a session neither reads nor writes
-       this device's clipboard by itself; More's own items still do. -->
-  <label class="setting tiled">
-    <RowTile icon="clipboard" />
-    <span class="what"><span class="label">{t('settingsShareClipboard')}</span>
-      <span class="hint">{t('settingsShareClipboardBody')}</span></span>
-    <input type="checkbox" role="switch" class="switch" checked={clipboard}
-      onchange={(e) => { clipboard = e.currentTarget.checked; sessionPrefs.keep(sessionPrefs.KEYS.shareClipboard, clipboard ? '1' : '0'); }}>
   </label>
 
   {#if touchScreen}

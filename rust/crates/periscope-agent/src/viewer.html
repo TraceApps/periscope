@@ -1558,7 +1558,7 @@ document.addEventListener('fullscreenchange', () => {
   // still leaves full screen. Where the browser has no such thing, nothing.
   if (navigator.keyboard?.lock) {
     if (on) {
-      navigator.keyboard.lock().then(() => notice('Your shortcuts (Alt+Tab, the Windows key) now go to the computer. Hold Esc to leave full screen.')).catch(() => {});
+      navigator.keyboard.lock().then(() => notice(`Your shortcuts (Alt+Tab, the Windows key) now go to ${COMPUTER}. Hold Esc to leave full screen.`)).catch(() => {});
     } else {
       navigator.keyboard.unlock?.();
     }
@@ -3925,7 +3925,7 @@ viewOnlyBtn.addEventListener('click', () => {
   notice('Your mouse, keyboard and clipboard reach the remote again.');
 });
 const togglePip = () => (document.pictureInPictureElement
-  ? document.exitPictureInPicture() : video.requestPictureInPicture()).catch(() => {});
+  ? document.exitPictureInPicture() : video.requestPictureInPicture()).catch(e => notice(`Couldn't start picture-in-picture (${e?.message || e}).`));
 pipBtn.addEventListener('click', togglePip);
 addEventListener('resize', () => { if (!bar.hidden) refreshBar(); });
 // A More row while watching (Together): shown, not to be picked, and why.
@@ -3998,7 +3998,7 @@ function wireMore(send, pcNow, files) {
     } }]),
     // Reading the clipboard needs a secure page (HTTPS).
     ...(navigator.clipboard?.readText && (!viewOnly || together.watching) && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'clipboard-text', ...watchingRow(),
-      act: () => navigator.clipboard.readText().then(t => (t ? type(t) : notice('The clipboard has no text to type.'))).catch(() => {}) }] : []),
+      act: () => navigator.clipboard.readText().then(t => (t ? type(t) : notice('The clipboard has no text to type.')), () => notice("The browser didn't allow reading your clipboard.")) }] : []),
     // Only the computer's owner or an admin, where it can; Unblock while
     // only watching too, so it's never out of reach.
     ...((!viewOnly && about.block_input) || inputBlocked ? [{ label: inputBlocked ? 'Unblock Keyboard and Mouse' : 'Block Keyboard and Mouse',
@@ -5238,6 +5238,8 @@ class FileLink {
     this.waiting = new Map();
     this.reads = new Map();
     this.writes = new Map();
+    // Bytes of files put on the channel so far (see drained).
+    this.queued = 0;
     dc.binaryType = 'arraybuffer';
     dc.bufferedAmountLowThreshold = 1 << 20;
     dc.onmessage = e => this.got(e.data);
@@ -5354,6 +5356,16 @@ class FileLink {
     }
     if (this.dc.readyState !== 'open') throw new Error('The session has ended');
   }
+  // Until what's been queued so far has left the browser, or [stopped]: a
+  // Cancel then still goes ahead of the file's end. The last little is let
+  // be (it's gone in a moment). Counted, as another transfer may keep
+  // filling the same queue.
+  async drained(stopped) {
+    const mark = this.queued;
+    while (this.dc.readyState === 'open' && !stopped() && mark - (this.queued - this.dc.bufferedAmount) > CHUNK) {
+      await new Promise(go => setTimeout(go, 50));
+    }
+  }
   // A picture copied here, onto the computer's clipboard.
   async clipboardImage(blob) {
     const id = this.next++;
@@ -5366,6 +5378,7 @@ class FileLink {
       msg.set(part, 4);
       await this.room();
       this.dc.send(msg);
+      this.queued += msg.length;
     }
     await this.ask('end', {}, id);
   }
@@ -5384,8 +5397,11 @@ class FileLink {
         msg.set(part, 4);
         await this.room();
         this.dc.send(msg);
+        this.queued += msg.length;
         progress(at + part.length);
       }
+      await this.drained(stopped);
+      if (stopped()) { this.cancel(id); throw new Error('Canceled'); }
       // Stopped there after the last part went: said as such, not as the
       // "end" it then can't do.
       await this.ask('end', {}, id).catch(e => {
@@ -7740,7 +7756,6 @@ function wireFiles() {
   async function pasteThere(items, at, press = true) {
     if (!link || !items.length) return;
     const total = items.reduce((n, i) => n + (i.file?.size || 0), 0);
-    const count = items.filter(i => i.file).length;
     let done = 0;
     let stopped = false;
     const stop = () => { stopped = true; };
@@ -7756,6 +7771,7 @@ function wireFiles() {
         }, () => stopped);
         done = before + i.file.size;
       }
+      if (stopped) throw new Error('Canceled');
       const tops = [...new Set(items.map(i => (i.rel || i.dir).split('/')[0]))];
       await link.ask('paste', { paths: tops.map(t => joinPath(temp, t)) });
       // Pointer and keys, as the person's own (this code's send is for files).
@@ -7770,7 +7786,7 @@ function wireFiles() {
         for (const k of ['k ControlLeft 1', 'k KeyV 1', 'k KeyV 0', 'k ControlLeft 0']) input(k);
       }
       // The app's words (fileClipSent).
-      notice(count === 1 ? 'File sent' : `${count} files sent`);
+      notice(tops.length === 1 ? 'File sent' : `${tops.length} files sent`);
     } catch (e) {
       // Stopped: nothing is pasted (what was sent waits in the agent's own
       // folder for files to paste, which it clears).
@@ -7805,9 +7821,8 @@ function wireFiles() {
   let copied = [];
   function showCopied(files) {
     copied = files;
-    const dirs = files.filter(f => f.dir).length;
-    const what = files.length === 1 ? files[0].name
-      : dirs === files.length ? `${files.length} folders` : dirs ? `${files.length} items` : `${files.length} files`;
+    // The app's words (fileClipCopiedOne, fileClipCopiedMany).
+    const what = files.length === 1 ? files[0].name : `${files.length} items`;
     document.getElementById('copiedText').textContent = `${what} copied on ${COMPUTER}`;
     copiedCard.hidden = false;
   }
@@ -7839,6 +7854,7 @@ function wireFiles() {
       const tops = root ? await freeNames(root, files.map(f => f.name)) : files.map(f => f.name);
       for (const [i, f] of files.entries()) await collect(f, tops[i]);
       let n = 0;
+      const saved = [];
       let stopped = false;
       let reading = null;
       const stop = () => { stopped = true; reading?.(); };
@@ -7864,6 +7880,7 @@ function wireFiles() {
           // As a download from the Files panel: on disk as it comes where
           // the browser can.
           const out = await saver(f.rel.split('/').pop(), f.size || 0);
+          // Not saved after all (its question, or the browser's, turned down).
           if (!out) continue;
           let problem = null;
           try {
@@ -7879,10 +7896,12 @@ function wireFiles() {
             throw e;
           }
         }
+        saved.push(f.rel.split('/').pop());
       }
       if (stopped) { notice('Canceled'); return; }
       if (root) for (const rel of empty) await folderAt(root, rel.split('/'));
-      notice(all.length === 1 ? `Saved ${all[0].rel.split('/').pop()}` : `Saved ${all.length} files`);
+      if (saved.length || root) notice(saved.length === 1 ? `Saved ${saved[0]}` : `Saved ${saved.length} files`);
+      else noticeHide();
     } catch (e) {
       notice(e.stopped ? 'They stopped this transfer.' : `Files didn't transfer: ${e.message}`);
     }
@@ -8018,7 +8037,7 @@ async function sessionInfo(pc) {
   let pair = null;
   let size = '';
   report.forEach(s => {
-    if (s.type === 'inbound-rtp' && s.kind === 'video' && s.frameWidth) size = `${s.frameWidth}×${s.frameHeight}`;
+    if (s.type === 'inbound-rtp' && s.kind === 'video' && s.frameWidth) size = `${s.frameWidth} × ${s.frameHeight}`;
     if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId);
   });
   // In the app's order: the connection, then the picture, then security.
@@ -9019,6 +9038,8 @@ async function reconnect({ quiet = false, asked = false } = {}) {
       if (!stateEl.hidden) stateParts('stateText').textContent = 'Waiting for the first picture';
       await takeOver(next);
       reconnecting = false;
+      // As the app and the web console say it; not a quiet change of path.
+      if (!quiet) notice('Reconnected.');
       return;
     } catch (e) {
       // A try that didn't get in stops trying, so it can't get in later
@@ -9588,7 +9609,7 @@ async function startRecording() {
       // One file, read from disk as the browser saves it.
       handOverBlob(new Blob(files, { type: r.mime }), r.name);
       await r.dir.getFileHandle('.done', { create: true });
-    }).catch(e => notice(`The recording couldn't be saved (${e?.message || e}).`)).finally(() => { r.unlock?.(); r.savedDone(); });
+    }).catch(e => notice(`Couldn't save the recording: ${e?.message || e}`)).finally(() => { r.unlock?.(); r.savedDone(); });
   };
   // Room on disk, looked at as it goes: stopped (and saved) before it runs out.
   r.room = setInterval(async () => {

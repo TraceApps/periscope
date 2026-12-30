@@ -36,6 +36,7 @@ import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 import '../../core/widgets/spinner.dart';
 import '../../core/widgets/loading_bar.dart';
+import 'transfers_going.dart';
 import '../../core/widgets/dialog_motion.dart';
 
 /// Browses an SSH host's files over SFTP.
@@ -218,6 +219,12 @@ class _FilesScreenState extends State<FilesScreen> {
   @override
   void initState() {
     super.initState();
+    TransfersGoing.add(
+      this,
+      hostId: widget.host.id,
+      overSession: widget.agentSession != null,
+      going: () => _going && !_leaving,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_connect());
       unawaited(_startLocal());
@@ -235,6 +242,7 @@ class _FilesScreenState extends State<FilesScreen> {
 
   @override
   void dispose() {
+    TransfersGoing.remove(this);
     // Nothing carries on unseen: what's going stops (the other end drops
     // what it half wrote, a half download here goes), and the SSH
     // connection closes once they've tidied up.
@@ -262,25 +270,8 @@ class _FilesScreenState extends State<FilesScreen> {
 
   /// Leaving with transfers going: asked first, as the web console asks.
   Future<void> _askToLeave() async {
-    final leave = await showPsDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.filesLeaveTitle),
-        content: Text(ctx.l10n.filesLeaveBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(ctx.l10n.commonCancel),
-          ),
-          FilledButton(
-            style: dangerButtonStyle(ctx),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(ctx.l10n.filesLeave),
-          ),
-        ],
-      ),
-    );
-    if (leave != true || !mounted) return;
+    final leave = await confirmStopTransfers(context);
+    if (!leave || !mounted) return;
     setState(() => _leaving = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(Navigator.of(context).maybePop());
