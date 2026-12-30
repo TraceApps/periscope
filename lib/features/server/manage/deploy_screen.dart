@@ -10,6 +10,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/ps_select.dart';
+import '../../../core/widgets/route_front.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
@@ -35,6 +36,42 @@ class DeployScreen extends StatefulWidget {
 class _DeployScreenState extends State<DeployScreen>
     with ServerLoader<DeployScreen, Map<String, Object?>> {
   PeriscopeServer get _server => AppScope.of(context).server!;
+
+  Timer? _poll;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Kept fresh while it's in sight, so an update is seen landing, as the
+    // web console's Deploy.
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_loading || !_inSight) return;
+      _loading = true;
+      unawaited(reload().whenComplete(() => _loading = false));
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  /// Whether anyone can see the page: not with the app in the background
+  /// (a window that merely lost focus still counts), nor behind another
+  /// place (its tickers off), another page or a dialog.
+  bool get _inSight {
+    if (!mounted) return false;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final front =
+        state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    return front &&
+        TickerMode.valuesOf(context).enabled &&
+        routeInFront(context);
+  }
 
   List<Map<String, Object?>> _list(String key) => <Map<String, Object?>>[
     for (final e in (data![key] as List? ?? const <Object?>[]))
@@ -220,7 +257,7 @@ class _DeployScreenState extends State<DeployScreen>
             label: Text(l.deployKeyNew),
           ),
         ),
-        if (allKeys.isEmpty)
+        if (keys.isEmpty)
           EmptyCard(
             compact: true,
             icon: PsIcons.barcode,
@@ -228,7 +265,12 @@ class _DeployScreenState extends State<DeployScreen>
             body: l.deployKeysNoneBody,
           ),
         for (final k in keys) ...<Widget>[
-          _keyCard(l, k),
+          // Its own by its token: a refresh that adds or drops another keeps
+          // the platform picked here.
+          KeyedSubtree(
+            key: ValueKey<Object?>(k['token']),
+            child: _keyCard(l, k),
+          ),
           const SizedBox(height: Tk.s3),
         ],
         if (revokedCount > 0)
@@ -247,24 +289,35 @@ class _DeployScreenState extends State<DeployScreen>
     );
     return <Widget>[
       FullWidth(
-        child: LayoutBuilder(
-          builder: (context, box) => box.maxWidth >= 960
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(child: updates),
-                    const SizedBox(width: Tk.s6),
-                    Expanded(child: keyList),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    updates,
-                    const SizedBox(height: Tk.s6),
-                    keyList,
-                  ],
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // A reload that failed: said over what's still there.
+            if (loadError case final error?)
+              LoadErrorBanner(
+                error: error,
+                onRetry: () => unawaited(reload()),
+              ),
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= 960
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(child: updates),
+                        const SizedBox(width: Tk.s6),
+                        Expanded(child: keyList),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        updates,
+                        const SizedBox(height: Tk.s6),
+                        keyList,
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     ];

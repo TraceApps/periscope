@@ -32,7 +32,7 @@
   import { openSession, sessionTarget } from '../lib/pwa.js';
   import { connectChoice, sayJoin, sayTakeOver, tabOpenFor } from '../lib/session-tabs.js';
   import InUseAsk from '../lib/InUseAsk.svelte';
-  import { aboutSections, computerWakeBy } from '../lib/facts.js';
+  import { aboutSections, computerWakeBy, momentText } from '../lib/facts.js';
   import { TAG_LEN } from '../lib/tags.js';
   import { computerPowerHost } from '../lib/power.js';
   import PowerDialog from '../lib/PowerDialog.svelte';
@@ -387,8 +387,6 @@
     unknown: t('agentUnknown'),
     'no-build': t('agentNoBuild'),
   };
-  const when = (t) =>
-    new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
 
 {#if !d}<a class="back tall-hit" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrow-left" size={18} />{t('navHosts')}</a>{/if}
@@ -804,7 +802,7 @@
             <li class:warn={say.warn}>
               <Icon name={say.icon} size={16} />
               <span class="what">{say.text}</span>
-              <time>{when(e.at)}</time>
+              <time>{momentText(e.at)}</time>
             </li>
           {/each}
         </ol>

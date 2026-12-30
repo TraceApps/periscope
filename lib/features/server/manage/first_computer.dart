@@ -251,7 +251,7 @@ class FirstComputerState extends State<FirstComputer> {
             if (_link?['url'] case final String url) ...<Widget>[
               InstallCommandPicker(url: url),
               const SizedBox(height: Tk.s3),
-              _Waiting(text: l.firstWaiting),
+              WaitingBox(text: l.firstWaiting),
             ] else if (_error case final error?)
               LoadErrorBanner(error: error, onRetry: () => unawaited(_start()))
             else
@@ -308,16 +308,16 @@ class FirstComputerState extends State<FirstComputer> {
 }
 
 /// Waiting for it to check in: a slow pulse and the words, in a quiet box.
-class _Waiting extends StatefulWidget {
-  const _Waiting({required this.text});
+class WaitingBox extends StatefulWidget {
+  const WaitingBox({required this.text, super.key});
 
   final String text;
 
   @override
-  State<_Waiting> createState() => _WaitingState();
+  State<WaitingBox> createState() => _WaitingBoxState();
 }
 
-class _WaitingState extends State<_Waiting>
+class _WaitingBoxState extends State<WaitingBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,

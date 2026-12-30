@@ -55,6 +55,10 @@ Future<String?> askText(
   bool allowEmpty = false,
   TextInputType? keyboard,
   Future<String?> Function(String value)? save,
+  String? hint,
+  String? helper,
+  List<String> suggestions = const <String>[],
+  List<String> names = const <String>[],
 }) => showPsDialog<String>(
   context: context,
   builder: (_) => _AskText(
@@ -68,6 +72,10 @@ Future<String?> askText(
     allowEmpty: allowEmpty,
     keyboard: keyboard,
     save: save,
+    hint: hint,
+    helper: helper,
+    suggestions: suggestions,
+    names: names,
   ),
 );
 
@@ -83,7 +91,21 @@ class _AskText extends StatefulWidget {
     required this.allowEmpty,
     required this.keyboard,
     this.save,
+    this.hint,
+    this.helper,
+    this.suggestions = const <String>[],
+    this.names = const <String>[],
   });
+
+  /// In the empty field, and under it.
+  final String? hint;
+  final String? helper;
+
+  /// Answers to tap, those that fit what's typed (the web's datalist).
+  final List<String> suggestions;
+
+  /// What the answer is for, listed under it (see [PickedNames]).
+  final List<String> names;
 
   /// Saves the answer before the dialog closes: why it couldn't, or null
   /// once saved. What was typed stays, with why, until it's saved or
@@ -112,6 +134,15 @@ class _AskTextState extends State<_AskText> {
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  /// The suggestions that fit what's typed, a dozen at most.
+  List<String> get _offered {
+    final typed = _text.text.trim().toLowerCase();
+    return widget.suggestions
+        .where((s) => s != typed && s.toLowerCase().contains(typed))
+        .take(12)
+        .toList();
   }
 
   bool get _ok =>
@@ -144,6 +175,7 @@ class _AskTextState extends State<_AskText> {
     final l = context.l10n;
     return AlertDialog(
       title: DialogTitle(widget.title),
+      scrollable: true,
       content: DialogWidth(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -160,12 +192,40 @@ class _AskTextState extends State<_AskText> {
               maxLength: widget.maxLength,
               maxLines: widget.maxLines,
               keyboardType: widget.keyboard,
-              decoration: InputDecoration(),
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                helperText: widget.helper,
+                helperMaxLines: 3,
+              ),
               onChanged: (_) => setState(() {}),
               onSubmitted: widget.maxLines == 1
                   ? (_) => unawaited(_submit())
                   : null,
             )),
+            if (_offered.isNotEmpty) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Wrap(
+                spacing: Tk.s2,
+                runSpacing: Tk.s2,
+                children: <Widget>[
+                  for (final s in _offered)
+                    ActionChip(
+                      avatar: const Icon(PsIcons.tag, size: 16),
+                      label: Text(s),
+                      onPressed: () => setState(
+                        () => _text.value = TextEditingValue(
+                          text: s,
+                          selection: TextSelection.collapsed(offset: s.length),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (widget.names.isNotEmpty) ...<Widget>[
+              const SizedBox(height: Tk.s4),
+              PickedNames(widget.names),
+            ],
             if (_error case final why?) ...<Widget>[
               const SizedBox(height: Tk.s2),
               Semantics(
@@ -319,6 +379,144 @@ Future<bool> confirmAction(
     ),
   );
   return go ?? false;
+}
+
+/// Asks before [run], and does it from the dialog, which stays open with why
+/// if it fails (as the web console's RemoveDialog). True once it's done, also
+/// when the dialog was closed while it was going.
+Future<bool> confirmAndRun(
+  BuildContext context, {
+  required String title,
+  required Widget content,
+  required String action,
+  required Future<Object?> Function() run,
+}) async {
+  Future<bool>? going;
+  await showPsDialog<void>(
+    context: context,
+    builder: (_) => _ConfirmAndRun(
+      title: title,
+      content: content,
+      action: action,
+      run: run,
+      onRun: (done) => going = done,
+    ),
+  );
+  return await going ?? false;
+}
+
+class _ConfirmAndRun extends StatefulWidget {
+  const _ConfirmAndRun({
+    required this.title,
+    required this.content,
+    required this.action,
+    required this.run,
+    required this.onRun,
+  });
+  final String title;
+  final Widget content;
+  final String action;
+  final Future<Object?> Function() run;
+
+  /// Told each try, for whoever asked: whether it worked.
+  final ValueChanged<Future<bool>> onRun;
+
+  @override
+  State<_ConfirmAndRun> createState() => _ConfirmAndRunState();
+}
+
+class _ConfirmAndRunState extends State<_ConfirmAndRun> {
+  bool _busy = false;
+  String? _error;
+
+  Future<bool> _go() async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    // Not closed, nor on its way out (popping then would close the page).
+    bool open() => mounted && (route?.isActive ?? false);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.run();
+      if (open()) navigator.pop();
+      return true;
+    } on ServerException catch (e) {
+      if (open()) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      } else {
+        // Closed meanwhile: said on the page instead.
+        messenger?.toast(e.message, error: true);
+      }
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: DialogTitle(widget.title),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          widget.content,
+          if (_error case final error?) ...<Widget>[
+            const SizedBox(height: Tk.s3),
+            DialogError(error),
+          ],
+        ],
+      ),
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.l10n.commonCancel),
+      ),
+      FilledButton(
+        style: dangerButtonStyle(context),
+        onPressed: _busy ? null : () => widget.onRun(_go()),
+        child: Text(widget.action),
+      ),
+    ],
+  );
+}
+
+/// Why what a dialog tried didn't work, in the dialog, said aloud too.
+class DialogError extends StatelessWidget {
+  const DialogError(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(text, style: TextStyle(color: PsColors.of(context).danger)),
+  );
+}
+
+/// What a bulk action goes for: up to six names, then "and 3 more", as the
+/// web console's BulkDialog lists them.
+class PickedNames extends StatelessWidget {
+  const PickedNames(this.names, {super.key});
+
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: <Widget>[
+      for (final name in names.take(6)) Chip(label: Text(name)),
+      if (names.length > 6)
+        Chip(label: Text(context.l10n.bulkAndMore(names.length - 6))),
+    ],
+  );
 }
 
 /// [text] quoted in a confirm: a rule down its side, scrolling past a
@@ -563,11 +761,15 @@ class Pill extends StatelessWidget {
             Icon(icon, size: 12, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

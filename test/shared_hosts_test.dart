@@ -86,6 +86,13 @@ class _Fake {
     ],
   };
 
+  /// This person's groups, as GET /api/hosts gives them.
+  static const List<Object?> folders = <Object?>[
+    <String, Object?>{'name': 'Lab', 'shared': false, 'shared_with': [2, 3]},
+    <String, Object?>{'name': 'Office', 'shared': true, 'shared_with': <int>[]},
+    <String, Object?>{'name': 'Home', 'shared': false, 'shared_with': <int>[]},
+  ];
+
   late final MockClient client = MockClient((r) async {
     final json = <String, String>{'content-type': 'application/json'};
     http.Response ok(Object? body) =>
@@ -119,6 +126,8 @@ class _Fake {
         });
       case ('GET', '/api/hosts/shared'):
         return ok(sharedAnswer);
+      case ('GET', '/api/hosts'):
+        return ok({'hosts': <Object>[], 'folders': folders});
       case ('GET', '/api/hosts/mirror/h1/shares'):
         return ok(shares);
       case ('GET', '/api/people/directory'):
@@ -227,6 +236,13 @@ void main() {
         'shared:7',
       ]);
       expect(shared.isMirrored('h1'), isTrue);
+      // This person's own groups, shared or not; kept for the next start.
+      expect(shared.shareOfGroup('Lab'), (everyone: false, people: 2));
+      expect(shared.shareOfGroup('Office'), (everyone: true, people: 0));
+      expect(shared.shareOfGroup('Home'), isNull);
+      final again = SharedHosts(directoryOverride: dir);
+      await again.load(serverKey: settings.serverKey);
+      expect(again.shareOfGroup('Lab'), (everyone: false, people: 2));
       // Another pass with a change here: still only this device's own host.
       await hosts.update(hosts.hosts.single.copyWith(label: 'Desk 2'));
       await sync.syncNow();
@@ -325,6 +341,28 @@ void main() {
     ),
     matching: find.byIcon(PsIcons.dotsThreeVertical),
   );
+
+  testWidgets('a shared group says with whom on its heading', (tester) async {
+    final (_, hosts, shared) = await open(tester);
+    await tester.runAsync(
+      () => hosts.update(hosts.hosts.single.copyWith(group: 'Lab')),
+    );
+    await settle(tester);
+    expect(find.textContaining('Hosts Shared With'), findsNothing);
+    shared.markGroupShared('Lab', (everyone: false, people: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Hosts Shared With 2'), findsOneWidget);
+    // Beside the name on a wide page.
+    tester.view.physicalSize = const Size(1200, 1600);
+    shared.markGroupShared('Lab', (everyone: true, people: 0));
+    await tester.pumpAndSettle();
+    final pill = tester.getCenter(find.text('Hosts Shared With Everyone'));
+    expect(pill.dy, closeTo(tester.getCenter(find.text('Lab')).dy, 4));
+    shared.markGroupShared('Lab', (everyone: false, people: 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hosts Shared With'), findsNothing);
+    await close(tester);
+  });
 
   testWidgets('hosts shared with you are listed apart, read-only', (
     tester,

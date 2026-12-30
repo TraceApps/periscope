@@ -736,7 +736,8 @@ class _HostEditorState extends State<_HostEditor> {
             builder: (context, _) => !server.signedIn || server.needsSignIn
                 ? const SizedBox.shrink()
                 : _AgentTip(
-                    onAdd: () => showAddComputer(context, server),
+                    onAdd: () =>
+                        showAddComputer(context, server, another: true),
                     onDismiss: () async {
                       await settings.setAgentTipDismissed(true);
                       if (mounted) setState(() {});

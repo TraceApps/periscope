@@ -6,12 +6,21 @@ import 'edge_fade.dart';
 
 /// One choice of a [PillChoice].
 class PillOption<T> {
-  const PillOption(this.value, this.label, {this.icon, this.enabled = true});
+  const PillOption(
+    this.value,
+    this.label, {
+    this.icon,
+    this.enabled = true,
+    this.note,
+  });
 
   final T value;
   final String label;
   final IconData? icon;
   final bool enabled;
+
+  /// A small tag under the label ("Admins" on one only admins can pick).
+  final String? note;
 }
 
 /// One of a few choices side by side in an inset group, the chosen one on
@@ -54,7 +63,10 @@ class PillChoice<T> extends StatelessWidget {
     final touch =
         Theme.of(context).platform == TargetPlatform.android ||
         Theme.of(context).platform == TargetPlatform.iOS;
-    final height = touch ? Tk.minTap - 8 : 36.0;
+    // Room under the labels where one has a tag there.
+    final height =
+        (touch ? Tk.minTap - 8 : 36.0) +
+        (options.any((o) => o.note != null) ? 18 : 0);
     Widget segment(PillOption<T> o) => _Segment<T>(
       option: o,
       selected: o.value == value,
@@ -153,12 +165,39 @@ class _SegmentState<T> extends State<_Segment<T>> {
         weight: on ? FontWeight.w600 : FontWeight.w500,
       ),
     );
+    final note = widget.option.note;
+    final words = note == null
+        ? text
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              text,
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.border,
+                  borderRadius: BorderRadius.circular(Tk.radiusSm),
+                ),
+                child: Text(
+                  note,
+                  style: TypeRoles.caption.style(
+                    c.textSecondary,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          );
     return Semantics(
       button: true,
       selected: on,
       inMutuallyExclusiveGroup: true,
       enabled: enabled,
-      label: widget.option.label,
+      label: <String>[
+        widget.option.label,
+        ?widget.option.note,
+      ].join(', '),
       excludeSemantics: true,
       child: InkWell(
         onTap: widget.onTap,
@@ -189,8 +228,8 @@ class _SegmentState<T> extends State<_Segment<T>> {
                 // A shared width too narrow for a word shrinks it a little
                 // rather than cutting it ("Everyt..." on a phone).
                 child: widget.fill
-                    ? FittedBox(fit: BoxFit.scaleDown, child: text)
-                    : text,
+                    ? FittedBox(fit: BoxFit.scaleDown, child: words)
+                    : words,
               ),
             ],
           ),

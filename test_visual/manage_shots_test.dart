@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
+import 'package:periscope/features/server/manage/computer_bulk.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/server/manage/run_command_sheet.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
@@ -36,6 +38,9 @@ import 'package:periscope/features/wake/wake_service.dart';
 import 'package:periscope/l10n/l10n.dart';
 
 import 'harness.dart';
+
+/// The install link's computer has joined.
+bool _joined = false;
 
 /// A server as the real one answers (shapes from its API), recording what
 /// was changed.
@@ -290,8 +295,8 @@ class _Fake {
         );
       case ('GET', '/api/join-links/h'):
         return ok({
-          'joined': null,
-          'device': null,
+          'joined': _joined ? 'OFFICE-PC' : null,
+          'device': _joined ? 1 : null,
           'online': false,
           'opened': true,
         });
@@ -538,16 +543,20 @@ void main() {
     Brightness brightness = Brightness.dark,
     Future<void> Function(WidgetTester)? then,
     bool addresses = false,
+    bool wide = false,
+    String role = 'admin',
   }) async {
-    tester.view.physicalSize = Size(
-      1080,
-      name == "computer" || name == "account"
-          ? 3400
-          : (name == "serverset" ? 3600 : 2340),
-    );
-    tester.view.devicePixelRatio = 2.75;
+    tester.view.physicalSize = wide
+        ? const Size(1280, 900)
+        : Size(
+            1080,
+            name == "computer" || name == "account"
+                ? 3400
+                : (name == "serverset" ? 3600 : 2340),
+          );
+    tester.view.devicePixelRatio = wide ? 1 : 2.75;
     addTearDown(tester.view.reset);
-    final fake = _Fake();
+    final fake = _Fake(role: role);
     final server = await tester.runAsync(() async {
       final settings = SettingsStore(directoryOverride: dir);
       await settings.load();
@@ -726,6 +735,61 @@ void main() {
         },
       ),
     );
+    // Add Computer: its choices, the link made, and the computer in; on a
+    // phone (never "This Computer") and on a computer.
+    for (final wide in <bool>[false, true]) {
+      for (final step in <String>['ask', 'member', 'many', 'link', 'joined']) {
+        final name = 'add_computer_${step}_${wide ? 'wide' : 'phone'}';
+        testWidgets('$name ${b.name}', (t) async {
+          debugDefaultTargetPlatformOverride = wide
+              ? TargetPlatform.linux
+              : TargetPlatform.android;
+          await shoot(
+            t,
+            name,
+            Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () =>
+                        showAddComputer(context, AppScope.of(context).server!),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+            brightness: b,
+            wide: wide,
+            role: step == 'member' ? 'member' : 'admin',
+            then: (t) async {
+              await t.tap(find.text('Open'));
+              await t.pumpAndSettle();
+              if (step == 'many') {
+                await t.tap(find.text('Many Computers'));
+                await t.pumpAndSettle();
+              }
+              if (step == 'link' || step == 'joined') {
+                await t.tap(find.text('Make Link'));
+                await t.runAsync(
+                  () => Future<void>.delayed(const Duration(milliseconds: 200)),
+                );
+                await t.pump(const Duration(milliseconds: 300));
+              }
+              if (step == 'joined') {
+                _joined = true;
+                await t.pump(const Duration(seconds: 2));
+                await t.runAsync(
+                  () => Future<void>.delayed(const Duration(milliseconds: 200)),
+                );
+                await t.pump(const Duration(milliseconds: 300));
+                _joined = false;
+              }
+            },
+          );
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
+    }
     // Help Someone's I Have a Helper Invite: the link pasted in, and one
     // that's been used.
     for (final step in <String>['intro', 'paste', 'gone']) {
