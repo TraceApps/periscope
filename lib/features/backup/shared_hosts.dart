@@ -37,6 +37,9 @@ class SharedHosts extends ChangeNotifier {
   /// (from a server that says; an older one gives the ids alone).
   Map<String, ({bool everyone, int people})> _shares =
       const <String, ({bool everyone, int people})>{};
+  /// The groups of this person's hosts the server shares, and with whom.
+  Map<String, ({bool everyone, int people})> _groups =
+      const <String, ({bool everyone, int people})>{};
   String? _server;
 
   /// Others' hosts, by owner and then name.
@@ -53,6 +56,33 @@ class SharedHosts extends ChangeNotifier {
   /// said: everyone, or how many people.
   ({bool everyone, int people})? shareOf(String hostId) => _shares[hostId];
 
+  /// Who [group] (one of this person's, its hosts on the server) is shared
+  /// with, or null when it isn't.
+  ({bool everyone, int people})? shareOfGroup(String group) => _groups[group];
+
+  /// [group] was just shared (or stopped being) from here.
+  void markGroupShared(String group, ({bool everyone, int people}) now) {
+    _groups = <String, ({bool everyone, int people})>{..._groups}
+      ..remove(group);
+    if (now.everyone || now.people > 0) _groups[group] = now;
+    notifyListeners();
+    _save();
+  }
+
+  /// Reads [folders], as `GET /api/hosts` gives them.
+  static Map<String, ({bool everyone, int people})> _groupsFrom(
+    Object? folders,
+  ) => <String, ({bool everyone, int people})>{
+    for (final f in (folders as List? ?? const <Object?>[]))
+      if (f is Map && f['name'] is String)
+        if (((f['shared_with'] as List?) ?? const <Object?>[])
+            case final people when f['shared'] == true || people.isNotEmpty)
+          f['name'] as String: (
+            everyone: f['shared'] == true,
+            people: people.length,
+          ),
+  };
+
   /// Who shared [hostId], if it's a shared host.
   String? ownerOf(String hostId) {
     for (final s in _shared) {
@@ -67,7 +97,7 @@ class SharedHosts extends ChangeNotifier {
   /// Sets the list as the server gave it: [answer] is what
   /// `GET /api/hosts/shared` returns.
   @visibleForTesting
-  void take(Object? answer, {required String serverKey}) {
+  void take(Object? answer, {required String serverKey, Object? folders}) {
     final shared = <SharedHost>[];
     final out = <String>{};
     final shares = <String, ({bool everyone, int people})>{};
@@ -99,6 +129,7 @@ class SharedHosts extends ChangeNotifier {
     _shared = List<SharedHost>.unmodifiable(shared);
     _sharedOut = out;
     _shares = shares;
+    if (folders != null || !heldFor(serverKey)) _groups = _groupsFrom(folders);
     _server = serverKey;
     notifyListeners();
   }
@@ -163,7 +194,15 @@ class SharedHosts extends ChangeNotifier {
     required String serverKey,
   }) async {
     try {
-      take(await server.api('GET', '/hosts/shared'), serverKey: serverKey);
+      final answer = await server.api('GET', '/hosts/shared');
+      // Which of this person's groups are shared, for their headings.
+      Object? folders;
+      try {
+        folders = (await server.api('GET', '/hosts') as Map)['folders'];
+      } on ServerException {
+        // As they were.
+      }
+      take(answer, serverKey: serverKey, folders: folders);
     } on ServerException {
       if (!heldFor(serverKey)) take(null, serverKey: serverKey);
       return;
@@ -173,11 +212,17 @@ class SharedHosts extends ChangeNotifier {
 
   /// Forgets everything (signed out, or the web console's hosts turned off).
   Future<void> clear() async {
-    if (_shared.isEmpty && _mirrored.isEmpty && _sharedOut.isEmpty) return;
+    if (_shared.isEmpty &&
+        _mirrored.isEmpty &&
+        _sharedOut.isEmpty &&
+        _groups.isEmpty) {
+      return;
+    }
     _shared = const <SharedHost>[];
     _mirrored = const <String>{};
     _sharedOut = const <String>{};
     _shares = const <String, ({bool everyone, int people})>{};
+    _groups = const <String, ({bool everyone, int people})>{};
     _server = null;
     notifyListeners();
     await _save();
@@ -215,6 +260,13 @@ class SharedHosts extends ChangeNotifier {
               },
           ],
           'mirrored': _mirrored.toList(),
+          'groups': <String, Object?>{
+            for (final MapEntry(:key, :value) in _groups.entries)
+              key: <String, Object?>{
+                'everyone': value.everyone,
+                'people': value.people,
+              },
+          },
         }),
       );
     } on Object {
@@ -230,6 +282,15 @@ class SharedHosts extends ChangeNotifier {
       final raw = jsonDecode(await f.readAsString());
       if (raw is! Map || raw['server'] != serverKey) return;
       take(raw, serverKey: serverKey);
+      _groups = <String, ({bool everyone, int people})>{
+        if (raw['groups'] case final Map groups)
+          for (final MapEntry(:key, :value) in groups.entries)
+            if (value is Map)
+              '$key': (
+                everyone: value['everyone'] == true,
+                people: (value['people'] as num?)?.toInt() ?? 0,
+              ),
+      };
       _mirrored = <String>{
         for (final id in (raw['mirrored'] as List? ?? const <Object?>[]))
           if (id is String) id,

@@ -1068,7 +1068,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                   'keep' =>
                     windows ? l.deviceDiagKept : l.deviceDiagKeptJournal,
                   'hour' => l.deviceDiagUntil(
-                    whenText(context, (d['diagnostics_until'] as num).toInt()),
+                    clockText(context, (d['diagnostics_until'] as num).toInt()),
                   ),
                   _ => l.deviceDiagBody,
                 },
@@ -1323,7 +1323,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 titleFamily: monoFont,
                 subtitle: l.runCommandByWhen(
                   '${r['by']}',
-                  whenText(context, (r['created'] as num?)?.toInt()),
+                  agoText(context, (r['created'] as num?)?.toInt()),
                 ),
                 badge: Padding(
                   padding: const EdgeInsets.only(right: Tk.s2),
@@ -1554,7 +1554,7 @@ class _ComputerScreenState extends State<ComputerScreen>
       icon: line.icon,
       iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
       title: line.text,
-      subtitle: whenText(context, (e['at'] as num?)?.toInt()),
+      subtitle: momentText((e['at'] as num?)?.toInt() ?? 0, l),
     );
   }
 }
@@ -1594,55 +1594,39 @@ Future<bool> removeComputer(
 }) async {
   final l = context.l10n;
   final uninstall = ValueNotifier<bool>(true);
-  final go = await showPsDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: DialogTitle(l.deviceRemoveTitle(name)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(l.deviceRemoveBody),
-          ValueListenableBuilder<bool>(
-            valueListenable: uninstall,
-            builder: (_, on, _) => CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: on,
-              onChanged: (v) => uninstall.value = v ?? false,
-              title: Text(l.deviceRemoveUninstall),
-              subtitle: Text(
-                online
-                    ? l.deviceRemoveUninstallOnline
-                    : l.deviceRemoveUninstallOffline,
-              ),
+  final gone = await confirmAndRun(
+    context,
+    title: l.deviceRemoveTitle(name),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(l.deviceRemoveBody),
+        ValueListenableBuilder<bool>(
+          valueListenable: uninstall,
+          builder: (_, on, _) => CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: on,
+            onChanged: (v) => uninstall.value = v ?? false,
+            title: Text(l.deviceRemoveUninstall),
+            subtitle: Text(
+              online
+                  ? l.deviceRemoveUninstallOnline
+                  : l.deviceRemoveUninstallOffline,
             ),
           ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(l.commonCancel),
-        ),
-        FilledButton(
-          style: dangerButtonStyle(ctx),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(l.manageRemove),
         ),
       ],
     ),
-  );
-  final wantUninstall = uninstall.value;
-  uninstall.dispose();
-  if (go != true || !context.mounted) return false;
-  return attempt(
-    context,
-    () => server.api(
+    action: l.manageRemove,
+    run: () => server.api(
       'DELETE',
       '/devices/$id',
-      query: <String, String>{'uninstall': '$wantUninstall'},
+      query: <String, String>{'uninstall': '${uninstall.value}'},
     ),
   );
+  uninstall.dispose();
+  return gone;
 }
 
 /// Tells computer [id]'s agent to update, when nobody's connected; its card

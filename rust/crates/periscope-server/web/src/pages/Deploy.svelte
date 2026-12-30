@@ -32,6 +32,8 @@
   let keyLimit = $state('');
   let keyDays = $state('30');
   let made = $state(null);
+  // Why it couldn't be made, in the dialog (it covers the page's own).
+  let makeError = $state('');
   let showRevoked = $state(false);
 
   async function load() {
@@ -84,7 +86,7 @@
 
   async function makeKey() {
     busy = true;
-    error = '';
+    makeError = '';
     try {
       made = await api('POST', '/deploy/keys', {
         name: keyName,
@@ -95,7 +97,7 @@
       });
       await load();
     } catch (e) {
-      error = e.message;
+      makeError = e.message;
     }
     busy = false;
   }
@@ -122,6 +124,7 @@
     keyAccess = 'unattended';
     keyLimit = '';
     keyDays = '30';
+    makeError = '';
     making = true;
   }
 
@@ -268,6 +271,7 @@
               options={[{ value: '1', label: t('deployKeyDaysOption', { count: 1 }) }, { value: '7', label: t('deployKeyDaysOption', { count: 7 }) }, { value: '30', label: t('deployKeyDaysOption', { count: 30 }) }, { value: '', label: t('deployKeyUntilOff') }]} />
           </div>
         </div>
+        {#if makeError}<p class="error" role="alert">{makeError}</p>{/if}
       {/if}
     {/snippet}
     {#snippet footer(close)}

@@ -1343,6 +1343,13 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     return true;
   }
 
+  /// Shares [group] of this device's hosts, and says so on its heading.
+  Future<void> _shareGroup(PeriscopeServer server, String group) async {
+    final shared = AppScope.of(context).shared;
+    final now = await showShareFolder(context, server, group);
+    if (now != null) shared?.markGroupShared(group, now);
+  }
+
   Future<void> _firstConnect(int id) async {
     final server = AppScope.of(context).server;
     setState(() => _firstRun = false);
@@ -1429,10 +1436,15 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     pick?.call();
   }
 
-  Future<void> _addComputer() async {
+  Future<void> _addComputer({bool another = false}) async {
     final server = AppScope.of(context).server;
     if (server == null) return;
-    await showAddComputer(context, server);
+    await showAddComputer(
+      context,
+      server,
+      another: another,
+      onMany: widget.onShowDeploy,
+    );
     unawaited(server.refresh());
   }
 
@@ -1526,11 +1538,27 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
     final scope = AppScope.of(context);
     final server = scope.server;
     final hosts = scope.hosts;
+    final computers = server?.devices ?? const <ServerDevice>[];
     final typed = await askText(
       context,
       title: add ? l.bulkTagTitle : l.bulkUntagTitle,
       label: l.deviceTagLabel,
       maxLength: maxTagLength,
+      hint: l.deviceTagHint,
+      helper: l.bulkTagHint,
+      confirm: add ? l.bulkTag : l.bulkUntag,
+      // To add, every tag in use; to remove, only those on what's picked.
+      suggestions: <String>{
+        for (final d in computers)
+          if (add || ids.contains(d.id)) ...d.tags,
+        for (final h in add ? hosts.hosts : own) ...h.tags,
+      }.toList()..sort(),
+      names: <String>[
+        for (final id in ids)
+          for (final d in computers)
+            if (d.id == id) d.name,
+        for (final h in own) h.label,
+      ],
     );
     if (typed == null || !mounted) return false;
     final tag = cleanTag(typed);
@@ -1604,15 +1632,7 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
             Text(synced ? l.bulkDeleteBodyApp : l.bulkDeleteBodyLocal),
             const SizedBox(height: Tk.s3),
             // Which, as the web console lists them.
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                for (final h in own.take(6)) Chip(label: Text(h.label)),
-                if (own.length > 6)
-                  Chip(label: Text(l.bulkAndMore(own.length - 6))),
-              ],
-            ),
+            PickedNames(<String>[for (final h in own) h.label]),
           ],
         ),
         actions: <Widget>[
@@ -2302,7 +2322,8 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
                                       unawaited(_firstConnect(id)),
                                   onDone: () =>
                                       setState(() => _firstRun = false),
-                                  onAnother: () => unawaited(_addComputer()),
+                                  onAnother: () =>
+                                      unawaited(_addComputer(another: true)),
                                   onMany: widget.onShowDeploy,
                                   onHost: () => unawaited(_addHost()),
                                 ),
@@ -2486,11 +2507,20 @@ class _HostsScreenState extends State<HostsScreen> with WidgetsBindingObserver {
                                                 !scope.settings.syncWeb
                                             ? null
                                             : () => unawaited(
-                                                showShareFolder(
-                                                  context,
+                                                _shareGroup(
                                                   server,
                                                   section.group!,
                                                 ),
+                                              ),
+                                        shared:
+                                            section.group == null ||
+                                                !scope.hosts.allGroups.contains(
+                                                  section.group,
+                                                ) ||
+                                                !scope.settings.syncWeb
+                                            ? null
+                                            : scope.shared?.shareOfGroup(
+                                                section.group!,
                                               ),
                                       ),
                                     ),
@@ -3454,7 +3484,11 @@ class _GroupHeader extends StatelessWidget {
     this.icon,
     this.note,
     this.onMoveAll,
+    this.shared,
   });
+
+  /// Who its hosts are shared with, when they are.
+  final ({bool everyone, int people})? shared;
 
   final String name;
   final String? group;
@@ -3482,13 +3516,38 @@ class _GroupHeader extends StatelessWidget {
   final VoidCallback? onShare;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Shared: said beside the count, or under the heading on a phone,
+    // where it would leave no room for the name.
+    builder: (context, box) => _build(context, narrow: box.maxWidth < 720),
+  );
+
+  Widget _build(BuildContext context, {required bool narrow}) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
     final motion = !MediaQuery.disableAnimationsOf(context);
     final drop = onDrop;
-    final row = _heading(context, c, t, l, motion);
+    final pill = switch (shared) {
+      null => null,
+      (everyone: true, people: _) => Pill(l.computersGroupSharedEveryone),
+      (everyone: _, :final people) => Pill(l.computersGroupSharedWith(people)),
+    };
+    final line = _heading(context, c, t, l, motion, narrow ? null : pill);
+    final row = pill == null || !narrow
+        ? line
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              line,
+              // In line with the name, past the caret.
+              Padding(
+                padding: const EdgeInsets.only(left: 32, bottom: Tk.s1),
+                child: pill,
+              ),
+            ],
+          );
     final note = this.note;
     final heading = note == null || collapsed
         ? row
@@ -3550,6 +3609,7 @@ class _GroupHeader extends StatelessWidget {
     TextTheme t,
     AppLocalizations l,
     bool motion,
+    Widget? pill,
   ) {
     return Semantics(
       button: true,
@@ -3581,7 +3641,9 @@ class _GroupHeader extends StatelessWidget {
                 // Room for a long name, but never all of it: the rule after it
                 // is what makes the heading read as a divider.
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                  constraints: BoxConstraints(
+                    maxWidth: box.maxWidth * (pill == null ? 0.6 : 0.5),
+                  ),
                   child: Text(
                     name,
                     style: t.titleSmall,
@@ -3607,6 +3669,13 @@ class _GroupHeader extends StatelessWidget {
                     style: t.labelSmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
+                if (pill != null) ...<Widget>[
+                  const SizedBox(width: Tk.s2),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.25),
+                    child: pill,
+                  ),
+                ],
                 const SizedBox(width: Tk.s3),
                 Expanded(child: Divider(color: c.border, height: 1)),
                 if (onRename != null || onMoveAll != null)

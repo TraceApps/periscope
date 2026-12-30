@@ -33,6 +33,7 @@ import 'package:periscope/features/server/manage/backups_screen.dart';
 import 'package:periscope/features/server/manage/account_screen.dart';
 import 'package:periscope/features/server/sso_flow.dart';
 import 'package:periscope/features/server/manage/admin_screen.dart';
+import 'package:periscope/features/server/manage/computer_bulk.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
 import 'package:periscope/features/hosts/ui/hosts_screen.dart';
 import 'package:periscope/features/server/manage/people_screen.dart';
@@ -127,6 +128,18 @@ class _Fake {
 
   /// Laid over Server > Alerts (GET /api/alerts).
   Map<String, Object?> alerts = <String, Object?>{};
+
+  /// What the install link says of its computer once it's in.
+  Map<String, Object?> joinLink = <String, Object?>{};
+
+  /// Until when Desk logs in detail, for an hour of it.
+  int? diagnosticsUntil;
+
+  /// Desk's history, in place of its usual one.
+  List<Object?>? history;
+
+  /// Every deploy key turned off.
+  bool keysOff = false;
 
   /// Laid over Desk's page (GET /api/devices/1).
   Map<String, Object?> deskPage = <String, Object?>{};
@@ -248,7 +261,12 @@ class _Fake {
           'expires': 4102444800,
         });
       case ('GET', '/api/join-links/J1'):
-        return ok({'joined': null, 'device': null, 'usable': true});
+        return ok({
+          'joined': null,
+          'device': null,
+          'usable': true,
+          ...joinLink,
+        });
       case ('GET', '/api/setup'):
         return ok({'needed': false, 'name': 'Home Lab'});
       case ('GET', '/api/me'):
@@ -369,10 +387,11 @@ class _Fake {
           ],
           'notes': 'Under the desk',
           ...deskPage,
-          'diagnostics_until': diagnosticsKeep ? 32503680000 : null,
+          'diagnostics_until':
+              diagnosticsUntil ?? (diagnosticsKeep ? 32503680000 : null),
           'diagnostics_keep': diagnosticsKeep,
           'shared_names': ['Vic'],
-          'history': [
+          'history': history ?? [
             {
               'at': 1790000000,
               'who': 'Jay',
@@ -571,7 +590,7 @@ class _Fake {
               'expires': null,
               'max_uses': 10,
               'uses': 3,
-              'revoked': false,
+              'revoked': keysOff,
               'url': 'http://srv/join/k1',
               'command': 'curl -fsSL http://srv/join/k1/install.sh | sh',
             },
@@ -2444,6 +2463,474 @@ void main() {
     await tester.tap(find.text('Update All (1)'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));
+  });
+
+  int deploys(_Fake fake) => fake.requests
+      .where((r) => r.method == 'GET' && r.url.path == '/api/deploy')
+      .length;
+
+  testWidgets('deploy: refreshes every 5 s in sight, keeping its place, and '
+      'stops with the page', (tester) async {
+    final fake = await open(
+      tester,
+      const _TickerSwitch(child: DeployScreen()),
+      size: const Size(390, 700),
+    );
+    expect(find.widgetWithText(FilledButton, 'Update All (1)'), findsOneWidget);
+    // The platform picked on a key's command, and how far down it is.
+    await tester.ensureVisible(find.text('Linux').first);
+    await tester.tap(find.text('Linux').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('curl -fsSL http://srv/join/k1'), findsOneWidget);
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final at = scroll.position.pixels;
+    expect(at, greaterThan(0));
+    final before = deploys(fake);
+    fake.deskBuild = 'current';
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(PsSpinner), findsNothing);
+    await settle(tester);
+    expect(deploys(fake), before + 1);
+    expect(find.text('Every computer is up to date.'), findsOneWidget);
+    expect(find.textContaining('curl -fsSL http://srv/join/k1'), findsOneWidget);
+
+    // Not behind another place, in the background, or under a dialog.
+    final here = tester.state<_TickerSwitchState>(find.byType(_TickerSwitch));
+    here.set(false);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 11));
+    expect(deploys(fake), before + 1);
+    here.set(true);
+    await tester.pump();
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump(const Duration(seconds: 11));
+    expect(deploys(fake), before + 1);
+    for (final s in <AppLifecycleState>[
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(deploys(fake), before + 2);
+    // Gone: nothing asks after it (a timer left would fail the test too).
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 11));
+    expect(deploys(fake), before + 2);
+  });
+
+  testWidgets('deploy: a refresh that fails says so over what it had, until '
+      'one works', (tester) async {
+    final fake = await open(tester, const DeployScreen());
+    fake.failing.add('/api/deploy');
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('Office rollout'), findsOneWidget);
+    fake.failing.clear();
+    await tester.tap(find.text('Try Again'));
+    await settle(tester);
+    expect(find.textContaining('database is locked'), findsNothing);
+  });
+
+  testWidgets('deploy: with every key turned off, none are there yet', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const DeployScreen(),
+      before: (f) => f.keysOff = true,
+    );
+    expect(find.text('No Deploy Keys Yet'), findsOneWidget);
+    await tester.tap(find.textContaining('Turned Off'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Deploy Keys Yet'), findsNothing);
+  });
+
+  group('Add Computer', () {
+    Widget opener({bool another = false}) => Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () => showAddComputer(
+            context,
+            AppScope.of(context).server!,
+            another: another,
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+
+    /// Its answers in, without waiting for the pulse to stop.
+    Future<void> beat(WidgetTester tester) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    final desktops = TargetPlatformVariant.only(TargetPlatform.linux);
+
+    testWidgets('on a computer: this one, its link, then Connect once it '
+        'joins', variant: desktops, (tester) async {
+      final fake = await open(tester, opener());
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      for (final words in <String>[
+        'This Computer',
+        'Another Computer',
+        'Many Computers',
+        'Groups keep computers together: Home, Office, Family.',
+        'When Someone Connects',
+        'Nobody needs to be there.',
+        'Someone at the computer lets each connection in.',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+      await tester.tap(find.text('Ask Every Time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make Link'));
+      await beat(tester);
+      expect(fake.changes.last, (
+        'POST',
+        '/api/join-links',
+        '{"group":"Home","access":"ask"}',
+      ));
+      expect(find.textContaining('Run this on this computer'), findsOneWidget);
+      expect(find.text('Or Open This Link'), findsOneWidget);
+      expect(
+        find.textContaining('Works once, for one computer, until '),
+        findsOneWidget,
+      );
+      fake.joinLink = <String, Object?>{'joined': 'Desk', 'device': 1};
+      await tester.pump(const Duration(seconds: 2));
+      await beat(tester);
+      expect(find.text('Computer Added'), findsOneWidget);
+      expect(find.text('Desk joined.'), findsOneWidget);
+      expect(find.textContaining('Its agent starts on its own'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      final sessions = AppScope.of(tester.element(find.text('Open'))).sessions;
+      await tester.tap(find.text('Connect'));
+      await settle(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sessions.sessions.single.host.id, 'server:1');
+      expect(sessions.sessions.single.kind, SessionKind.desktop);
+    });
+
+    testWidgets('another computer: the link to send first', variant: desktops, (
+      tester,
+    ) async {
+      await open(tester, opener(another: true));
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make Link'));
+      await beat(tester);
+      expect(
+        find.textContaining('Send this link to the other computer'),
+        findsOneWidget,
+      );
+      expect(find.text('Or Run This There'), findsOneWidget);
+      expect(find.text('Or Open This Link'), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Close'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('an expired link says so and makes another', (tester) async {
+      final fake = await open(tester, opener());
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make Link'));
+      await beat(tester);
+      fake.joinLink = <String, Object?>{'usable': false};
+      await tester.pump(const Duration(seconds: 2));
+      await beat(tester);
+      expect(find.textContaining('This link has expired'), findsOneWidget);
+      await tester.tap(find.text('Make a New Link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Make Link'), findsOneWidget);
+    });
+
+    testWidgets('on a phone: never this one; many opens Deploy', (
+      tester,
+    ) async {
+      await open(tester, opener(), phone: true);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('This Computer'), findsNothing);
+      await tester.tap(find.text('Many Computers'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('A deploy key adds any number'), findsOneWidget);
+      expect(find.text('Make Link'), findsNothing);
+      await tester.tap(find.text('Open Deploy'));
+      await settle(tester);
+      expect(find.byType(DeployScreen), findsOneWidget);
+    });
+
+    testWidgets('many is only for admins', (tester) async {
+      await open(tester, opener(), role: 'member');
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Admins'), findsOneWidget);
+      await tester.tap(find.text('Many Computers'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open Deploy'), findsNothing);
+      expect(find.text('Make Link'), findsOneWidget);
+    });
+  });
+
+  group('removing asks in one dialog that stays with why it failed', () {
+    Widget opener(void Function(bool gone) then, {bool help = false}) =>
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                final server = AppScope.of(context).server!;
+                then(
+                  await (help
+                      ? endHelpSession(context, server, 1, 'Desk')
+                      : removeComputer(
+                          context,
+                          server,
+                          1,
+                          'Desk',
+                          online: true,
+                        )),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        );
+
+    for (final (help, action) in <(bool, String)>[
+      (false, 'Remove'),
+      (true, 'End Session'),
+    ]) {
+      testWidgets(action, (tester) async {
+        final said = <bool>[];
+        final fake = await open(
+          tester,
+          opener(said.add, help: help),
+          before: (f) => f.refusingWrites['/api/devices/1'] = 'Not just now.',
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        final go = find.widgetWithText(FilledButton, action);
+        await tester.tap(go);
+        await settle(tester);
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Not just now.'),
+          ),
+          findsOneWidget,
+        );
+        expect(said, isEmpty);
+        fake.refusingWrites.clear();
+        await tester.tap(go);
+        await settle(tester);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(said, <bool>[true]);
+        expect(fake.changes.last, ('DELETE', '/api/devices/1', ''));
+        expect(
+          fake.requests.last.url.queryParameters,
+          help ? isEmpty : <String, String>{'uninstall': 'true'},
+        );
+        // Asked again and canceled: not gone.
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(said, <bool>[true, false]);
+      });
+    }
+
+    testWidgets('closed while it was going, it still says how it went', (
+      tester,
+    ) async {
+      final said = <bool>[];
+      final answer = Completer<Object?>();
+      await open(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => said.add(
+                await confirmAndRun(
+                  context,
+                  title: 'Remove Desk?',
+                  content: const Text('It leaves the server.'),
+                  action: 'Remove',
+                  run: () => answer.future,
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      // On its way out as the answer comes: nothing else is closed by it.
+      answer.complete(null);
+      await tester.pumpAndSettle();
+      expect(said, <bool>[true]);
+      expect(find.text('Open'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Computers: Remove for several lists six names, then how many '
+      'more', (tester) async {
+    await open(
+      tester,
+      const HostsScreen(),
+      before: (f) => f.devices = <Map<String, Object?>>[
+        for (var i = 1; i <= 8; i++)
+          <String, Object?>{..._Fake.desk, 'id': i, 'name': 'OFFICE-PC-$i'},
+      ],
+    );
+    final context = tester.element(find.byType(HostsScreen));
+    final server = AppScope.of(context).server!;
+    await tester.runAsync(server.refresh);
+    await tester.pumpAndSettle();
+    unawaited(
+      bulkRemove(context, server, <int>[for (var i = 1; i <= 8; i++) i]),
+    );
+    await tester.pumpAndSettle();
+    Finder inDialog(String text) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(text),
+    );
+    expect(inDialog('OFFICE-PC-6'), findsOneWidget);
+    expect(inDialog('OFFICE-PC-7'), findsNothing);
+    expect(inDialog('and 2 more'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Computers: Add Tag offers the tags in use, Remove Tag those on '
+      'what\'s picked, each naming what it goes for', (tester) async {
+    final fake = await open(tester, const HostsScreen());
+    await tester.runAsync(
+      () =>
+          AppScope.of(tester.element(find.byType(HostsScreen))).server!
+              .refresh(),
+    );
+    await settle(tester);
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+    Finder inDialog(Finder what) =>
+        find.descendant(of: find.byType(AlertDialog), matching: what);
+    await tester.tap(find.text('Remove Tag'));
+    await tester.pumpAndSettle();
+    // Laptop has none to take off.
+    expect(inDialog(find.byType(ActionChip)), findsNothing);
+    expect(
+      inDialog(find.widgetWithText(FilledButton, 'Remove Tag')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Tag'));
+    await tester.pumpAndSettle();
+    expect(inDialog(find.text('office, laptop')), findsOneWidget);
+    expect(
+      inDialog(find.textContaining('Letters, digits, dashes and dots.')),
+      findsOneWidget,
+    );
+    expect(inDialog(find.widgetWithText(Chip, 'Laptop')), findsOneWidget);
+    await tester.enterText(inDialog(find.byType(TextField)), 'zz');
+    await tester.pumpAndSettle();
+    expect(inDialog(find.byType(ActionChip)), findsNothing);
+    await tester.enterText(inDialog(find.byType(TextField)), 'off');
+    await tester.pumpAndSettle();
+    await tester.tap(inDialog(find.widgetWithText(ActionChip, 'office')));
+    await tester.pumpAndSettle();
+    await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Add Tag')));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/bulk',
+      '{"ids":[2],"action":"tag_add","tag":"office"}',
+    ));
+  });
+
+  testWidgets("a computer's page times: history as a moment, a run as how "
+      'long ago, logging until a time of day', (tester) async {
+    final now = DateTime.now();
+    int secs(DateTime at) => at.millisecondsSinceEpoch ~/ 1000;
+    await open(
+      tester,
+      const ComputerScreen(1),
+      size: const Size(900, 4000),
+      before: (f) => f
+        ..diagnosticsUntil = secs(DateTime(now.year, now.month, now.day, 23, 59))
+        ..deskPage = <String, Object?>{
+          'recent_commands': [
+            {
+              'id': 5,
+              'by': 'Kim',
+              'command': 'uname -a',
+              'created': secs(now) - 310,
+              'state': 'done',
+              'exit': 0,
+            },
+          ],
+        }
+        ..history = <Object?>[
+          {
+            'at': secs(DateTime(now.year, 1, 2, 6, 34)),
+            'who': 'Sam',
+            'kind': 'device_changed',
+            'detail': {'name': 'Desk'},
+          },
+          {
+            'at': secs(DateTime(now.year - 1, 12, 31, 18, 5)),
+            'who': 'Sam',
+            'kind': 'device_changed',
+            'detail': {'name': 'Desk'},
+          },
+        ],
+    );
+    expect(find.text('Kim, 5 min ago'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'^On until 11:59\sPM, then off by itself')),
+      findsOneWidget,
+    );
+    expect(find.text('Jan 2, 6:34 AM'), findsOneWidget);
+    expect(find.text('Dec 31, ${now.year - 1}, 6:05 PM'), findsOneWidget);
+  });
+
+  testWidgets('email: turned off by saving with no server', (tester) async {
+    final fake = await open(
+      tester,
+      const ServerAdminScreen(),
+      size: const Size(1300, 2400),
+    );
+    await tester.tap(find.text('Email').first);
+    await settle(tester);
+    expect(find.textContaining('On for port 465. Off for 587'), findsOneWidget);
+    await tester.enterText(fieldNamed('SMTP Server'), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').first);
+    await settle(tester);
+    expect(fake.changes.last.$2, '/api/email');
+    expect(find.text('Email is off.'), findsOneWidget);
   });
 
   testWidgets('backups: schedule, kept list, back up now and restore', (

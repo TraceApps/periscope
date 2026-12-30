@@ -17,12 +17,12 @@ import '../../../core/widgets/dialog_motion.dart';
 
 /// Who a folder of this person's hosts is shared with on the server's web
 /// console: everyone, or chosen people. They open every host in it, now or
-/// added later, with their own password.
-Future<void> showShareFolder(
+/// added later, with their own password. Resolves as [showShareHost] does.
+Future<({bool everyone, int people})?> showShareFolder(
   BuildContext context,
   PeriscopeServer server,
   String folder,
-) => showPsDialog<void>(
+) => showPsDialog<({bool everyone, int people})>(
   context: context,
   builder: (ctx) => _ShareDialog(
     server: server,

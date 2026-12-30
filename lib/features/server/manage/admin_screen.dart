@@ -1488,7 +1488,9 @@ class _EmailDialogState extends State<_EmailDialog> {
     await _run(() async {
       await widget.server.api('PUT', '/email', body: _form);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).toast(l.adminEmailSaved);
+      ScaffoldMessenger.of(context).toast(
+        _host.text.trim().isEmpty ? l.adminEmailTurnedOff : l.adminEmailSaved,
+      );
       if (widget.inline) {
         await widget.onSaved?.call();
       } else {
@@ -1588,6 +1590,7 @@ class _EmailDialogState extends State<_EmailDialog> {
                 _edited();
               },
         title: Text(l.adminEmailSecure),
+        subtitle: Text(l.adminEmailSecureBody),
       ),
       LabeledField(
         label: l.adminEmailUser,
