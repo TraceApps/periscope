@@ -290,7 +290,8 @@ pub(super) fn remove_owned(root: &Root, path: &RelativePath, identity: FileIdent
     unlinkat(parent.as_fd(), name, UnlinkatFlags::NoRemoveDir)
 }
 
-#[cfg(target_os = "linux")]
+// Periscope: Android too (its kernel is Linux's, with the same call).
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn rename_exclusive(parent: BorrowedFd<'_>, from: &str, to: &str) -> nix::Result<()> {
     use std::os::fd::AsRawFd as _;
 
