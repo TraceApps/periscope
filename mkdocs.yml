@@ -89,3 +89,4 @@ nav:
   - Help:
       - Troubleshooting: troubleshooting.md
       - Tested On: tested-on.md
+      - Code Signing Policy: code-signing.md

@@ -50,12 +50,21 @@ Prefer no installer? Unzip `Periscope-windows-x64.zip` anywhere and run
 
 Either way, Periscope [updates itself](updates.md).
 
-Periscope's Windows files aren't code-signed, so Windows doesn't know it the first time:
+Periscope's Windows files aren't code-signed yet, so Windows doesn't know
+them the first time:
 your browser may say the file **isn't commonly downloaded** (in Edge, open
 the download's **...** menu, then **Keep** and **Keep anyway**), and
 Windows may show **Windows protected your PC** when it opens (**More
 info**, then **Run anyway**). See
 [Windows and antivirus warnings](troubleshooting.md#windows-and-antivirus-warnings).
+
+## Code signing policy
+
+Periscope has applied for free code signing for its Windows files, provided
+by [SignPath.io](https://about.signpath.io/), with a certificate by
+[SignPath Foundation](https://signpath.org/). They aren't signed until it's
+accepted. The [Code Signing Policy](code-signing.md) says what will be signed
+and who approves it.
 
 ## Checking a download
 

@@ -80,3 +80,6 @@ someone else's router or when you want more than a protocol gives you:
   own wherever it can, and can wake through your router from anywhere.
 - **Private by design**: passwords and keys live in the system keychain, an
   optional app lock guards the app, and backups are always encrypted.
+
+The Windows files are to be signed through the SignPath Foundation: see the
+[Code Signing Policy](code-signing.md).

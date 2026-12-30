@@ -306,6 +306,8 @@ feature.
 
 **The app** needs nothing else: point it at an RDP, VNC or SSH host and go. See [Install](docs/install.md).
 
+The Windows files aren't signed yet. Periscope has applied to the SignPath Foundation for free code signing: see the [Code Signing Policy](docs/code-signing.md).
+
 **Periscope Server** is one container on an always-on machine, behind HTTPS (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded for the relay. Published to two registries with the same tags, for x86_64 (amd64) machines: `ghcr.io/traceapps/periscope-server` (primary) and `traceapps/periscope-server` on [Docker Hub](https://hub.docker.com/r/traceapps/periscope-server) (mirror). The `dev` tag follows the pre-releases, this preview included. The snippet below uses GHCR; swap in `traceapps/periscope-server:dev` if that suits your setup. Minimal `compose.yml`:
 
 ```yaml
