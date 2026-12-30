@@ -2361,5 +2361,19 @@
   "recordingsNoMatch",
   "recordingsOff",
   "recordingsPerson",
-  "recordingsTitle"
+  "recordingsTitle",
+  "tabsActions",
+  "tabsMoveLeft",
+  "tabsMoveRight",
+  "tabsAddTo",
+  "tabsRemoveFromGroup",
+  "tabsCloseOthers",
+  "tabsGroupEdit",
+  "tabsUngroup",
+  "tabsCloseGroup",
+  "tabsGroupDefault",
+  "tabsGroupColor",
+  "tabsGroupCount",
+  "tabsDisconnectTitle",
+  "tabsDisconnectBody"
 ]

@@ -4,6 +4,10 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 ## [Unreleased]
 
+### Added
+
+- **Session tabs can be moved and grouped,** in the app and in the web console's terminal. Drag a tab to a new place (by touch, hold it first), or drop it into a group. A group has a name and a color, moves as one, and a click on its name puts its tabs away. A right click, a long press or Shift+F10 on a tab or a group's name has all of it in a menu, with **Close Others** and **Close Group**, which ask once however many sessions end.
+
 ## [1.0.0-preview.2] - 2026-12-30
 
 ### Added

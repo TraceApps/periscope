@@ -70,7 +70,8 @@ someone else's router or when you want more than a protocol gives you:
 - **The web console is a full client**: computers, remote desktops, terminals
   and files from any browser, and it installs as an app.
 - **Sessions stay open** in tabs while you switch between them or leave the
-  app.
+  app, and the tabs can be [moved and
+  grouped](hosts.md#moving-and-grouping-tabs).
 - **Made for touch**: a trackpad mode for precise clicking on a small screen,
   a key bar with Ctrl, Alt, Esc and the rest, and full hardware keyboard and
   mouse support.

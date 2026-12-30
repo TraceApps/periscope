@@ -1406,7 +1406,9 @@ you is asked too, for its Power in that session, but nothing is saved to it.
 host or any other saved SSH host, each in its own tab with its own connection and a
 dot for how it's doing. What you typed to sign in to a host stays in this page's
 memory (and is gone when you leave it), so another session to that host opens
-without asking again.
+without asking again. The tabs can be [moved and
+grouped](hosts.md#moving-and-grouping-tabs), as the app's. Remote desktops open in
+your browser's own tabs, which your browser moves and groups.
 
 **Files:** the **Browse Files** button browses the host over SFTP, through the same
 connection, starting in the folder the shell is in (as the app's: from the shell's

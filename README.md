@@ -188,7 +188,7 @@ feature.
 | System keys (Alt+Tab, Windows key) sent to the remote | Working on Linux; written for Windows, untested there |
 | Command bar (Ctrl+K: "wake kitchen", "files media"), keyboard shortcuts (Ctrl+/ lists them) | Working |
 | Own title bar on Linux and Windows | Working |
-| Several sessions at once, as tabs | Working |
+| Several sessions at once, as tabs you can move and group | Working |
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
 | VNC | Working, tested against TigerVNC and libvncserver in containers (Tight with JPEG by quality, ZRLE, CopyRect, Raw) |

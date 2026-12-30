@@ -282,3 +282,22 @@ drops, Periscope reconnects on its own (**Settings > Connections >
 Reconnect Automatically**). After **Power > Restart** on one of your
 server's computers, the session waits for it instead, and connects again
 once it's back ([Restart and Reconnect](wake.md#restart-and-reconnect)).
+
+### Moving and Grouping Tabs
+
+Drag a tab along the bar to move it. By touch, hold it for a moment first; a
+swipe scrolls the bar.
+
+To keep some together, right-click a tab (or hold it and let go) and choose
+**New Group**, then give the group a name and a color. Other tabs join it with
+**Add to** its name in the same menu, or by being dragged in among its tabs.
+
+- **A click on a group's name** puts its tabs away, and another brings them back.
+  The tab you're looking at stays in sight, and the sessions carry on either way.
+- **Dragging the name** moves the whole group.
+- **Its menu** has **Edit Group**, **Ungroup Tabs** and **Close Group**.
+
+With the keyboard, **Shift+F10** opens the menu of the tab that's focused, with
+**Move Left** and **Move Right**. A group lasts as long as it has a tab open.
+
+The web console's terminal has the same tabs and groups.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -7,6 +8,7 @@ import '../hosts/model/host.dart';
 import '../../l10n/l10n.dart';
 import '../../core/widgets/page_parts.dart';
 import '../../core/widgets/dialog_motion.dart';
+import 'tab_order.dart';
 
 /// What an open tab is showing.
 enum SessionKind { desktop, terminal, files }
@@ -41,6 +43,23 @@ class OpenSession {
   final bool filesFirst;
 }
 
+/// A group of tabs: a name and one of [tabGroupColors], and whether its tabs
+/// are put away behind its name.
+@immutable
+class TabGroup {
+  const TabGroup({
+    required this.id,
+    required this.name,
+    required this.color,
+    this.collapsed = false,
+  });
+
+  final int id;
+  final String name;
+  final String color;
+  final bool collapsed;
+}
+
 /// The sessions open at once, as tabs.
 ///
 /// A session lives until its tab is closed, not until its screen is left, so
@@ -51,6 +70,11 @@ class SessionManager extends ChangeNotifier {
   String? _selectedId;
   bool _overview = false;
   int _counter = 0;
+
+  /// Each tab's group, and the groups; one nobody is in any more goes.
+  final Map<String, int> _groupOf = <String, int>{};
+  final Map<int, TabGroup> _groups = <int, TabGroup>{};
+  int _groupCounter = 0;
 
   /// Bumped whenever a session is opened, so the shell knows to bring the
   /// session view forward.
@@ -65,6 +89,66 @@ class SessionManager extends ChangeNotifier {
 
   /// When session [id] was opened.
   DateTime? openedAt(String id) => _opened[id];
+
+  /// The groups open now, in the tabs' order.
+  List<TabGroup> get groups => <TabGroup>[
+    for (final id in <int?>{for (final s in _sessions) _groupOf[s.id]}) ?_groups[id],
+  ];
+
+  /// The group tab [id] is in.
+  TabGroup? groupOf(String id) => _groups[_groupOf[id]];
+
+  /// The tabs of [group], in order.
+  List<OpenSession> tabsIn(int group) => <OpenSession>[
+    for (final s in _sessions)
+      if (_groupOf[s.id] == group) s,
+  ];
+
+  /// The tabs and their groups, for the rules in tab_order.dart.
+  List<TabPlace> get places => <TabPlace>[
+    for (final s in _sessions) (id: s.id, group: _groupOf[s.id]),
+  ];
+
+  /// Puts the tabs where one of those rules said.
+  void arrange(List<TabPlace> to) {
+    if (listEquals(to, places)) return;
+    final byId = <String, OpenSession>{for (final s in _sessions) s.id: s};
+    assert(to.length == byId.length && to.every((t) => byId[t.id] != null));
+    _sessions
+      ..clear()
+      ..addAll(<OpenSession>[for (final t in to) byId[t.id]!]);
+    _groupOf
+      ..clear()
+      ..addAll(<String, int>{for (final t in to) t.id: ?t.group});
+    _dropEmptyGroups();
+    notifyListeners();
+  }
+
+  /// Starts a group with tab [id] in it.
+  TabGroup newGroup(String id, {required String name, required String color}) {
+    final group = TabGroup(id: ++_groupCounter, name: name, color: color);
+    _groups[group.id] = group;
+    arrange(addToGroup(places, id, group.id));
+    return group;
+  }
+
+  /// Changes a group's name or color, or puts its tabs away.
+  void editGroup(int id, {String? name, String? color, bool? collapsed}) {
+    final was = _groups[id];
+    if (was == null) return;
+    _groups[id] = TabGroup(
+      id: id,
+      name: name ?? was.name,
+      color: color ?? was.color,
+      collapsed: collapsed ?? was.collapsed,
+    );
+    notifyListeners();
+  }
+
+  void _dropEmptyGroups() {
+    final used = _groupOf.values.toSet();
+    _groups.removeWhere((id, _) => !used.contains(id));
+  }
 
   /// The list of sessions, in front of the open one.
   void showOverview() {
@@ -104,6 +188,9 @@ class SessionManager extends ChangeNotifier {
       _opened
         ..remove(existing.id)
         ..[fresh.id] = DateTime.now();
+      if (_groupOf.remove(existing.id) case final group?) {
+        _groupOf[fresh.id] = group;
+      }
       _selectedId = fresh.id;
       _overview = false;
       openedGeneration++;
@@ -154,6 +241,8 @@ class SessionManager extends ChangeNotifier {
     if (_sessions.isEmpty) return;
     _sessions.clear();
     _opened.clear();
+    _groupOf.clear();
+    _groups.clear();
     _selectedId = null;
     _overview = false;
     notifyListeners();
@@ -166,6 +255,8 @@ class SessionManager extends ChangeNotifier {
     if (i < 0) return;
     _sessions.removeAt(i);
     _opened.remove(id);
+    _groupOf.remove(id);
+    _dropEmptyGroups();
     if (_selectedId == id) {
       _selectedId = _sessions.isEmpty
           ? null
@@ -228,13 +319,24 @@ bool isSessionVisible(BuildContext context) =>
 /// Whether to go ahead with ending a live session with [hostLabel]: asked
 /// first when Confirm Before Disconnecting is on (the web console and the
 /// browser viewer ask the same, from the same setting in their Settings).
-Future<bool> confirmDisconnect(BuildContext context, String hostLabel) async {
+Future<bool> confirmDisconnect(BuildContext context, String hostLabel) =>
+    _confirmEnding(
+      context,
+      title: context.l10n.sessionsDisconnectTitle(hostLabel),
+      body: context.l10n.sessionsDisconnectBody,
+    );
+
+Future<bool> _confirmEnding(
+  BuildContext context, {
+  required String title,
+  required String body,
+}) async {
   if (!AppScope.of(context).settings.confirmDisconnect) return true;
   final go = await showPsDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: DialogTitle(context.l10n.sessionsDisconnectTitle(hostLabel)),
-      content: Text(context.l10n.sessionsDisconnectBody),
+      title: DialogTitle(title),
+      content: Text(body),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
@@ -257,14 +359,41 @@ Future<void> requestCloseSession(
   OpenSession session,
 ) async {
   final scope = AppScope.of(context);
-  final going = TransfersGoing.on(
-    session.host.id,
-    overSession: session.kind == SessionKind.desktop,
-  );
-  if (session.kind != SessionKind.terminal && going) {
+  if (_filesGoing(session)) {
     if (!await confirmStopTransfers(context)) return;
   } else if (!await confirmDisconnect(context, session.host.label)) {
     return;
   }
   scope.sessions.close(session.id);
+}
+
+/// Whether closing [session] would stop files on their way.
+bool _filesGoing(OpenSession session) =>
+    session.kind != SessionKind.terminal &&
+    TransfersGoing.on(
+      session.host.id,
+      overSession: session.kind == SessionKind.desktop,
+    );
+
+/// Closes several tabs (a group, or all the others), asking once for them
+/// all.
+Future<void> requestCloseSessions(
+  BuildContext context,
+  List<OpenSession> sessions,
+) async {
+  if (sessions.isEmpty) return;
+  if (sessions.length == 1) return requestCloseSession(context, sessions.first);
+  final manager = AppScope.of(context).sessions;
+  if (sessions.any(_filesGoing)) {
+    if (!await confirmStopTransfers(context)) return;
+  } else if (!await _confirmEnding(
+    context,
+    title: context.l10n.tabsDisconnectTitle(sessions.length),
+    body: context.l10n.tabsDisconnectBody,
+  )) {
+    return;
+  }
+  for (final s in sessions) {
+    manager.close(s.id);
+  }
 }

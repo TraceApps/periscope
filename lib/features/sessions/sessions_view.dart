@@ -1,18 +1,15 @@
-import 'package:periscope/core/theme/ps_icons.g.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/platform/picture_in_picture.dart';
 import '../../core/platform/full_screen.dart';
-import '../../core/theme/tokens.dart';
 import '../files/files_screen.dart';
 import '../session/remote_session_screen.dart';
 import '../terminal/ssh_screen.dart';
 import 'session_chrome.dart';
 import 'session_manager.dart';
 import 'sessions_overview.dart';
-import '../../l10n/l10n.dart';
+import 'tab_strip.dart';
 
 /// Sessions: the list of them (yours, then everyone's on the server) and
 /// every open session, one tab each, all kept alive.
@@ -76,8 +73,7 @@ class SessionsView extends StatelessWidget {
           // Full screen is the desktop and nothing else; the session's own
           // toolbar still offers the way out. So is picture-in-picture.
           if (!FullScreen.instance.value && !PictureInPicture.instance.value)
-            _TabStrip(
-              sessions: sessions,
+            SessionTabStrip(
               selectedId: overview ? null : selected,
               manager: manager,
               onHome: compact ? onShowHosts : null,
@@ -152,149 +148,6 @@ class _SessionSlot extends StatelessWidget {
       child: TickerMode(
         enabled: selected,
         child: ExcludeFocus(excluding: !selected, child: screen),
-      ),
-    );
-  }
-}
-
-class _TabStrip extends StatelessWidget {
-  const _TabStrip({
-    required this.sessions,
-    required this.selectedId,
-    required this.manager,
-    this.onHome,
-  });
-
-  /// Shown as a leading button when set.
-  final VoidCallback? onHome;
-
-  final List<OpenSession> sessions;
-  final String? selectedId;
-  final SessionManager manager;
-
-  static IconData _icon(SessionKind kind) => switch (kind) {
-    SessionKind.desktop => PsIcons.screencast,
-    SessionKind.terminal => PsIcons.terminal,
-    SessionKind.files => PsIcons.folderOpen,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    return Material(
-      color: c.canvas,
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          height: 40,
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
-            children: <Widget>[
-              // On a phone, the way back to the computers (the tabs are
-              // put away in a session).
-              if (onHome != null)
-                IconButton(
-                  tooltip: context.l10n.navHosts,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(PsIcons.monitor, size: 20),
-                  onPressed: onHome,
-                ),
-              // The list of them, first, as a browser's first tab.
-              _Tab(
-                icon: PsIcons.stack,
-                label: context.l10n.navSessions,
-                selected: selectedId == null,
-                onTap: manager.showOverview,
-              ),
-              for (final s in sessions)
-                _Tab(
-                  icon: _icon(s.kind),
-                  label: s.host.label,
-                  selected: s.id == selectedId,
-                  onTap: () => manager.select(s.id),
-                  onClose: () => requestCloseSession(context, s),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.onClose,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  /// Its x, and a middle click; the list of sessions has neither.
-  final VoidCallback? onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final fg = selected ? c.textPrimary : c.textSecondary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-      // Middle click closes, as in every browser.
-      child: GestureDetector(
-        onTertiaryTapUp: onClose == null ? null : (_) => onClose!(),
-        child: Material(
-          color: selected ? c.surfaceRaised : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Tk.radiusSm),
-            side: BorderSide(
-              color: selected ? c.borderStrong : Colors.transparent,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Tk.radiusSm),
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: Tk.s2,
-                right: onClose == null ? Tk.s3 : 0,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(icon, size: 15, color: selected ? c.accent : fg),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(color: fg),
-                    ),
-                  ),
-                  if (onClose case final close?)
-                    IconButton(
-                      tooltip: context.l10n.commonClose,
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 14,
-                      icon: Icon(PsIcons.x, color: fg),
-                      onPressed: close,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

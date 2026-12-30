@@ -464,7 +464,7 @@ Not done in this round (numbers are the audit's):
 - **16. Replacing a file over SFTP from the app** removes the old file and then renames (a drop between the two loses it and can leave a hidden part file), and a replaced file loses its permissions. The server does the step-aside order; the app should use `posix-rename@openssh.com` or the same order, and copy the mode. LATER.
 - **19. Keys:** no export, Ed25519 only, PuTTY `.ppk` refused as "not a private key". LATER.
 - **20. Tunnels** end without a word and never come back; their labels are outside l10n. LATER.
-- **23 to 31 (ideas):** clickable links, bell and title, right-click paste in the app's terminal, tab rename and reorder on the web, offering only the chosen key, a preflight for web downloads, snippet variables and search, Select All. LATER.
+- **23 to 31 (ideas):** clickable links, bell and title, right-click paste in the app's terminal, tab rename (moving and grouping tabs are DONE, in the app and the web terminal; the web's remote desktops are browser tabs, which the browser moves and groups), offering only the chosen key, a preflight for web downloads, snippet variables and search, Select All. LATER.
 
 Kept different, or found on the way:
 
