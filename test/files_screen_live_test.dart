@@ -16,6 +16,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/ps_icons.g.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/files/files_screen.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
@@ -114,7 +115,7 @@ void main() {
     File('${here.path}/config.yml').writeAsStringSync('NEW\n');
     File('${here.path}/fresh.txt').writeAsStringSync('NEW\n');
     expect(await until(find.text('config.yml')), isTrue, reason: 'the server\'s folder listed');
-    await tester.tap(find.byTooltip('Refresh').first);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).first);
     expect(await until(find.text('fresh.txt')), isTrue, reason: 'this device\'s folder listed');
 
     // A new name: sent by the tap, no question.
@@ -151,7 +152,7 @@ void main() {
     // The same new name sent twice in a row, the second before the first
     // is through: the second is asked about, not sent over the first.
     File('${here.path}/twice.bin').writeAsBytesSync(List<int>.filled(3 * 1024 * 1024, 9));
-    await tester.tap(find.byTooltip('Refresh').first);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).first);
     expect(await until(find.text('twice.bin')), isTrue);
     await tester.tap(find.text('twice.bin').first);
     await tester.tap(find.text('twice.bin').first);
@@ -172,11 +173,11 @@ void main() {
     }
     File('${big.path}/deep/er/last.txt').writeAsStringSync('x');
     expect(await until(find.text('up')), isTrue, reason: 'the server\'s folder open');
-    await tester.tap(find.byTooltip('Refresh').first);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).first);
     expect(await until(find.text('big')), isTrue);
 
     Future<void> copy() async {
-      await tester.tap(find.byTooltip('Actions').first);
+      await tester.tap(find.byIcon(PsIcons.dotsThreeVertical).first);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Copy to Box'));
@@ -219,11 +220,11 @@ void main() {
     // (never replacing it), one row again.
     await tester.tap(find.text('Clear'));
     await tester.pump();
-    for (var i = 0; i < 400 && find.byTooltip('Actions').evaluate().length < 2; i++) {
+    for (var i = 0; i < 400 && find.byIcon(PsIcons.dotsThreeVertical).evaluate().length < 2; i++) {
       await settle(tester, 50);
     }
-    expect(find.byTooltip('Actions'), findsNWidgets(2), reason: 'listed on the server');
-    await tester.tap(find.byTooltip('Actions').last);
+    expect(find.byIcon(PsIcons.dotsThreeVertical), findsNWidgets(2), reason: 'listed on the server');
+    await tester.tap(find.byIcon(PsIcons.dotsThreeVertical).last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Copy to This Computer'));
@@ -241,13 +242,13 @@ void main() {
       File('${big.path}/f$i.bin').writeAsBytesSync(List<int>.filled(2048, i % 256));
     }
     expect(await until(find.text('up')), isTrue);
-    await tester.tap(find.byTooltip('Refresh').first);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).first);
     expect(await until(find.text('big')), isTrue);
     expect(await until(find.text('deep')), isTrue);
 
     // The server's folder to this device, canceled while it's still being
     // counted: no empty "deep" tree is left here.
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(find.byIcon(PsIcons.dotsThreeVertical).last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Copy to This Computer'));
@@ -261,7 +262,7 @@ void main() {
     await tester.pump();
 
     // This device's folder to the server, the connection ended part way.
-    await tester.tap(find.byTooltip('Actions').first);
+    await tester.tap(find.byIcon(PsIcons.dotsThreeVertical).first);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Copy to Box'));
@@ -294,9 +295,9 @@ void main() {
     // A rename onto a name that's there is refused in the dialog; nothing
     // is replaced.
     await remote(tester, 'echo other > ~/up/inner/other.txt');
-    await tester.tap(find.byTooltip('Refresh').last);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).last);
     expect(await until(find.text('other.txt')), isTrue);
-    await tester.tap(find.byTooltip('Actions').last);
+    await tester.tap(find.byIcon(PsIcons.dotsThreeVertical).last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Rename').last);
@@ -316,7 +317,7 @@ void main() {
     // And it works: a new folder shows.
     await remote(tester, 'mkdir ~/up/inner/made-later');
     await settle(tester, 800);
-    await tester.tap(find.byTooltip('Refresh').last);
+    await tester.tap(find.byIcon(PsIcons.arrowClockwise).last);
     expect(await until(find.text('made-later')), isTrue);
   }, skip: !live);
 }

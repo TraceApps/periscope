@@ -3023,7 +3023,8 @@ PopupMenuItem<VoidCallback> _headerItem(
     children: <Widget>[
       Icon(icon, size: 18),
       const SizedBox(width: Tk.s3),
-      Text(label),
+      // A long label wraps rather than running off the menu.
+      Flexible(child: Text(label)),
     ],
   ),
 );

@@ -1901,11 +1901,14 @@ class _Pane extends StatelessWidget {
                               : c.textSecondary,
                         ),
                         const SizedBox(width: Tk.s3),
-                        Text(
-                          actionLabel(a),
-                          style: a == _EntryAction.delete
-                              ? TextStyle(color: c.danger)
-                              : null,
+                        // "Copy to {computer}": a long name wraps.
+                        Flexible(
+                          child: Text(
+                            actionLabel(a),
+                            style: a == _EntryAction.delete
+                                ? TextStyle(color: c.danger)
+                                : null,
+                          ),
                         ),
                       ],
                     ),

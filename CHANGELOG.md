@@ -37,6 +37,7 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 - **Shared Files on the web says why a file couldn't be added or deleted.** The reason was wiped by the list refreshing a moment later.
 - **The web console's Settings search finds settings by name,** such as Pure Black, Video Codec and Share Clipboard. It only knew its sections. In the app, search finds Full Screen on Phones on a computer too, and no longer offers a row that isn't there.
 - **The app says when a session was ended from the server,** as the browser viewer does, rather than that it was ended on the computer. The app and the viewer also say "Reconnected." after a drop, as the web console does.
+- **Long names no longer run off the app's menus.** "Copy to" a computer with a long name, or a longer translation, wraps instead.
 - **The browser viewer says when it can't read your clipboard or start picture-in-picture,** and no longer says "Saved" when you backed out of saving a copied file.
 
 ## [1.0.0-preview.1] - 2026-12-23
