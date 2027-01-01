@@ -25,6 +25,13 @@ The fix goes into a release with a GitHub security advisory that credits you unl
 rather not be named. Please give that time before you talk about it in
 public.
 
+## Rewards and duplicates
+
+There is no bug bounty and no paid reward. Confirmed reports are credited
+in the advisory and the release notes. One report per problem: a report of
+something already reported is closed with a pointer to the first one, and
+everyone who reported it before the fix is credited.
+
 ## Supported versions
 
 Only the latest release, preview and dev releases included, gets security
