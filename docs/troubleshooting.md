@@ -305,6 +305,15 @@ stopped trying. Take the login page off Periscope Server (see
 [No login page in front of it](server.md#no-login-page-in-front-of-it)), then
 restart the agent.
 
+**An install command says "This computer is on this server already".** The
+computer is in your list, and the agent running the command couldn't show
+it's that same computer (an agent from before it could prove that; a server
+never gives a listed computer's place to a link alone). Update the agent
+from **Deploy** and run the command again, or remove the computer from
+**Computers** and add it as new. If it says the computer's clock is more than
+a day off, set the clock and run it again. The computer stays connected as it
+was either way.
+
 **An agent can't join a server on a private certificate authority.** The
 agent trusts only the public certificate authorities it carries, not the
 computer's own list, so a certificate from your own authority (or a

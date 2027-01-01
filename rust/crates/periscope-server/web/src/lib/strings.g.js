@@ -24,6 +24,7 @@ export const STRINGS = {
   "accountEmailAndSignIn": "Email and Sign-In Methods",
   "accountEmailBody": "Used to reset a forgotten password and to match you to a single sign-on account.",
   "accountEmailLabel": "Email Address",
+  "accountEmailPasswordAsk": "Enter your password to change your email address.",
   "accountEmailTitle": "Your Email",
   "accountIntroAdmin": "You on this server: signed in as {username} (admin). How Periscope looks is under Settings.",
   "accountIntroMember": "You on this server: signed in as {username} (member). How Periscope looks is under Settings.",

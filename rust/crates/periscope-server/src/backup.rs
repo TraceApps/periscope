@@ -375,6 +375,14 @@ fn write_backup(app: &App, dir: &FsPath, name: &str) -> anyhow::Result<()> {
     let target = dir.join(&name);
     let part = dir.join(format!(".{name}.part"));
     let result = (|| -> anyhow::Result<()> {
+        // The copy goes places the server doesn't (downloaded, fetched to
+        // another computer): no link that lets someone in goes with it.
+        {
+            let copy = Connection::open(&snapshot)?;
+            // One file, with nothing kept beside it once it's closed.
+            copy.execute_batch("PRAGMA journal_mode = DELETE;")?;
+            clear_links(&copy)?;
+        }
         let mut input = std::fs::File::open(&snapshot)?;
         let mut options = std::fs::OpenOptions::new();
         let out = private(options.write(true).create(true).truncate(true)).open(&part)?;
@@ -389,6 +397,29 @@ fn write_backup(app: &App, dir: &FsPath, name: &str) -> anyhow::Result<()> {
         let _ = std::fs::remove_file(&part);
     }
     result.with_context(|| format!("couldn't write {}", target.display()))
+}
+
+/// The links that let someone in or add a computer, each kept as the link's
+/// own token (the pages that list them show the link again): invites and
+/// password reset links, install and help links, deploy keys, share links
+/// and helper invites. None goes into a backup ([write_backup]), and a
+/// restore clears them from whatever file it's given ([prepare_staged]).
+const LINK_TABLES: [&str; 5] = ["invites", "join_links", "deploy_keys", "share_links", "helper_invites"];
+
+/// Takes every link out of the database [conn] has open (a backup being
+/// made, or one being restored), its bytes too: what's deleted is written
+/// over with zeros, so none can be read out of the file's free pages.
+/// Tables a very old backup doesn't have yet are skipped.
+fn clear_links(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("PRAGMA secure_delete = ON;")?;
+    for table in LINK_TABLES {
+        if let Err(e) = conn.execute(&format!("DELETE FROM {table}"), [])
+            && !e.to_string().contains("no such table")
+        {
+            return Err(e);
+        }
+    }
+    Ok(())
 }
 
 /// Looks over a database file before it is trusted: it opens, passes
@@ -499,9 +530,10 @@ fn unlock(file: std::fs::File, passphrase: Option<&str>) -> ApiResult<Box<dyn Re
 const RESTORE_NOTE: &str = "restore_note";
 
 /// What a restore changes in the file it stages, so the server it becomes is
-/// safe and knows it was restored: no sign-in, password reset link or join
-/// link from the backup's time works again (one ended since would come back),
-/// the copies-elsewhere token is off, the data gets a new epoch (sync.rs: the
+/// safe and knows it was restored: no sign-in from the backup's time works
+/// again, nor any link (see [clear_links]: one ended since would come back,
+/// and a backup from before they were left out, or a bare database, has
+/// them all), the copies-elsewhere token is off, the data gets a new epoch (sync.rs: the
 /// apps merge without reading what's missing as deleted), and the note for its
 /// Activity. Tables a very old backup doesn't have yet are skipped.
 fn prepare_staged(conn: &Connection, note: &Value) -> rusqlite::Result<()> {
@@ -513,14 +545,7 @@ fn prepare_staged(conn: &Connection, note: &Value) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM settings WHERE key = 'alerts_state'", [])?;
     put_setting(conn, RESTORE_NOTE, &note.to_string())?;
     conn.execute("DELETE FROM sessions", [])?;
-    for sql in ["DELETE FROM invites WHERE kind = 'reset'", "DELETE FROM join_links"] {
-        if let Err(e) = conn.execute(sql, [])
-            && !e.to_string().contains("no such table")
-        {
-            return Err(e);
-        }
-    }
-    Ok(())
+    clear_links(conn)
 }
 
 /// At start, once the database is open: the Activity line of the restore that
@@ -1524,6 +1549,83 @@ mod tests {
         dir.join(who).join("periscope.db")
     }
 
+    /// One of each link that lets someone in or adds a computer, and what
+    /// a backup must still hold beside them.
+    const LINKS: &str = "INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'admin', 0);
+         INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'Desk', 1, '', 'ask', 'f7', 'hash-of-its-secret', 0, 0);
+         INSERT INTO sessions (token, user_id, expires) VALUES ('hash-of-a-sign-in', 1, 9999999999);
+         INSERT INTO invites (token, kind, role, user_id, created_by, created, expires) VALUES ('tok-reset-1', 'reset', NULL, 1, 1, 0, 9999999999), ('tok-invite-1', 'invite', 'member', NULL, 1, 0, 9999999999);
+         INSERT INTO invites (token, kind, role, user_id, created_by, created, expires, used) VALUES ('tok-invite-used', 'invite', 'member', NULL, 1, 0, 9999999999, 5);
+         INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES ('TOKJN-11111', 1, '', 'ask', 9999999999);
+         INSERT INTO deploy_keys (token, name, owner_id, grp, access, created) VALUES ('TOKDK-11111-22222-33333', 'Fleet', 1, '', 'ask', 0);
+         INSERT INTO share_links (token, device_id, created_by, created, expires) VALUES ('tok-share-1', 7, 1, 0, 9999999999);
+         INSERT INTO helper_invites (token, device_id, created_by, created, expires) VALUES ('tok-helper-1', 7, 1, 0, 9999999999);";
+    const LINK_TOKENS: [&str; 7] = ["tok-reset-1", "tok-invite-1", "tok-invite-used", "TOKJN-11111", "TOKDK-11111-22222-33333", "tok-share-1", "tok-helper-1"];
+
+    /// A backup is a file that travels (downloaded, fetched to another
+    /// computer): no invite, reset link, join link, deploy key, share link
+    /// or helper invite is in it, as a row or as bytes left in the file,
+    /// and the live database keeps every one.
+    #[test]
+    fn a_backup_holds_no_link_that_lets_anyone_in() {
+        let dir = scratch("no-links");
+        let app = crate::test_app(&dir.join("data"));
+        app.db.lock().unwrap().execute_batch(LINKS).unwrap();
+        let out = dir.join("backups");
+        std::fs::create_dir_all(&out).unwrap();
+        write_backup(&app, &out, "periscope-20261002-030000.db.gz").unwrap();
+        let mut raw = Vec::new();
+        flate2::read::GzDecoder::new(std::fs::File::open(out.join("periscope-20261002-030000.db.gz")).unwrap()).read_to_end(&mut raw).unwrap();
+        for token in LINK_TOKENS {
+            assert!(!raw.windows(token.len()).any(|w| w == token.as_bytes()), "{token} is in the backup");
+        }
+        let plain = dir.join("plain.db");
+        std::fs::write(&plain, &raw).unwrap();
+        check_db(&plain).unwrap();
+        let conn = Connection::open(&plain).unwrap();
+        let count = |conn: &Connection, table: &str| -> i64 { conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).unwrap() };
+        for table in LINK_TABLES {
+            assert_eq!(count(&conn, table), 0, "{table}");
+        }
+        // The rest is all there: people, computers and their secrets' hashes.
+        assert_eq!(count(&conn, "users"), 1);
+        assert_eq!(conn.query_row("SELECT secret FROM devices WHERE id = 7", [], |r| r.get::<_, String>(0)).unwrap(), "hash-of-its-secret");
+        // Nothing beside the backup, and the server's own links untouched.
+        let left: Vec<String> = std::fs::read_dir(&out).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(left, ["periscope-20261002-030000.db.gz"]);
+        let live = app.db.lock().unwrap();
+        assert_eq!(count(&live, "invites"), 3);
+        for table in &LINK_TABLES[1..] {
+            assert_eq!(count(&live, table), 1, "{table}");
+        }
+        drop(live);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A backup from before that (or a database copied by hand) still has
+    /// them: restored, none works again.
+    #[test]
+    fn a_restore_brings_no_link_back() {
+        let dir = scratch("restore-no-links");
+        let backup = database(&dir, "from-backup");
+        Connection::open(&backup).unwrap().execute_batch(LINKS).unwrap();
+        let live = database(&dir, "live");
+        let data = live.parent().unwrap().to_path_buf();
+        stage(&data, &backup, None, &json!({})).unwrap();
+        apply_pending(&data);
+        let conn = crate::db::open(&data).unwrap();
+        for table in LINK_TABLES {
+            assert_eq!(conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get::<_, i64>(0)).unwrap(), 0, "{table}");
+        }
+        assert_eq!(conn.query_row("SELECT COUNT(*) FROM devices", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        drop(conn);
+        let raw = std::fs::read(data.join("periscope.db")).unwrap();
+        for token in LINK_TOKENS {
+            assert!(!raw.windows(token.len()).any(|w| w == token.as_bytes()), "{token} is in the restored database");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_staged_restore_replaces_the_database_at_start() {
         let dir = scratch("swap");
@@ -1555,7 +1657,7 @@ mod tests {
 
     /// What the backup's time held that has ended since must not work again:
     /// sign-ins (a Sign Out Everywhere after a lost laptop), password reset
-    /// links and join links. The data gets a new epoch, so the apps know it was
+    /// links, invites and join links. The data gets a new epoch, so the apps know it was
     /// restored, and the restore is in the restored server's Activity.
     #[test]
     fn a_restore_signs_everyone_out_ends_old_links_and_is_in_its_activity() {
@@ -1581,7 +1683,7 @@ mod tests {
         let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
         assert_eq!(count("SELECT COUNT(*) FROM sessions"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'reset'"), 0);
-        assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'invite'"), 1);
+        assert_eq!(count("SELECT COUNT(*) FROM invites WHERE kind = 'invite'"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM join_links"), 0);
         // The old server's alert state goes; the restored one is marked so.
         assert_eq!(count("SELECT COUNT(*) FROM settings WHERE key = 'alerts_state'"), 0);

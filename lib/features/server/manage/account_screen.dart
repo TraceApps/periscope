@@ -262,13 +262,41 @@ class _AccountScreenState extends State<AccountScreen>
       maxLength: 120,
     );
     if (email == null || !mounted) return;
+    final body = await _emailChange(email);
+    if (body == null || !mounted) return;
     if (await attempt(
       context,
-      () => _server.api('PUT', '/me/email', body: {'email': email}),
+      () => _server.api('PUT', '/me/email', body: body),
       done: l.manageSaved,
     )) {
       await reload();
     }
+  }
+
+  /// What changing the email sends: the address and, for an account with a
+  /// password, that password, asked for now (the server needs it: a sign-in
+  /// left open somewhere can't move the address a reset link goes to), as
+  /// the web console's Account does. Null if canceled. An account with no
+  /// password needs a fresh sign-in instead, which the server checks and
+  /// says.
+  Future<Map<String, Object?>?> _emailChange(String email) async {
+    if (data?.sso['has_password'] != true) return {'email': email};
+    final l = context.l10n;
+    final password = await askPassword(
+      context,
+      title: l.accountEmailTitle,
+      body: l.accountEmailPasswordAsk,
+      confirm: l.manageSave,
+    );
+    if (password == null) return null;
+    return {'email': email, 'password': password};
+  }
+
+  /// A wide window's Email field, saved.
+  Future<void> _saveEmailField() async {
+    final body = await _emailChange(_emailField.text.trim());
+    if (body == null || !mounted) return;
+    await _saveField('/me/email', body, _emailField);
   }
 
   Future<void> _password() async {
@@ -848,11 +876,7 @@ class _AccountScreenState extends State<AccountScreen>
               save: l.manageSave,
               onSave: _saving || _emailField.text.trim() == (email ?? '')
                   ? null
-                  : () => unawaited(
-                      _saveField('/me/email', {
-                        'email': _emailField.text.trim(),
-                      }, _emailField),
-                    ),
+                  : () => unawaited(_saveEmailField()),
               field: TextField(
                 controller: _emailField,
                 // The server's limit, as the web's field holds it to.

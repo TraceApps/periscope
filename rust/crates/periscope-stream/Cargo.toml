@@ -28,6 +28,10 @@ ringbuf = { version = "0.5", optional = true }
 # Who's at each end (src/identity.rs).
 base64 = "0.22"
 sha2 = "0.10"
+# Proving an identity's key is held, for joining a server again (identity.rs):
+# the crates the connection's own encryption signs and checks with.
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pkcs8", "std"] }
+x509-cert = { version = "0.3", default-features = false }
 # Pairing by a typed code (src/pairing.rs).
 spake2 = "0.4"
 hmac = "0.12"

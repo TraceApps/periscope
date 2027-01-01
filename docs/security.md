@@ -35,7 +35,10 @@
   [Signed-In Devices](server.md#signed-in-devices) in Account lists every
   browser and app signed in as you, to end one or all the others. Taking
   someone's access away ends their sessions at once, and a server restored
-  from a backup signs everyone out.
+  from a backup signs everyone out. Changing your account's email address
+  takes your password (a forgotten password is reset through it), and a
+  server backup holds no invite, reset link, install link, deploy key or
+  share link, so a copy of one lets nobody in with them.
 - **Share links** let someone without an account watch one computer, for as
   long as the link lasts and as many opens as you allow; the computer asks
   first unless you turn that off (see [Share links](server.md#share-links)).

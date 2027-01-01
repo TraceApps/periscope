@@ -363,6 +363,15 @@ took it), and the server keeps it; it shows beside your name at the foot of
 the sidebar, on People, a person's page and the Share list. **Remove Photo**
 puts your initial back.
 
+**Account > Email** (in the app and the web console) asks for your password
+before it changes the address: a forgotten password is reset through that
+address, so a sign-in left open somewhere can't move it on its own. An
+account a provider made, with no password to ask for, changes it within 10
+minutes of signing in (or after **Sign In Again with** the provider, under
+Password); later than that the server says to sign in again first. An app
+from before this doesn't ask, and is told the password is needed: update
+it, or change the address in the web console.
+
 ### A password for an account a provider made
 
 An account a sign-in provider made has no password, so it can only sign in
@@ -593,6 +602,15 @@ After that, **Computers > Add > Add Computer** makes an install link:
 - **Connect Right Away** is for your own computers: no one needs to be
   there. **Ask Every Time** is for someone else's: whoever's at it lets each
   connection in, after checking a code.
+- **A computer that's here already** and runs an install command again (the
+  agent reinstalled, or moved to the service for the whole computer) stays
+  the one computer in your list, with the link's group and access: its agent
+  proves it's the same computer with the key it has kept since it first
+  joined. A link or deploy key alone never takes a listed computer's place,
+  whoever holds it. An agent from before it could prove that is told the
+  computer is on the server already: update the agent (**Deploy > Update**)
+  and run the command again, or remove the computer from **Computers** and
+  add it as new.
 
 ### The Computers list
 
@@ -1939,7 +1957,11 @@ would let you.
 people, computers, hosts, settings, Activity, and each person's encrypted
 synced connections. A backup is one gzipped SQLite file named for when it was
 made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the
-running server, so nothing stops while it's made.
+running server, so nothing stops while it's made. The links that let someone
+in or add a computer are left out of it: invites, password reset links,
+install links, deploy keys, share links and helper invites. A backup that
+ends up somewhere else can't be used to get in with one, and a restore never
+brings one back.
 
 - **Schedule:** Off, Daily, Weekly (Sundays) or Monthly (the 1st), at a time
   you choose in the server's own time zone (set `TZ`, such as
@@ -1967,10 +1989,12 @@ running server, so nothing stops while it's made.
   passphrase). It checks the file first (a Periscope database,
   undamaged, not from a newer server), backs the server up as it is now (so a
   wrong choice can be undone by restoring that one), then restarts. Everyone
-  is signed out (the backup's sign-ins, password reset links and join links
-  are cleared, so none ended since works again); computers reconnect by
-  themselves. What was ended since the backup otherwise comes back as it was
-  then: deploy keys, share links, invites and people removed since. Apps that
+  is signed out, and no link from the backup's time works again: invites,
+  password reset links, install links, deploy keys, share links and helper
+  invites are cleared (from an older backup or a bare `periscope.db` that
+  still has them, too), so make new ones where you need them (an install
+  script made with a deploy key needs a new key). Computers reconnect by
+  themselves. People removed since the backup come back as they were then. Apps that
   sync connections merge theirs back in (update them first: older apps are
   turned away from a restored server's sync). The restore is in the restored
   server's Activity. It first checks there is room (about four times the

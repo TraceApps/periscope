@@ -2490,6 +2490,7 @@
   "accountEmailTitle": "Your Email",
   "accountEmailBody": "Used to reset a forgotten password and to match you to a single sign-on account.",
   "accountEmailLabel": "Email Address",
+  "accountEmailPasswordAsk": "Enter your password to change your email address.",
   "accountPassword": "Password",
   "accountPasswordChange": "Change Password",
   "accountPasswordBody": "Changing it signs you out everywhere else.",

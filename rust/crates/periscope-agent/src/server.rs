@@ -82,6 +82,11 @@ pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollme
         .rsplit_once("/join/")
         .context("that isn't an install link (it looks like https://server/join/ABCDE-12345)")?;
     let name = about.host.clone().unwrap_or_else(|| "This computer".to_owned());
+    // Proof the identity is this computer's own (the link and the time,
+    // signed with its key): a server this computer is on already takes the
+    // join as the same computer only with it, since a fingerprint is no
+    // secret. A server from before it asked ignores it.
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let response = ureq::post(&format!("{url}/api/enroll"))
         .config()
         .http_status_as_error(false)
@@ -94,6 +99,7 @@ pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollme
             "fingerprint": identity.fingerprint(),
             "name": name,
             "about": about,
+            "proof": identity.rejoin_proof(token, at),
         }))
         .with_context(|| format!("couldn't reach {url}"))?;
     let status = response.status();

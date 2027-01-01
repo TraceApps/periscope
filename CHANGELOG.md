@@ -8,6 +8,12 @@ Versions 1.0.0-dev01 to 1.0.0-dev25 were private test builds. Their tags are in 
 
 - **Session tabs can be moved and grouped,** in the app and in the web console's terminal. Drag a tab to a new place (by touch, hold it first), or drop it into a group. A group has a name and a color, moves as one, and a click on its name puts its tabs away. A right click, a long press or Shift+F10 on a tab or a group's name has all of it in a menu, with **Close Others** and **Close Group**, which ask once however many sessions end.
 
+### Security
+
+- **An install link or deploy key can no longer take the place of a computer that is already on the server.** The agent now proves it is that same computer before its entry is replaced; a new computer joins as before. An older agent re-running its install command on a listed computer is told to update first.
+- **Changing your account's email address asks for your password** (or a fresh sign-in for accounts without one), in the app and the web console. A session alone could change it before, and password resets then went to the new address.
+- **Server backups no longer hold invites, password reset links, install links, deploy keys, share links or helper invites**, and a restore never brings them back. After a restore, make these again.
+
 ## [1.0.0-preview.2] - 2026-12-30
 
 ### Added

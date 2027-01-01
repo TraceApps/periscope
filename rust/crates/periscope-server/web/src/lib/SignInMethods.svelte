@@ -8,6 +8,7 @@
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
   import EditRow from './EditRow.svelte';
+  import PasswordInput from './PasswordInput.svelte';
   import { narrow } from './narrow.svelte.js';
 
   // On a phone, the email opens its form from a row, as the app's.
@@ -65,17 +66,42 @@
     }
   }
 
+  // Changing the address takes the account's password (the server needs
+  // it: a sign-in left open somewhere can't move the address a reset link
+  // goes to), asked for once Save is pressed, as the app's Account does. An
+  // account with no password needs a fresh sign-in instead, which the
+  // server checks and says.
+  let askingPassword = $state(false);
+  let emailPassword = $state('');
+  let passwordError = $state('');
+  function endAsking() {
+    askingPassword = false;
+    emailPassword = '';
+    passwordError = '';
+  }
+
   async function saveEmail(e) {
     e.preventDefault();
+    if (info.has_password !== false && !askingPassword) {
+      error = '';
+      emailPassword = '';
+      passwordError = '';
+      editingEmail = false;
+      askingPassword = true;
+      return;
+    }
     busy = true;
     error = '';
+    passwordError = '';
     try {
-      await api('PUT', '/me/email', { email });
+      await api('PUT', '/me/email', askingPassword ? { email, password: emailPassword } : { email });
       toast(t('manageSaved'));
       editingEmail = false;
+      endAsking();
       await load();
     } catch (err) {
-      error = err.message;
+      if (askingPassword) passwordError = err.message;
+      else error = err.message;
     }
     busy = false;
   }
@@ -158,6 +184,23 @@
     {#snippet footer(close)}
       <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
       <button class="button primary" form="email-edit" disabled={busy || email.trim() === (info.email ?? '')}>{t('manageSave')}</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if askingPassword}
+  <Modal title={t('accountEmailTitle')} onClose={endAsking}>
+    {#snippet children()}
+      <p class="muted">{t('accountEmailPasswordAsk')}</p>
+      <form id="email-password" class="field" onsubmit={saveEmail}>
+        <label for="email-password-field">{t('accountPassword')}</label>
+        <PasswordInput id="email-password-field" bind:value={emailPassword} autocomplete="current-password" required />
+      </form>
+      {#if passwordError}<p class="error" role="alert">{passwordError}</p>{/if}
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button text" type="button" onclick={close}>{t('commonCancel')}</button>
+      <button class="button primary" form="email-password" disabled={busy || !emailPassword}>{t('manageSave')}</button>
     {/snippet}
   </Modal>
 {/if}

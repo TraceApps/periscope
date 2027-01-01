@@ -1561,14 +1561,47 @@ pub async fn mine(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
 #[derive(Deserialize)]
 pub struct EmailBody {
     email: String,
+    /// The account's password, which changing the address takes (see
+    /// [set_email]); nothing from an account with none.
+    #[serde(default)]
+    password: String,
 }
 
-pub async fn set_email(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(b): Json<EmailBody>) -> ApiResult<Json<Value>> {
+/// Said to an app or page from before the password was asked for.
+const EMAIL_NEEDS_PASSWORD: &str = "Your password is needed to change your email address. If you weren't asked for it, update Periscope, or change the address in the web console.";
+
+/// Your own email address, changed. Forgot Password mails a reset link to
+/// it, so a sign-in alone can't move it (one left open somewhere, or stolen,
+/// would become the whole account): it takes the account's password, or for
+/// an account with none a fresh sign-in (see [fresh]), as its first password
+/// does. A wrong password counts as a wrong sign-in from there, so a
+/// borrowed session can't be used to guess it.
+pub async fn set_email(State(app): State<Arc<App>>, user: User, headers: HeaderMap, ip: ClientIp, Json(b): Json<EmailBody>) -> ApiResult<Json<Value>> {
     let email = b.email.trim().to_owned();
     if !email.is_empty() && (!email.contains('@') || email.chars().count() > 120 || email.contains(char::is_whitespace)) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That doesn't look like an email address."));
     }
+    app.limits.check(&ip, Guess::SignIn)?;
     let db = app.db.lock().unwrap();
+    let (before, stored): (Option<String>, String) = db.query_row("SELECT email, password FROM users WHERE id = ?1", params![user.id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    // Saved as it is: nothing changes, so nothing to prove.
+    if before.as_deref().unwrap_or("").eq_ignore_ascii_case(&email) {
+        return Ok(Json(json!({ "ok": true })));
+    }
+    if stored.is_empty() {
+        let here = crate::auth::cookie_token(&headers).map(|t| crate::auth::stored(&t)).unwrap_or_default();
+        if !fresh(&db, &here) {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "Sign in again first: your email address can be changed for 10 minutes after signing in.",
+            ));
+        }
+    } else if b.password.is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, EMAIL_NEEDS_PASSWORD));
+    } else if !crate::auth::matches(&b.password, &stored) {
+        app.limits.failed(&ip, Guess::SignIn);
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Your password isn't right."));
+    }
     if !email.is_empty() {
         let taken: i64 = db.query_row(
             "SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE AND id != ?2",
@@ -1578,10 +1611,6 @@ pub async fn set_email(State(app): State<Arc<App>>, user: User, ip: ClientIp, Js
         if taken > 0 {
             return Err(ApiError::new(StatusCode::CONFLICT, "Somebody else here has that address."));
         }
-    }
-    let before: Option<String> = db.query_row("SELECT email FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
-    if before.as_deref().unwrap_or("").eq_ignore_ascii_case(&email) {
-        return Ok(Json(json!({ "ok": true })));
     }
     // Typed, not proven: no provider links to it on its own say-so.
     db.execute(
@@ -1648,6 +1677,83 @@ mod tests {
         assert_eq!(resolve_in(&db, &p, &alex, &ClientIp::default()).unwrap().0, 1);
         drop(db);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A stolen session alone must not move the account's email address:
+    /// Forgot Password would then mail the thief a reset link. It takes the
+    /// password, and a wrong one counts as a wrong sign-in.
+    #[tokio::test]
+    async fn a_session_alone_never_changes_the_email_address() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-email-session-{}", std::process::id())));
+        app.db.lock().unwrap().execute(
+            "INSERT INTO users (id, name, username, password, role, created, email) VALUES (1, 'Sam', 'sam', ?1, 'admin', 0, 'sam@example.test')",
+            params![crate::auth::hash("a long enough password").unwrap()],
+        ).unwrap();
+        let sam = || User { id: 1, name: "Sam".into(), username: "sam".into(), role: "admin".into(), two_step: false };
+        let put = |body: Value| {
+            let app = app.clone();
+            async move { set_email(State(app), sam(), HeaderMap::new(), ClientIp(Some("192.0.2.7".into())), Json(serde_json::from_value(body).unwrap())).await }
+        };
+        let email = || -> String { app.db.lock().unwrap().query_row("SELECT email FROM users WHERE id = 1", [], |r| r.get(0)).unwrap() };
+        // As an app from before this sends it, and as the thief would.
+        let Err(ApiError(status, said)) = put(json!({ "email": "thief@example.test" })).await else { panic!("changed with no password") };
+        assert_eq!((status, said.as_str()), (StatusCode::BAD_REQUEST, EMAIL_NEEDS_PASSWORD));
+        let Err(ApiError(status, said)) = put(json!({ "email": "thief@example.test", "password": "a guess" })).await else { panic!("changed with a wrong password") };
+        assert_eq!((status, said.as_str()), (StatusCode::BAD_REQUEST, "Your password isn't right."));
+        assert_eq!(email(), "sam@example.test");
+        assert_eq!(app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM events WHERE kind = 'email_changed'", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        // Saved as it is: nothing to prove, nothing changed.
+        assert!(put(json!({ "email": "Sam@Example.test" })).await.is_ok());
+        assert_eq!(email(), "sam@example.test");
+        // With the password: changed, unproven, and in Activity.
+        assert!(put(json!({ "email": "sam@example.org", "password": "a long enough password" })).await.is_ok());
+        assert_eq!(email(), "sam@example.org");
+        let (proven, events): (i64, i64) = app.db.lock().unwrap().query_row("SELECT (SELECT email_proven FROM users WHERE id = 1), (SELECT COUNT(*) FROM events WHERE kind = 'email_changed')", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((proven, events), (0, 1));
+        // Wrong passwords from one place are counted as wrong sign-ins are:
+        // it's shut out before long, right password or not.
+        let mut shut = false;
+        for _ in 0..40 {
+            if let Err(ApiError(StatusCode::TOO_MANY_REQUESTS, _)) = put(json!({ "email": "thief@example.test", "password": "a guess" })).await {
+                shut = true;
+                break;
+            }
+        }
+        assert!(shut, "guessing the password through the email form was never stopped");
+        assert_eq!(email(), "sam@example.org");
+    }
+
+    /// An account a provider made has no password to ask for: its address
+    /// changes only while its sign-in is fresh (just signed in, or in again
+    /// at the provider), as its first password is set.
+    #[tokio::test]
+    async fn an_account_with_no_password_changes_its_email_only_freshly_signed_in() {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-email-fresh-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute("INSERT INTO users (id, name, username, password, role, created, email) VALUES (1, 'Kim', 'kim', '', 'member', 0, 'kim@example.test')", []).unwrap();
+            db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES (?1, 1, 9999999999, ?2)", params![crate::auth::stored("just-now"), now() - 60]).unwrap();
+            db.execute("INSERT INTO sessions (token, user_id, expires, created) VALUES (?1, 1, 9999999999, ?2)", params![crate::auth::stored("left-open"), now() - 3600]).unwrap();
+        }
+        let kim = || User { id: 1, name: "Kim".into(), username: "kim".into(), role: "member".into(), two_step: false };
+        let put = |session: &str, email: &str| {
+            let app = app.clone();
+            let mut headers = HeaderMap::new();
+            headers.insert(header::AUTHORIZATION, format!("Bearer {session}").parse().unwrap());
+            let body = json!({ "email": email });
+            async move { set_email(State(app), kim(), headers, ClientIp::default(), Json(serde_json::from_value(body).unwrap())).await }
+        };
+        let email = || -> String { app.db.lock().unwrap().query_row("SELECT email FROM users WHERE id = 1", [], |r| r.get(0)).unwrap() };
+        let Err(ApiError(status, said)) = put("left-open", "thief@example.test").await else { panic!("changed from a sign-in left open") };
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert!(said.starts_with("Sign in again first"), "{said}");
+        assert_eq!(email(), "kim@example.test");
+        assert!(put("just-now", "kim@example.org").await.is_ok());
+        assert_eq!(email(), "kim@example.org");
+        // Signed in again at the provider: fresh, and it changes.
+        confirmed().lock().unwrap().insert(crate::auth::stored("left-open"), Instant::now());
+        assert!(put("left-open", "kim@example.net").await.is_ok());
+        assert_eq!(email(), "kim@example.net");
     }
 
     #[test]

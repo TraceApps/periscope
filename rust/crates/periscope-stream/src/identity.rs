@@ -57,6 +57,61 @@ impl Identity {
     pub fn fingerprint(&self) -> String {
         fingerprint_of(&self.0.certificate)
     }
+
+    /// [message] signed with this identity's private key (ECDSA over its
+    /// SHA-256, as DER): proof to someone who only knows the fingerprint
+    /// that whoever sent it holds the key, with [proved]. None for a key
+    /// this can't sign with (nothing made here is one).
+    pub fn prove(&self, message: &[u8]) -> Option<Vec<u8>> {
+        use p256::ecdsa::signature::hazmat::PrehashSigner as _;
+        use p256::pkcs8::DecodePrivateKey as _;
+        let key = p256::ecdsa::SigningKey::from_pkcs8_der(&self.0.private_key).ok()?;
+        let signature: p256::ecdsa::Signature = key.sign_prehash(&Sha256::digest(message)).ok()?;
+        Some(signature.to_der().as_bytes().to_vec())
+    }
+
+    /// What an agent sends with a link to join a server as the computer it
+    /// is there already: its certificate, when it signed, and
+    /// [rejoin_message] for that link and time signed with its key (the
+    /// certificate and signature in base64). The server's devices.rs reads
+    /// it.
+    pub fn rejoin_proof(&self, token: &str, at: i64) -> Option<serde_json::Value> {
+        let signature = self.prove(&rejoin_message(token, at))?;
+        Some(serde_json::json!({
+            "certificate": STANDARD.encode(&self.0.certificate),
+            "at": at,
+            "signature": STANDARD.encode(signature),
+        }))
+    }
+}
+
+/// Whether [signature] is [message] signed by the key of [certificate]
+/// (DER), as [Identity::prove] makes it. The caller checks the certificate
+/// is the one it knows, by [fingerprint_of].
+pub fn proved(certificate: &[u8], message: &[u8], signature: &[u8]) -> bool {
+    use p256::ecdsa::signature::hazmat::PrehashVerifier as _;
+    use x509_cert::der::Decode as _;
+    let Ok(cert) = x509_cert::Certificate::from_der(certificate) else {
+        return false;
+    };
+    let Some(point) = cert.tbs_certificate().subject_public_key_info().subject_public_key.as_bytes() else {
+        return false;
+    };
+    // A key that isn't on this curve doesn't read as one.
+    let Ok(key) = p256::ecdsa::VerifyingKey::from_sec1_bytes(point) else {
+        return false;
+    };
+    let Ok(signature) = p256::ecdsa::Signature::from_der(signature) else {
+        return false;
+    };
+    key.verify_prehash(&Sha256::digest(message), &signature).is_ok()
+}
+
+/// What an agent signs to join a server again as the computer it is there
+/// already (the server's devices.rs): the link it joins with and when, so a
+/// proof is for that link, then.
+pub fn rejoin_message(token: &str, at: i64) -> Vec<u8> {
+    format!("periscope-rejoin 1\n{}\n{at}", token.trim().to_uppercase()).into_bytes()
 }
 
 /// A certificate's SHA-256 fingerprint as SDP writes it: upper-case hex
@@ -158,6 +213,37 @@ mod tests {
         assert_eq!(back.fingerprint(), id.fingerprint());
         assert_eq!(back.0.private_key, id.0.private_key);
         assert!(Identity::from_text("something else").is_none());
+    }
+
+    #[test]
+    fn only_the_key_s_holder_proves_an_identity() {
+        let id = Identity::generate().unwrap();
+        let message = rejoin_message("abcde-12345", 1_700_000_000);
+        assert_eq!(message, rejoin_message(" ABCDE-12345 ", 1_700_000_000));
+        let proof = id.prove(&message).unwrap();
+        assert!(proved(&id.0.certificate, &message, &proof));
+        // Kept and read back, it still signs.
+        let back = Identity::from_text(&id.to_text()).unwrap();
+        assert!(proved(&id.0.certificate, &message, &back.prove(&message).unwrap()));
+        // Another link, another time, another key, or nothing at all: no proof.
+        assert!(!proved(&id.0.certificate, &rejoin_message("ABCDE-12346", 1_700_000_000), &proof));
+        assert!(!proved(&id.0.certificate, &rejoin_message("ABCDE-12345", 1_700_000_001), &proof));
+        let other = Identity::generate().unwrap();
+        assert!(!proved(&id.0.certificate, &message, &other.prove(&message).unwrap()));
+        assert!(!proved(&other.0.certificate, &message, &proof));
+        assert!(!proved(&id.0.certificate, &message, b""));
+        assert!(!proved(b"not a certificate", &message, &proof));
+    }
+
+    #[test]
+    fn what_an_agent_sends_to_join_again_proves_it() {
+        let id = Identity::generate().unwrap();
+        let sent = id.rejoin_proof("abcde-12345", 1_700_000_000).unwrap();
+        assert_eq!(sent["at"], 1_700_000_000);
+        let certificate = STANDARD.decode(sent["certificate"].as_str().unwrap()).unwrap();
+        let signature = STANDARD.decode(sent["signature"].as_str().unwrap()).unwrap();
+        assert_eq!(fingerprint_of(&certificate), id.fingerprint());
+        assert!(proved(&certificate, &rejoin_message("ABCDE-12345", 1_700_000_000), &signature));
     }
 
     const A: &str = "ab:cd:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab";

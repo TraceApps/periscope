@@ -352,6 +352,57 @@ pub struct Enroll {
     name: String,
     #[serde(default)]
     about: Value,
+    /// That the agent holds its identity's key: what joining again as a
+    /// computer that's here already takes (see [proves_identity]). None
+    /// from an agent before it could say.
+    #[serde(default)]
+    proof: Option<Proof>,
+}
+
+/// An agent's proof that the identity it names is its own: its certificate
+/// (the one the fingerprint is of), when it signed, and
+/// [periscope_stream::identity::rejoin_message] for its link and that time,
+/// signed with the certificate's key. The certificate and the signature in
+/// base64.
+#[derive(Deserialize)]
+struct Proof {
+    certificate: String,
+    at: i64,
+    signature: String,
+}
+
+/// How far an agent's clock may be from the server's when it proves who it
+/// is: a link's own day.
+const PROOF_WITHIN: i64 = LINK_HOURS * 3600;
+
+/// Said to whatever joins as a computer that's here already without proving
+/// it is that computer: an agent from before it could, or someone with a
+/// link and the computer's fingerprint.
+const ALREADY_HERE: &str = "This computer is on this server already, and this Periscope Agent can't show it's the same computer. Update Periscope Agent and run the install command again, or remove the computer from Computers first.";
+
+const CLOCK_OFF: &str = "This computer's clock is more than a day off, so it can't join again as the computer it is here. Set its clock and run the install command again.";
+
+/// Whether the agent joining holds the key of the identity it names, so it
+/// is the computer that joined with that identity before and not someone
+/// who knows its fingerprint (which every connection to it shows, and the
+/// Computers list gives everyone it's shared with). Err with what to say.
+fn proves_identity(e: &Enroll, now: i64) -> Result<(), &'static str> {
+    use base64::Engine as _;
+    use periscope_stream::identity::{fingerprint_of, proved, rejoin_message};
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let Some(p) = &e.proof else { return Err(ALREADY_HERE) };
+    let (Ok(certificate), Ok(signature)) = (b64.decode(&p.certificate), b64.decode(&p.signature)) else {
+        return Err(ALREADY_HERE);
+    };
+    // The certificate the computer is known by here, and no other; signed
+    // for this link, so a proof read off one join is no use with another.
+    if fingerprint_of(&certificate) != e.fingerprint || !proved(&certificate, &rejoin_message(&e.token, p.at), &signature) {
+        return Err(ALREADY_HERE);
+    }
+    if (now - p.at).abs() > PROOF_WITHIN {
+        return Err(CLOCK_OFF);
+    }
+    Ok(())
 }
 
 /// An agent joining with a link: the computer is added, and gets the
@@ -416,7 +467,11 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     // A computer joining again (reinstalled, say) is the same computer: its
     // entry is updated rather than a second one added, and the secret it
     // had stops working. Only within one person's devices: a link can't
-    // take over someone else's.
+    // take over someone else's. And only for an agent that proves the
+    // identity is its own: a link (or a deploy key, which sits in a script
+    // on every computer it added) and a fingerprint are not the computer,
+    // and would otherwise put whoever has them in its place, its own agent
+    // turned away for good.
     let again: Option<i64> = tx
         .query_row(
             "SELECT id FROM devices WHERE fingerprint = ?1 AND owner_id = ?2",
@@ -427,6 +482,10 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     let (mut name, mut group) = (name, group);
     let id = match again {
         Some(id) => {
+            if let Err(why) = proves_identity(&e, t) {
+                crate::log_line!("device #{id}: a join as it, without proof it is that computer, was refused");
+                return Err(ApiError::new(StatusCode::CONFLICT, why));
+            }
             (name, group) = rejoin(&tx, id, Joined { name: &name, group: &group, access: &access, secret: &secret_hash(&secret), about: &e.about.to_string(), at: t }, kept)?;
             id
         }
@@ -3629,6 +3688,128 @@ mod tests {
         assert_eq!(rejoin(&db, 1, joined("DESKTOP-1"), false).unwrap(), ("DESKTOP-1".into(), "Home".into()));
         assert_eq!(read(), ("DESKTOP-1".into(), "Home".into(), "ask".into(), "new".into()));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A server with Sam's Desk on it (device 7, secret "desk-secret") and
+    /// a join link and a deploy key of Sam's, both unused.
+    fn joined_app(tag: &str, desk: &str) -> Arc<App> {
+        let app = crate::test_app(&std::env::temp_dir().join(format!("periscope-rejoin-{tag}-{}", std::process::id())));
+        {
+            let db = app.db.lock().unwrap();
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'Sam', 'sam', 'x', 'admin', 0)", []).unwrap();
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen) VALUES (7, 'Desk', 1, 'Home', 'ask', ?1, ?2, 0, 0)",
+                params![desk, secret_hash("desk-secret")],
+            ).unwrap();
+            db.execute("INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES ('ABCDE-12345', 1, 'Away', 'unattended', ?1)", params![now() + 3600]).unwrap();
+            db.execute("INSERT INTO deploy_keys (token, name, owner_id, grp, access, created) VALUES ('AAAAA-BBBBB-CCCCC-DDDDD', 'Fleet', 1, 'Away', 'unattended', 0)", []).unwrap();
+        }
+        app
+    }
+
+    fn desk_now(app: &App) -> (String, String, String, String) {
+        app.db.lock().unwrap().query_row("SELECT name, grp, access, secret FROM devices WHERE id = 7", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap()
+    }
+
+    /// The takeover: whoever holds any join link or deploy key of Sam's, and
+    /// knows the Desk's fingerprint (every connection to it shows it), joins
+    /// "as" the Desk. Its secret must stay the Desk's, with its name, group
+    /// and access, and the link stays unused.
+    #[tokio::test]
+    async fn a_link_and_a_fingerprint_alone_never_take_a_computer_over() {
+        let desk = periscope_stream::identity::Identity::generate().unwrap().fingerprint();
+        let app = joined_app("takeover", &desk);
+        for token in ["ABCDE-12345", "AAAAA-BBBBB-CCCCC-DDDDD"] {
+            let body = json!({ "token": token, "fingerprint": desk, "name": "Mine Now", "about": {} });
+            let answer = enroll(State(app.clone()), ClientIp::default(), Json(serde_json::from_value(body).unwrap())).await;
+            let Err(ApiError(status, said)) = answer else { panic!("{token} took the Desk over") };
+            assert_eq!(status, StatusCode::CONFLICT, "{said}");
+            assert!(said.contains("already"), "{said}");
+            assert_eq!(desk_now(&app), ("Desk".into(), "Home".into(), "ask".into(), secret_hash("desk-secret")));
+        }
+        let db = app.db.lock().unwrap();
+        assert_eq!(db.query_row("SELECT device_id FROM join_links WHERE token = 'ABCDE-12345'", [], |r| r.get::<_, Option<i64>>(0)).unwrap(), None);
+        assert_eq!(db.query_row("SELECT uses FROM deploy_keys", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM devices", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    /// What an agent that can prove its identity sends with a link.
+    fn proving(identity: &periscope_stream::identity::Identity, token: &str, signed_for: &str, at: i64) -> Enroll {
+        serde_json::from_value(json!({
+            "token": token, "fingerprint": identity.fingerprint(), "name": "DESKTOP-1", "about": {},
+            "proof": identity.rejoin_proof(signed_for, at),
+        }))
+        .unwrap()
+    }
+
+    /// The reinstall: the Desk's own agent, holding its key, joins again
+    /// with a new link or a deploy key and stays the one computer, with a
+    /// new secret (the old one stops working) and the link's group and
+    /// access.
+    #[tokio::test]
+    async fn a_computer_that_proves_its_identity_joins_again_as_itself() {
+        let identity = periscope_stream::identity::Identity::generate().unwrap();
+        let app = joined_app("proved", &identity.fingerprint());
+        for (token, as_sent) in [("ABCDE-12345", " abcde-12345 "), ("AAAAA-BBBBB-CCCCC-DDDDD", "AAAAA-BBBBB-CCCCC-DDDDD")] {
+            let before = desk_now(&app).3;
+            let answer = enroll(State(app.clone()), ClientIp::default(), Json(proving(&identity, as_sent, token, now()))).await.ok().unwrap().0;
+            assert_eq!(answer["device"], 7, "{token}");
+            let (name, group, access, secret) = desk_now(&app);
+            assert_eq!((name.as_str(), group.as_str(), access.as_str()), ("DESKTOP-1", "Away", "unattended"));
+            assert_eq!(secret, secret_hash(answer["secret"].as_str().unwrap()));
+            assert_ne!(secret, before);
+        }
+        let db = app.db.lock().unwrap();
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM devices", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM events WHERE kind = 'device_rejoined'", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+    }
+
+    /// Every proof that isn't the Desk's own for this link, now: another
+    /// key's, one signed for another link, a certificate that isn't the
+    /// fingerprint's, junk, and one from a clock a week off (said as that).
+    #[tokio::test]
+    async fn a_proof_is_the_computers_own_for_this_link_and_now() {
+        let identity = periscope_stream::identity::Identity::generate().unwrap();
+        let other = periscope_stream::identity::Identity::generate().unwrap();
+        let app = joined_app("proofs", &identity.fingerprint());
+        let with = |change: &dyn Fn(&mut Enroll)| {
+            let mut e = proving(&identity, "ABCDE-12345", "ABCDE-12345", now());
+            change(&mut e);
+            e
+        };
+        let tries: Vec<(&str, Enroll, &str)> = vec![
+            ("another key's signature", with(&|e| e.proof.as_mut().unwrap().signature = proving(&other, "ABCDE-12345", "ABCDE-12345", now()).proof.unwrap().signature), ALREADY_HERE),
+            ("another key and its certificate", with(&|e| e.proof = proving(&other, "ABCDE-12345", "ABCDE-12345", now()).proof), ALREADY_HERE),
+            ("signed for another link", proving(&identity, "ABCDE-12345", "AAAAA-BBBBB-CCCCC-DDDDD", now()), ALREADY_HERE),
+            ("signed for another time", with(&|e| e.proof.as_mut().unwrap().at -= 1), ALREADY_HERE),
+            ("not base64", with(&|e| e.proof.as_mut().unwrap().signature = "***".into()), ALREADY_HERE),
+            ("a clock a week behind", proving(&identity, "ABCDE-12345", "ABCDE-12345", now() - 7 * 86_400), CLOCK_OFF),
+            ("a clock a week ahead", proving(&identity, "ABCDE-12345", "ABCDE-12345", now() + 7 * 86_400), CLOCK_OFF),
+        ];
+        for (what, e, says) in tries {
+            let Err(ApiError(status, said)) = enroll(State(app.clone()), ClientIp::default(), Json(e)).await else { panic!("{what} joined as the Desk") };
+            assert_eq!((status, said.as_str()), (StatusCode::CONFLICT, says), "{what}");
+            assert_eq!(desk_now(&app), ("Desk".into(), "Home".into(), "ask".into(), secret_hash("desk-secret")), "{what}");
+        }
+    }
+
+    /// A computer that isn't here yet joins as it always did, whatever its
+    /// agent's age: with no proof, and with one.
+    #[tokio::test]
+    async fn a_new_computer_joins_with_or_without_proof() {
+        let desk = periscope_stream::identity::Identity::generate().unwrap();
+        let app = joined_app("new", &desk.fingerprint());
+        let old_agent = periscope_stream::identity::Identity::generate().unwrap();
+        let body = json!({ "token": "ABCDE-12345", "fingerprint": old_agent.fingerprint(), "name": "Laptop", "about": {} });
+        let first = enroll(State(app.clone()), ClientIp::default(), Json(serde_json::from_value(body).unwrap())).await.ok().unwrap().0;
+        let new_agent = periscope_stream::identity::Identity::generate().unwrap();
+        let second = enroll(State(app.clone()), ClientIp::default(), Json(proving(&new_agent, "AAAAA-BBBBB-CCCCC-DDDDD", "AAAAA-BBBBB-CCCCC-DDDDD", now()))).await.ok().unwrap().0;
+        assert_ne!(first["device"], 7);
+        assert_ne!(second["device"], 7);
+        assert_ne!(first["device"], second["device"]);
+        let db = app.db.lock().unwrap();
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM devices", [], |r| r.get::<_, i64>(0)).unwrap(), 3);
+        assert_eq!(db.query_row("SELECT COUNT(*) FROM events WHERE kind = 'device_added'", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
     }
 
     #[test]

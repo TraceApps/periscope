@@ -3868,6 +3868,71 @@ void main() {
     expect(find.text('Try Again'), findsNothing);
   });
 
+  Finder inDialog(Finder f) =>
+      find.descendant(of: find.byType(AlertDialog), matching: f);
+  // Account's Email row on a phone: its dialog, filled in and saved.
+  Future<void> typeEmail(WidgetTester tester, String email) async {
+    await tester.tap(find.text('Email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Email'), findsOneWidget);
+    await tester.enterText(inDialog(find.byType(TextField)), email);
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Save')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('changing the email asks for the password; canceled, nothing '
+      'is sent', (tester) async {
+    final fake = await open(tester, const _Launcher(), phone: true);
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    Iterable<(String, String, String?)> sent() =>
+        fake.changes.where((c) => c.$2 == '/api/me/email');
+    await typeEmail(tester, 'jay@example.org');
+    expect(
+      find.text('Enter your password to change your email address.'),
+      findsOneWidget,
+    );
+    // Save waits for a password; Cancel sends nothing.
+    expect(
+      tester
+          .widget<FilledButton>(inDialog(find.widgetWithText(FilledButton, 'Save')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(inDialog(find.text('Cancel')));
+    await settle(tester);
+    expect(sent(), isEmpty);
+    await typeEmail(tester, 'jay@example.org');
+    await tester.enterText(inDialog(find.byType(TextField)), 'a stand-in password');
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(FilledButton, 'Save')));
+    await settle(tester);
+    expect(sent().single, (
+      'PUT',
+      '/api/me/email',
+      '{"email":"jay@example.org","password":"a stand-in password"}',
+    ));
+  });
+
+  testWidgets('an account with no password sends the new email alone (the '
+      'server wants a fresh sign-in)', (tester) async {
+    final fake = await open(tester, const _Launcher(), phone: true);
+    fake.noPassword = true;
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    await typeEmail(tester, 'jay@example.net');
+    await settle(tester);
+    expect(
+      find.text('Enter your password to change your email address.'),
+      findsNothing,
+    );
+    expect(
+      fake.changes.where((c) => c.$2 == '/api/me/email').single,
+      ('PUT', '/api/me/email', '{"email":"jay@example.net"}'),
+    );
+  });
+
   testWidgets('email and sign-in methods are one group, as the web\'s card', (
     tester,
   ) async {
@@ -3921,9 +3986,34 @@ void main() {
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
     await settle(tester);
+    // Nothing goes before the password is given (as the web's card asks).
+    expect(fake.changes.where((c) => c.$2 == '/api/me/email'), isEmpty);
+    expect(
+      find.text('Enter your password to change your email address.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'a stand-in password',
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Save'),
+      ),
+    );
+    await settle(tester);
     expect(
       fake.changes,
-      contains(('PUT', '/api/me/email', '{"email":"jay@example.org"}')),
+      contains((
+        'PUT',
+        '/api/me/email',
+        '{"email":"jay@example.org","password":"a stand-in password"}',
+      )),
     );
     // In the web's order: who you are, Sign-In, Signed-In Devices, Your Data.
     double y(String text) => tester.getTopLeft(find.text(text).first).dy;
